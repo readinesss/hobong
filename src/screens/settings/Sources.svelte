@@ -23,7 +23,7 @@
     type Unavailable,
   } from '../../lib/rules/types.ts';
 
-  /** 구역 이름(열세 구역) */
+  /** 구역 이름(열네 구역) */
   const SECTION_LABELS: Record<RuleSectionKey, string> = {
     retirement: '정년',
     probation: '시보',
@@ -38,6 +38,7 @@
     holidays: '공휴일',
     payTables: '봉급표(별표 4·8·10·11)',
     tracks: '직종별 규정·계급',
+    priorService: '군 복무 경력',
   };
   /** 항목이 일반직 기본 구역의 어디에 있는지(어느 해 값인지 표시) */
   const FEATURE_SECTION: Record<FeatureKey, RuleSectionKey> = {
@@ -57,6 +58,9 @@
     holidayBonus: 'allowances',
     seniorAllowance: 'allowances',
     positionAllowance: 'allowances',
+    initialStep: 'priorService',
+    leaveCredit: 'priorService',
+    diligenceCredit: 'priorService',
   };
   /** 직종과 무관하게 모두에게 같은 공통 규정 */
   const COMMON: {

@@ -56,12 +56,12 @@ docs/sources/<연도>/   원문 발췌본
 }
 ```
 
-항목(섹션)은 **열세 개**다. 일반직 기본 구역 열한 개 — `retirement` `probation` `salary` `stepRaise`
-`promotionStep` `payday` `workHours` `leave` `promotion` `allowances` `holidays` — 와 직종 확대 구역 두 개
+항목(섹션)은 **열네 개**다. 일반직 기본 구역 열두 개 — `retirement` `probation` `salary` `stepRaise`
+`promotionStep` `payday` `workHours` `leave` `promotion` `allowances` `holidays` `priorService` — 와 직종 확대 구역 두 개
 — `payTables` `tracks` — 이고(코드의 `RULE_SECTION_KEYS`), 형식은 `src/lib/rules/types.ts` 에 있다.
-어느 해든 `extends` 를 따라가 열세 개가 모두 채워져야 한다.
+어느 해든 `extends` 를 따라가 열네 개가 모두 채워져야 한다.
 
-- 기본 구역 열한 개는 **일반직(별표 3) 값**이다. 다른 직종은 이 값을 그대로 쓰지 않는다(아래 "직종을
+- 기본 구역 열두 개는 **일반직(별표 3) 값**이다. 다른 직종은 이 값을 그대로 쓰지 않는다(아래 "직종을
   더하거나 고칠 때").
 - `payTables` 는 별표 4·8·10·11 봉급표다. 별표 3 은 지금처럼 `salary` 에 있다. 다른 구역과 달리
   **표(`items` 의 키) 단위**로 합친다 — 개정 봉급표가 나왔을 때 바뀐 표만 넣으면 나머지는 이전 해 표를
@@ -83,6 +83,24 @@ docs/sources/<연도>/   원문 발췌본
   저축연가 통장·연말 정리(`calc/leave-bank.ts` 의 `savingsLedger`·`savingsAvailableOn`·`yearEndSplit`·`overCapUnsavedDays`·
   `bonusLeaveHint`)가 이 값으로 셈한다: `availableFrom`·`order` 가 `null` 이면 날짜로 막지 않고 넣은 것 − 쓴 것의 합계만,
   `autoCarryUnderDay` 가 `null` 이면 끝자리 자동 저축을 셈하지 않는다.
+
+- `priorService`(임용 전 군 복무 경력, #34): 세 칸. 저장 칸 `profile.priorService`(형태 `kind` + 개월 `months` + 일 `days`)를
+  이 규칙으로 쓴다. 셈은 `calc/initial-step.ts`(호봉 어림)·`calc/career-span.ts`(재직기간·근무연수 크레딧).
+  - `initialStep`: `mandatoryKinds`(의무복무기간으로 보아 임용 계급의 근무연수로 세는 형태 — 현역병·상근예비역 `enlisted`,
+    사회복무요원·대체복무요원 `alternative`, 의무경찰·경비교도 `conversion`), `mandatoryCapMonths`(36 — 별표 15 비고 '3년을 초과하면
+    3년'), `lowestRankKinds`(부사관·장교 `cadre` — 사다리의 **가장 낮은 계급**으로 임용됐을 때만 전부 센다, 별표 15 제1호 본문
+    '높은 계급의 경력은 임용 계급의 경력'), `minHireDate`(이 날 전 임용은 그때의 규정을 확인하지 못해 '준비 중'). 1년을 넘는
+    나머지는 다음 승급기간에 넣는다(제8조제5항). **도우미의 어림에만 쓰고 저장된 호봉을 바꾸지 않는다.**
+  - `leaveCredit`·`diligenceCredit`: `kinds`(더하는 형태), `excludedKinds`(원문으로 확인된 미산입 — 화면 '들어가지 않아요'),
+    둘 다에 없는 형태는 '준비 중'(빼지도 더하지도 않고 사유를 보인다 — `creditStatus`). `leaveCredit.startsAfterMonths`(1)는
+    연가 쪽 게이트다: 임용일부터 센 재직이 1개월이 되는 날부터 크레딧을 더한다(처음 연가가 생기는 날을 앞당기지 않는다 — 원문 없음,
+    보수적 해석. T43). 연가 일수·미리 쓰기·부여 시점·장기재직휴가·연가 이정표가 같은 게이트를 쓴다. 정근수당은 **지급률의 근무연수**
+    에만 더하고(게이트 없음) 지급 대상·기간 비례는 임용일 그대로다. 정근수당 **가산금**은 이 앱이 계산하지 않으므로 반영 대상이 아니다.
+  - 직종: 경찰·해양경찰·소방은 세 칸 모두 `applies`(별표 15 제1호, 각 복무규정, 수당규정 제7조제4항), 교원은 `initialStep`
+    `pending`(별표 23·교육부 기준 미확인), `leaveCredit` `applies`(교원휴가 예규 제10조), `diligenceCredit` 은 별표 22 로 덮어쓴다
+    (`kinds: [enlisted, alternative, cadre]`, `excludedKinds: []` — 산업기능요원 등은 별표 22 제3호라목1)이 100퍼센트로 넣으므로
+    '들어가지 않아요'라고 하지 않는다). 지방 일반직은 세 칸 모두 `pending`(T23). 외무·군무원·그 밖의 특정직은 자동 `pending`.
+  - 크레딧이 없으면(칸이 비었거나 더하지 않는 형태) 모든 계산이 지금과 같다(골든 기대값·무작위 500건 테스트).
 
 ```jsonc
 "payTables": {
@@ -210,7 +228,7 @@ npm run rules:check -- --date 2027-01-04  # 그날 기준으로 미리 보기
 **해석 규칙**(`src/lib/rules/career.ts` 의 `resolveCareer` 한 곳). 항목(`FeatureKey`: `stepRaise`
 `promotionStep` `retirement` `probation` `minService` `longService` `seniorTreatment` `leaveAnnual`
 `leaveAdvance` `leaveCompensation` `leaveLongService` `leaveSaving` `diligence` `holidayBonus` `seniorAllowance`
-`positionAllowance`)마다
+`positionAllowance` `initialStep` `leaveCredit` `diligenceCredit` — 열아홉 개)마다
 
 1. 직종(일반직은 `byPayTable[봉급표]` 가 먼저)에 **덮어쓰기 값**이 있으면 그것을 쓴다. 값이
    `{ "status": …, "reason": … }` 이면 그 항목은 꺼진다(숫자 없이 상태와 사유를 보인다).
@@ -326,6 +344,17 @@ npm run rules:check -- --date 2027-01-04  # 그날 기준으로 미리 보기
 | T37 | 시·도 소속 소방·지방공무원의 10원 미만 처리(U13) | 지방회계법 제55조("계산하지 아니할 수 있고"), 국고금 관리법 제47조③("준용할 수 있다"). 시·도의 실제 처리 | 같은 계산(10원 미만 버림) + `compRoundingNote` 각주. 차이는 많아야 9원 |
 | T38 | 12월 31일 정년퇴직자를 기관이 상반기 보상에서 빼는지(U14) | 업무지침 가.4) 예외대상자 ④(지정 순서 예시, 부처 자율) | 상반기 칩 기본 '모르겠어요' + 안내 한 줄. 계산은 고른 대로 |
 | T38-1 | 지방 일반직의 저축연가 쓰는 시기·순서·소멸·권장 연가와 연가 가산 판정(#33 묶음 2, 지방 제7조의10·제7조제3항) | 지방 원문에 국가 예규 (6)·(10)·(2)(다)에 해당하는 글을 찾지 못했다 | 통장은 합계만(날짜·순서 없이), 연말 정리의 가산 힌트는 '준비 중'. T38 다음 번호로 두지 않고 붙여 적는다(T39~ 는 #34) |
+| T39 | 교원 초임호봉과 교원 정근수당 근무연수의 세부(#34 M1) | 공무원보수규정 별표 23(수학연수 가감)·별표 25, 교육부 「교육공무원 호봉획정 지침」, 별표 22 의 해석 기준(교육부장관이 인사혁신처장과 협의). 교원 정근에 의무경찰·경비교도와 산업기능요원 등(별표 22 제3호라목1))을 넣는지 | `teacher.initialStep` 을 풀고, `teacher.diligenceCredit.kinds`·`excludedKinds` 에 `conversion`·`special` 을 확인한 대로 |
+| T40 | 부사관·장교로 복무하고 가장 낮은 계급이 아닌 계급으로 임용, 병 뒤 부사관·장교(섞인 복무)(M2) | 군인사법 제7조 등 의무복무기간, 별표 28 순차 승진, 업무지침 상당계급 기준표. 9급 임용 `cadre` 전부 산입은 원문 예시가 없는 추론(하사 4년·7급 예시와 같은 방향) | 도우미 '준비 중'을 풀고 상당계급별 셈을 더한다. 섞인 복무를 저장하려면 형태 목록을 넓혀 저장 형식 버전을 올린다 |
+| T41 | 산업기능요원·전문연구요원 등의 상당계급(M3) | 업무지침 별표 3(유사경력 상당계급), 보수규정 제10조 심의 | 도우미 '준비 중'(연가·정근에는 확인된 미산입) |
+| T42 | 의무경찰·경비교도(전환복무)의 연가 재직기간(M4) | 병역법(전환복무가 공무원연금법 제25조제3항제1호의 '현역병'에 드는지) | `priorService.leaveCredit.kinds` 에 `conversion` 을 더하거나 `excludedKinds` 로 |
+| T43 | 임용한 해 연가가 처음 생기는 날과 크레딧(M5) | 복무규정 제17조제2항은 '사실상 직무에 종사한 기간'만 말한다 | 지금은 `leaveCredit.startsAfterMonths: 1`(지금과 같은 날 — 적게 보이는 쪽). 원문이 있으면 값만 바꾼다 |
+| T44 | 연가 재직기간 합산에 30일=1월을 쓰는지(M6) | 복무 예규(보수 업무지침의 규칙을 빌려 씀) | 일까지 넣은 경우에만 차이가 난다. 연가 화면에 '일 단위는 보수 업무지침의 방식' 한 줄 |
+| T45 | 승진소요최저연수에 부사관·장교 경력(M7) | 공무원임용령 제31조제9항 '인사혁신처장이 정하는 바' | 반영하지 않는다(현 계급 임용일부터). 내 정보 '어디에 쓰나요'에 부사관·장교는 '준비 중' |
+| T46 | 지방직의 초임호봉·재직기간·근무연수(M8) | 지방공무원 보수규정 별표, 지방공무원 복무규정·수당 규정의 재직기간 조문(T23 과 함께) | `localGeneral` 의 `initialStep`·`leaveCredit`·`diligenceCredit` |
+| T47 | 1990년 1월 1일 전에 임용된 사람의 초임호봉, 1982~1985 방위소집(M9) | 그때의 공무원보수규정(제8조제6항은 1990년 이후 임용자만 말한다) | `priorService.initialStep.minHireDate` 를 앞당긴다 |
+| T48 | 병역 복무의 법령상 복무기간 상한(M10) | 병역법 제18조·제30조 | 지금은 넣은 기간을 그대로(병적증명서 기준이라 안내) |
+| T49 | 병역휴직 중 봉급(M11) | 공무원보수규정 제28조 | 생애 봉급의 '휴직은 넣지 않는다' 가정 그대로 |
 | T50 | 직류 단위의 옛 이름(운수·경비·야금·약제·정보관리·표지운영·등대관리·교회·분류, 지방 계리운영 등)과 두 곳을 가리키는 `통신` | 대응은 개정령 부칙 원문으로 확인했다(`docs/research/series-renames/research.md`). 남은 것은 자료의 모양: 직류에 옛 이름을 붙일 칸, 겹치는 이름의 안내 | 직류 옛 이름 칸을 만들고 발췌본과 대조 테스트를 붙여 넣는다. 그때까지는 지금 직류 이름으로 찾거나 직접 적은 이름으로 쓸 수 있다(직렬 단위의 형사법무·철도경찰은 넣었다) |
 
 T4(해양경찰 연가 근거)와 T5(우정 직급의 상당 계급 — 직급보조비·캐릭터 형태)는 원문을 확인해 넣었다.
@@ -520,6 +549,11 @@ v5 → v6 변환은 `migrate.ts`(`v5ToV6`), 바꾸는 곳은 `app.setRetirePlan`
 - 예전 사본(v6 까지 읽는 hobong.html)은 v7 저장본·패키지를 '더 새 버전'으로 보고 읽지도 고치지도 않는다(PLAN 부록 C).
   닫힌 값 묶음(`track`·`priorService.kind`·`pool`·`savings[].kind`·`midYear`)을 늘리면 다시 버전을 올린다.
 - 고정 파일: `tests/fixtures/backup-v7.json`(지방 일반직·직류·군 복무·저축연가·연가 정리 값이 모두 든 패키지, 글자까지 같게 왕복).
+- `profile.priorService`(#34)를 쓰는 곳: 내 정보의 '임용 전 군 복무 (선택)' 칸(넣고·고치고·'없음·말하지 않음'으로 지운다), 첫 입력
+  말 걸기의 호봉 어림 도우미([이걸로 넣을게요] 때 함께 넣는다), 연가(일수·미리 쓰기·부여 시점·장기재직휴가·연가 이정표)와 정근수당
+  지급률(규정 데이터 `priorService` — 위 '파일 구성'). 끄려면 칸을 지운다(켜고 끄는 칸을 따로 두지 않는다).
+  **기간은 설정 '내 정보'에서만 보인다.** 홈은 기간도 '군'이라는 말도 쓰지 않고("임용 전 경력이 호봉에 들어갔을 거예요", 승진했으면
+  그 줄도 없다), 연가 화면은 '(임용 전 군 복무 포함)'만, 홈 지갑의 정근수당·일정은 '(임용 전 경력 포함)'만 쓴다.
 
 ## 생애 봉급의 계산 가정 (#30)
 

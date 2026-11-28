@@ -239,3 +239,29 @@ describe('연말 정리·연가보상비 문구(#33 검토 반영)', () => {
     expect(comp).toContain('end.retiringSecondHalf && !mid.beforeHire && directive');
   });
 });
+
+describe('호봉 어림 도우미(#34)의 말투', () => {
+  const helper = JSON.parse(read('data/talk.json')).questions.step.helper as Record<string, string>;
+  const result = [
+    'start',
+    'startPlain',
+    'residual',
+    'first',
+    'today',
+    'todayMax',
+    'promoted',
+    'irregular',
+  ];
+  it('어림을 단정하지 않는다("첫 승급은 {date}이에요" 꼴 금지, "…이었을 거예요"·"어림돼요")', () => {
+    for (const key of result) {
+      const text = helper[key] ?? '';
+      expect(text, key).not.toMatch(/\}(이)?에요|입니다/);
+      expect(text, key).toMatch(/거예요|어림돼요|채울게요/);
+    }
+    expect(helper.residual).toContain('{first} 거예요');
+  });
+  it('공식 호봉은 인사기록이 기준이라고 늘 함께 말한다', () => {
+    expect(helper.notice).toContain('공식 호봉은 인사기록·급여명세서가 기준이에요');
+    expect(read('src/screens/profile/StepHelper.svelte')).toContain('{H.notice} {H.noticeMore}');
+  });
+});

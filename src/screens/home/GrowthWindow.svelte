@@ -93,6 +93,8 @@
           {view.homeRankLabel ? `${view.homeRankLabel}의 ` : ''}최고호봉({view.maxStep}호봉)이에요.
         </p>
       {/if}
+      <!-- #34: 임용 연차보다 호봉이 높은 까닭(기간·'군' 없이, 승진했으면 없다) -->
+      {#if view.stepWhy}<p class="cap muted" id="growth-step-why">{view.stepWhy}</p>{/if}
     </li>
 
     {#if noLadderRank}

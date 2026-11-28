@@ -1,7 +1,7 @@
 /**
  * 직종 해석(#20) — 직종·봉급표·계급에 따라 "이 사람에게 적용할 규정"을 고르는 유일한 자리(순수 함수).
  *
- * 규정 데이터의 열한 개 기본 구역은 일반직 값이다. 다른 직종은 tracks 구역에서
+ * 규정 데이터의 열두 개 기본 구역은 일반직 값이다. 다른 직종은 tracks 구역에서
  * 1. 덮어쓰기 값이 있으면 그것을(값이 { status } 이면 그 항목은 꺼진다),
  * 2. 없고 applies 에 적용 근거가 있으면 기본 구역(일반직 값)을,
  * 3. 둘 다 없으면 일반직은 기본 구역, 그 밖의 직종은 자동으로 "준비 중(pending)"을 쓴다.
@@ -18,6 +18,7 @@ import {
   type CareerOverrides,
   type DiligenceRules,
   type FeatureKey,
+  type InitialStepRules,
   type Ladder,
   type LadderId,
   type LadderRank,
@@ -34,6 +35,7 @@ import {
   type RankKey,
   type RetirementRules,
   type Rules,
+  type ServiceCreditRule,
   type SourceRef,
   type StepRaiseRules,
   type TrackId,
@@ -133,6 +135,15 @@ export interface CareerRules {
     meal: AllowanceRules['meal'];
   };
   /**
+   * 임용 전 군 복무 경력(#34): 초임호봉 어림, 연가 재직기간·정근수당 근무연수에 더하는 규칙.
+   * 교원은 초임호봉 '준비 중', 정근수당은 별표 22 로 덮어쓴다. 지방 일반직은 셋 다 '준비 중'
+   */
+  priorService: {
+    initialStep: Avail<InitialStepRules>;
+    leaveCredit: Avail<ServiceCreditRule>;
+    diligenceCredit: Avail<ServiceCreditRule>;
+  };
+  /**
    * options: 직종의 선택지(track.payday.options)가 있으면 그것, 없으면 기본 구역(별표 30)의 네 행.
    * source: 직종의 근거(지방공무원 보수규정 제19조)가 있으면 그것, 없으면 기본 구역(공무원보수규정 제20조)
    */
@@ -188,6 +199,9 @@ const OVERRIDE_KEYS: readonly (keyof CareerOverrides)[] = [
   'holidayBonus',
   'seniorAllowance',
   'positionAllowance',
+  'initialStep',
+  'leaveCredit',
+  'diligenceCredit',
 ];
 
 /** 기본 구역(일반직 값)에서 항목 값 */
@@ -228,6 +242,12 @@ function baseValue(rules: Rules, feature: FeatureKey): object {
       return rules.allowances.seniorTreatment;
     case 'positionAllowance':
       return rules.allowances.position;
+    case 'initialStep':
+      return rules.priorService.initialStep;
+    case 'leaveCredit':
+      return rules.priorService.leaveCredit;
+    case 'diligenceCredit':
+      return rules.priorService.diligenceCredit;
   }
 }
 
@@ -356,6 +376,9 @@ function build(rules: Rules, sel: CareerSel): CareerRules {
   const holidayBonus = feature<AllowanceRules['holidayBonus']>('holidayBonus');
   const seniorAllowance = feature<AllowanceRules['seniorTreatment']>('seniorAllowance');
   const position = feature<PositionAllowanceRules>('positionAllowance');
+  const initialStep = feature<InitialStepRules>('initialStep');
+  const leaveCredit = feature<ServiceCreditRule>('leaveCredit');
+  const diligenceCredit = feature<ServiceCreditRule>('diligenceCredit');
   if (track.leaveScreen) sources.push({ feature: 'leaveScreen', source: track.leaveScreen.source });
   if (track.compRoundingNote)
     sources.push({ feature: 'compRounding', source: track.compRoundingNote.source });
@@ -437,6 +460,7 @@ function build(rules: Rules, sel: CareerSel): CareerRules {
       position,
       meal: rules.allowances.meal,
     },
+    priorService: { initialStep, leaveCredit, diligenceCredit },
     payday: {
       defaultDay: track.payday.defaultDay,
       note: track.payday.note,

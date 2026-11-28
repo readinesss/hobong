@@ -54,6 +54,9 @@ export const FEATURE_LABEL: Record<FeatureKey | 'pay', string> = {
   holidayBonus: '명절휴가비',
   seniorAllowance: '대우공무원수당',
   positionAllowance: '직급보조비',
+  initialStep: '군 복무 경력 · 호봉 어림',
+  leaveCredit: '군 복무 경력 · 연가 재직기간',
+  diligenceCredit: '군 복무 경력 · 정근수당 근무연수',
 };
 
 /** 항목의 해석 결과(CareerRules 안의 자리) */
@@ -79,6 +82,10 @@ export function featureValue(c: CareerRules, key: FeatureKey | 'pay'): Avail<obj
       return c.allowances.seniorTreatment;
     case 'positionAllowance':
       return c.allowances.position;
+    case 'initialStep':
+    case 'leaveCredit':
+    case 'diligenceCredit':
+      return c.priorService[key];
     default:
       return c[key];
   }
@@ -111,12 +118,27 @@ const FEATURE_ORDER: readonly (FeatureKey | 'pay')[] = [
   'holidayBonus',
   'seniorAllowance',
   'positionAllowance',
+  'initialStep',
+  'leaveCredit',
+  'diligenceCredit',
 ];
 
-/** 이 직종에서 꺼진 항목(상태를 고르면 그 상태만) */
+/**
+ * 사용자가 임용 전 군 복무를 넣었을 때만 쓰는 항목(#34). 직종 안내 띠·다른 표 안내의 '준비 중' 목록에는 넣지 않는다
+ * (넣지 않은 사람에게는 상관없는 일이고, 안내 띠는 홈에도 보여 '군'이라는 말을 쓰지 않는다). 근거 법령 화면과
+ * 내 정보의 '이 기간을 어디에 쓰나요?'에서 따로 보인다
+ */
+export const PRIOR_SERVICE_FEATURES: readonly FeatureKey[] = [
+  'initialStep',
+  'leaveCredit',
+  'diligenceCredit',
+];
+
+/** 이 직종에서 꺼진 항목(상태를 고르면 그 상태만). 군 복무 항목(PRIOR_SERVICE_FEATURES)은 빼고 센다 */
 export function offFeatures(c: CareerRules, only?: UnavailableStatus): OffFeature[] {
   const out: OffFeature[] = [];
   for (const key of FEATURE_ORDER) {
+    if (key !== 'pay' && PRIOR_SERVICE_FEATURES.includes(key)) continue;
     const value = featureValue(c, key);
     if (isAvailable(value)) continue;
     const off = value as unknown as Unavailable;

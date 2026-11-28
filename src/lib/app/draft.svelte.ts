@@ -20,6 +20,7 @@ import {
   stepCeiling,
 } from '../calc/career-profile.ts';
 import { dateReachedStep, nextRaiseDate } from '../calc/step.ts';
+import { estimateInitialStep, isPromoted, type InitialStepResult } from '../calc/initial-step.ts';
 import {
   careerLookup,
   isAvailable,
@@ -34,6 +35,7 @@ import {
   LIMITS,
   type GeneralPayTableId,
   type PriorService,
+  type PriorServiceKind,
   type Profile,
 } from '../store/schema.ts';
 import { checkProfile, toProfile, type ProfileErrors } from '../store/validate.ts';
@@ -97,8 +99,24 @@ export class ProfileDraft {
    * 지운다(setSeries). 직종을 바꿔도 지우지 않는다(직렬과 같은 규칙). 직렬과 짝이 맞는지는 화면이 jikryuOf 로 본다
    */
   seriesJikryu = $state<string | null>(null);
-  /** 임용 전 군 복무(v7, #34). 아직 받는 칸이 없어 저장돼 있던 값을 그대로 이어 준다 */
-  priorService = $state.raw<PriorService | null>(null);
+  /**
+   * 임용 전 군 복무(v7, #34). 형태를 고르지 않았으면(null) '없음·말하지 않음'. 기간은 년·개월·일로 받아
+   * 저장할 때 개월 + 일로 바꾼다(priorService). 형태를 지워도 기간은 남겨 두어 다시 고르면 되살린다
+   */
+  priorKind = $state<PriorServiceKind | null>(null);
+  priorYears = $state(0);
+  priorMonths = $state(0);
+  priorDays = $state(0);
+  /** 저장할 군 복무 칸(형태를 골랐을 때만) */
+  readonly priorService = $derived<PriorService | null>(
+    this.priorKind === null
+      ? null
+      : {
+          kind: this.priorKind,
+          months: this.priorYears * 12 + this.priorMonths,
+          days: this.priorDays,
+        },
+  );
   payday = $state(25);
   /** 월급날을 직접 골랐으면 직종을 바꿔도 그대로 둔다 */
   paydayTouched = $state(false);
@@ -145,7 +163,7 @@ export class ProfileDraft {
       this.rankLimitDate = initial.overrides.rankLimitDate ?? '';
       this.series = initial.series ?? null;
       this.seriesJikryu = initial.seriesJikryu ?? null;
-      this.priorService = initial.priorService ?? null;
+      this.setPriorService(initial.priorService ?? null);
     } else {
       this.start = null;
     }
@@ -282,11 +300,63 @@ export class ProfileDraft {
       if (key === 'payTable') return [`봉급표: ${text}`];
       if (key === 'series') return [`직렬: ${text}`];
       if (key === 'seriesJikryu') return [`직류: ${text}`];
-      if (key === 'priorService') return [`군 복무 경력: ${text}`];
       if (key === 'stepAsOf') return [`호봉 확인일: ${text}`];
       return [];
     }),
   );
+  // ── 호봉 어림(#34) ────────────────────────────────────────────────────
+  /** 승진한 적이 있는지(사다리에 계급이 여럿이고 현 계급 임용일이 최초 임용일과 다르다). 도우미는 날짜만 제안한다 */
+  readonly promotedForEstimate = $derived(
+    !!this.hireDate &&
+      isPromoted(
+        this.career,
+        this.hireDate,
+        (this.askRank && this.promoted ? this.rankDate : this.hireDate) || this.hireDate,
+      ),
+  );
+  /** 임용일로만 센 어림(군 복무·경력 없이). 임용일이 없으면 null */
+  readonly hireOnlyEstimate = $derived<InitialStepResult | null>(
+    this.hireDate
+      ? estimateInitialStep(
+          this.career,
+          {
+            hireDate: this.hireDate,
+            rankDate: (this.askRank && this.promoted ? this.rankDate : '') || this.hireDate,
+            prior: null,
+          },
+          this.today,
+        )
+      : null,
+  );
+  /** 넣은 임용 전 군 복무로 센 어림. 군 복무를 넣지 않았거나 임용일이 없으면 null */
+  readonly priorEstimate = $derived<InitialStepResult | null>(
+    this.hireDate && this.priorService
+      ? estimateInitialStep(
+          this.career,
+          {
+            hireDate: this.hireDate,
+            rankDate: (this.askRank && this.promoted ? this.rankDate : '') || this.hireDate,
+            prior: this.priorService,
+          },
+          this.today,
+        )
+      : null,
+  );
+  /**
+   * '잘 모르겠어요' 지킴(설계 6.1): 승진하지 않았고 넣은 호봉이 어림(군 복무를 넣었으면 그 어림, 아니면 임용일로만 센 어림)
+   * 보다 높으면 채우기 버튼을 숨긴다 — 그 어림의 다음 승급일은 이 사람에게 틀린 날이다.
+   * 군 복무를 넣었는데 도우미가 셈하지 못하는 형태(준비 중)이면 임용일 어림도 권하지 않는다
+   */
+  readonly guessReference = $derived<InitialStepResult | null>(
+    this.priorService ? this.priorEstimate : this.hireOnlyEstimate,
+  );
+  readonly guessHidden = $derived.by<'higher' | 'pending' | null>(() => {
+    const ref = this.guessReference;
+    if (this.priorService && ref && ref.status !== 'ok') return 'pending';
+    if (!ref || ref.status !== 'ok' || ref.stepToday === null) return null;
+    return this.step > ref.stepToday ? 'higher' : null;
+  });
+
   /** 저장해도 되는지 */
   readonly valid = $derived(this.errorCount === 0 && Object.keys(this.errors).length === 0);
 
@@ -299,6 +369,11 @@ export class ProfileDraft {
   readonly guessedNext = $derived.by(() => {
     const rule = this.career.stepRaise;
     if (!this.hireDate || !isAvailable(rule)) return null;
+    // 임용 전 군 복무를 넣었으면 그 어림(잔여기간을 넣은 첫 승급일에서 해마다). 셈하지 못하는 형태면 어림하지 않는다
+    if (this.priorService) {
+      const est = this.priorEstimate;
+      return est && est.status === 'ok' ? est.nextRaise : null;
+    }
     let candidate = onOrNextDayOfMonth(
       periodCompleteDate(this.hireDate, rule.periodMonths),
       rule.dayOfMonth,
@@ -390,6 +465,18 @@ export class ProfileDraft {
     this.adjustRank();
     if (!this.paydayTouched && !this.initial)
       this.payday = this.rules.tracks.items[next].payday.defaultDay;
+  }
+
+  /** 임용 전 군 복무 칸을 한꺼번에 넣는다(도우미의 [이걸로 넣을게요], 고칠 때의 처음 값). null 이면 형태만 지운다 */
+  setPriorService(prior: PriorService | null): void {
+    if (prior === null) {
+      this.priorKind = null;
+      return;
+    }
+    this.priorKind = prior.kind;
+    this.priorYears = Math.floor(prior.months / 12);
+    this.priorMonths = prior.months % 12;
+    this.priorDays = prior.days;
   }
 
   /** 직렬(과 직류)을 고른다. 직렬만 고르면(jikryu null) 직류는 지운다 */

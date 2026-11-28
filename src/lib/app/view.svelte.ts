@@ -26,9 +26,12 @@ import {
   careerMaxStep,
   careerOf,
   careerStepOn,
+  leaveRulesOf,
   raisePeriodOf,
   stepCeiling,
 } from '../calc/career-profile.ts';
+import { leaveCreditActive, leaveCreditGate, tenureOn } from '../calc/career-span.ts';
+import { homeStepWhy, leaveCreditPending } from './military-copy.ts';
 import {
   addDays,
   addMonthsClamped,
@@ -304,6 +307,15 @@ class View {
       ratio: Math.min(1, Math.max(0, done / total)),
     };
   });
+  /**
+   * 홈 성장 창의 한 줄(#34 묶음 4): '임용 ○년 차인데 ○호봉인 까닭'. 군 복무를 넣었고 승진하지 않았고 지금 호봉이
+   * 임용일로만 센 호봉보다 높을 때만. 기간과 '군'이라는 말은 쓰지 않는다
+   */
+  stepWhy = $derived(
+    this.raisesAutomatically
+      ? homeStepWhy(this.careerRules, this.profile, this.step, this.serviceDay)
+      : null,
+  );
   raisedToday = $derived.by(() => {
     const period = raisePeriodOf(this.careerRules);
     return (
@@ -486,10 +498,33 @@ class View {
   });
 
   // ── 연가 ─────────────────────────────────────────────────────────────
+  /**
+   * 연가 계산에 넘기는 규정: 직종의 연가 규정 + 임용 전 군 복무 크레딧(#34, 규정 데이터가 더하는 형태일 때만).
+   * 군 복무를 넣지 않았으면 careerRules.leave 그대로다
+   */
+  leaveRules = $derived(leaveRulesOf(this.careerRules, this.profile.priorService));
+  /**
+   * 연가 재직기간에 군 복무를 넣어 센 오늘의 재직기간(연가 화면의 근거 줄). 군 복무를 넣지 않았거나 더하지 않는
+   * 형태면 null. active 가 거짓이면 아직 임용 startsAfterMonths 개월 전이라 지금 셈 그대로다(gate 날부터 더한다)
+   */
+  leaveCreditView = $derived.by(() => {
+    const credit = this.leaveRules.credit ?? null;
+    if (!credit) return null;
+    const hire = this.profile.hireDate;
+    const active = leaveCreditActive(credit, hire, this.today);
+    return {
+      active,
+      gate: leaveCreditGate(credit, hire) as Ymd,
+      tenure: tenureOn(hire, credit.span, this.today),
+      withDays: credit.span.days > 0,
+    };
+  });
+  /** 넣은 군 복무 형태가 연가 재직기간에 들어가는지 원문으로 확인하지 못했는지(숫자 없이 한 줄로 알린다) */
+  leaveCreditPending = $derived(leaveCreditPending(this.careerRules, this.profile.priorService));
   /** 올해 연가. 연가 일수 규정이 꺼진 직종은 자동 부여 0(leave.needsManualGrant: 직접 넣어 달라고 한다) */
   leave = $derived(
     summarizeLeave(
-      this.careerRules.leave,
+      this.leaveRules,
       this.profile.hireDate,
       this.data.leave,
       this.today,
@@ -595,9 +630,7 @@ class View {
   });
   leaveCompensationOff = $derived(offOf(this.careerRules.leave.compensation));
   /** 미리 쓸 수 있는 연가 일수. 준비 중인 직종은 null */
-  advanceLimit = $derived(
-    advanceLimitDays(this.careerRules.leave, this.profile.hireDate, this.today),
-  );
+  advanceLimit = $derived(advanceLimitDays(this.leaveRules, this.profile.hireDate, this.today));
   fullDayLeave = $derived(
     fullDayLeaveDates(this.data.leave.records, this.careerRules.leave.units.hoursPerDay),
   );
@@ -608,7 +641,13 @@ class View {
   longLeave = $derived.by(() => {
     const rule = this.careerRules.leave.longService;
     if (!isAvailable(rule)) return [];
-    return longLeaveNotices(rule.tiers, this.profile.hireDate, this.today, this.retireDate);
+    return longLeaveNotices(
+      rule.tiers,
+      this.profile.hireDate,
+      this.today,
+      this.retireDate,
+      this.leaveRules.credit ?? null,
+    );
   });
 
   // ── 일정·업적 ────────────────────────────────────────────────────────

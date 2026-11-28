@@ -24,7 +24,7 @@ import {
 } from '../../src/lib/rules/types.ts';
 import { dayOfWeek, isValidYmd } from '../../src/lib/calc/date.ts';
 import { promotedStep } from '../../src/lib/calc/promotion.ts';
-import { LIMITS } from '../../src/lib/store/schema.ts';
+import { LIMITS, PRIOR_SERVICE_KINDS } from '../../src/lib/store/schema.ts';
 
 const ROOT = process.cwd();
 const DATA_DIR = join(ROOT, 'data');
@@ -232,6 +232,8 @@ describe('규정 파일 형식', () => {
             'payDirective',
             'treasuryAct',
             'localAccountingAct',
+            'pension',
+            'militaryPension',
           ].sort(),
         );
       }
@@ -2234,5 +2236,176 @@ describe('연가보상비·연가 저축(#33): 발췌본과 대조', () => {
         (t.leaveSaving as { status: string }).status === 'none';
       expect(t.leaveScreen.savingCarryOver, id).toBe(!none);
     }
+  });
+});
+
+describe('임용 전 군 복무(#34): 발췌본과 대조', () => {
+  const snap = (name: string) => readFileSync(join(ROOT, 'docs/sources/2026', name), 'utf8');
+  const body = (name: string) =>
+    snap(name)
+      .split('\n')
+      .filter((l) => !l.startsWith('#'))
+      .join('\n');
+  /** 공백을 지우고 가운뎃점(ㆍ·ᆞ·･)을 같은 글자로 본다(PDF 마다 다른 글자가 섞인다) */
+  const norm = (text: string) => text.replace(/\s+/g, '').replace(/[ᆞ･·]/g, 'ㆍ');
+  const has = (name: string, phrase: string) => norm(body(name)).includes(norm(phrase));
+  const ps = r2026.priorService;
+  const items = r2026.tracks.items;
+  const NEW = [
+    'appointment-decree-art31-military.txt',
+    'military-pension-act-art2.txt',
+    'pay-directive-career-military.txt',
+    'pay-reg-articles-initial-step.txt',
+    'pay-reg-table15-initial-step.txt',
+    'pay-reg-table16-career-rate.txt',
+    'pay-reg-table22-25-teacher.txt',
+    'pension-act-art25-service.txt',
+    'service-directive-tenure.txt',
+    'state-officials-act-art2-71-72.txt',
+  ];
+
+  it('새 발췌본 10개는 머리말 4줄 형식이고, 원문 줄 끝에 편집 표시 "(발췌)"를 붙이지 않는다', () => {
+    for (const name of NEW) {
+      const lines = snap(name).split('\n');
+      expect(lines[0], name).toMatch(/^# \S/);
+      expect(lines[1], name).toMatch(/^# 출처: .+\[시행 \d{4}\. \d{1,2}\. \d{1,2}\.\] \[.+제\d+호/);
+      expect(lines[2], name).toMatch(/^# 조회: \d{4}-\d{2}-\d{2}/);
+      expect(lines[3], name).toMatch(/^# 비고: /);
+      expect(lines[4], name).toBe('');
+      for (const line of lines.slice(5)) expect(line, name).not.toMatch(/\(발췌\)\s*$/);
+    }
+  });
+
+  it('의무복무 3년 상한과 "+1"은 별표 15 제1호 나목 2)·비고와 같다', () => {
+    expect(ps.initialStep.mandatoryCapMonths).toBe(36);
+    expect(has('pay-reg-table15-initial-step.txt', '의무복무기간을 3년으로 산정한다')).toBe(true);
+    expect(
+      has('pay-reg-table15-initial-step.txt', '그 연수에 1을 더하여 초임호봉을 획정한다'),
+    ).toBe(true);
+    expect(
+      has(
+        'pay-reg-table15-initial-step.txt',
+        '임용되는 계급보다 높은 계급의 경력은 임용되는 계급의 경력으로 본다',
+      ),
+    ).toBe(true);
+    // 별표 15 제1호는 별표 3·4·8·10(일반직·공안·우정·경찰·소방) 봉급표에 쓰인다
+    expect(
+      has('pay-reg-table15-initial-step.txt', '별표 10(경찰·소방 등)의 봉급표를 적용받는 공무원'),
+    ).toBe(true);
+    expect(
+      has(
+        'pay-directive-career-military.txt',
+        '의무복무기간이 3년을 초과하는 경우에는 의무복무기간을 3년으로 산정',
+      ),
+    ).toBe(true);
+    expect(
+      has(
+        'pay-reg-articles-initial-step.txt',
+        '초임호봉의 획정에 반영되지 아니한 잔여기간이 있으면 그 기간은 다음 승급기간에 산입한다',
+      ),
+    ).toBe(true);
+    // 기간 셈: 30일은 1월, 남는 날 29일(사례 2)
+    expect(has('pay-directive-career-military.txt', '30일은 1월로')).toBe(true);
+    expect(has('pay-directive-career-military.txt', '29일로')).toBe(true);
+  });
+
+  it('형태별 이름 단서: 별표 16(현역·보충역·상근예비역·대체역), 업무지침(의무경찰·경비교도·부사관·장교), 산업기능요원', () => {
+    expect(ps.initialStep.mandatoryKinds).toEqual(['enlisted', 'alternative', 'conversion']);
+    expect(ps.initialStep.lowestRankKinds).toEqual(['cadre']);
+    expect(has('pay-reg-table16-career-rate.txt', '현역으로 복무한 군 경력')).toBe(true);
+    expect(has('pay-reg-table16-career-rate.txt', '보충역ㆍ상근예비역ㆍ대체역 경력을 포함')).toBe(
+      true,
+    );
+    expect(has('pay-reg-table16-career-rate.txt', '100퍼센트')).toBe(true);
+    expect(has('pay-directive-career-military.txt', '의무경찰대원')).toBe(true);
+    expect(has('pay-directive-career-military.txt', '교정시설경비교도')).toBe(true);
+    expect(has('pay-directive-career-military.txt', '병ㆍ부사관ㆍ준사관ㆍ장교')).toBe(true);
+    expect(has('pay-reg-table16-career-rate.txt', '산업기능요원')).toBe(true);
+    // 교원 정근수당 '준비 중'의 근거: 별표 22 제3호라목1)이 산업기능요원 등을 100퍼센트로 넣는다
+    expect(
+      has('pay-reg-table22-25-teacher.txt', '승선근무예비역으로 복무한 경력 — 100퍼센트'),
+    ).toBe(true);
+    expect(has('pay-reg-table22-25-teacher.txt', '현역으로 복무한 군 경력')).toBe(true);
+  });
+
+  it('연가 재직기간(leaveCredit): 공무원연금법 제25조·시행령 제18조, 군인연금법 제2조, 복무 예규 "신청 무관"', () => {
+    expect(ps.leaveCredit).toMatchObject({
+      kinds: ['enlisted', 'alternative', 'cadre'],
+      excludedKinds: ['special'],
+      startsAfterMonths: 1,
+    });
+    for (const phrase of [
+      '현역병',
+      '상근예비역소집',
+      '사회복무요원',
+      '대체복무요원',
+      '퇴직한 공무원ㆍ군인',
+    ])
+      expect(has('pension-act-art25-service.txt', phrase), phrase).toBe(true);
+    expect(has('military-pension-act-art2.txt', '부사관 이상의 현역 군인')).toBe(true);
+    expect(
+      has('service-directive-tenure.txt', '연금합산 신청 또는 기여금 불입여부에 관계없음'),
+    ).toBe(true);
+    // 복무규정 제15조제2항이 연가 재직기간을 공무원연금법 제25조에 따르게 한다
+    expect(has('service-reg-leave.txt', '「공무원연금법」 제25조제1항부터 제3항까지')).toBe(true);
+    // 두 목록은 겹치지 않고 닫힌 다섯 형태 안에 있다
+    for (const rule of [ps.leaveCredit, ps.diligenceCredit]) {
+      for (const k of [...rule.kinds, ...rule.excludedKinds])
+        expect(PRIOR_SERVICE_KINDS).toContain(k);
+      expect(rule.kinds.filter((k) => rule.excludedKinds.includes(k))).toEqual([]);
+    }
+  });
+
+  it('정근수당 근무연수(diligenceCredit): 수당규정 제7조제4항·업무지침 제7장, 교원은 별표 22로 덮어쓴다', () => {
+    expect(ps.diligenceCredit).toMatchObject({
+      kinds: ['enlisted', 'alternative', 'conversion', 'cadre'],
+      excludedKinds: ['special'],
+    });
+    expect(ps.diligenceCredit.startsAfterMonths).toBeUndefined();
+    expect(
+      has(
+        'allowance-reg-articles.txt',
+        '「국가공무원법」 제2조와 「지방공무원법」 제2조에 규정된 공무원으로 근무한 기간',
+      ),
+    ).toBe(true);
+    expect(has('state-officials-act-art2-71-72.txt', '군인')).toBe(true);
+    for (const phrase of [
+      '공무원 임용 전이나 임용 후를 불문하고 현역군인 또는',
+      '의무경찰이나 교정시설의 경비교도',
+      '근무연수에 산입하는 기간',
+      '호봉산정에 반영되는 유사경력은 정근수당 지급을 위한 근무연수',
+      '교육공무원은 공무원보수규정 별표 22',
+    ])
+      expect(has('pay-directive-career-military.txt', phrase), phrase).toBe(true);
+    const t = items.teacher.diligenceCredit;
+    if (!t || !isAvailable(t)) throw new Error('교원 정근 크레딧이 없다');
+    expect(t).toMatchObject({ kinds: ['enlisted', 'alternative', 'cadre'], excludedKinds: [] });
+    expect(t.source).toMatchObject({ law: 'pay', snapshot: 'pay-reg-table22-25-teacher.txt' });
+    // 정근수당 가산금은 이 앱이 계산하지 않는다 — 반영한다고 말하지 않는다
+    expect(ps.diligenceCredit.source.note).toContain(
+      '가산금은 이 서비스의 금액 계산에 아직 반영하지 않아요',
+    );
+  });
+
+  it('승진소요최저연수 문구의 근거: 임용령 제31조제9항 "인사혁신처장이 정하는 바에 따라"(반영하지 않는다)', () => {
+    expect(has('appointment-decree-art31-military.txt', '인사혁신처장이 정하는 바에 따라')).toBe(
+      true,
+    );
+    expect(has('appointment-decree-art31-military.txt', '해당 계급 상당 이상의')).toBe(true);
+  });
+
+  it('직종 데이터: 경찰·해양경찰·소방 적용, 교원 초임호봉 준비 중, 지방 일반직 셋 다 준비 중(T23·T46)', () => {
+    for (const id of ['police', 'coastGuard', 'fire'] as const) {
+      for (const f of ['initialStep', 'leaveCredit', 'diligenceCredit'] as const)
+        expect(items[id].applies?.[f], `${id}.${f}`).toBeDefined();
+    }
+    expect(items.teacher.initialStep).toMatchObject({ status: 'pending' });
+    expect(items.teacher.applies?.leaveCredit).toMatchObject({ law: 'teacherLeave' });
+    for (const f of ['initialStep', 'leaveCredit', 'diligenceCredit'] as const)
+      expect(items.localGeneral[f], f).toMatchObject({ status: 'pending' });
+    // 외무·군무원·그 밖의 특정직은 명시하지 않아 저절로 준비 중
+    for (const id of ['foreign', 'militaryCivil', 'otherSpecial'] as const)
+      for (const f of ['initialStep', 'leaveCredit', 'diligenceCredit'] as const)
+        expect(items[id][f] ?? items[id].applies?.[f], `${id}.${f}`).toBeUndefined();
   });
 });

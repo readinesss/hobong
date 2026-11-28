@@ -77,6 +77,8 @@
   import Stepper from '../../lib/ui/Stepper.svelte';
   import LookEditor from '../customize/LookEditor.svelte';
   import SeriesPicker from '../profile/SeriesPicker.svelte';
+  import StepHelper from '../profile/StepHelper.svelte';
+  import { priorSummary } from '../../lib/app/military-copy.ts';
   import EggPoke from './EggPoke.svelte';
   import EggStage, { REACTION_MOVE, type EggReaction } from './EggStage.svelte';
   import HapticsToggle from './HapticsToggle.svelte';
@@ -321,6 +323,7 @@
 
   async function go(place: Place, options: { focus?: boolean } = {}) {
     at = place;
+    helperOpen = false;
     tried = false;
     oops = '';
     moreOpen = false;
@@ -461,6 +464,38 @@
     next();
   }
 
+  // ── 호봉 어림 도우미(#34) ──────────────────────────────────────────────
+  let helperOpen = $state(false);
+  /** 도우미가 채운 다음 승급일(다음 승급일 질문이 '도우미가 채웠어요'로 묻는다). 사용자가 고치면 맞지 않아 말하지 않는다 */
+  let helperDate = $state<Ymd | ''>('');
+  async function openHelper() {
+    helperOpen = true;
+    await tick();
+    panel?.querySelector<HTMLElement>('#tk-helper-box [role="radio"][tabindex="0"]')?.focus();
+  }
+  /** [이걸로 넣을게요]: 호봉·다음 승급일이 채워졌다. 호봉 질문을 받고 다음 질문으로 간다 */
+  function helperFilled() {
+    helperOpen = false;
+    helperDate = d.nextStepDate;
+    tried = true;
+    if (problemsOf('step', d.visibleErrors).length > 0) return;
+    accept('step');
+  }
+  /** [직접 넣을게요]: 도우미를 닫고 호봉 칸으로 */
+  async function helperSelf() {
+    helperOpen = false;
+    await tick();
+    panel?.querySelector<HTMLElement>('#tk-step')?.focus();
+  }
+  /** 다음 승급일 질문의 지킴 줄에서 [호봉 어림 도우미 열기]: 호봉 질문으로 돌아가 도우미를 연다 */
+  async function backToHelper() {
+    dropHold();
+    ack = '';
+    returning = false;
+    await go('step', { focus: false });
+    await openHelper();
+  }
+
   /** '잘 모르겠어요 → 채우기': 날짜를 채우고, 사라지는 버튼 대신 [다음]으로 포커스를 옮긴다 */
   async function fillGuess() {
     d.nextStepDate = d.guessedNext ?? '';
@@ -585,7 +620,8 @@
       else if (id === 'rank') {
         const name = d.ranks.find((r) => r.key === d.rank)?.label ?? '';
         value = d.promoted && d.rankDate ? `${name} · 승진일 ${day(d.rankDate)}` : name;
-      } else if (id === 'step') value = `${d.step}호봉`;
+      } else if (id === 'step')
+        value = `${d.step}호봉${d.priorService ? ` · 임용 전 군 복무 ${priorSummary(d.priorService)}` : ''}`;
       else if (id === 'nextStepDate')
         value = d.nextStepDate ? `${d.atMax ? '최고호봉이 된 날 ' : ''}${day(d.nextStepDate)}` : '';
       else if (id === 'payday') value = `${d.payday}일`;
@@ -994,6 +1030,15 @@
               : '인사기록의 호봉을 넣어 주세요. 승급은 자동으로 계산하지 않아요.'}
             error={shown.step}
           />
+          {#if helperOpen}
+            <StepHelper {d} mode="talk" idPrefix="tk" onfilled={helperFilled} onself={helperSelf} />
+          {:else}
+            <div class="btn-row">
+              <button type="button" class="btn small" id="tk-helper-open" onclick={openHelper}>
+                {TALK.questions.step.helper.open}
+              </button>
+            </div>
+          {/if}
         {:else if at === 'nextStepDate'}
           <DateInput
             id="tk-next"
@@ -1006,15 +1051,47 @@
             hint={d.nextHint}
             error={shown.nextStepDate}
           />
-          {#if !d.atMax && d.guessedNext && d.nextStepDate !== d.guessedNext}
+          {#if helperDate && d.nextStepDate === helperDate}
+            <p class="cap" id="tk-helper-filled">
+              {fillLine(TALK.questions.nextStepDate.helperFilled, {
+                date: formatLongDate(helperDate),
+              })}
+            </p>
+          {:else if !d.atMax && d.guessHidden === 'higher' && d.guessReference?.status === 'ok' && d.guessReference.stepToday !== null}
+            <!-- '잘 모르겠어요' 지킴(#34): 넣은 호봉이 어림보다 높으면 그 어림의 날짜로 채우기를 권하지 않는다 -->
+            <div class="note stack" id="tk-guess-guard">
+              <p class="cap">
+                {fillLine(
+                  d.priorService
+                    ? TALK.questions.nextStepDate.guardHigherPrior
+                    : TALK.questions.nextStepDate.guardHigher,
+                  { step: d.guessReference.stepToday },
+                )}
+              </p>
+              <div class="btn-row">
+                <button type="button" class="btn small" onclick={backToHelper}>
+                  {TALK.questions.nextStepDate.openHelper}
+                </button>
+              </div>
+            </div>
+          {:else if !d.atMax && d.guessHidden === 'pending'}
+            <p class="cap muted" id="tk-guess-guard">{TALK.questions.nextStepDate.guardPending}</p>
+          {:else if !d.atMax && d.guessedNext && d.nextStepDate !== d.guessedNext}
             <div class="btn-row">
               <button type="button" class="btn small" id="tk-guess" onclick={fillGuess}>
-                {fillLine(TALK.questions.nextStepDate.guess, {
-                  date: formatLongDate(d.guessedNext),
-                })}
+                {fillLine(
+                  d.priorService
+                    ? TALK.questions.nextStepDate.guessPrior
+                    : TALK.questions.nextStepDate.guess,
+                  { date: formatLongDate(d.guessedNext) },
+                )}
               </button>
             </div>
-            <p class="cap muted">{TALK.questions.nextStepDate.guessNote}</p>
+            <p class="cap muted">
+              {d.priorService
+                ? TALK.questions.nextStepDate.guessNotePrior
+                : TALK.questions.nextStepDate.guessNote}
+            </p>
           {/if}
           {#if d.showLongService || d.showSenior || d.showRankLimit}
             <div class="stack">

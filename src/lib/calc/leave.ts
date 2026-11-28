@@ -14,6 +14,12 @@ import {
 } from './date.ts';
 import type { Calendar } from './calendar.ts';
 import {
+  leaveCreditGate,
+  leaveReachDate,
+  leaveTenureMonths,
+  type LeaveCredit,
+} from './career-span.ts';
+import {
   isAvailable,
   type Avail,
   type LeaveRules,
@@ -34,6 +40,11 @@ export interface LeaveRulesLike {
   firstYear: LeaveRules['firstYear'];
   advance: Avail<LeaveRules['advance']>;
   compensation: Avail<LeaveRules['compensation']>;
+  /**
+   * 임용 전 군 복무를 연가 재직기간에 더할 때(#34). 없거나 null 이면 임용일로만 센다(지금 셈 그대로).
+   * 크레딧은 임용 startsAfterMonths 개월이 되는 날부터 더한다(처음 연가가 생기는 날은 그대로)
+   */
+  credit?: LeaveCredit | null;
 }
 
 export function tierDays(tiers: readonly MonthTier[], months: number): number {
@@ -88,7 +99,7 @@ function dayBeforeUseDays(
   on: Ymd,
   retireDate?: Ymd,
 ): number {
-  const base = tierDays(tiers, completedMonths(hireDate, on));
+  const base = tierDays(tiers, leaveTenureMonths(rules.credit ?? null, hireDate, on));
   if (base === 0) return 0;
   const worked = serviceMonthsInYear(
     hireDate,
@@ -121,8 +132,11 @@ function dayBeforeUseTimeline(
   const jan1 = formatYmd({ y: year, m: 1, d: 1 });
   const dec31 = formatYmd({ y: year, m: 12, d: 31 });
   const candidates = new Set<Ymd>([jan1]);
+  const credit = rules.credit ?? null;
+  const gate = leaveCreditGate(credit, hireDate);
+  if (gate !== null && gate >= jan1 && gate <= dec31) candidates.add(gate);
   for (const tier of tiers) {
-    const date = periodCompleteDate(hireDate, tier.fromMonths);
+    const date = leaveReachDate(credit, hireDate, tier.fromMonths);
     if (date >= jan1 && date <= dec31) candidates.add(date);
   }
   const steps: GrantStep[] = [];
@@ -419,10 +433,10 @@ export function workdaysInRange(cal: Calendar, from: Ymd, to: Ymd, limit = 62): 
  * 준비 중인 직종은 null.
  */
 export function advanceLimitDays(
-  rules: Pick<LeaveRulesLike, 'advance'>,
+  rules: Pick<LeaveRulesLike, 'advance' | 'credit'>,
   hireDate: Ymd,
   on: Ymd,
 ): number | null {
   if (!isAvailable(rules.advance)) return null;
-  return tierDays(rules.advance.tiers, completedMonths(hireDate, on));
+  return tierDays(rules.advance.tiers, leaveTenureMonths(rules.credit ?? null, hireDate, on));
 }

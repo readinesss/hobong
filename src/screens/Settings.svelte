@@ -29,6 +29,7 @@
   import ImportDialog from './ImportDialog.svelte';
   import ShareNote from './share/ShareNote.svelte';
   import ProfileForm from './ProfileForm.svelte';
+  import { priorSummary } from '../lib/app/military-copy.ts';
   import ContactWindow from './settings/ContactWindow.svelte';
   import DreamsWindow from './settings/DreamsWindow.svelte';
   import LookWindow from './settings/LookWindow.svelte';
@@ -334,6 +335,13 @@
           <dt>임용일</dt>
           <dd>{formatKorean(profile.hireDate, false)}</dd>
         </div>
+        {#if profile.priorService}
+          <!-- #34: 군 복무 기간은 이 화면(내 정보)에서만 보인다 -->
+          <div class="kv" id="set-prior">
+            <dt>임용 전 군 복무</dt>
+            <dd>{priorSummary(profile.priorService)}</dd>
+          </div>
+        {/if}
         <div class="kv">
           <dt>직종</dt>
           <dd>

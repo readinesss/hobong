@@ -9,7 +9,8 @@ import type { RulesProvider } from './calendar.ts';
 import { stepOn, type StepAnchor } from './step.ts';
 import { resolveCareer, type CareerRules, type CareerSel } from '../rules/career.ts';
 import { isAvailable, type PayTableId, type RankKey, type TrackId } from '../rules/types.ts';
-import { LIMITS } from '../store/schema.ts';
+import { LIMITS, type PriorService } from '../store/schema.ts';
+import { leaveCreditOf, type LeaveCredit } from './career-span.ts';
 
 /** 직종·봉급표·계급(resolveCareer 의 입력) */
 export interface CareerKey {
@@ -62,4 +63,16 @@ export function careerStepOn(c: CareerRules, anchor: StepAnchor, date: Ymd): num
 /** 호봉 계산에 쓰는 최고호봉(봉급표가 없으면 LIMITS.maxStepAny) */
 export function stepCeiling(c: CareerRules): number {
   return careerMaxStep(c) ?? LIMITS.maxStepAny;
+}
+
+/**
+ * 연가 계산에 넘길 규정: 직종의 연가 규정 + 임용 전 군 복무 크레딧(#34, 규정 데이터 leaveCredit 이 더하는 형태일 때만).
+ * 크레딧이 없으면 c.leave 를 그대로 돌려준다(지금 셈과 같은 객체)
+ */
+export function leaveRulesOf(
+  c: CareerRules,
+  prior: PriorService | null | undefined,
+): CareerRules['leave'] & { credit?: LeaveCredit | null } {
+  const credit = leaveCreditOf(c.priorService.leaveCredit, prior);
+  return credit ? { ...c.leave, credit } : c.leave;
 }

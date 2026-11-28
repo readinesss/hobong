@@ -3,6 +3,9 @@
  * 값은 코드에 두지 않는다. 법령이 바뀌면 데이터 파일만 고친다.
  */
 
+import type { PriorServiceKind } from '../store/schema.ts';
+export type { PriorServiceKind };
+
 export type GradeKey = '1' | '2' | '3' | '4' | '5' | '6' | '7' | '8' | '9';
 
 /** 직종(닫힌 목록). 저장 형식 검증이 규정 데이터에 기대지 않도록 코드에 둔다 */
@@ -402,7 +405,10 @@ export type FeatureKey =
   | 'diligence'
   | 'holidayBonus'
   | 'seniorAllowance'
-  | 'positionAllowance';
+  | 'positionAllowance'
+  | 'initialStep'
+  | 'leaveCredit'
+  | 'diligenceCredit';
 export const FEATURE_KEYS: readonly FeatureKey[] = [
   'stepRaise',
   'promotionStep',
@@ -420,7 +426,45 @@ export const FEATURE_KEYS: readonly FeatureKey[] = [
   'holidayBonus',
   'seniorAllowance',
   'positionAllowance',
+  'initialStep',
+  'leaveCredit',
+  'diligenceCredit',
 ];
+
+/**
+ * 임용 전 군 복무로 초임호봉을 어림하는 규칙(#34 — 공무원보수규정 제8조, 별표 15 제1호, 별표 16 제1호가목).
+ * 도우미가 '어림'으로만 쓴다(저장된 호봉을 바꾸지 않는다).
+ */
+export interface InitialStepRules {
+  /** 의무복무기간으로 보아 임용 계급 근무연수로 세는 형태(별표 15 제1호 나목 2)) */
+  mandatoryKinds: PriorServiceKind[];
+  /** 의무복무기간 상한(개월, 별표 15 비고 '3년을 초과하는 경우에는 3년') */
+  mandatoryCapMonths: number;
+  /** 사다리의 가장 낮은 계급으로 임용됐을 때만 전부 세는 형태(부사관·장교 — 높은 계급의 경력은 임용 계급의 경력) */
+  lowestRankKinds: PriorServiceKind[];
+  /** 이 날 전에 임용된 사람은 그때의 규정을 확인하지 못해 어림하지 않는다 */
+  minHireDate: string;
+  source: SourceRef;
+}
+
+/**
+ * 임용 전 군 복무를 재직기간·근무연수에 더하는 규칙(#34). kinds 는 더하는 형태, excludedKinds 는 원문으로 확인된
+ * 미산입('들어가지 않아요'). 두 목록에 모두 없는 형태는 '준비 중'(빼지도 더하지도 않고 사유를 보인다)
+ */
+export interface ServiceCreditRule {
+  kinds: PriorServiceKind[];
+  excludedKinds: PriorServiceKind[];
+  /** 임용일부터 센 재직이 이 개월 수가 되기 전에는 크레딧을 더하지 않는다(연가 — 처음 연가가 생기는 날은 그대로) */
+  startsAfterMonths?: number;
+  source: SourceRef;
+}
+
+/** 임용 전 군 복무 경력 구역(#34). 기본 구역(일반직 값) */
+export interface PriorServiceRules {
+  initialStep: InitialStepRules;
+  leaveCredit: ServiceCreditRule;
+  diligenceCredit: ServiceCreditRule;
+}
 
 export interface DiligenceRules {
   diligence: AllowanceRules['diligence'];
@@ -445,6 +489,9 @@ export interface CareerOverrides {
   holidayBonus?: Avail<AllowanceRules['holidayBonus']>;
   seniorAllowance?: Avail<AllowanceRules['seniorTreatment']>;
   positionAllowance?: Avail<PositionAllowanceRules>;
+  initialStep?: Avail<InitialStepRules>;
+  leaveCredit?: Avail<ServiceCreditRule>;
+  diligenceCredit?: Avail<ServiceCreditRule>;
 }
 
 /**
@@ -530,7 +577,7 @@ export interface TracksSection {
   items: Record<TrackId, TrackRules>;
 }
 
-/** 일반직 기본 구역(열한 개). 근거 법령 화면이 이 순서로 보여 준다 */
+/** 일반직 기본 구역(열두 개). 근거 법령 화면이 이 순서로 보여 준다 */
 export interface BaseRuleSections {
   retirement: RetirementRules;
   probation: ProbationRules;
@@ -543,6 +590,8 @@ export interface BaseRuleSections {
   promotion: PromotionRules;
   allowances: AllowanceRules;
   holidays: HolidayRules;
+  /** 임용 전 군 복무 경력(#34) */
+  priorService: PriorServiceRules;
 }
 
 /** 직종 확대 구역: 별표 4·8·10·11 봉급표, 직종별 규정·계급 사다리 */
@@ -551,14 +600,14 @@ export interface CareerRuleSections {
   tracks: TracksSection;
 }
 
-/** 연도 파일에 들어갈 수 있는 규정 항목(열세 구역) */
+/** 연도 파일에 들어갈 수 있는 규정 항목(열네 구역) */
 export interface RuleSections extends BaseRuleSections, CareerRuleSections {}
 
-/** 일반직 기본 구역의 키(열한 개) */
+/** 일반직 기본 구역의 키(열두 개) */
 export type SectionKey = keyof BaseRuleSections;
 /** 직종 확대 구역의 키 */
 export type CareerSectionKey = keyof CareerRuleSections;
-/** 모든 구역의 키(열세 개) */
+/** 모든 구역의 키(열네 개) */
 export type RuleSectionKey = SectionKey | CareerSectionKey;
 
 export const SECTION_KEYS: readonly SectionKey[] = [
@@ -573,9 +622,10 @@ export const SECTION_KEYS: readonly SectionKey[] = [
   'promotion',
   'allowances',
   'holidays',
+  'priorService',
 ];
 export const CAREER_SECTION_KEYS: readonly CareerSectionKey[] = ['payTables', 'tracks'];
-/** 어느 해든 extends 를 따라가 모두 있어야 하는 구역(열세 개) */
+/** 어느 해든 extends 를 따라가 모두 있어야 하는 구역(열네 개) */
 export const RULE_SECTION_KEYS: readonly RuleSectionKey[] = [
   ...SECTION_KEYS,
   ...CAREER_SECTION_KEYS,

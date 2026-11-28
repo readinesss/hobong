@@ -39,6 +39,7 @@ const SECTION_LABEL: Record<RuleSectionKey, string> = {
   holidays: '공휴일',
   payTables: '봉급표(별표 4·8·10·11)',
   tracks: '직종별 규정·계급',
+  priorService: '군 복무 경력',
 };
 
 export function sectionLabel(key: RuleSectionKey): string {

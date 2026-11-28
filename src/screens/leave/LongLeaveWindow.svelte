@@ -43,7 +43,7 @@
     if (n.status === 'open') return `${untilText(n)} 한 번 쓸 수 있어요.`;
     const start = n.startsAtEffective
       ? `이 휴가가 새로 생기는 ${d(n.from)}부터`
-      : `재직 ${n.fromYears}년이 되는 ${d(n.from)}부터`;
+      : `재직 ${n.fromYears}년${n.credited ? '(임용 전 군 복무 포함)' : ''}이 되는 ${d(n.from)}부터`;
     return `${start} ${untilText(n)} 한 번 쓸 수 있어요.`;
   }
 </script>
@@ -94,8 +94,10 @@
         말고 소속 기관 절차대로 신청해 주세요.
       </p>
       <p class="cap muted">
-        구간마다 한 번이에요. 이미 썼다면 넘겨 주세요. 날짜는 임용일부터 센 재직기간으로
-        계산했어요(휴직 등은 빼지 않았어요).
+        구간마다 한 번이에요. 이미 썼다면 넘겨 주세요. 날짜는 임용일부터 센 재직기간{view.leaveRules
+          .credit
+          ? '(임용 전 군 복무 포함)'
+          : ''}으로 계산했어요(휴직 등은 빼지 않았어요).
       </p>
       <p class="cap muted src">근거: {sourceText}</p>
     </div>

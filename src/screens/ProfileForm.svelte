@@ -5,13 +5,16 @@
   import { GENERAL_PAY_TABLE_LABEL, paydayChipLabel, trackChipLabel } from '../lib/app/track.ts';
   import { TRACK_IDS } from '../lib/rules/index.ts';
   import { GENERAL_PAY_TABLES, LIMITS, type Profile } from '../lib/store/schema.ts';
-  import { TALK } from '../lib/talk.ts';
+  import { fillLine, TALK } from '../lib/talk.ts';
   import type { ProfileErrors } from '../lib/store/validate.ts';
   import ChipRadio from '../lib/ui/ChipRadio.svelte';
   import DateInput from '../lib/ui/DateInput.svelte';
   import Icon from '../lib/ui/Icon.svelte';
   import Stepper from '../lib/ui/Stepper.svelte';
+  import { formStepNote } from '../lib/app/military-copy.ts';
+  import PriorServiceField from './profile/PriorServiceField.svelte';
   import SeriesPicker from './profile/SeriesPicker.svelte';
+  import StepHelper from './profile/StepHelper.svelte';
 
   interface Props {
     /** 고칠 때의 기존 값. 없으면 새로 만든다 */
@@ -97,6 +100,30 @@
   });
   let celebrate = $state(true);
 
+  // ── 호봉 어림 도우미(#34) ──────────────────────────────────────────────
+  let helperOpen = $state(false);
+  let helperMessage = $state('');
+  /** 호봉 칸 아래 한 줄: 도우미 어림과 다르다·임용일로만 세면 … (승진했으면 보이지 않는다) */
+  const stepNote = $derived(
+    d.raises && !d.promotedForEstimate
+      ? formStepNote(d.step, d.priorService, d.priorEstimate, d.hireOnlyEstimate)
+      : null,
+  );
+  /** 도우미가 채운 뒤: 호봉 칸으로 가서 채운 값을 한 번 읽는다 */
+  function afterFill(message: string) {
+    helperMessage = message;
+    requestAnimationFrame(() => formEl?.querySelector<HTMLElement>('#pf-step')?.focus());
+  }
+  /** 지킴 줄의 [호봉 어림 도우미 열기] */
+  function openHelper() {
+    helperOpen = true;
+    requestAnimationFrame(() => {
+      const box = formEl?.querySelector<HTMLElement>('#pf-helper summary');
+      box?.focus();
+      box?.scrollIntoView({ block: 'center' });
+    });
+  }
+
   function submit(event: SubmitEvent) {
     event.preventDefault();
     tried = true;
@@ -163,6 +190,8 @@
     hint="공무원으로 처음 임용된 날. 재직기간·연가·정근수당의 기준이에요."
     error={shown.hireDate}
   />
+
+  <PriorServiceField {d} error={shown.priorService} />
 
   <fieldset class="field" id="pf-track" aria-describedby="pf-track-hint">
     <legend id="pf-track-legend">직종</legend>
@@ -306,6 +335,15 @@
       error={shown.step}
     />
   </div>
+  {#if stepNote}<p class="cap muted" id="pf-step-note">{stepNote}</p>{/if}
+  <details class="cap helper-box" id="pf-helper" bind:open={helperOpen}>
+    <summary>{TALK.questions.step.helper.title}</summary>
+    {#if helperOpen}
+      <StepHelper {d} mode="form" idPrefix="pf" onfilled={afterFill} />
+      <!-- 채운 뒤 한 번 읽는다(도우미를 열었을 때만 둔다 — 폼의 다른 알림 영역과 겹치지 않게) -->
+      <p class="sr-only" role="status" aria-live="polite">{helperMessage}</p>
+    {/if}
+  </details>
 
   {#if d.askRank}
     <div class="stack">
@@ -340,19 +378,45 @@
       hint={d.nextHint}
       error={shown.nextStepDate}
     />
-    {#if !d.atMax && d.guessedNext && d.nextStepDate !== d.guessedNext}
+    {#if !d.atMax && d.guessHidden === 'higher' && d.guessReference?.status === 'ok' && d.guessReference.stepToday !== null}
+      <!-- '잘 모르겠어요' 지킴(#34): 넣은 호봉이 어림보다 높으면 그 어림의 날짜로 채우기를 권하지 않는다 -->
+      <div class="note stack" id="pf-guess-guard">
+        <p class="cap">
+          {fillLine(
+            d.priorService
+              ? TALK.questions.nextStepDate.guardHigherPrior
+              : TALK.questions.nextStepDate.guardHigher,
+            { step: d.guessReference.stepToday },
+          )}
+        </p>
+        <div class="btn-row">
+          <button type="button" class="btn small" onclick={openHelper}>
+            {TALK.questions.nextStepDate.openHelper}
+          </button>
+        </div>
+      </div>
+    {:else if !d.atMax && d.guessHidden === 'pending'}
+      <p class="cap muted" id="pf-guess-guard">{TALK.questions.nextStepDate.guardPending}</p>
+    {:else if !d.atMax && d.guessedNext && d.nextStepDate !== d.guessedNext}
       <div class="btn-row">
         <button
           type="button"
           class="btn small"
+          id="pf-guess"
           onclick={() => (d.nextStepDate = d.guessedNext ?? '')}
         >
-          잘 모르겠어요 → {formatLongDate(d.guessedNext)}로 채우기
+          {fillLine(
+            d.priorService
+              ? TALK.questions.nextStepDate.guessPrior
+              : TALK.questions.nextStepDate.guess,
+            { date: formatLongDate(d.guessedNext) },
+          )}
         </button>
       </div>
       <p class="cap muted">
-        최초 임용일에서 1년 단위로 어림한 날이에요. 경력 인정·휴직·승급 제한이 있었다면 실제와
-        다르니 인사기록을 확인해 고쳐 주세요.
+        {d.priorService
+          ? TALK.questions.nextStepDate.guessNotePrior
+          : TALK.questions.nextStepDate.guessNote}
       </p>
     {/if}
   </div>
@@ -548,6 +612,9 @@
     padding-left: 9px;
     border-left: 3px solid var(--ink-2);
     overflow-wrap: anywhere;
+  }
+  .helper-box > summary {
+    width: fit-content;
   }
   .toggle {
     justify-content: flex-start;

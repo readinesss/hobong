@@ -14,6 +14,16 @@ import {
 } from './date.ts';
 import type { RulesProvider } from './calendar.ts';
 import { careerMaxStep, careerOf, type CareerProfile } from './career-profile.ts';
+import {
+  isZeroSpan,
+  leaveCreditGate,
+  leaveCreditOf,
+  leaveReachDate,
+  leaveTenureMonths,
+  serviceCredit,
+  tenureReachDate,
+  type LeaveCredit,
+} from './career-span.ts';
 import { tierDays } from './leave.ts';
 import {
   longServiceInfo,
@@ -27,6 +37,13 @@ import { josa, withRo } from '../app/format.ts';
 import { rankSlug } from '../rules/career.ts';
 import { GENERAL_RANKS } from '../store/schema.ts';
 import { isAvailable, type LongLeaveTier } from '../rules/types.ts';
+import type { PriorService } from '../store/schema.ts';
+
+/** 일정이 받는 프로필. 임용 전 군 복무(#34)가 있으면 연가·장기재직휴가·정근수당이 바뀌는 날을 그만큼 당긴다 */
+export type MilestoneProfile = CareerProfile & { priorService?: PriorService | null };
+
+/** 군 복무를 넣어 당긴 일정의 꼬리말. 홈에도 보이므로 '군'·기간을 쓰지 않는다 */
+const CREDIT_TAIL = '(임용 전 경력 포함)';
 
 export type MilestoneKind = 'career' | 'leave' | 'pay' | 'promotion' | 'retire';
 
@@ -75,17 +92,23 @@ export interface LongLeaveWindow {
  * 장기재직휴가를 쓸 수 있는 기간(복무규정 제20조제18항과 부칙).
  * 구간 상한에 닿기 전에 조항이 시행되지 않았고 특례에도 해당하지 않으면 null(가진 적 없는 휴가).
  */
-export function longLeaveWindow(tier: LongLeaveTier, hireDate: Ymd): LongLeaveWindow | null {
-  const reached = periodCompleteDate(hireDate, tier.fromYears * 12);
+export function longLeaveWindow(
+  tier: LongLeaveTier,
+  hireDate: Ymd,
+  credit: LeaveCredit | null = null,
+): LongLeaveWindow | null {
+  /** 재직 months 개월이 되는 날(임용 전 군 복무를 넣었으면 그만큼 당긴 날 — 연가와 같은 재직기간) */
+  const reach = (months: number) => leaveReachDate(credit, hireDate, months);
+  const reached = reach(tier.fromYears * 12);
   const from = reached > tier.effective ? reached : tier.effective;
   if (tier.toYears === null) return { reached, from, until: null, graced: false };
   // 상한 연수가 되는 날의 전날까지가 이 구간이다.
-  const top = periodCompleteDate(hireDate, tier.toYears * 12);
+  const top = reach(tier.toYears * 12);
   let until = addDays(top, -1);
   let graced = false;
   if (tier.grace) {
     // 시행 당시 재직기간이 grace.fromYears 이상, 구간 상한 미만이던 사람
-    const graceFrom = periodCompleteDate(hireDate, tier.grace.fromYears * 12);
+    const graceFrom = reach(tier.grace.fromYears * 12);
     if (graceFrom <= tier.effective && tier.effective < top && tier.grace.until > until) {
       until = tier.grace.until;
       graced = true;
@@ -115,6 +138,8 @@ export interface LongLeaveNotice {
   startsAtEffective: boolean;
   /** 이 구간의 휴가가 생긴 날(조항 시행일) */
   effective: Ymd;
+  /** 재직기간에 임용 전 군 복무를 넣었는지(#34). 넣지 않았으면 칸이 없다 */
+  credited?: true;
 }
 
 /**
@@ -127,12 +152,13 @@ export function longLeaveNotices(
   hireDate: Ymd,
   today: Ymd,
   retireDate: Ymd | null,
+  credit: LeaveCredit | null = null,
 ): LongLeaveNotice[] {
   if (retireDate !== null && today > retireDate) return [];
   const horizon = addMonthsClamped(today, 12);
   const out: LongLeaveNotice[] = [];
   for (const tier of tiers) {
-    const w = longLeaveWindow(tier, hireDate);
+    const w = longLeaveWindow(tier, hireDate, credit);
     if (!w) continue;
     // 정년을 계산하지 않는 직종(준비 중)은 상한 없는 구간의 마지막 날을 알 수 없어 넣지 않는다.
     if (retireDate === null && w.until === null) continue;
@@ -151,6 +177,9 @@ export function longLeaveNotices(
       graced: w.graced && !byRetirement,
       startsAtEffective: w.from !== w.reached,
       effective: tier.effective as Ymd,
+      ...(credit && w.reached !== periodCompleteDate(hireDate, tier.fromYears * 12)
+        ? { credited: true as const }
+        : {}),
     });
   }
   return out.sort((a, b) => (a.from < b.from ? -1 : a.from > b.from ? 1 : 0));
@@ -177,11 +206,15 @@ const MAX_ANNIVERSARY = 45;
  */
 export function buildMilestones(
   rules: RulesProvider,
-  profile: CareerProfile,
+  profile: MilestoneProfile,
   today: Ymd,
 ): Milestone[] {
   const c = careerOf(rules, profile, yearOf(today));
   const { hireDate, rankDate } = profile;
+  // 임용 전 군 복무(#34): 연가 쪽(게이트 포함)과 정근수당 근무연수. 넣지 않았으면 null·0 이라 지금과 같다
+  const leaveCredit = leaveCreditOf(c.priorService.leaveCredit, profile.priorService);
+  const leaveGate = leaveCreditGate(leaveCredit, hireDate);
+  const diligenceCredit = serviceCredit(c.priorService.diligenceCredit, profile.priorService);
   const rank = c.rank;
   const eff = effectiveRetirement(c, profile);
   const retirement = isAvailable(eff) ? eff : null;
@@ -230,10 +263,16 @@ export function buildMilestones(
     const yearStart = annual.tenureBasis === 'year-start';
     leaveTiers.forEach((tier, i) => {
       if (tier.fromMonths < 12) return;
+      // 군 복무를 넣어 처음 연가가 생길 때 이미 이 구간이면 '늘어나는 날'이 아니다
+      if (
+        leaveGate !== null &&
+        leaveTenureMonths(leaveCredit, hireDate, leaveGate) >= tier.fromMonths
+      )
+        return;
       const before = tierDays(leaveTiers, tier.fromMonths - 1);
       const isLast = i === leaveTiers.length - 1;
-      const reached = periodCompleteDate(hireDate, tier.fromMonths);
-      const years = yearsLabel(tier.fromMonths);
+      const reached = leaveReachDate(leaveCredit, hireDate, tier.fromMonths);
+      const years = `${yearsLabel(tier.fromMonths)}${leaveCredit ? CREDIT_TAIL : ''}`;
       const jan1 = `${yearOf(reached) + (reached.endsWith('-01-01') ? 0 : 1)}-01-01`;
       push({
         id: `leave-${tier.days}`,
@@ -258,11 +297,14 @@ export function buildMilestones(
     dTiers.forEach((tier, i) => {
       const next = dTiers[i + 1];
       if (tier.underYears === null || !next) return;
+      const date = tenureReachDate(hireDate, diligenceCredit, tier.underYears * 12);
+      // 군 복무를 넣어 임용 때 이미 이 근무연수를 넘었으면 오르는 날이 아니다
+      if (!isZeroSpan(diligenceCredit) && date <= hireDate) return;
       push({
         id: `diligence-${tier.underYears}`,
-        date: periodCompleteDate(hireDate, tier.underYears * 12),
+        date,
         title: `정근수당 ${percent(next.rate)}`,
-        detail: `근무연수 ${tier.underYears}년. 지급률이 ${percent(tier.rate)}에서 ${percent(next.rate)}로 올라요(다음 1·7월 지급분부터).`,
+        detail: `근무연수 ${tier.underYears}년${isZeroSpan(diligenceCredit) ? '' : CREDIT_TAIL}. 지급률이 ${percent(tier.rate)}에서 ${percent(next.rate)}로 올라요(다음 1·7월 지급분부터).`,
         icon: 'icon-gift',
         kind: 'pay',
         badge: false,
@@ -273,13 +315,17 @@ export function buildMilestones(
   // 장기재직휴가: 조항이 생긴 날 이후에만, 그 구간에 있는 동안만 있는 휴가다.
   const longLeave = c.leave.longService;
   for (const tier of isAvailable(longLeave) ? longLeave.tiers : []) {
-    const window = longLeaveWindow(tier, hireDate);
+    const window = longLeaveWindow(tier, hireDate, leaveCredit);
     if (!window) continue;
     const until = window.until ? `${formatKorean(window.until, false)}까지` : '재직하는 동안';
+    const tail =
+      leaveCredit && window.reached !== periodCompleteDate(hireDate, tier.fromYears * 12)
+        ? CREDIT_TAIL
+        : '';
     const why =
       window.from === window.reached
-        ? `재직 ${tier.fromYears}년.`
-        : `재직 ${tier.fromYears}년을 넘긴 뒤 이 휴가가 새로 생겼다(${formatKorean(tier.effective, false)} 시행).`;
+        ? `재직 ${tier.fromYears}년${tail}.`
+        : `재직 ${tier.fromYears}년${tail}을 넘긴 뒤 이 휴가가 새로 생겼다(${formatKorean(tier.effective, false)} 시행).`;
     push({
       id: `long-leave-${tier.fromYears}`,
       date: window.from,

@@ -10,12 +10,18 @@
  */
 import { addDays, formatYmd, yearOf, type Ymd } from './date.ts';
 import type { RulesProvider } from './calendar.ts';
-import { careerOf } from './career-profile.ts';
+import { careerOf, leaveRulesOf } from './career-profile.ts';
 import { annualLeaveDays, type LeaveRulesLike } from './leave.ts';
 import { floorRate } from './money.ts';
 import { salaryOn, type PayProfile, type SalaryPoint } from './salary.ts';
 import { isAvailable, type LeaveCompensationRules, type LeaveSavingRules } from '../rules/types.ts';
-import type { LeaveData, LeaveRecord, LeaveYearPlan, SavingsEntry } from '../store/schema.ts';
+import type {
+  LeaveData,
+  LeaveRecord,
+  LeaveYearPlan,
+  PriorService,
+  SavingsEntry,
+} from '../store/schema.ts';
 
 /**
  * 연가보상비 금액: 월봉급액 × rate × days ÷ divisor 를 원 미만 버린 뒤 roundTo 원 미만 버림.
@@ -146,7 +152,8 @@ export type CompensationYear = CompYear | CompRetire | CompNeedsGrant;
 
 export interface CompensationYearInput {
   rules: RulesProvider;
-  profile: PayProfile;
+  /** 임용 전 군 복무(#34)가 있으면 연가 재직기간에 더한다 */
+  profile: PayProfile & { priorService?: PriorService | null };
   leave: LeaveData;
   year: number;
   today: Ymd;
@@ -182,7 +189,7 @@ export function compensationYear(input: CompensationYearInput): CompensationYear
   const { rules, profile, leave, year, today, retireDate } = input;
   const plan = input.plan ?? {};
   const career = careerOf(rules, profile, year);
-  const lr = career.leave;
+  const lr = leaveRulesOf(career, profile.priorService);
   if (!isAvailable(lr.compensation)) return null;
   const rule = lr.compensation;
   const jan1 = formatYmd({ y: year, m: 1, d: 1 });

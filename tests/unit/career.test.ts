@@ -343,6 +343,9 @@ describe('외무·군무원·그 밖의 특정직', () => {
       'allowances.holidayBonus': c.allowances.holidayBonus,
       'allowances.seniorTreatment': c.allowances.seniorTreatment,
       'allowances.position': c.allowances.position,
+      'priorService.initialStep': c.priorService.initialStep,
+      'priorService.leaveCredit': c.priorService.leaveCredit,
+      'priorService.diligenceCredit': c.priorService.diligenceCredit,
     };
     for (const [name, v] of Object.entries(features))
       expect(v, name).toMatchObject({ status: 'pending' });

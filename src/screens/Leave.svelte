@@ -4,6 +4,7 @@
     busiestMonthText,
     formatMonthBarValue,
     formatMonthDayMaybeYear,
+    formatSpan,
     leaveBalance,
     josa,
     withRo,
@@ -27,8 +28,10 @@
     hoursOfKind,
     kindLabel,
     recordsOfYear,
+    serviceMonthsInYear,
     workdaysInRange,
   } from '../lib/calc/leave.ts';
+  import { spanTotalMonths } from '../lib/calc/career-span.ts';
   import { savingsAvailableOn, savingsFits } from '../lib/calc/leave-bank.ts';
   import { isAvailable } from '../lib/rules/index.ts';
   import type { Unavailable } from '../lib/rules/types.ts';
@@ -93,6 +96,46 @@
   const annualOff = $derived(
     isAvailable(career.leave.annual) ? null : (career.leave.annual as unknown as Unavailable),
   );
+  /**
+   * 임용 전 군 복무(#34)를 넣어 센 올해 연가의 근거 한 줄. 군 복무 기간은 따로 적지 않고 '포함'만 쓴다
+   * (기간은 설정 '내 정보'에서만 보인다). 직접 고친 부여 일수거나 연가 일수가 꺼져 있으면 없다
+   */
+  const creditLine = $derived.by(() => {
+    const cv = view.leaveCreditView;
+    const annual = career.leave.annual;
+    if (!cv || leave.overridden || !isAvailable(annual)) return null;
+    if (!cv.active)
+      return `임용 전 군 복무는 임용 1개월이 되는 ${formatKorean(cv.gate, false)}부터 재직기간에 넣어 세요(처음 연가가 생기는 날은 그대로예요).`;
+    const months = spanTotalMonths(cv.tenure);
+    const tier = annual.tiers.find(
+      (t) => months >= t.fromMonths && (t.toMonths === null || months < t.toMonths),
+    );
+    if (!tier) return null;
+    const worked = serviceMonthsInYear(
+      view.profile.hireDate,
+      leave.year,
+      rules.firstYear.minDaysForMonth,
+      view.retireDate ?? undefined,
+    );
+    const parts = [
+      `재직기간 ${formatSpan(cv.tenure)}(임용 전 군 복무 포함)`,
+      `${bandText(tier)} ${tier.days}일`,
+    ];
+    if (worked < 12)
+      parts.push(`올해 근무 ${worked}개월이라 ${formatLeaveHours(leave.autoHours, hpd)}`);
+    return `${parts.join(' · ')}.${cv.withDays ? ' 일 단위는 보수 업무지침의 방식(30일을 1개월로)으로 셌어요.' : ''}`;
+  });
+  /** 넣은 군 복무 형태가 연가 재직기간에 들어가는지 확인하지 못했을 때(숫자 없이 한 줄). 형태 이름은 쓰지 않는다 */
+  const creditOff = $derived.by<Unavailable | null>(() => {
+    if (!view.leaveCreditPending) return null;
+    const rule = career.priorService.leaveCredit;
+    return {
+      status: 'pending',
+      reason: isAvailable(rule)
+        ? '넣은 임용 전 군 복무가 연가 재직기간에 들어가는지 원문으로 확인하지 못해 넣지 않았어요.'
+        : rule.reason,
+    };
+  });
   /** 미리 쓰기 표의 기간 이름('1년 이상 2년 미만'). 데이터에 이름이 있으면 그대로 */
   function monthsText(months: number): string {
     if (months % 12 === 0) return `${months / 12}년`;
@@ -448,6 +491,8 @@
             연가로]를 눌러 바꿔 주세요.
           </p>
         {/if}
+        {#if creditLine}<p class="cap muted" id="leave-credit">{creditLine}</p>{/if}
+        {#if creditOff}<OffNote label="연가 재직기간" off={creditOff} id="leave-credit-off" />{/if}
         {#if leave.nextChange}
           <p class="note">
             {formatKorean(leave.nextChange.date)}부터 재직기간이 늘어 올해 연가가 {withRo(

@@ -87,4 +87,28 @@ describe('v7 의 새 칸은 카드·결산 카드·공유 문구·탭 제목에 
     ])
       expect(readers, path).toContain(path);
   });
+
+  it('#34: 홈 화면은 군 복무 칸을 직접 읽지 않고, 기간·"군 복무"라는 말을 쓰지 않는다(한 줄은 view.stepWhy 로만)', () => {
+    const home = sources.filter(
+      (f) => f.path === 'src/screens/Home.svelte' || f.path.startsWith('src/screens/home/'),
+    );
+    expect(home.length).toBeGreaterThan(5);
+    for (const file of home) {
+      expect(file.text, file.path).not.toMatch(/priorService|PriorService|military-copy/);
+      expect(file.text, file.path).not.toMatch(/군 복무|군복무|병역/);
+    }
+    // 홈 한 줄과 보너스·일정 꼬리말을 만드는 곳도 '군'이라는 말을 쓰지 않는다
+    const copy = sources.find((f) => f.path === 'src/lib/app/military-copy.ts')?.text ?? '';
+    const why = copy.slice(copy.indexOf('export function homeStepWhy'));
+    expect(why.slice(0, why.indexOf('\n}\n'))).not.toMatch(/[`'"][^`'"]*군[^`'"]*[`'"]/);
+    const milestones = sources.find((f) => f.path === 'src/lib/calc/milestones.ts')?.text ?? '';
+    expect(milestones).toContain("const CREDIT_TAIL = '(임용 전 경력 포함)';");
+  });
+
+  it('#34: 호봉 어림 도우미·군 복무 칸은 카드·결산 카드·공유 문구에서 쓰지 않는다', () => {
+    for (const path of OUTWARD) {
+      const text = sources.find((f) => f.path === path)?.text ?? '';
+      expect(text, path).not.toMatch(/initial-step|career-span|military-copy|StepHelper|stepWhy/);
+    }
+  });
 });

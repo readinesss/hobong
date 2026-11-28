@@ -7,7 +7,6 @@ import {
   addDays,
   addMonthsClamped,
   completedMonths,
-  completedYears,
   diffDays,
   formatYmd,
   periodCompleteDate,
@@ -16,9 +15,14 @@ import {
 } from './date.ts';
 import type { Calendar, RulesProvider } from './calendar.ts';
 import { careerOf } from './career-profile.ts';
+import { diligenceYears, isZeroSpan, serviceCredit } from './career-span.ts';
 import { floorRate } from './money.ts';
 import { salaryOn, type PayProfile } from './salary.ts';
 import { isAvailable, type AllowanceRules } from '../rules/types.ts';
+import type { PriorService } from '../store/schema.ts';
+
+/** 보너스 셈이 받는 프로필. 임용 전 군 복무(#34)가 있으면 정근수당 지급률의 근무연수에 더한다 */
+export type BonusProfile = PayProfile & { priorService?: PriorService | null };
 
 export interface BonusEvent {
   kind: 'diligence' | 'holiday';
@@ -36,6 +40,8 @@ export interface BonusEvent {
   proration: { months: number; of: number } | null;
   /** 근무연수(정근수당) */
   years: number | null;
+  /** 근무연수에 임용 전 군 복무를 넣었는지(#34). 넣지 않았으면 칸이 없다 */
+  credited?: true;
   /** 기준일이 속한 해의 봉급표가 확정돼 있는지 */
   salaryConfirmed: boolean;
   /** date가 속한 해의 공휴일이 반영돼 있는지(아니면 지급일이 공휴일과 겹칠 수 있다) */
@@ -87,13 +93,14 @@ export function diligencePeriodMonths(
 export function diligenceBonus(
   rules: RulesProvider,
   cal: Calendar,
-  profile: PayProfile,
+  profile: BonusProfile,
   payday: number,
   year: number,
   month: number,
   until?: Ymd,
 ): BonusEvent | null {
-  const d = careerOf(rules, profile, year).allowances.diligence;
+  const career = careerOf(rules, profile, year);
+  const d = career.allowances.diligence;
   if (!isAvailable(d) || !d.payMonths.includes(month)) return null;
   const basisDate = formatYmd({ y: year, m: month, d: 1 });
   if (profile.hireDate > basisDate) return null;
@@ -101,7 +108,9 @@ export function diligenceBonus(
   if (!diligenceQualifies(d, profile.hireDate, basisDate)) return null;
   const months = diligencePeriodMonths(d, profile.hireDate, basisDate);
   if (months < 1) return null;
-  const years = completedYears(profile.hireDate, basisDate);
+  // 지급률의 근무연수에만 임용 전 군 복무를 더한다(지급 자격·기간 비례는 임용일 그대로 — 업무지침 제7장)
+  const credit = serviceCredit(career.priorService.diligenceCredit, profile.priorService);
+  const years = diligenceYears(profile.hireDate, credit, basisDate);
   const rate = diligenceRate(d.tiers, years);
   const point = salaryOn(rules, profile, basisDate);
   if (!point) return null;
@@ -117,6 +126,7 @@ export function diligenceBonus(
     step: point.step,
     proration: months < d.periodMonths ? { months, of: d.periodMonths } : null,
     years,
+    ...(isZeroSpan(credit) ? {} : { credited: true as const }),
     salaryConfirmed: point.confirmed,
     holidaysKnown: cal.hasHolidayData(yearOf(date)),
   };
@@ -161,7 +171,7 @@ export function holidayBonus(
 export function upcomingBonuses(
   rules: RulesProvider,
   cal: Calendar,
-  profile: PayProfile,
+  profile: BonusProfile,
   payday: number,
   today: Ymd,
   count = 3,

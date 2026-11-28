@@ -43,7 +43,8 @@ export const QUESTION_KEYS: Readonly<Record<QuestionId, readonly (keyof ProfileE
   series: ['series'],
   prop: [],
   rank: ['rank', 'rankDate'],
-  step: ['step'],
+  // 호봉 어림 도우미가 넣은 임용 전 군 복무(#34)도 이 질문이 맡는다
+  step: ['step', 'priorService'],
   nextStepDate: ['nextStepDate', 'longServiceDate', 'seniorDate', 'rankLimitDate'],
   payday: [],
 };

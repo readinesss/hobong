@@ -121,7 +121,7 @@
               </div>
               <p class="cap muted">
                 {[
-                  `봉급의 ${Math.round(bonus.rate * 100)}%${bonus.years !== null ? ` (근무연수 ${bonus.years}년)` : ''}${
+                  `봉급의 ${Math.round(bonus.rate * 100)}%${bonus.years !== null ? ` (근무연수 ${bonus.years}년${bonus.credited ? ' · 임용 전 경력 포함' : ''})` : ''}${
                     bonus.proration ? ` × ${bonus.proration.months}/${bonus.proration.of}개월` : ''
                   }`,
                   bonus.dateNote,
