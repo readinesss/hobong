@@ -311,8 +311,17 @@
 
   // ── 마우스 올리기(마우스가 있는 기기에서 마우스일 때만) ─────────────────
 
+  /** 마지막으로 손가락이 닿은 시각(ms). 터치 뒤에 브라우저가 흉내 내는 마우스 이벤트(iOS 등)를 올리기로 치지 않는다 */
+  let touchedAt = -Infinity;
+  const TOUCH_ECHO_MS = 800;
+
   function isMouseHover(e: PointerEvent): boolean {
-    return e.pointerType === 'mouse' && fine?.matches === true && !env.reduced;
+    return (
+      e.pointerType === 'mouse' &&
+      fine?.matches === true &&
+      !env.reduced &&
+      e.timeStamp - touchedAt > TOUCH_ECHO_MS
+    );
   }
 
   const peekFor = (side: PokeSide): 0 | 1 | 2 | null => (stage >= 1 ? (side === 1 ? 2 : 0) : null);
@@ -385,6 +394,11 @@
       // 터치 뒤의 합성 click·mousedown 을 막는다(포커스를 옮기지 않고, 두 번 반응하지 않게)
       if (e.cancelable) e.preventDefault();
     };
+    const markTouch = (e: TouchEvent) => {
+      touchedAt = e.timeStamp;
+      leave();
+    };
+    el?.addEventListener('touchstart', markTouch, { passive: true });
     el?.addEventListener('touchend', preventTouchEnd, { passive: false });
     fine =
       typeof matchMedia === 'function' ? matchMedia('(hover: hover) and (pointer: fine)') : null;
@@ -393,6 +407,7 @@
     };
     fine?.addEventListener('change', onFine);
     return () => {
+      el?.removeEventListener('touchstart', markTouch);
       el?.removeEventListener('touchend', preventTouchEnd);
       fine?.removeEventListener('change', onFine);
       for (const timer of [holdTimer, settleTimer, sayTimer, spokenTimer, blinkTimer]) stop(timer);

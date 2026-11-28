@@ -162,7 +162,8 @@ test.describe('손맛', () => {
     await page.mouse.move(5, 450, { steps: 4 });
     await tick(page, 600);
     const shifted = await layers.first().evaluate((el) => el.style.transform);
-    expect(shifted).toMatch(/^translate\(\d+px, -?\d+px\)$/);
+    // 정수 px 만. Firefox 는 세로가 0 이면 'translate(2px)'로 줄여 적는다
+    expect(shifted).toMatch(/^translate\(\d+px(, -?\d+px)?\)$/);
   });
 
   test('눈 따라오기: 기본 눈이면 마우스 쪽을 보고, 올리면 웃는다(시계를 세우고 견준다)', async ({

@@ -33,7 +33,16 @@ if (engines.has('chromium')) {
   );
 }
 if (engines.has('firefox')) {
-  projects.push({ name: 'firefox', use: { ...devices['Desktop Firefox'], viewport: wide } });
+  projects.push({
+    name: 'firefox',
+    use: {
+      ...devices['Desktop Firefox'],
+      viewport: wide,
+      // 헤드리스 Firefox 는 자동 재생을 막아 AudioContext 가 'running' 이 되지 않는다.
+      // 사용자가 누른 뒤의 실제 브라우저처럼 돌게 해, 소리 검사(탭을 가리면 멈춤)가 같은 기준으로 돈다
+      launchOptions: { firefoxUserPrefs: { 'media.autoplay.default': 0 } },
+    },
+  });
 }
 if (engines.has('webkit')) {
   projects.push(
