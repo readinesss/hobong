@@ -4,6 +4,10 @@
   import { formatKorean } from '../../lib/calc/date.ts';
   import Icon from '../../lib/ui/Icon.svelte';
   import Win from '../../lib/ui/Win.svelte';
+  import CalendarExportDialog from './CalendarExportDialog.svelte';
+
+  /** 달력 파일로 받기(#36) 대화상자 */
+  let exporting = $state(false);
 </script>
 
 <Win title="다가오는 일정" icon="icon-list" id="upcoming" area="upcoming">
@@ -25,12 +29,31 @@
       {/each}
     </ol>
   {/if}
+  {#if !view.retired}
+    <div class="btn-row export">
+      <button
+        type="button"
+        class="btn small"
+        aria-haspopup="dialog"
+        onclick={() => (exporting = true)}
+      >
+        <Icon name="icon-calendar" /> 달력 파일로 받기
+      </button>
+    </div>
+  {/if}
 </Win>
+
+{#if exporting}
+  <CalendarExportDialog onclose={() => (exporting = false)} />
+{/if}
 
 <style>
   .list {
     display: grid;
     gap: 12px;
+  }
+  .export {
+    margin-top: 12px;
   }
   .list li {
     display: flex;
