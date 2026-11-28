@@ -7,6 +7,8 @@
  *   'pending' 첫 입력을 마쳐 안내를 보일 차례 / 'later' '나중에'를 눌렀다(다시 묻지 않는다) / 'done' 받았다.
  *   값이 없으면(예전부터 쓰던 사람·패키지로 이어한 사람) 안내 창을 띄우지 않는다.
  * - turnAuto: 호봉이 돌려 보기(#22)에서 자동 회전을 켜 두었는지. 값이 없으면 켠다(움직임 줄이기에서는 늘 끈다).
+ * - soundMemo: 머리줄 소리 단추(#24)로 소리를 껐을 때, 그 전에 켜 두었던 것(효과음·배경음악). 다시 누르면 그대로 켠다.
+ *   값이 없으면 둘 다 켠다. 소리 설정 자체(켬·끔·음량)는 사용자 데이터 settings.sound 에 있다.
  *
  * 저장소를 쓸 수 없으면(사생활 보호 창·정책) 이 탭의 메모리에만 둔다. 읽기·쓰기 실패는 조용히 넘긴다.
  */
@@ -19,6 +21,7 @@ export interface Prefs {
   onboardMode?: OnboardMode;
   packageGuide?: PackageGuide;
   turnAuto?: boolean;
+  soundMemo?: { sfx: boolean; bgm: boolean };
 }
 
 const MODES: readonly string[] = ['talk', 'form'];
@@ -37,6 +40,15 @@ export function parsePrefs(raw: string | null): Prefs {
     if (typeof dict.packageGuide === 'string' && GUIDES.includes(dict.packageGuide))
       out.packageGuide = dict.packageGuide as PackageGuide;
     if (typeof dict.turnAuto === 'boolean') out.turnAuto = dict.turnAuto;
+    const memo = dict.soundMemo as Record<string, unknown> | null | undefined;
+    if (
+      memo &&
+      typeof memo === 'object' &&
+      typeof memo.sfx === 'boolean' &&
+      typeof memo.bgm === 'boolean' &&
+      (memo.sfx || memo.bgm)
+    )
+      out.soundMemo = { sfx: memo.sfx, bgm: memo.bgm };
     return out;
   } catch {
     return {};
@@ -93,17 +105,22 @@ class PrefsStore {
     return this.value.turnAuto;
   }
 
+  get soundMemo(): { sfx: boolean; bgm: boolean } | undefined {
+    return this.value.soundMemo;
+  }
+
   set(patch: Prefs): void {
     this.value = { ...this.#fresh(), ...patch };
     this.#save();
   }
 
-  /** 데이터를 모두 지울 때: 패키지 안내 상태는 처음으로, 고른 입력 방식·자동 회전은 기기 편의라 남긴다 */
+  /** 데이터를 모두 지울 때: 패키지 안내 상태는 처음으로, 고른 입력 방식·자동 회전·소리 단추 기억은 기기 편의라 남긴다 */
   resetForNewStart(): void {
-    const { onboardMode, turnAuto } = this.#fresh();
+    const { onboardMode, turnAuto, soundMemo } = this.#fresh();
     this.value = {
       ...(onboardMode ? { onboardMode } : {}),
       ...(turnAuto !== undefined ? { turnAuto } : {}),
+      ...(soundMemo ? { soundMemo } : {}),
     };
     this.#save();
   }

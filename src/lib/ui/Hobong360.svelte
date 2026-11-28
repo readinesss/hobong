@@ -438,7 +438,7 @@
     const now = performance.now();
     const recent = d.trail.filter(([t]) => now - t <= SPIN_WINDOW * 1.5);
     const first = recent[0];
-    const last = recent.at(-1);
+    const last = recent[recent.length - 1];
     if (!first || !last || last[0] - first[0] < 8) return 0;
     const v = (last[1] - first[1]) / (last[0] - first[0]);
     return Math.max(-SPIN_MAX, Math.min(SPIN_MAX, v));

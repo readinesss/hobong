@@ -1,0 +1,31 @@
+/* 도트 마우스 포인터(#25) — scripts/cursor-css.mjs 가 만든 파일. 손으로 고치지 않는다.
+ * 켜는 조건: 마우스(hover:hover, pointer:fine) + html[data-cursor='pixel'](설정 '도트 커서') + 고대비가 아님.
+ * 글자 입력칸은 기본 I 커서를 그대로 쓴다. 비활성은 not-allowed.
+ */
+@media (hover: hover) and (pointer: fine) and (forced-colors: none) {
+  :root[data-cursor='pixel'] {
+    --cur-arrow: url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABYAAAAgCAYAAAAWl4iLAAAAaElEQVR42t3WuwkAIAxF0cwhjuD+k6VXtBSCv5cPCun03E6llEvtQ+ilDsMD6jAzj4EFzGBYwBx+DrjB1wF3+DgQBt4OhIOXAXd4vl6l8YOfLyczeD54HVCHpY1xYfgTpgb/+5qH+es1M1mYToQMcmEAAAAASUVORK5CYII=) 0 0, auto;
+    --cur-hand: url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABwAAAAgCAYAAAABtRhCAAAAeUlEQVR42mNgIBJIyej8R8YMtAZ0sxBmwZcvX1AwzSwetXDUQqpbSPXsMugspLpDaGYhLgXkWkgwkdHNQmKDBl2eVDz4LCQUREPHQkKJg1p44C2ktcXD10KCZSndLaS2xYPXQkotJrtCHjALHZd9IwkPPQvJxQNuIQBFHFjH1QHyiQAAAABJRU5ErkJggg==) 10 0, pointer;
+  }
+  @supports (cursor: image-set(url(data:,) 1x) 0 0, auto) {
+    :root[data-cursor='pixel'] {
+      --cur-arrow: image-set(url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABYAAAAgCAYAAAAWl4iLAAAAaElEQVR42t3WuwkAIAxF0cwhjuD+k6VXtBSCv5cPCun03E6llEvtQ+ilDsMD6jAzj4EFzGBYwBx+DrjB1wF3+DgQBt4OhIOXAXd4vl6l8YOfLyczeD54HVCHpY1xYfgTpgb/+5qH+es1M1mYToQMcmEAAAAASUVORK5CYII=) 1x, url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACwAAABACAYAAABhspUgAAAAjElEQVR42u3aMQ6AIAxAUc9hPIL3Pxm7rjoRQylNfCTd398IZduP83rOVv0AA3fA5QOAgTvg1tprygUAA38ElwsABh4ELw8ABg4GpwcAA08GTw8ABk4GhwcAAy8GDwcAAydffkYHGDgavPzhBRg4+EE7PQAYOHixCAxcDVx+yQMMbFEJDPyvT1DA1cE3WINhU6ZjD14AAAAASUVORK5CYII=) 2x) 0 0, auto;
+      --cur-hand: image-set(url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABwAAAAgCAYAAAABtRhCAAAAeUlEQVR42mNgIBJIyej8R8YMtAZ0sxBmwZcvX1AwzSwetXDUQqpbSPXsMugspLpDaGYhLgXkWkgwkdHNQmKDBl2eVDz4LCQUREPHQkKJg1p44C2ktcXD10KCZSndLaS2xYPXQkotJrtCHjALHZd9IwkPPQvJxQNuIQBFHFjH1QHyiQAAAABJRU5ErkJggg==) 1x, url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADgAAABACAYAAABP97SyAAAApElEQVR42u3ZwQnEIBAFUOsIKWGb2GZToeS620GCJJoZ84R/VHyCOjCl3DyW9fM7Ssk+AAGDg2qth0kHBgQEBAQEBAQEnBYYvjgHBJwcGP5AAAEHA1sXGA28XEgAAgYD3n3pz+b3DiDg7MCrjwAgIGDbR//0hgEB3wbMDgYEBAwOAgRMBowOBgR8G/Bp8PAGKSBgMuB327sGEBCwrWHaO4CAyYF/Wi9jKM5xa1cAAAAASUVORK5CYII=) 2x) 10 0, pointer;
+    }
+  }
+  :root[data-cursor='pixel'],
+  :root[data-cursor='pixel'] body {
+    cursor: var(--cur-arrow);
+  }
+  :root[data-cursor='pixel'] :is(a[href], button, .btn, .chip, .tab, summary, select, label.switch,
+      [role='button'], [role='tab'], [role='switch'], [role='checkbox'], [role='radio'],
+      input[type='checkbox'], input[type='radio'], input[type='range'], input[type='file'], input[type='color']) {
+    cursor: var(--cur-hand);
+  }
+  :root[data-cursor='pixel'] :is(input:not([type='checkbox'], [type='radio'], [type='range'], [type='file'], [type='color'], [type='button'], [type='submit']), textarea, [contenteditable='true']) {
+    cursor: text;
+  }
+  :root[data-cursor='pixel'] :is(:disabled, [aria-disabled='true']) {
+    cursor: not-allowed;
+  }
+}

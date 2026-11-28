@@ -401,6 +401,7 @@ test.describe('반응형과 조작', () => {
       'set-data',
       'set-work',
       'set-display',
+      'set-sound',
       'set-about',
       'set-contact',
       'set-dreams',

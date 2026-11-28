@@ -610,3 +610,30 @@ CI 의 WebKit(mobile-safari)에서 `responsive.spec.ts` '360px: 닫을 수 있�
 | Q14 | 일정 | 연가 구간·정근 지급률·장기재직휴가가 바뀌는 날을 크레딧으로 당긴다. 처음 연가가 생길 때 이미 넘은 구간·임용 때 이미 넘은 근무연수는 '늘어나는 날'이 아니므로 넣지 않는다 |
 | Q15 | 하지 않은 것 | 정근수당 가산금(앱이 계산하지 않는다 — 따로 이슈), 승진소요최저연수·근속승진·대우공무원(현 계급 임용일 그대로, 부사관·장교는 '준비 중' 표시만), 생애 봉급의 셈(맞는 기준점이면 그대로 맞다 — 고칠 곳은 입구인 도우미), 1990년 전 임용(T47) |
 
+
+### R. 손맛과 소리(#25·#24) 결정 기록
+
+요청: "전체적으로 게임 화면 같이 마우스에 반응하는 인터랙티브한 효과들을 적용해줘", "효과음과 배경음악도 넣고 켜고 끌 수 있는 것도 구현해".
+검토를 거친 시제품 둘(인터랙션 10건·소리 13건 반영, 작업 폴더의 `interaction-proto/`·`sound-proto/` — 저장소 밖)을 2차 B 의 공용 연출 엔진(G1)과
+신호(G5)에 얹었다. 저장 형식(v7)은 그대로다 — `settings.sound`·`pointer`·`sparkles` 칸은 v5 부터 있었다(F13).
+
+| # | 질문 | 결정 |
+|---|---|---|
+| R1 | 엔진을 어떻게 합쳤나 | 시제품의 `core.ts` 는 이미 앱 `fx/core.ts` 로 들어와 있었다(루프 하나·`wake/sleep`·효과 층·`startFx/disposeFx`). 새 모듈 `cursor`·`press`·`burst`·`tooltip`·`transition`·`petting`·`parallax` 는 모두 이 루프·층·AbortController 에 붙는다. 시제품의 조각 그리기(`particles.ts` 의 자체 배열)는 버리고 2B 의 효과 층 조각 밭(`sparkle.ts` 의 `sparkle`, 48개 상한)을 그대로 쓴다(`burst.ts` 는 언제 튈지만 정한다). 전환은 MutationObserver 대신 App 의 `nav.tab` effect 가 `playTransition(main)` 을 부른다(누른 탭·숫자 키·바로가기 모두) |
+| R2 | ▶ 커서 | `.tab, .btn, .chip, summary, [data-fx-cursor]` 에 마우스를 올리거나 키보드 `:focus-visible` 이 가면 하나의 ▶(2px 도트 4×7). 새 대상에서 1초 박자로 **3번만** 옅어졌다가 켜진 채 멈춘다(WCAG 2.2.2). 터치는 키보드 포커스일 때만 |
+| R3 | 버튼 받침 | 모든 `.btn` 아래 3px 받침(`--shadow`). 누르면(`:active`·키보드 `data-fx-down`·`aria-pressed`) 버튼째 3px 내려앉고 빛 그늘이 위로 — 예전의 padding 밀기를 지우고 transform 하나로 바꿨다(ghost 도 같은 3px). 마우스를 올리면 1px 뜨고 받침이 1px 늘어 바닥은 제자리. 뗄 때 튕김은 `translate` 속성 + `steps(1)` 로 정수 px 두 값만 낸다(`translate` 를 모르는 Chrome 88~103 은 튕김만 없다). 전 화면 × 320·360·390·768·1024·1280·1920 × 밝은·어두운에서 가로 넘침 0, 누르는 영역 44px 미만 0 을 쟀다 |
+| R4 | 조각 | 8개, 200~260ms(시제품의 360ms 를 줄였다 — 대화상자에서 누른 뒤 300ms 면 루프가 쉬어야 한다는 기존 기준 안에 들게). 누를 수 있는 것(`PRESSABLE`)만. 마우스는 누르는 순간, 터치·펜은 10px 안에서 뗄 때(스크롤의 `pointercancel`·10px 넘는 이동은 취소) — 화면을 넘길 때 튀지 않는다. 본문 빈 곳·글 선택·글자 칸·`[data-fx-off]`(알 콕 누르기)에는 없다. 설정 '누를 때 조각'(`sparkles`) |
+| R5 | 툴팁 | `data-tip` > `title` > 글자 없는 단추의 `aria-label`. 마우스 0.45초·키보드 0.15초. **`pointer-events:none`** 이라 덮인 칸(출근 도장 달력)도 그대로 눌리고, 머물기(1.4.13)는 포인터 좌표로 판단한다. Esc 는 툴팁만 닫고 흘려보낸다(대화상자도 한 번에 닫힘). 마우스로 띄울 때만 title 을 잠시 옮긴다(기본 툴팁과 겹치지 않게) |
+| R6 | 호봉이와 놀기 | 홈 무대의 호봉이를 `<button class="pet">`('호봉이 쓰다듬기. …')로 감쌌다. 눈 따라오기(가로 24/16px·세로 60/40px 이력, 4초 멈추면 정면), 올리면 웃는 눈, 누르면 폴짝(1·2·2·1px, 그림자는 땅에)·하트(5×5, 머리 오른쪽 위 효과 자리에서 5칸)·한마디 2.8초(`data/lines.json` 의 `pet`·`petTired`, 말풍선 aria-live). 눈·웃음은 포인터 이벤트 때 그 자리에서 정하고(옆을 보면 4.1초 뒤 한 번 다시 보아 정면으로) 프레임 루프는 폴짝·하트 동안에만 돈다 — 시제품처럼 마우스가 움직이는 동안 루프를 돌리면 홈 위에 연 대화상자의 '가만히 두면 쉰다' 기준을 깼다. 연타: 폴짝 450ms·한마디 2.5초·8초에 7번째면 '간지러워요! 조금 이따 해요.'와 4초 쉼. 그리기는 `draw.ts` 의 `PoseOptions`(`gaze`·`smile`·`hop`·`heart`) — 기본 눈일 때만 눈이 움직이고 웃는다(자는·지친 눈 그대로). 다섯 형태 모두 단위 테스트(`feel.test`). 하트는 시제품 계획의 `char-fx.txt` 스프라이트 대신 `draw.ts` 의 5×5 상수로 그렸다 — 꾸미기 효과 목록(character.json)에 끼지 않게 |
+| R7 | 시차 | 홈 무대 뒤 세 겹(구름 4px·청사 지붕선 2px·풀 점 1px, 호봉이 뒤는 비움)을 마우스 반대쪽으로 정수 px. 다 따라가면 루프에서 빠지고, 무대가 화면 밖이면 셈하지 않는다. 터치·줄이기면 0 |
+| R8 | 탭 전환 | 화면은 즉시 바뀌고 본문만(머리줄·탭 막대 제외) 배경색 6px 베이어 도트가 8/16 → 4/16 → 1/16 → 0, 120ms |
+| R9 | 도트 마우스 포인터 | `scripts/cursor-css.mjs` 가 만든 `src/assets/cursor.css`(PNG data: URI, 1x 22×32px 이하·2x image-set). CSP `img-src data:` 안. 마우스·`html[data-cursor='pixel']`·고대비 아님일 때만, 글자 칸은 I 커서. 설정 '도트 커서'(`pointer`) 하나가 ▶ 와 도트 포인터를 함께 켜고 끈다. 시제품 검토는 기본값을 'system' 으로 권했지만 v5 부터 모든 저장본에 'pixel' 이 들어 있어(이름이 같은 칸) 기본은 그대로 두고, 설정 화면에 '기기 포인터를 크게 쓰면 끄세요'를 적었다 |
+| R10 | 움직임 줄이기·터치·고대비 | 줄이기: 조각·시차·눈 따라오기·폴짝·하트·전환·깜빡임·튕김·내려앉기를 끄고 색·모양(▶ 표시·누름 그늘·웃는 눈·한마디·툴팁)만. 터치: 올림 효과 없이 누를 때만. 고대비: 효과 층·시차 숨김, 받침은 시스템 테두리로 |
+| R11 | 소리 엔진 | `src/lib/sound/engine.ts`(시제품 `sound.ts`), 데이터는 `sfx.ts`(효과음 15)·`music.ts`(낮 곡 F장조 84BPM·밤 곡 A단조 68BPM·축하 곡) 한 파일씩 — 귀로 듣고 바꾸기 쉽게. WebAudio 합성만, 오디오 파일·외부 요청 없음. 마스터 → 4kHz 셸프 → 리미터. 쓰지 않은 노드는 끊는다(오래 켜 두는 사무실용). 비공개 멤버는 `private _x`(Safari 14), `structuredClone` 없음(단위 테스트가 소스를 본다) |
+| R12 | 기본 꺼짐·AudioContext | `settings.sound` 의 sfx·bgm 기본 false. **AudioContext 는 사용자가 켜는 그 누름 안에서만** 만든다(머리줄 소리 단추·설정 스위치 → `wakeSound` → `engine.init`). 켜 둔 사람이 다시 열면 `armUnlock` 이 첫 누름에서 만든다(열기만 해서는 만들지 않는다). 탭을 가리면 suspend, 돌아오면 이어서. 90초 조용하면 쉰다. iOS 는 `audioSession.type='ambient'`(무음 스위치를 따른다) |
+| R13 | 사건 → 효과음 | 연결은 `src/lib/app/sound.svelte.ts` 의 `CUE_SOUNDS` 한 곳(진동의 `CUE_HAPTICS` 와 같은 길). press→tap, toggle 은 스위치 자신이 켬·끔 소리, egg-react·egg-poke·pet→eggReact(칸·이어 누른 수로 높이), egg-crack·egg-knock→eggCrack, egg-ready→save, egg-flinch·warn→error, hatch→hatch, step-up→stepUp, unlock→payday(딩), promotion→promotion(+2초 뒤 축하 곡, 배경음악을 줄였다 되돌림), package-saved·package-loaded→save, share→notify, badge→badge, leave-recorded→leaveRecorded, card-saved→cardSaved. 연출의 사이 단계(hatch-start·greet·evolve·confetti)는 소리 없음 — 한 사건에 한 번. 새 신호 7개(`press`·`toggle`·`pet`·`badge`·`leave-recorded`·`card-saved`·`warn`)를 cues.ts 에 더했다. 자기 소리를 내는 것(알 콕·호봉이·소리 스위치·소리 단추)은 `data-fx-quiet` 로 press 소리를 뺀다 |
+| R14 | 배경음악 | 곡 고르기 '알아서'(야근 모드면 밤 곡)·'낮 곡'·'밤 곡'. 모르는 곡 id 는 보존하고 '알아서'로 튼다(부록 C 의 v5 규칙). 첫 입력 화면은 설정이 없으므로 늘 조용하다 |
+| R15 | 화면 | 머리줄 오른쪽 소리 단추(`aria-pressed`, 이름 '소리', 480px 아래에서는 아이콘만). 끄면 그 전의 켬 조합을 이 기기(`hobong.prefs` 의 `soundMemo`)에 기억해 다시 누를 때 그대로 켠다 — 사용자 데이터 형식은 그대로. 설정 > 소리: 효과음·배경음악 스위치(`role=switch`), 전체·효과음·배경음악 크기(0~100, 5 단위, 미는 동안 엔진에만 넣고 손을 떼면 저장), 곡 고르기. '소리는 꾸밈이라 꺼도 알림·글은 그대로' — 소리가 뜻을 전하는 유일한 수단이 아니다 |
+| R16 | 호환·보안 | postbuild 에 대상 브라우저가 모르는 API 목록(`.at(`·`Object.hasOwn`·`findLast`·`AudioWorklet`·`toSorted` 등)을 더했다. 그러다 예전 코드의 `.at(-1)` 세 곳(조사 고르기 `josa`·돌려 보기 손 떼기 — Chrome 88~91·Safari 14 에서 오류)을 찾아 고쳤다. `structuredClone` 은 Svelte 런타임이 Date 스냅숏에만 써서 번들 검사 대신 소스 검사로 막는다. 외부 요청 0·CSP 위반 0 은 e2e(`sound.spec`)가 본다 |
+| R17 | 성능 | 상호작용 중(무대 둘레로 마우스를 돌리며 누름) 평균 프레임 18ms 미만, 가만히 5초 뒤 1초 동안 `requestAnimationFrame` 호출 0 을 e2e(`feel.spec`, 실제 시계)로 묶었다. ▶ 커서는 보이는 것도 가리킬 것도 없으면 누름에 루프를 깨우지 않는다 |
+| R18 | 사람이 귀로 확인할 것 | 실제 소리는 수치(LUFS·피크·4kHz 비율)로만 맞췄다. 낮 곡 셔플·반주 저역 통과·밤 곡 패드 디튠·eggReact 연타 피로·휴대폰 스피커에서의 곡, 축하 곡이 유명 곡과 닮지 않았는지, 도트 포인터의 손끝 위치(Windows 125·150%, Retina) |

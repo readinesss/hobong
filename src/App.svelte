@@ -12,8 +12,18 @@
   import { footerTarget, trackNameOf } from './lib/app/track.ts';
   import { formatKorean } from './lib/calc/date.ts';
   import { formatDuration } from './lib/calc/today.ts';
+  import { prefs } from './lib/app/prefs.svelte.ts';
+  import { hushSound, linkSound, syncSound, wakeSound } from './lib/app/sound.svelte.ts';
   import { disposeFx } from './lib/fx/core.ts';
+  import { initBurst, setBurstEnabled } from './lib/fx/burst.ts';
+  import { emitCue } from './lib/fx/cues.ts';
+  import { initCursor, refreshCursor, setCursorEnabled } from './lib/fx/cursor.ts';
+  import { initPress } from './lib/fx/press.ts';
   import { clearSparkles } from './lib/fx/sparkle.ts';
+  import { initTooltip } from './lib/fx/tooltip.ts';
+  import { playTransition } from './lib/fx/transition.ts';
+  import type { SoundSettings } from './lib/store/schema.ts';
+  import './assets/cursor.css';
   import Icon from './lib/ui/Icon.svelte';
   import Toasts from './lib/ui/Toasts.svelte';
   import Badges from './screens/Badges.svelte';
@@ -94,10 +104,15 @@
     };
     document.addEventListener('keydown', onKey);
 
-    // 연출 신호(cue)에 진동을 얹는다. 화면은 신호만 낸다
+    // 연출 신호(cue)에 진동·효과음을 얹는다. 화면은 신호만 낸다
     const unlinkHaptics = linkHaptics();
+    const unlinkSound = linkSound();
+    // 손맛(#25): ▶ 커서·누름·누를 때 조각·툴팁. 효과 층 하나에 얹고 공용 루프 하나로 돈다(src/lib/fx/core.ts)
+    const stopFx = [initCursor(), initPress(), initBurst(), initTooltip()];
 
     return () => {
+      for (const stop of stopFx) stop();
+      unlinkSound();
       unlinkHaptics();
       // 효과 층·공용 루프·남은 조각을 거둔다
       clearSparkles();
@@ -129,6 +144,53 @@
     if (reduced) document.documentElement.setAttribute('data-motion', 'reduced');
     else document.documentElement.removeAttribute('data-motion');
     anim.setReduced(reduced);
+  });
+
+  // 손맛(#25): 도트 커서(▶ 와 도트 마우스 포인터)·누를 때 조각. 첫 입력처럼 아직 설정이 없으면 기본값(켬)
+  $effect(() => {
+    const pointer = app.data?.settings.pointer ?? 'pixel';
+    document.documentElement.setAttribute('data-cursor', pointer);
+    setCursorEnabled(pointer === 'pixel');
+  });
+  $effect(() => {
+    setBurstEnabled(app.data?.settings.sparkles ?? true);
+  });
+
+  // 소리(#24): 저장된 설정과 곡을 엔진에 넣는다. 기본은 모두 꺼짐이고, 꺼져 있으면 AudioContext 를 만들지 않는다
+  const soundSettings = $derived(app.data?.settings.sound ?? null);
+  const soundOn = $derived(!!soundSettings && (soundSettings.sfx || soundSettings.bgm));
+  $effect(() => {
+    syncSound(soundSettings, dark);
+  });
+
+  /** 머리줄의 소리 단추: 켜면 지난번에 켜 두었던 것(처음이면 효과음·배경음악 모두), 끄면 둘 다 끈다 */
+  function toggleSound() {
+    const current = app.data?.settings.sound;
+    if (!current) return;
+    if (current.sfx || current.bgm) {
+      const next: SoundSettings = { ...current, sfx: false, bgm: false };
+      if (!app.updateSettings({ sound: next }, false)) return;
+      prefs.set({ soundMemo: { sfx: current.sfx, bgm: current.bgm } });
+      hushSound(next);
+    } else {
+      const memo = prefs.soundMemo ?? { sfx: true, bgm: true };
+      const next: SoundSettings = { ...current, ...memo };
+      if (!app.updateSettings({ sound: next }, false)) return;
+      // 이 누름 안에서 소리를 깨운다(브라우저는 사용자 누름 안에서 만든 소리만 낸다)
+      wakeSound(next, dark);
+    }
+  }
+
+  // 화면이 바뀌면(누른 탭·숫자 키·바로가기) 본문을 짧은 도트 디졸브로 드러내고 ▶ 자리를 다시 본다
+  let shownTab: TabId | null = null;
+  $effect(() => {
+    const tab = nav.tab;
+    const ready = !!app.data && !app.hatching;
+    untrack(() => {
+      if (ready && shownTab !== null && shownTab !== tab) playTransition(mainEl ?? null);
+      shownTab = ready ? tab : null;
+      refreshCursor();
+    });
   });
 
   // 진동: 저장된 설정을 따른다. 첫 입력처럼 아직 설정이 없으면 켬(그 화면의 토글이 따로 끌 수 있다)
@@ -195,6 +257,7 @@
       }
       const announce = () => {
         badgeTimer = null;
+        emitCue('badge');
         if (fresh.length > 3) {
           app.toast(
             `배지 ${fresh.length}개를 받았어요. 업적에서 확인해 보세요.`,
@@ -267,9 +330,25 @@
           <span class="cap sub">공무원 상태창</span>
         </div>
       </div>
-      <span class="tag gold basis" title="규정 데이터 기준 연도">
-        {view.salary?.tableYear ?? view.rules.year}년 기준
-      </span>
+      <div class="top-end">
+        <span class="tag gold basis" title="규정 데이터 기준 연도">
+          {view.salary?.tableYear ?? view.rules.year}년 기준
+        </span>
+        <!-- 소리(#24): 기본 꺼짐. 누르면 그 누름 안에서 소리를 깨운다. 자세한 켜고 끄기·크기는 설정 > 소리 -->
+        <button
+          type="button"
+          class="btn small ghost sound"
+          id="sound-toggle"
+          data-fx-quiet
+          aria-pressed={soundOn}
+          aria-label="소리"
+          data-tip={soundOn ? '소리 끄기' : '소리 켜기'}
+          onclick={toggleSound}
+        >
+          <Icon name={soundOn ? 'icon-sound-on' : 'icon-sound-off'} scale={2} />
+          <span class="sound-label">{soundOn ? '소리 켬' : '소리 끔'}</span>
+        </button>
+      </div>
     </header>
 
     <nav class="tabs no-print" aria-label="화면 이동">
@@ -376,6 +455,30 @@
     background: var(--title-bg);
     color: var(--title-ink);
     box-shadow: 0 var(--u) 0 0 var(--line);
+  }
+  .top-end {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex: none;
+  }
+  /* 소리 단추: 남색 머리줄 위의 글자 색. 눌린 모습(aria-pressed)은 내려앉지 않고 글자·아이콘으로만 알린다 */
+  .sound {
+    color: var(--title-ink);
+    min-width: 44px;
+  }
+  .sound[aria-pressed='true'] {
+    transform: none;
+  }
+  .sound-label {
+    font-family: var(--font-cap);
+    font-size: 12px;
+    line-height: 18px;
+  }
+  @media (max-width: 479px) {
+    .sound-label {
+      display: none;
+    }
   }
   .brand {
     display: flex;

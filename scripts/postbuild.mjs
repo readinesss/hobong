@@ -78,10 +78,26 @@ const forbiddenApis = [
   /\.ping\s*=/,
   /\b_blank\b/,
 ];
+// 대상 브라우저(chrome88·firefox78·safari14)에 없는 API. 빌드는 문법만 낮추고 API 는 채워 주지 않아서,
+// 쓰면 그 브라우저에서 앱 전체가 멈춘다(배열·문자열의 .at() 은 Chrome 92·Safari 15.4, Object.hasOwn 은 Chrome 93).
+// structuredClone(Chrome 98)은 Svelte 런타임이 Date 스냅숏에만 쓰므로 여기서 막지 않고 소스 검사로 막는다
+// (tests/unit/sound.test.ts '대상 브라우저 호환').
+const compatApis = [
+  /\.at\(\s*-?\d/,
+  /\bObject\s*\.\s*hasOwn\b/,
+  /\.findLast(?:Index)?\(/,
+  /\bAudioWorklet\b/,
+  /\.toSorted\(|\.toReversed\(|\.toSpliced\(/,
+  /\bObject\s*\.\s*groupBy\b/,
+];
 for (const m of html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)) {
   for (const re of forbiddenApis) {
     const hit = m[1].match(re);
     if (hit) fail(`스크립트에 네트워크 API 사용이 있습니다: ${hit[0]}`);
+  }
+  for (const re of compatApis) {
+    const hit = m[1].match(re);
+    if (hit) fail(`스크립트에 대상 브라우저가 모르는 API 가 있습니다: ${hit[0]}`);
   }
 }
 

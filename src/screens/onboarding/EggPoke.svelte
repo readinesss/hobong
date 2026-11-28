@@ -402,9 +402,12 @@
   });
 </script>
 
+<!-- 손맛(#25)의 누름 조각·누름 소리는 빼고(data-fx-off·data-fx-quiet) 알이 자기 조각과 'egg-poke' 신호를 낸다 -->
 <button
   type="button"
   class="egg-poke"
+  data-fx-off
+  data-fx-quiet
   class:compact
   class:sticky
   aria-label={TALK.egg.poke.label}

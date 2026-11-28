@@ -354,9 +354,11 @@ canvas {
   border-radius: 0;
   background: var(--btn);
   color: var(--ink);
+  /* 테두리 + 아래 빛 그늘 + 3px 받침(--shadow, #25 눌리는 손맛). 누르면 3px 내려앉아 받침을 덮는다 */
   box-shadow:
     var(--frame),
-    inset 0 calc(var(--u) * -1) 0 0 var(--btn-shade);
+    inset 0 calc(var(--u) * -1) 0 0 var(--btn-shade),
+    0 calc(var(--u) * 2) 0 0 var(--shadow);
   cursor: pointer;
   text-align: center;
   text-decoration: none;
@@ -371,16 +373,46 @@ canvas {
   inset: calc(var(--u) * -1);
 }
 
-.btn:hover {
-  filter: brightness(1.04);
-}
-
-.btn:active,
+/*
+ * 누름(#25): 글자를 padding 으로 밀지 않고 버튼째 3px(받침 높이) 내려앉는다. 빛 그늘은 위로 바뀐다.
+ * 키보드로 누를 때는 press.ts 가 data-fx-down 을 붙인다(Chrome 은 Enter 에 :active 를 주지 않는다).
+ * 눌린 채 남는 토글(aria-pressed=true)도 같은 모습이다. 움직임은 transform 뿐이라 둘레 배치가 흔들리지 않는다.
+ */
+.btn:not(:disabled):is(:active, [data-fx-down]),
 .btn[aria-pressed='true'] {
-  padding: 9px 12px 6px;
+  transform: translateY(var(--u));
   box-shadow:
     var(--frame),
     inset 0 var(--u) 0 0 var(--btn-shade);
+}
+/* 마우스로 올리면 1px 떠오른다. 받침을 1px 늘려 바닥(받침 아랫변)은 제자리에 둔다(터치는 올림 없음) */
+@media (hover: hover) and (pointer: fine) {
+  .btn:not(.ghost):not(:disabled):not(:active):not([data-fx-down]):not(
+      [aria-pressed='true']
+    ):hover {
+    transform: translateY(-1px);
+    box-shadow:
+      var(--frame),
+      inset 0 calc(var(--u) * -1) 0 0 var(--btn-shade),
+      0 calc(var(--u) * 2 + 1px) 0 0 var(--shadow);
+  }
+}
+/* 뗄 때 한 번 튕김(press.ts 가 .fx-pop): 60ms 동안 1px 위, 그다음 제자리. 정수 px 두 값만(steps(1)).
+ * translate 속성이라 올림의 transform 위에 더해진다. translate 를 모르는 브라우저(Chrome 103 이하)는 튕김만 없다 */
+.btn.fx-pop {
+  animation: fx-pop 0.12s steps(1, end);
+}
+.btn[aria-pressed='true'].fx-pop {
+  animation: none;
+}
+@keyframes fx-pop {
+  0% {
+    translate: 0 -1px;
+  }
+  50%,
+  100% {
+    translate: 0 0;
+  }
 }
 
 .btn.primary {
@@ -395,7 +427,9 @@ canvas {
   color: #f4f4f4;
 }
 
-.btn.ghost {
+.btn.ghost,
+.btn.ghost:not(:disabled):is(:active, [data-fx-down]),
+.btn.ghost[aria-pressed='true'] {
   --btn: transparent;
   --btn-shade: transparent;
   box-shadow: none;
@@ -404,7 +438,6 @@ canvas {
 
 .btn.ghost:hover {
   background: rgba(127, 140, 160, 0.18);
-  filter: none;
 }
 
 .btn.small {
@@ -412,11 +445,6 @@ canvas {
   min-height: 38px;
   min-width: 38px;
   padding: 3px 9px 6px;
-}
-
-.btn.small:active,
-.btn.small[aria-pressed='true'] {
-  padding: 6px 9px 3px;
 }
 
 .btn.wide {
@@ -428,7 +456,6 @@ canvas {
 .btn[aria-disabled='true'] {
   opacity: 0.5;
   cursor: not-allowed;
-  filter: none;
 }
 
 .btn-row {
@@ -635,6 +662,56 @@ textarea.input {
   outline-offset: 3px;
 }
 
+/* 밀어서 고르는 칸(소리 크기). 도트 막대 + 네모 손잡이. 누르는 영역은 44px */
+.range {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  min-width: 0;
+  height: 44px;
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.range::-webkit-slider-runnable-track {
+  height: 6px;
+  background: var(--panel-2);
+  box-shadow: 0 0 0 var(--u) var(--line);
+}
+.range::-moz-range-track {
+  height: 6px;
+  background: var(--panel-2);
+  box-shadow: 0 0 0 var(--u) var(--line);
+}
+.range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 15px;
+  height: 24px;
+  margin-top: -9px;
+  border: 0;
+  border-radius: 0;
+  background: var(--accent);
+  box-shadow: 0 0 0 var(--u) var(--line);
+}
+.range::-moz-range-thumb {
+  width: 15px;
+  height: 24px;
+  border: 0;
+  border-radius: 0;
+  background: var(--accent);
+  box-shadow: 0 0 0 var(--u) var(--line);
+}
+.range:focus-visible {
+  outline-offset: 0;
+}
+@media (forced-colors: active) {
+  .range {
+    -webkit-appearance: auto;
+    appearance: auto;
+  }
+}
+
 /* ── 표시 조각 ────────────────────────────────────────────────────── */
 .tag {
   display: inline-flex;
@@ -793,8 +870,147 @@ textarea.input {
   image-rendering: crisp-edges;
   image-rendering: pixelated;
 }
+
+/* ▶ 메뉴 커서(cursor.ts): 2px 도트 4×7칸. 새 대상에 오면 1초 박자로 3번만 옅어졌다가 켜진 채 멈춘다 */
+.fx-cursor {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 8px;
+  height: 14px;
+  color: var(--focus);
+  will-change: transform;
+}
+.fx-cursor svg {
+  display: block;
+  fill: currentColor;
+}
+.fx-cursor.flip svg {
+  transform: scaleX(-1);
+}
+.fx-cursor.on-title {
+  color: var(--c4);
+}
+.fx-cursor.enter svg {
+  animation: fx-blink 1s steps(1, end) 3;
+}
+@keyframes fx-blink {
+  0%,
+  60% {
+    opacity: 1;
+  }
+  60.01%,
+  100% {
+    opacity: 0.3;
+  }
+}
+
+/* 도트 툴팁(tooltip.ts). 클릭을 가로채지 않는다(아래 칸이 그대로 눌린다). 머물기는 좌표로 판단한다(WCAG 1.4.13) */
+.fx-tip {
+  position: absolute;
+  left: 0;
+  top: 0;
+  max-width: min(260px, calc(100vw - 12px));
+  padding: 3px 9px 4px;
+  background: var(--title-bg);
+  color: var(--title-ink);
+  font-family: var(--font-cap);
+  font-size: 12px;
+  line-height: 18px;
+  word-break: keep-all;
+  box-shadow:
+    0 calc(var(--u) * -1) 0 0 var(--line),
+    0 var(--u) 0 0 var(--line),
+    calc(var(--u) * -1) 0 0 0 var(--line),
+    var(--u) 0 0 0 var(--line),
+    var(--u) calc(var(--u) * 2) 0 0 var(--shadow);
+  pointer-events: none;
+  user-select: none;
+}
+.fx-tip::before {
+  content: '';
+  position: absolute;
+  left: var(--tail, 50%);
+  top: -6px;
+  width: 6px;
+  height: 3px;
+  background: var(--line);
+}
+.fx-tip.above::before {
+  top: auto;
+  bottom: -6px;
+}
+.fx-tip.enter {
+  animation: fx-tip-in 0.08s steps(1, end);
+}
+@keyframes fx-tip-in {
+  0% {
+    opacity: 0.6;
+    translate: 0 -2px;
+  }
+  50%,
+  100% {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+
+/* 홈 무대의 배경 시차(parallax.ts): 무대 뒤 세 겹. 호봉이·말풍선은 움직이지 않는다 */
+.fx-stage {
+  position: relative;
+  isolation: isolate;
+}
+.fx-parallax {
+  position: absolute;
+  inset: -4px;
+  z-index: -1;
+  pointer-events: none;
+}
+.fx-parallax > div {
+  position: absolute;
+  left: 0;
+  top: 0;
+  background-repeat: no-repeat;
+  image-rendering: crisp-edges;
+  image-rendering: pixelated;
+}
+
+/* 탭: 누르면 아이콘이 2px 내려앉는다 */
+.tab:active > :first-child {
+  transform: translateY(2px);
+}
+
+/* 움직임 줄이기: 움직임은 끄고 색·모양 변화만. 손맛이 쓰는 상태에만 건다(다른 .btn transform 은 그대로) */
+@media (prefers-reduced-motion: reduce) {
+  .btn:is(:hover, :active, [data-fx-down], [aria-pressed='true']),
+  .tab:active > :first-child,
+  .fx-parallax > div {
+    transform: none !important;
+  }
+  .fx-cursor.enter svg,
+  .btn.fx-pop,
+  .fx-tip.enter {
+    animation: none !important;
+  }
+}
+:root[data-motion='reduced'] .btn:is(:hover, :active, [data-fx-down], [aria-pressed='true']),
+:root[data-motion='reduced'] .tab:active > :first-child,
+:root[data-motion='reduced'] .fx-parallax > div {
+  transform: none !important;
+}
+:root[data-motion='reduced'] .fx-cursor.enter svg,
+:root[data-motion='reduced'] .btn.fx-pop,
+:root[data-motion='reduced'] .fx-tip.enter {
+  animation: none !important;
+}
+@media print {
+  .fx-parallax {
+    display: none !important;
+  }
+}
 @media (forced-colors: active) {
-  .fx-layer {
+  .fx-layer,
+  .fx-parallax {
     display: none;
   }
 }

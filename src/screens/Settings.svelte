@@ -7,6 +7,15 @@
   import { anim } from '../lib/app/anim.svelte.ts';
   import { copyText, detectCapabilities, downloadText } from '../lib/app/files.ts';
   import { hapticsSupported } from '../lib/app/haptics.ts';
+  import {
+    BGM_TRACKS,
+    engineConfig,
+    hushSound,
+    sound as soundState,
+    wakeSound,
+  } from '../lib/app/sound.svelte.ts';
+  import { theme } from '../lib/app/theme.svelte.ts';
+  import { engine } from '../lib/sound/engine.ts';
   import { formatInstant } from '../lib/app/format.ts';
   import { PAY_TABLE_SHORT, paydayChipLabel, trackStatusText } from '../lib/app/track.ts';
   import { nav } from '../lib/app/nav.svelte.ts';
@@ -21,7 +30,13 @@
   import { LICENSE_NOTICES } from '../lib/licenses.ts';
   import { backupFileName } from '../lib/store/backup.ts';
   import { canEncrypt, encryptBackup } from '../lib/store/crypto.ts';
-  import type { Profile, Settings, ThemeSetting, WorkHours } from '../lib/store/schema.ts';
+  import type {
+    Profile,
+    Settings,
+    SoundSettings,
+    ThemeSetting,
+    WorkHours,
+  } from '../lib/store/schema.ts';
   import ChipRadio from '../lib/ui/ChipRadio.svelte';
   import Icon from '../lib/ui/Icon.svelte';
   import Modal from '../lib/ui/Modal.svelte';
@@ -95,6 +110,42 @@
   ) {
     if (app.updateSettings(patch, count) || !app.data) return;
     el.checked = now(app.data.settings);
+  }
+
+  // ── 소리(#24) ──────────────────────────────────────────────────────
+  /**
+   * 효과음·배경음악 스위치. 켜는 누름 안에서 소리를 깨운다(AudioContext 는 이때 처음 만든다).
+   * 효과음을 끌 때는 끄는 소리를 끝까지 들려준 뒤 끈다. 스위치는 자기 소리를 따로 내므로 data-fx-quiet.
+   */
+  function setSound(el: HTMLInputElement, patch: Partial<SoundSettings>) {
+    const next: SoundSettings = { ...settings.sound, ...patch };
+    if (!app.updateSettings({ sound: next }, false)) {
+      if (app.data)
+        el.checked = el.name === 'sfx' ? app.data.settings.sound.sfx : app.data.settings.sound.bgm;
+      return;
+    }
+    if (patch.sfx === false) hushSound(next);
+    else wakeSound(next, theme.dark);
+  }
+
+  const VOLUMES = [
+    { key: 'master', label: '전체 크기' },
+    { key: 'sfxVolume', label: '효과음 크기' },
+    { key: 'bgmVolume', label: '배경음악 크기' },
+  ] as const;
+
+  /** 밀고 있는 동안에는 바로 들리게 엔진에만 넣고(저장 안 함), 손을 떼면 저장한다 */
+  function previewVolume(key: (typeof VOLUMES)[number]['key'], value: number) {
+    engine.configure(engineConfig({ ...settings.sound, [key]: value }));
+  }
+  function saveVolume(key: (typeof VOLUMES)[number]['key'], el: HTMLInputElement) {
+    const value = Math.max(0, Math.min(100, Math.round(Number(el.value) / 5) * 5));
+    if (!app.updateSettings({ sound: { ...settings.sound, [key]: value } }, false) && app.data)
+      el.value = String(app.data.settings.sound[key]);
+    else if (key !== 'bgmVolume') engine.playSfx('tap');
+  }
+  function setTrack(id: string) {
+    app.updateSettings({ sound: { ...settings.sound, bgmTrack: id } }, false);
   }
 
   // ── 근무시간·월급날 ──────────────────────────────────────────────────
@@ -728,6 +779,41 @@
               기기 설정에서 움직임 줄이기가 켜져 있어 늘 멈춰 있어요.
             </p>
           {/if}
+          <!-- 손맛(#25): ▶ 메뉴 커서와 도트 마우스 포인터. 기기 포인터를 크게 키워 쓰면 끄면 된다 -->
+          <label class="switch" id="set-pointer">
+            <input
+              type="checkbox"
+              role="switch"
+              checked={settings.pointer === 'pixel'}
+              onchange={(e) =>
+                toggle(
+                  e.currentTarget,
+                  { pointer: e.currentTarget.checked ? 'pixel' : 'system' },
+                  (s) => s.pointer === 'pixel',
+                )}
+            />
+            <span class="box" aria-hidden="true"></span>
+            <span>
+              도트 커서 <span class="cap muted">▶ 표시와 도트 마우스 포인터. 끄면 기기 포인터</span>
+            </span>
+          </label>
+          <label class="switch" id="set-sparkles">
+            <input
+              type="checkbox"
+              role="switch"
+              checked={settings.sparkles}
+              aria-describedby={anim.reduced ? 'set-sparkles-reduced' : undefined}
+              onchange={(e) =>
+                toggle(e.currentTarget, { sparkles: e.currentTarget.checked }, (s) => s.sparkles)}
+            />
+            <span class="box" aria-hidden="true"></span>
+            <span>
+              누를 때 조각 <span class="cap muted">버튼을 누르면 도트 조각이 튀어요</span>
+            </span>
+          </label>
+          {#if anim.reduced}
+            <p class="cap muted" id="set-sparkles-reduced">움직임 줄이기 중에는 튀지 않아요.</p>
+          {/if}
           {#if canVibrate}
             <!-- 진동을 지원하는 기기에서만 보인다(아이폰 Safari·데스크톱 대부분은 지원하지 않는다) -->
             <label class="switch" id="set-haptics">
@@ -764,6 +850,72 @@
               탭 제목에 퇴근까지 남은 시간 <span class="cap muted">금액은 표시하지 않아요</span>
             </span>
           </label>
+        </div>
+      </Win>
+
+      <Win title="소리" icon="icon-sound-on" id="set-sound">
+        <div class="stack wide">
+          <p class="cap muted">
+            처음에는 꺼져 있어요. 소리는 꾸밈이라 꺼도 알림·글은 그대로 보여요. 휴대폰 무음 모드도
+            따라요.
+          </p>
+          <label class="switch">
+            <input
+              type="checkbox"
+              role="switch"
+              name="sfx"
+              data-fx-quiet
+              checked={settings.sound.sfx}
+              onchange={(e) => setSound(e.currentTarget, { sfx: e.currentTarget.checked })}
+            />
+            <span class="box" aria-hidden="true"></span>
+            <span>효과음 <span class="cap muted">누를 때·저장·승급·배지</span></span>
+          </label>
+          <label class="switch">
+            <input
+              type="checkbox"
+              role="switch"
+              name="bgm"
+              data-fx-quiet
+              checked={settings.sound.bgm}
+              onchange={(e) => setSound(e.currentTarget, { bgm: e.currentTarget.checked })}
+            />
+            <span class="box" aria-hidden="true"></span>
+            <span>배경음악 <span class="cap muted">조용한 칩튠. 화면을 가리면 멈춰요</span></span>
+          </label>
+          {#each VOLUMES as v (v.key)}
+            <label class="volume" for="set-{v.key}">
+              <span>{v.label}</span>
+              <input
+                id="set-{v.key}"
+                class="range"
+                type="range"
+                min="0"
+                max="100"
+                step="5"
+                value={settings.sound[v.key]}
+                aria-valuetext="{settings.sound[v.key]}%"
+                oninput={(e) => previewVolume(v.key, Number(e.currentTarget.value))}
+                onchange={(e) => saveVolume(v.key, e.currentTarget)}
+              />
+              <span class="num cap" aria-hidden="true">{settings.sound[v.key]}</span>
+            </label>
+          {/each}
+          <div class="stack">
+            <span id="bgm-track-label">배경음악 곡</span>
+            <ChipRadio
+              labelledby="bgm-track-label"
+              options={BGM_TRACKS.map((t) => ({ value: t.id as string, label: t.label }))}
+              value={BGM_TRACKS.some((t) => t.id === settings.sound.bgmTrack)
+                ? settings.sound.bgmTrack
+                : 'auto'}
+              onchange={setTrack}
+            />
+            <p class="cap muted">알아서: 야근 모드면 밤 곡, 아니면 낮 곡</p>
+          </div>
+          {#if (settings.sound.sfx || settings.sound.bgm) && soundState.context === 'none'}
+            <p class="cap muted" id="set-sound-wait">화면을 한 번 누르면 소리가 나기 시작해요.</p>
+          {/if}
         </div>
       </Win>
     </div>
@@ -992,6 +1144,13 @@
 {/if}
 
 <style>
+  .volume {
+    display: grid;
+    grid-template-columns: minmax(96px, auto) minmax(0, 1fr) 3ch;
+    align-items: center;
+    gap: 9px;
+    min-height: 44px;
+  }
   .page {
     display: grid;
     gap: 9px;

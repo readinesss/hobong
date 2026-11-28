@@ -2,6 +2,7 @@
  * 앱 상태: 사용자 데이터를 읽고, 바꾸고, 저장한다.
  * 화면은 여기의 동작(메서드)만 호출하고 저장소를 직접 만지지 않는다.
  */
+import { emitCue } from '../fx/cues.ts';
 import { addDays, diffDays, todayYmd, yearOf, type Ymd } from '../calc/date.ts';
 import { Calendar } from '../calc/calendar.ts';
 import { careerOf, careerStepOn } from '../calc/career-profile.ts';
@@ -1346,6 +1347,8 @@ class AppStore {
     }
     const id = (this.#toastSeq += 1);
     this.toasts.push({ id, text, kind, icon, action, ms });
+    // 주의 알림: 혼내지 않는 소리(효과음을 켰을 때만. 뜻은 알림 글이 전한다)
+    if (kind === 'warn') emitCue('warn');
     if (this.toasts.length > 4) this.toasts.splice(0, this.toasts.length - 4);
     setTimeout(() => this.dismissToast(id), ms);
     return id;

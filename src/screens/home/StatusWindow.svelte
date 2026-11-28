@@ -1,5 +1,9 @@
 <script lang="ts">
   import { onMount, type Snippet } from 'svelte';
+  import { LINES } from '../../lib/lines.ts';
+  import { attachParallax } from '../../lib/fx/parallax.ts';
+  import { attachPetting, type PetPose } from '../../lib/fx/petting.ts';
+  import { getSprite } from '../../lib/character/sprites.ts';
   import { formatDday, josa } from '../../lib/app/format.ts';
   import { nav } from '../../lib/app/nav.svelte.ts';
   import { app } from '../../lib/app/state.svelte.ts';
@@ -23,6 +27,43 @@
   let scale = $state(4);
   /** 돌려 보기(#22) 창. 홈 무대 자체는 돌리지 않는다(무대의 끌기는 쓰다듬기 #25 자리) */
   let turning = $state(false);
+
+  /** 호봉이와 놀기(#25): 눈 따라오기·웃음·폴짝·하트. 그리기는 Sprite 가 pose 로 한다 */
+  let pet = $state<PetPose | null>(null);
+  /** 쓰다듬었을 때의 한마디(2.8초). 말풍선은 aria-live 라 낭독기가 읽는다 */
+  let petLine = $state<string | null>(null);
+  let stageEl = $state<HTMLElement>();
+  let petEl = $state<HTMLButtonElement>();
+
+  onMount(() => {
+    if (!stageEl || !petEl) return;
+    const stage = stageEl;
+    const button = petEl;
+    const parallax = attachParallax(stage, () => scale);
+    const petting = attachPetting(button, {
+      eyeCenter() {
+        const canvas = button.querySelector('canvas');
+        const body = getSprite(look.form.body);
+        const [ex, ey] = body?.anchors.eyes ?? [24, 26];
+        const r = (canvas ?? button).getBoundingClientRect();
+        const s = r.width / 48 || scale;
+        return { x: r.left + (ex + 0.5) * s, y: r.top + (ey + 0.5) * s };
+      },
+      canGaze: () => look.eyes === characterRules.eyes.default,
+      onChange(p) {
+        pet = { gaze: { ...p.gaze }, smile: p.smile, hop: p.hop, heart: p.heart };
+      },
+      onLine(text) {
+        petLine = text;
+      },
+      lines: LINES.pet,
+      tiredLine: LINES.petTired[0] ?? '',
+    });
+    return () => {
+      petting.detach();
+      parallax.detach();
+    };
+  });
 
   onMount(() => {
     const wide = window.matchMedia('(min-width: 1100px)');
@@ -78,9 +119,25 @@
 <Win title="상태창" icon="icon-tiger" id="status" area="status">
   {#snippet aside()}{look.moodLabel}{/snippet}
   <div class="status">
-    <div class="stage">
-      <p class="bubble" aria-live="polite">{view.line}</p>
-      <Sprite {look} {scale} label="호봉이. {lookName(characterRules, look)}, {look.moodLabel}" />
+    <div class="stage" bind:this={stageEl}>
+      <p class="bubble" aria-live="polite">{petLine ?? view.line}</p>
+      <!-- 쓰다듬기(#25): 누르면(탭·Enter·Space) 폴짝 뛰고 하트와 한마디. 마우스를 올리면 웃고 눈이 따라온다.
+           press 신호는 내지 않고(data-fx-quiet) 자기 신호 'pet' 을 낸다 -->
+      <button
+        type="button"
+        class="pet"
+        bind:this={petEl}
+        data-fx-quiet
+        data-tip="쓰다듬기"
+        aria-label="호봉이 쓰다듬기. {lookName(characterRules, look)}, {look.moodLabel}"
+      >
+        <Sprite
+          {look}
+          {scale}
+          pose={pet ?? undefined}
+          label="호봉이. {lookName(characterRules, look)}, {look.moodLabel}"
+        />
+      </button>
     </div>
 
     {#if nudge}{@render nudge()}{/if}
@@ -214,6 +271,20 @@
     );
     box-shadow: var(--frame);
     overflow: hidden;
+  }
+  /* 호봉이 쓰다듬기 단추: 모양은 그림 그대로(버튼 테두리 없음), 포커스 링만 */
+  .pet {
+    display: block;
+    padding: 0;
+    margin: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    cursor: pointer;
+    touch-action: manipulation;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-tap-highlight-color: transparent;
   }
   .bubble {
     position: relative;

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { untrack } from 'svelte';
+  import { emitCue } from '../lib/fx/cues.ts';
   import {
     busiestMonthText,
     formatMonthBarValue,
@@ -240,6 +241,7 @@
     // 다른 탭이 바꾼 데이터를 따라가느라 버렸으면 app 이 알린다(메모는 남겨 다시 누르면 된다)
     if (!app.addLeave([{ date: selected, kind, hours: amount, memo, pool: from }])) return;
     const added = view.data.leave.records.filter((r) => !before.has(r.id)).map((r) => r.id);
+    emitCue('leave-recorded');
     memo = '';
     // 다음 기록이 모르고 저축연가에서 나가지 않게, 기록한 뒤에는 늘 올해 연가로 돌린다
     pool = 'annual';
@@ -369,6 +371,7 @@
     showRange = false;
     if (!kept) return;
     const added = view.data.leave.records.filter((r) => !before.has(r.id)).map((r) => r.id);
+    emitCue('leave-recorded');
     memo = '';
     pool = 'annual';
     select(days[0] as Ymd);

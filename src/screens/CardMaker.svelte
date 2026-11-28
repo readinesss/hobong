@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { emitCue } from '../lib/fx/cues.ts';
   import { onMount } from 'svelte';
   import {
     canvasToBlob,
@@ -293,6 +294,7 @@
   );
 
   function done() {
+    emitCue('card-saved');
     if (app.grantEvent('evt-card')) app.toast('새 배지: 첫 카드', 'good', 'icon-camera', 4500);
   }
 

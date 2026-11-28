@@ -2,7 +2,7 @@
  * 이름 붙은 신호(cue) 발신기.
  *
  * 화면은 "무슨 일이 일어났는지"만 emitCue 로 알린다. 그 신호에 무엇을 얹을지는 듣는 쪽이 정한다:
- * 진동은 src/lib/app/haptics.ts 의 linkHaptics 가, 효과음은 2차 C 의 소리 모듈이 onCue 로 듣는다.
+ * 진동은 src/lib/app/haptics.ts 의 linkHaptics 가, 효과음은 src/lib/app/sound.svelte.ts 의 linkSound 가 onCue 로 듣는다.
  * 그래서 화면에는 소리·진동 코드가 섞이지 않고, 소리가 꺼져 있거나 아직 없어도 화면은 그대로다.
  *
  * - 신호는 그 자리에서 바로(동기) 전해진다. 사용자가 누른 동작 안에서 내면 듣는 쪽도 그 동작 안에서 돈다
@@ -53,6 +53,21 @@ export const CUE_NAMES = [
   'package-loaded',
   /** 사이트 주소를 공유하거나 복사했다 */
   'share',
+  // 손맛(#25)·화면의 일
+  /** 누를 수 있는 것(버튼·탭·칩·링크)을 눌렀다. detail: tab(아래 탭·옆 레일) — press.ts 가 낸다 */
+  'press',
+  /** 스위치(체크 칸)를 바꿨다. detail: on — press.ts 가 낸다 */
+  'toggle',
+  /** 호봉이를 쓰다듬었다(폴짝을 받은 때만. 연타로 무시한 누름에는 내지 않는다). detail: n(이어 쓰다듬은 수), tired */
+  'pet',
+  /** 새 배지를 받았다(알림을 띄울 때 한 번) */
+  'badge',
+  /** 연가 기록을 더했다 */
+  'leave-recorded',
+  /** 카드 그림을 저장하거나 복사했다 */
+  'card-saved',
+  /** 주의 알림(저장 실패 등)을 띄웠다 — 혼내지 않는 소리 */
+  'warn',
 ] as const;
 
 export type CueName = (typeof CUE_NAMES)[number];

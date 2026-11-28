@@ -56,6 +56,12 @@
       "blurb": "저축연가를 통장처럼 모아 보고, 연가보상비를 어림하고, 연말에 남은 연가를 나눠 봐요."
     },
     {
+      "id": "sound-and-touch",
+      "status": "done",
+      "title": "소리와 손맛",
+      "blurb": "버튼이 꾹 눌리고 호봉이를 쓰다듬어요. 효과음·배경음악은 켤 때만 나요."
+    },
+    {
       "id": "more-jobs",
       "status": "growing",
       "title": "경찰·소방·교원·지방직도 함께",
@@ -66,12 +72,6 @@
       "status": "growing",
       "title": "한눈에 보이는 성장",
       "blurb": "급이 오를수록 몸집과 깃이 확 달라지게 다시 그리고 있어요."
-    },
-    {
-      "id": "sound-and-touch",
-      "status": "growing",
-      "title": "소리와 손맛",
-      "blurb": "효과음·배경음악과 누르는 맛을 더해요. 소리는 켤 때만 나요."
     },
     {
       "id": "anywhere",

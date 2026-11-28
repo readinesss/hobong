@@ -108,7 +108,7 @@ export function formatMonthDayMaybeYear(value: Ymd, today: Ymd, withWeekday = tr
  * 한글이 아닌 글자로 끝나면 받침 없는 쪽을 쓴다(숫자는 읽는 소리로 본다).
  */
 export function josa(word: string, withFinal: string, withoutFinal: string): string {
-  const last = word.trim().at(-1) ?? '';
+  const last = word.trim().slice(-1);
   const code = last.charCodeAt(0);
   let hasFinal = false;
   if (code >= 0xac00 && code <= 0xd7a3) hasFinal = (code - 0xac00) % 28 !== 0;
@@ -138,7 +138,7 @@ export function leaveBalance(
 
 /** '(으)로'를 붙인다: 받침이 없거나 ㄹ 받침이면 '로'('20일로'), 그 밖의 받침이면 '으로'('4시간으로') */
 export function withRo(word: string): string {
-  const last = word.trim().at(-1) ?? '';
+  const last = word.trim().slice(-1);
   const code = last.charCodeAt(0);
   if (code >= 0xac00 && code <= 0xd7a3) {
     const final = (code - 0xac00) % 28;
