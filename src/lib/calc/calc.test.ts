@@ -849,6 +849,19 @@ describe('보너스 (수당규정 제7조·별표 2, 제18조의3)', () => {
     });
     const jul = diligenceBonus(rulesFor, cal, pay, 25, 2027, 7);
     expect(jul?.date).toBe('2027-07-23'); // 25일이 일요일
+    // 업무지침 제7장 Ⅱ. 2. 라.: 7월 1일자로 승급한 사람은 승급된 호봉의 월봉급액(#37)
+    const julRaise = diligenceBonus(
+      rulesFor,
+      cal,
+      { ...pay, nextStepDate: '2026-07-01' },
+      25,
+      2026,
+      7,
+    );
+    expect(julRaise?.step).toBe(8);
+    expect(
+      diligenceBonus(rulesFor, cal, { ...pay, nextStepDate: '2026-07-01' }, 25, 2026, 1)?.step,
+    ).toBe(7);
     expect(diligenceBonus(rulesFor, cal, pay, 25, 2027, 3)).toBeNull();
   });
   it('신규 임용자는 근무한 개월 수만큼', () => {

@@ -22,7 +22,9 @@ import {
   type SourceRef,
   type TrackRules,
 } from '../../src/lib/rules/types.ts';
-import { dayOfWeek, isValidYmd } from '../../src/lib/calc/date.ts';
+import { addDays, dayOfWeek, diffDays, isValidYmd, type Ymd } from '../../src/lib/calc/date.ts';
+import { diligencePeriodMonths, diligenceQualifies } from '../../src/lib/calc/bonus.ts';
+import { ZERO_SPAN, diligenceYears } from '../../src/lib/calc/career-span.ts';
 import { promotedStep } from '../../src/lib/calc/promotion.ts';
 import { LIMITS, PRIOR_SERVICE_KINDS } from '../../src/lib/store/schema.ts';
 
@@ -2407,5 +2409,245 @@ describe('임용 전 군 복무(#34): 발췌본과 대조', () => {
     for (const id of ['foreign', 'militaryCivil', 'otherSpecial'] as const)
       for (const f of ['initialStep', 'leaveCredit', 'diligenceCredit'] as const)
         expect(items[id][f] ?? items[id].applies?.[f], `${id}.${f}`).toBeUndefined();
+  });
+});
+
+// ───────────────────────── 보수 업무지침 원문 대조(#37): 퇴직하는 달·정근수당 ─────────────────────────
+describe('보수 업무지침 원문 대조(#37): 퇴직하는 달의 봉급·정근수당·정근수당 가산금', () => {
+  const snap = (name: string) => readFileSync(join(ROOT, 'docs/sources/2026', name), 'utf8');
+  const body = (name: string) =>
+    snap(name)
+      .split('\n')
+      .filter((l) => !l.startsWith('#'))
+      .join('\n');
+  const norm = (text: string) => text.replace(/\s+/g, '').replace(/[ᆞ･·]/g, 'ㆍ');
+  const has = (name: string, phrase: string) => norm(body(name)).includes(norm(phrase));
+  const SEP = 'pay-directive-separation.txt';
+  const DIL = 'pay-directive-diligence.txt';
+  const d = r2026.allowances.diligence;
+  /** '’11.5.3' 같은 예시 날짜 → '2011-05-03' */
+  const ymdOf = (yy: string, m: string, day: string): Ymd =>
+    `20${yy}-${m.padStart(2, '0')}-${day.padStart(2, '0')}`;
+
+  it('새 발췌본 2개는 머리말 4줄(제목·출처·조회·비고) 형식이고 지침 판(예규 제226호)이 laws.payDirective 와 같다', () => {
+    for (const name of [SEP, DIL]) {
+      const head = snap(name).split('\n').slice(0, 5);
+      expect(head[0], name).toMatch(/^# 공무원보수 등의 업무지침 /);
+      expect(head[1], name).toMatch(/^# 출처: .+\[시행 \d{4}\. \d{1,2}\. \d{1,2}\.\] \[.+제\d+호/);
+      expect(head[1], name).toContain('[시행 2026. 10. 1.] [인사혁신처예규 제226호');
+      expect(head[2], name).toMatch(/^# 조회: \d{4}-\d{2}-\d{2}/);
+      expect(head[3], name).toMatch(/^# 비고: /);
+      expect(head[4], name).toBe('');
+    }
+    expect(r2026.laws.payDirective?.promulgation).toContain('제226호');
+  });
+
+  it('근거 연결: 퇴직하는 달(국가)·정근수당·가산금에 업무지침이 함께 걸리고, 지방 일반직에는 걸리지 않는다', () => {
+    expect(r2026.salary.calc.leaving.also).toEqual([
+      expect.objectContaining({ law: 'payDirective', snapshot: SEP }),
+    ]);
+    expect(d.source.also).toEqual([
+      expect.objectContaining({ law: 'payDirective', snapshot: DIL }),
+    ]);
+    expect(r2026.allowances.diligenceExtra.source.also).toEqual([
+      expect.objectContaining({ law: 'payDirective', snapshot: DIL }),
+    ]);
+    // 업무지침으로 확인한 뒤에는 '확인하지 못했어요'라고 말하지 않는다
+    expect(d.source.note).not.toContain('확인하지 못했어요');
+    expect(d.source.note).toContain('6월 2일');
+    // 정년퇴직하는 달의 봉급은 업무지침에도 없다(T51) — 그렇게 밝힌다
+    expect(r2026.salary.calc.leaving.note).toContain(
+      '정년퇴직하는 달의 봉급을 따로 정한 글은 업무지침에도 없어요',
+    );
+    const lg = r2026.tracks.items.localGeneral;
+    expect(lg.payCalc?.leaving.also ?? []).toEqual([]);
+  });
+
+  it('제24조의 "5년 이상 근속"·"월 중 15일": 지침의 풀이 문장과 규정 원문의 숫자가 같다', () => {
+    expect(
+      has(
+        SEP,
+        '“5년 이상 근속”이라 함은 공무원 신분(임용관계)이 끊임없이 연결되어 계속되면서 실제로 근무한 기간(휴직, 강등(직무에 종사하지 못하는 3개월)･정직, 직위해제 기간은 제외)이 5년 이상이 되는 것을 말한다.',
+      ),
+    ).toBe(true);
+    expect(
+      has(SEP, '영 제15조(승급기간의 특례)의 각 호에 해당하는 경우에는 실제근무기간으로 본다'),
+    ).toBe(true);
+    const m = /“월중 면직”이라 함은 월 중에 (\d+)일 이상 근무한 후 면직한 경우를 말한다/.exec(
+      body(SEP),
+    );
+    const reg = /(\d+)년 이상 근속한 공무원이 월 중에 (\d+)일 이상을 근무한 후 면직되는 경우/.exec(
+      body('pay-reg-articles-separation.txt'),
+    );
+    expect(Number(m?.[1])).toBe(15);
+    expect(Number(reg?.[2])).toBe(Number(m?.[1]));
+    expect(Number(reg?.[1])).toBe(5);
+  });
+
+  it('예시 1: ’11.5.3 퇴직이면 "5.1～2까지 2일간 근무" — 그만둔 날은 근무 날수에 넣지 않고, 일요일(5.1)은 넣는다', () => {
+    const t = body(SEP);
+    const m = /’(\d\d)\.(\d+)\.1 복직한 뒤 ’\d\d\.\d+\.(\d+) 퇴직한/.exec(t);
+    const w = /(\d+)\.(\d+)～(\d+)까지 (\d+)일간 근무/.exec(t);
+    expect(m && w).toBeTruthy();
+    const [yy, mm, leaveDay] = [m?.[1] as string, m?.[2] as string, Number(m?.[3])];
+    const first = ymdOf(yy, mm, w?.[2] as string);
+    const last = ymdOf(yy, mm, w?.[3] as string);
+    const worked = Number(w?.[4]);
+    // 근무한 마지막 날은 퇴직일 전날
+    expect(last).toBe(addDays(ymdOf(yy, mm, String(leaveDay)), -1));
+    // 달력 날수 그대로(일요일 포함)
+    expect(diffDays(first, last) + 1).toBe(worked);
+    expect(dayOfWeek(first)).toBe(0);
+    expect(worked).toBeLessThan(15);
+  });
+
+  it('예시 2: ’11.3.16 면직에 그 달 봉급 전액 — 3월 1~15일은 달력으로 15일, 평일로는 15일이 못 된다(달력 날수로 센다)', () => {
+    const t = body(SEP);
+    const m = /중인 ’(\d\d)\.(\d+)\.(\d+)에\s*면직한 경우/.exec(t);
+    expect(m).toBeTruthy();
+    expect(has(SEP, '월중 면직(16일)하였으므로 그달의 봉급을 모두 지급하되')).toBe(true);
+    const [yy, mm, day] = [m?.[1] as string, m?.[2] as string, Number(m?.[3])];
+    const firstOfMonth = ymdOf(yy, mm, '1');
+    const lastWorked = addDays(ymdOf(yy, mm, String(day)), -1);
+    const calendarDays = diffDays(firstOfMonth, lastWorked) + 1;
+    let weekdays = 0;
+    for (let x = firstOfMonth; x <= lastWorked; x = addDays(x, 1)) {
+      const w = dayOfWeek(x);
+      if (w !== 0 && w !== 6) weekdays += 1;
+    }
+    expect(calendarDays).toBeGreaterThanOrEqual(15);
+    // 공휴일(3월 1일)을 빼지 않아도 평일은 15일이 안 된다
+    expect(weekdays).toBeLessThan(15);
+  });
+
+  it('정근수당 지급 요건: 지침 문장이 수당규정 제7조제1항과 같고, "1개월"은 역(曆)으로 센다', () => {
+    for (const phrase of [
+      '1월 1일 현재 공무원의 신분을 보유하고 봉급이 지급되는 자 중 지급대상기간인 전년도 7월 1일부터 12월 31일까지의 기간 중 1개월 이상 봉급이 지급된 공무원',
+      '7월 1일 현재 공무원의 신분을 보유하고 봉급이 지급되는 자 중 지급대상기간인 해당연도 1월 1일부터 6월 30일까지의 기간 중 1개월 이상 봉급이 지급된 공무원',
+      '“1개월”은 역(曆)에 의한 방법으로 계산하되, 기간을 합산하는 경우 30일을 1개월로 계산한다.',
+      '나. 지급시기 : 매년 1월과 7월의 보수지급일',
+      '“월봉급액”이란 해당 공무원의 1월 1일 및 7월 1일 현재 봉급표상의 월봉급액을 말함',
+      '7월 1일자로 호봉이 승급된 자의 경우 7월에 지급되는 정근수당은 승급된 호봉의 봉급표상 월봉급액을 기준으로 지급함',
+      '1) 기준일 : 매달 1일',
+      '실제 근무한 기간이 15일 이상인 경우는 1개월로 계산하고, 15일 미만인 경우에는 계산하지 않음',
+    ])
+      expect(has(DIL, phrase), phrase).toBe(true);
+    expect(has('allowance-reg-articles.txt', '1개월 이상 봉급이 지급된 공무원')).toBe(true);
+    expect(d.payMonths).toEqual([1, 7]);
+    expect(d.periodMonths).toBe(6);
+    expect(d.minMonthsToQualify).toBe(1);
+    expect(d.minDaysForMonth).toBe(15);
+  });
+
+  it('정근수당 지급률 표(지침 363쪽)가 데이터의 tiers 와 같다', () => {
+    const rows = [...body(DIL).matchAll(/(\d+)년 (미만|이상) \| (\d+)%/g)].map((x) => ({
+      underYears: x[2] === '미만' ? Number(x[1]) : null,
+      rate: Number(x[3]) / 100,
+    }));
+    const sorted = rows.sort((a, b) => (a.underYears ?? 99) - (b.underYears ?? 99));
+    expect(sorted).toEqual(d.tiers);
+  });
+
+  it('신규 임용자(#4): 6월 1일(12월 1일) 임용은 1/6, 6월 2일(12월 2일) 이후 임용은 지급하지 않는다 — 한 해 모든 임용일', () => {
+    expect(
+      has(
+        DIL,
+        '전년도 12월 1일(해당연도 6월 1일) 신규채용자는 해당연도 1월(7월)에 영 제7조제1항에 따른 정근수당액의 1/6을 지급하나, 전년도 12월 2일(해당연도 6월 2일)이후에 신규채용된 자의 경우에는 해당연도 1월(7월) 정근수당의 지급요건에 해당되지 않으므로 정근수당을 지급하지 않음',
+      ),
+    ).toBe(true);
+    let checked = 0;
+    for (const [basis, lastOk, periodStart] of [
+      ['2026-07-01', '2026-06-01', '2026-01-01'],
+      ['2027-01-01', '2026-12-01', '2026-07-01'],
+      ['2028-07-01', '2028-06-01', '2028-01-01'], // 윤년
+    ] as const) {
+      for (let hire: Ymd = addDays(periodStart, -40); hire <= basis; hire = addDays(hire, 1)) {
+        const ok = hire <= lastOk;
+        expect(diligenceQualifies(d, hire, basis), `${hire} → ${basis}`).toBe(ok);
+        checked += 1;
+      }
+      expect(diligencePeriodMonths(d, lastOk, basis)).toBe(1);
+    }
+    expect(checked).toBeGreaterThan(500);
+  });
+
+  it('신규채용 예시: 2026.5.1. 임용은 2/6, 2026.6.7. 임용은 "1개월 이상 봉급이 지급되지 아니한 자"(24일 — 15일 이상이어도 자격 없음)', () => {
+    const t = body(DIL);
+    const five =
+      /(\d{4})\.(\d+)\.(\d+)\. 신규채용자\(군 복무경력 24개월이 있는 경우\).*?정근수당액×(\d)월\(실제 근무한 기간 : ’\d\d\.(\d+)\.(\d+)\.～(\d+)\.(\d+)\.\) ÷(\d)월/s.exec(
+        t,
+      );
+    expect(five).toBeTruthy();
+    const hire5 = `${five?.[1]}-${(five?.[2] as string).padStart(2, '0')}-${(five?.[3] as string).padStart(2, '0')}`;
+    expect(diligenceQualifies(d, hire5, '2026-07-01')).toBe(true);
+    expect(diligencePeriodMonths(d, hire5, '2026-07-01')).toBe(Number(five?.[4]));
+    expect(d.periodMonths).toBe(Number(five?.[9]));
+    const six =
+      /(\d{4})\.(\d+)\.(\d+)\. 신규채용자의 2026\. 7월 정근수당 지급방법\s*- 지급대상기간 중 1개월 이상 봉급이 지급되지 아니한 자로 지급요건에 부적합/.exec(
+        t,
+      );
+    expect(six).toBeTruthy();
+    const hire6 = `${six?.[1]}-${(six?.[2] as string).padStart(2, '0')}-${(six?.[3] as string).padStart(2, '0')}`;
+    expect(hire6).toBe('2026-06-07');
+    // 6.7.~6.30. 은 24일(15일 이상)이지만 자격은 '1개월 이상'으로 본다
+    expect(diffDays(hire6, '2026-07-01')).toBeGreaterThanOrEqual(d.minDaysForMonth);
+    expect(diligenceQualifies(d, hire6, '2026-07-01')).toBe(false);
+  });
+
+  it('정근수당 가산금: 근무연수는 정근수당과 같이 매달 1일 — "2026.2.2.에 5년 도달 → 3월부터 50,000원"', () => {
+    expect(has(DIL, '다. 근무연수 계산 : 정근수당의 근무연수 계산방법과 동일')).toBe(true);
+    expect(
+      has(
+        DIL,
+        '근무연수가 매달 1일에 계산되므로 2026. 3월부터 정근수당 가산금 50,000원을 지급할 수 있음',
+      ),
+    ).toBe(true);
+    // 5년에 이르는 날이 2026-02-02 인 사람(첫날을 넣어 세면 2021-02-03 임용, 넣지 않으면 2021-02-02 임용) 어느 쪽이든
+    for (const hire of ['2021-02-02', '2021-02-03']) {
+      expect(diligenceYears(hire, ZERO_SPAN, '2026-02-01'), hire).toBe(4);
+      expect(diligenceYears(hire, ZERO_SPAN, '2026-03-01'), hire).toBe(5);
+    }
+    const extra = r2026.allowances.diligenceExtra.tiers;
+    const at = (years: number) => extra.find((x) => x.underYears === null || years < x.underYears);
+    expect(at(5)?.amount).toBe(50_000);
+    expect(at(4)?.amount).toBe(30_000);
+    // 지침 표(전 공무원 열)와 데이터
+    for (const [label, amount] of [
+      ['5년 미만 | 30,000원', 30_000],
+      ['5년 이상 7년 미만 | 50,000원', 50_000],
+      ['7년 이상 10년 미만 | 50,000원', 50_000],
+      ['10년 이상 15년 미만 | 60,000원', 60_000],
+      ['15년 이상 20년 미만 | 80,000원', 80_000],
+      ['20년 이상 | 100,000원', 100_000],
+    ] as const) {
+      expect(body(DIL), label).toContain(label);
+      const years = Number(/^(\d+)년 (이상|미만)/.exec(label)?.[1]);
+      const probe = label.startsWith('5년 미만') ? years - 1 : years;
+      expect(at(probe)?.amount, label).toBe(amount);
+    }
+    expect(
+      has(
+        DIL,
+        '근무연수가 20년이상 25년 미만인 사람에게는 월10,000원을, 25년 이상인 사람에게는 월 30,000원을 가산하여 지급한다',
+      ),
+    ).toBe(true);
+    expect(r2026.allowances.diligenceExtra.additional).toEqual([
+      { fromYears: 20, toYears: 25, amount: 10_000 },
+      { fromYears: 25, toYears: null, amount: 30_000 },
+    ]);
+  });
+
+  it('가산금의 월 중 면직은 "면직일의 전일까지"이고 그 목록에 당연퇴직이 있다. 정년 등 퇴직하는 달의 수당은 전액(봉급이 아니라 수당)', () => {
+    expect(
+      has(
+        SEP,
+        '월 중 면직(의원면직･직권면직･당연퇴직･파면･해임 등)의 경우 면직일의 전일까지의 일수에 대하여 그 달의 정근수당 가산금(추가 가산금 포함)을 일할계산하여 지급한다.',
+      ),
+    ).toBe(true);
+    expect(has(SEP, '2026.1.1.부터 2026.1.26.까지의 정근수당 가산금을 지급받을 수 있음')).toBe(
+      true,
+    );
+    expect(has(SEP, '마. 정년･명예･조기･자진 퇴직 및 공무상 사망시 수당 등의 지급방법')).toBe(true);
+    expect(has(SEP, '퇴직한 날이 속하는 달의 수당 등')).toBe(true);
   });
 });

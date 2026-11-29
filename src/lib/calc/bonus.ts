@@ -58,7 +58,8 @@ export function diligenceRate(tiers: AllowanceRules['diligence']['tiers'], years
 /**
  * 정근수당을 받을 자격이 있는지: 지급대상기간 중 봉급이 지급된 기간이 minMonthsToQualify 이상.
  * (제7조제1항 "지급대상기간 중 1개월 이상 봉급이 지급된 공무원". 15일을 1개월로 치는 것은
- *  제2항의 지급액 계산 규정이라 자격 판정에는 쓰지 않는다. 업무지침으로는 확인하지 못한 해석이다.)
+ *  제2항의 지급액 계산 규정이라 자격 판정에는 쓰지 않는다. 업무지침 제7장 Ⅱ. 2. 도 "1개월"을 역(曆)으로 세고,
+ *  6월 1일(12월 1일) 신규채용자는 1/6, 6월 2일(12월 2일) 이후는 지급하지 않는다고 한다 — pay-directive-diligence.txt, #37.)
  */
 export function diligenceQualifies(
   rules: AllowanceRules['diligence'],

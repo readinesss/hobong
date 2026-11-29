@@ -90,6 +90,19 @@ export interface LifetimeSources {
 export function payCalcCite(s: Pick<LifetimeSources, 'laws' | 'payCalc'>): string {
   return citeList(s.laws, [{ source: s.payCalc.prorate }, { source: s.payCalc.leaving }]);
 }
+/** 근거에 국가 「공무원보수 등의 업무지침」이 함께 걸려 있는지(also) */
+export function hasPayDirective(source: SourceRef): boolean {
+  return source.also?.some((x) => x.law === 'payDirective') ?? false;
+}
+/**
+ * 제24조의 '5년 이상 근속'·'15일'을 업무지침 제1장 Ⅵ. 3. 이 어떻게 세는지(#37, pay-directive-separation.txt).
+ * 5년은 문장 그대로, 15일은 예시(’11.5.1 일요일을 근무 날수에 넣고, 평일이 10일뿐인 3월 1~15일에 전액)에서 읽은 것이라 '예시는'으로 말한다.
+ */
+export const LEAVING_DIRECTIVE_NOTE =
+  '보수 업무지침은 이 5년을 실제로 근무한 기간(휴직·정직·직위해제 기간은 빼되 승급기간에 넣는 기간은 넣어요)으로 세고, 그 예시는 15일을 그만둔 날 전날까지 주말·공휴일을 넣어 세요.';
+/** 정년퇴직(당연퇴직)하는 달의 봉급은 업무지침에도 따로 없다(#37 — DATA.md T51) */
+export const RETIRE_MONTH_DIRECTIVE_GAP =
+  '정년퇴직하는 달의 봉급을 따로 정한 글은 업무지침에도 없어, 실제와 많아야 하루치 다를 수 있어요.';
 /** 폼을 연 사람에게 기준이 되는 날을 사실로 알린다(빈 칸에 보기 값을 흐리게 넣지 않는다 — 친 값처럼 보인다) */
 export function planReference(date: Ymd, hasRankLimit: boolean): string {
   return `${hasRankLimit ? '연령정년 퇴직일' : '정년퇴직일'}은 ${formatLongDate(date)}이에요.`;
@@ -495,6 +508,8 @@ export function assumptions(a: AssumptionInput): Assumption[] {
       title: '달 가운데 임용·승급',
       text: `그 달 날수로 나눠 셈했어요(${cite(laws, payCalc.prorate)}).`,
     });
+    // 국가 보수 업무지침(제1장 Ⅵ. 3.)을 근거로 함께 둔 직종만 그 풀이를 덧붙인다(지방 일반직은 그 지침을 따르지 않는다)
+    const directive = hasPayDirective(payCalc.leaving);
     out.push({
       title: '퇴직하는 달',
       text:
@@ -502,7 +517,9 @@ export function assumptions(a: AssumptionInput): Assumption[] {
           ? '그 달 말일까지 다니는 것으로 셈했어요.'
           : '정년퇴직일 당일까지 봉급을 셌어요.') +
         ' 달 가운데 그만두면 5년 이상 근속하고 그 달에 15일 이상 근무했는지에 따라 그 달 봉급이 전액이거나 날짜만큼이에요.' +
-        ` 파면·해임 등으로 그만두는 경우는 또 달라요(${payCalcCite(a.sources)}).`,
+        (directive ? ` ${LEAVING_DIRECTIVE_NOTE}` : '') +
+        ` 파면·해임 등으로 그만두는 경우는 또 달라요(${payCalcCite(a.sources)}).` +
+        (directive && a.basis !== 'plan' ? ` ${RETIRE_MONTH_DIRECTIVE_GAP}` : ''),
     });
   }
   out.push({

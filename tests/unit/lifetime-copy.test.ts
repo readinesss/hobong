@@ -12,6 +12,8 @@ import {
   PLAN_MONTH_ONLY,
   planWhyMonth,
   payCalcCite,
+  LEAVING_DIRECTIVE_NOTE,
+  RETIRE_MONTH_DIRECTIVE_GAP,
   LIFETIME_SPEAKER,
   maskedUnhideNote,
   planReference,
@@ -319,6 +321,10 @@ describe('자세한 가정', () => {
     );
     expect(textOf(baseHow, '퇴직하는 달')).toContain('정년퇴직일 당일까지 봉급을 셌어요.');
     expect(textOf(baseHow, '퇴직하는 달')).toContain('공무원보수규정 제22조·제24조');
+    // #37: 업무지침의 풀이(5년·15일)와, 지침에도 없는 정년퇴직하는 달(T51)
+    expect(textOf(baseHow, '퇴직하는 달')).toBe(
+      `정년퇴직일 당일까지 봉급을 셌어요. 달 가운데 그만두면 5년 이상 근속하고 그 달에 15일 이상 근무했는지에 따라 그 달 봉급이 전액이거나 날짜만큼이에요. ${LEAVING_DIRECTIVE_NOTE} 파면·해임 등으로 그만두는 경우는 또 달라요(공무원보수규정 제22조·제24조). ${RETIRE_MONTH_DIRECTIVE_GAP}`,
+    );
     expect(textOf(baseHow, '월급날 횟수')).toContain('월급날(25일)이 그대로라고 보고 셌어요.');
     // 당겨진 월급날 때문에 남은 횟수가 하나 줄 수 있다(1~3일 지급): '횟수는 같다'고 말하지 않는다
     expect(textOf(baseHow, '월급날 횟수')).toContain(
@@ -336,6 +342,11 @@ describe('자세한 가정', () => {
     expect(textOf({ ...baseHow, newYears: 0 }, '봉급표')).not.toContain('해가');
     expect(textOf({ ...baseHow, basis: 'plan' }, '퇴직하는 달')).toContain(
       '그 달 말일까지 다니는 것으로 셈했어요.',
+    );
+    // 정한 달은 말일까지 다니는 것이라 정년퇴직하는 달의 빈칸(T51)을 말하지 않는다
+    expect(textOf({ ...baseHow, basis: 'plan' }, '퇴직하는 달')).toContain(LEAVING_DIRECTIVE_NOTE);
+    expect(textOf({ ...baseHow, basis: 'plan' }, '퇴직하는 달')).not.toContain(
+      RETIRE_MONTH_DIRECTIVE_GAP,
     );
   });
   it('계급 낱말의 조사, 계급 이름이 없는 봉급표', () => {
@@ -394,6 +405,8 @@ describe('자세한 가정', () => {
       '그 달 날수로 나눠 셈했어요(지방공무원 보수규정 제21조).',
     );
     expect(textOf(local, '퇴직하는 달')).toContain('(지방공무원 보수규정 제21조·제23조).');
+    // 국가 보수 업무지침의 풀이는 지방 일반직에 붙이지 않는다(#37)
+    expect(textOf(local, '퇴직하는 달')).not.toContain('업무지침');
     expect(textOf(local, '정근수당 횟수')).toContain('(지방공무원 수당 등에 관한 규정 제6조제1항)');
     expect(textOf(local, '근거')).toBe(
       '지방공무원 보수규정 제12조(정기승급)·제19조(보수 지급일)·제21조(보수 계산)·제23조, 지방공무원 수당 등에 관한 규정 제6조, 지방공무원법 제66조제1항·제2항.',

@@ -167,6 +167,9 @@ test.describe('생애 봉급 창', () => {
     await expect(how).toContainText('최고호봉 31호봉까지');
     await expect(how).toContainText('정년퇴직일 당일까지 봉급을 셌어요');
     await expect(how).toContainText('5년 이상 근속하고 그 달에 15일 이상 근무했는지에 따라');
+    // #37: 업무지침의 풀이와, 지침에도 없는 정년퇴직하는 달
+    await expect(how).toContainText('보수 업무지침은 이 5년을 실제로 근무한 기간');
+    await expect(how).toContainText('정년퇴직하는 달의 봉급을 따로 정한 글은 업무지침에도 없어');
     await expect(how).toContainText('월급날(25일)이 그대로라고 보고 셌어요');
     await expect(how).toContainText(
       '1월 1일·7월 1일에 재직 중이고 그 앞 6개월 가운데 1개월 이상 봉급을 받은 것만 셌어요',
