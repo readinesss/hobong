@@ -12,6 +12,7 @@
    * - 퇴직 예정 달(연·월)은 창 안에서 펼쳐지는 폼으로 정한다(모달이 아니다). 열면 연도 칸으로, 닫으면 연 버튼으로
    *   포커스가 간다. Enter 는 정하기, Esc 는 닫기. 정한 달은 이 창의 셈에만 쓴다.
    * - 문구는 lib/app/lifetime-copy.ts 한 곳에 있다.
+   * - '만약에 비교'(#42)는 이 창에서 여는 대화상자(WhatIfDialog)다. 금액을 보이는 갈래에서 재직 중일 때만 연다.
    */
   import { tick, untrack } from 'svelte';
   import {
@@ -79,6 +80,8 @@
   import OffNote from '../../lib/ui/OffNote.svelte';
   import Progress from '../../lib/ui/Progress.svelte';
   import Win from '../../lib/ui/Win.svelte';
+  import WhatIfDialog from './WhatIfDialog.svelte';
+  import { WHATIF_OPEN } from '../../lib/app/whatif-copy.ts';
 
   const hidden = $derived(view.data.settings.hideAmounts);
   /** 계급 낱말('직급'·'계급'·'직무등급'). 계급 이름이 없는 봉급표(교원)는 '' */
@@ -147,6 +150,8 @@
   });
 
   let formOpen = $state(false);
+  /** '만약에 비교' 대화상자(#42). 고른 달은 그 안의 상태로만 있다 */
+  let whatIfOpen = $state(false);
   /** 폼을 연 때의 app.dataGeneration(그 사이 다른 탭의 값을 따라갔으면 정하지 않고 알린다) */
   let formBase = 0;
   /** 폼에 치는 중인 값('YYYY-MM' 또는 덜 채웠으면 '') */
@@ -626,6 +631,20 @@
         </dl>
       </details>
 
+      {#if life && !retired && !formOpen}
+        <div class="btn-row" id="lifetime-whatif-actions">
+          <button
+            type="button"
+            class="btn"
+            id="lifetime-whatif-open"
+            aria-haspopup="dialog"
+            onclick={() => (whatIfOpen = true)}
+          >
+            {WHATIF_OPEN}
+          </button>
+        </div>
+      {/if}
+
       {#if !retired}
         {@render planControls()}
       {:else if view.retirePlanMonth}
@@ -645,6 +664,10 @@
     </div>
   {/if}
 </Win>
+
+{#if whatIfOpen}
+  <WhatIfDialog onclose={() => (whatIfOpen = false)} />
+{/if}
 
 <style>
   dl,

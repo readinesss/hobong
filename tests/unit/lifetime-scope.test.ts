@@ -48,6 +48,11 @@ const ALLOWED = new Set([
   'src/lib/calc/lifetime.ts',
   'src/lib/calc/salary.ts',
   'src/screens/home/LifetimeWindow.svelte',
+  // '만약에' 비교(#42): 생애 봉급 창에서 여는 대화상자와 그 계산·문구. 저장하지 않고 창 밖으로 나가지 않는다
+  // (whatif-scope.test.ts 가 따로 묶어 둔다)
+  'src/lib/calc/whatif.ts',
+  'src/lib/app/whatif-copy.ts',
+  'src/screens/home/WhatIfDialog.svelte',
 ]);
 
 describe('퇴직 예정 달은 생애 봉급 창 밖으로 나가지 않는다', () => {
