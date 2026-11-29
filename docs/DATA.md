@@ -81,7 +81,8 @@ docs/sources/<연도>/   원문 발췌본
   을 `null` 로 둔다. 국가 값으로 대신하지 않는다). `uncompensatedBonus`(`{ source }` 또는 `null`)는 '연가보상비를 받지 못한 날이
   남으면 다음 해 1일 가산'(복무규정 제15조제3항제2호)을 예규 (2)(나)·(다)의 판정으로 **힌트만** 보일 근거다(지방 일반직은 `null` — 준비 중).
   저축연가 통장·연말 정리(`calc/leave-bank.ts` 의 `savingsLedger`·`savingsAvailableOn`·`yearEndSplit`·`overCapUnsavedDays`·
-  `bonusLeaveHint`)가 이 값으로 셈한다: `availableFrom`·`order` 가 `null` 이면 날짜로 막지 않고 넣은 것 − 쓴 것의 합계만,
+  `bonusLeaveHint`)가 이 값으로 셈한다. `availableFrom`·`order` 가 `null` 이면 정확한 사용 개시일·순서는 미확인으로 표시한다.
+  연말 저축분은 그 해가 끝나기 전에 쓸 수 없으므로 같은 해 및 이전 해의 기록에 배정하지 않는다.
   `autoCarryUnderDay` 가 `null` 이면 끝자리 자동 저축을 셈하지 않는다.
 
 - `priorService`(임용 전 군 복무 경력, #34): 세 칸. 저장 칸 `profile.priorService`(형태 `kind` + 개월 `months` + 일 `days`)를

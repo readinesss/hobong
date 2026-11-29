@@ -370,7 +370,7 @@ describe('저축연가 통장: 먼저 저축한 것부터, 쓰기 시작하는 �
     expect(r.availableHours).toBe(d(9) + 3);
     expect(savingsAvailableOn(SAVING, DEPOSITS, records, '2026-11-27')).toBe(d(7) + 3);
   });
-  it('쓰기 시작하는 날·순서를 원문으로 확인하지 못한 직종(지방 일반직)은 날짜로 막지 않고 합계만 본다', () => {
+  it('지방직의 연말 저축은 같은 해 기록에 쓸 수 없고, 정확한 개시일과 순서는 미확인으로 둔다', () => {
     const local = resolveCareer(R, { track: 'localGeneral', payTable: null, rank: '9' }).leave
       .saving;
     if (!isAvailable(local)) throw new Error('지방 일반직 저축이 꺼져 있다');
@@ -382,8 +382,13 @@ describe('저축연가 통장: 먼저 저축한 것부터, 쓰기 시작하는 �
     );
     expect(r.datesKnown).toBe(false);
     expect(r.lots[0]?.from).toBeNull();
-    expect(r.shortages).toEqual([]);
-    expect(r.availableHours).toBe(8);
+    expect(r.shortages).toMatchObject([{ recordId: 'u', missingHours: 8 }]);
+    expect(r.availableHours).toBe(0);
+    expect(r.pendingHours).toBe(16);
+    expect(r.nextFrom).toBeNull();
+    const deposits = [lot('c26', 'carry', 2026, 24), lot('old', 'opening', 2025, 8)];
+    expect(savingsAvailableOn(local, deposits, [], '2026-12-31')).toBe(8);
+    expect(savingsAvailableOn(local, deposits, [], '2027-01-01')).toBe(32);
   });
 });
 

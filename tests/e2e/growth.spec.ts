@@ -361,6 +361,43 @@ async function promote(page: Page): Promise<void> {
 
 const EIGHT = { hireDate: '2019-03-04', rank: '8', rankDate: '2022-07-01', step: 6 };
 
+for (const step of [16, 17]) {
+  test(`경위에서 경감으로 승진할 때 선택한 ${step}호봉을 저장한다`, async ({ page }) => {
+    const seed = makeSeedV4({
+      track: 'police',
+      payTable: null,
+      rank: '경위',
+      step: 17,
+      birthDate: '1985-04-12',
+      hireDate: '2009-03-02',
+      rankDate: '2017-07-01',
+    });
+    await openApp(page, { seed, hash: 'settings' });
+    await page.locator('#set-profile').getByRole('button', { name: '고치기' }).click();
+    const form = page.getByRole('dialog', { name: '내 정보 고치기' });
+    await form.getByLabel('현재 계급').selectOption('경감');
+    await fillDate(page, '현 계급 임용일(승진일)', '2026-11-01');
+    await expect(form.locator('#pf-promotion-step')).toContainText('경감 16호봉');
+    if (step === 16) await form.getByRole('button', { name: '예상 16호봉 넣기' }).click();
+    await form
+      .getByRole('button', { name: step === 16 ? '저장' : '입력한 17호봉으로 저장', exact: true })
+      .click();
+    const dialog = page.getByRole('dialog', { name: '승진했어요' });
+    await expect(dialog).toContainText(`${step}호봉`);
+    await dialog.getByRole('button', { name: '확인' }).click();
+    await page.reload();
+    await tick(page);
+    expect((await storedData(page))?.profile).toMatchObject({ rank: '경감', step });
+    await page
+      .getByRole('navigation', { name: '화면 이동' })
+      .getByRole('link', { name: '홈' })
+      .click();
+    await expect(page.locator('#wallet')).toContainText(
+      step === 16 ? '4,449,500원' : '4,535,400원',
+    );
+  });
+}
+
 test.describe('승급·승진 연출', () => {
   test('승급 연출: 건너뛰기가 첫 포커스이고, 끝 장면 전에는 닫히지 않으며, 결과는 한 번만 읽힌다', async ({
     page,

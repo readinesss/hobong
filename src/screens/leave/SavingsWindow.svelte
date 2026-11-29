@@ -53,7 +53,8 @@
     ledger && !ledger.datesKnown
       ? {
           status: 'pending',
-          reason: `저축연가를 언제부터 어떤 순서로 쓰는지는 이 직종의 원문으로 확인하지 못했어요. 넣은 것에서 쓴 것을 뺀 합계만 보여 드려요.`,
+          reason:
+            '정확한 사용 시작일과 순서는 준비 중이에요. 연말에 저축한 연가는 그 해 기록에 쓸 수 없어요.',
         }
       : null,
   );
@@ -208,6 +209,8 @@
         <p class="cap muted" id="leave-savings-pending">
           {fullDayText(ledger.nextFrom)}부터 {hours(ledger.pendingHours)} 더 쓸 수 있어요.
         </p>
+      {:else if ledger.pendingHours > 0}
+        <p class="cap muted">아직 쓸 수 없는 연말 저축이 {hours(ledger.pendingHours)} 있어요.</p>
       {/if}
       {#if ledger.plannedHours > 0}
         <p class="cap muted">예정 기록이 {hours(ledger.plannedHours)} 더 빼 가요.</p>
@@ -243,7 +246,7 @@
             {shortageText(s, hpd, today)}
             {ledger.datesKnown
               ? '그날은 아직 쓸 수 없는 저축분을 빼고 셈했어요.'
-              : '넣은 저축연가보다 많이 썼어요.'}
+              : '그날 쓸 수 있는 저축연가가 부족해요. 같은 해의 연말 저축은 쓸 수 없어요.'}
           </p>
           <button type="button" class="btn small" onclick={() => onPick(s.date)}>
             {md(s.date)} 기록 보기

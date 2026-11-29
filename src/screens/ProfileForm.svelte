@@ -3,7 +3,10 @@
   import { ProfileDraft } from '../lib/app/draft.svelte.ts';
   import { formatLongDate, josa } from '../lib/app/format.ts';
   import { GENERAL_PAY_TABLE_LABEL, paydayChipLabel, trackChipLabel } from '../lib/app/track.ts';
-  import { TRACK_IDS } from '../lib/rules/index.ts';
+  import { rulesFor, TRACK_IDS } from '../lib/rules/index.ts';
+  import { promotionPreview } from '../lib/calc/promotion.ts';
+  import { raisePeriodOf } from '../lib/calc/career-profile.ts';
+  import { raiseIndexOn } from '../lib/calc/step.ts';
   import { GENERAL_PAY_TABLES, LIMITS, type Profile } from '../lib/store/schema.ts';
   import { fillLine, TALK } from '../lib/talk.ts';
   import type { ProfileErrors } from '../lib/store/validate.ts';
@@ -99,6 +102,17 @@
     );
   });
   let celebrate = $state(true);
+  const promotion = $derived.by(() => {
+    if (!promotes || !initial || !d.rankDate || d.rankDate > d.today) return null;
+    const preview = promotionPreview(rulesFor, initial, d.rankDate);
+    if (preview?.toStep == null || preview.toRank.key !== d.rank) return null;
+    // 현재 호봉 칸에 과거 승진일의 값을 넣지 않도록 그 사이 정기승급일이 지났는지 확인한다.
+    const period = raisePeriodOf(d.career);
+    const current =
+      period !== null &&
+      raiseIndexOn(initial, d.rankDate, period) === raiseIndexOn(initial, d.today, period);
+    return { step: preview.toStep, rank: preview.toRank.label, current };
+  });
 
   // ── 호봉 어림 도우미(#34) ──────────────────────────────────────────────
   let helperOpen = $state(false);
@@ -526,6 +540,25 @@
       <span class="hint cap">
         {josa(d.noun, '이', '가')} 오르고 승진일이 바뀌어 여쭤봐요. 틀린 값을 바로잡는 것이라면 꺼 주세요.
       </span>
+      {#if promotion}
+        <p class="note" id="pf-promotion-step">
+          승진일 기준으로 {promotion.rank}
+          {promotion.step}호봉으로 예상해요.
+          {promotion.current ? '' : '그 뒤 정기승급 여부를 확인해 주세요.'}
+          현재 호봉은 인사기록에 맞춰 주세요.
+        </p>
+        {#if promotion.current && promotion.step !== d.step}
+          <button
+            type="button"
+            class="btn"
+            onclick={() => {
+              if (promotion) d.step = promotion.step;
+            }}
+          >
+            예상 {promotion.step}호봉 넣기
+          </button>
+        {/if}
+      {/if}
     </div>
   {/if}
 
@@ -542,7 +575,9 @@
     {/if}
     <button type="submit" class="btn primary" class:ready={ready && d.valid}>
       {#if ready && d.valid}<span class="pop-in ready-icon"><Icon name={ready.icon} /></span>{/if}
-      {submitLabel}
+      {promotion && promotion.step !== d.step
+        ? `입력한 ${d.step}호봉으로 ${submitLabel}`
+        : submitLabel}
     </button>
   </div>
 </form>

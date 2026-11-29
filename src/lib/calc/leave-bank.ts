@@ -329,7 +329,7 @@ export function compensationYear(input: CompensationYearInput): CompensationYear
 // ── 저축연가 통장(#33 묶음 2) ─────────────────────────────────────────────
 // 국가공무원 복무규정 제16조의3·제11조제4항, 복무·징계 예규 제8장 4. 가. (6)·(10).
 // 계산 규칙은 직종의 규정 데이터(careerRules.leave.saving)에서 읽는다. null 인 칸(그 직종의 원문으로 확인하지 못한 것)은
-// 다른 직종의 값으로 대신하지 않는다: 쓰기 시작하는 날을 모르면 날짜로 막지 않고, 순서를 모르면 넣은 차례대로 셈한다.
+// 지방직의 정확한 개시일은 미확인이다. 연말 저축은 어느 직종이든 그해가 끝나기 전에는 생기지 않는다.
 
 /** 저축 한 칸을 쓰기 시작하는 날. 그 직종의 원문으로 확인하지 못했으면 null */
 export function savingsFrom(
@@ -364,7 +364,7 @@ export interface SavingsShortage {
 export interface SavingsSummary {
   /** 쓰는 차례(쓰기 시작하는 날, 같으면 넣은 해·id) */
   lots: SavingsLot[];
-  /** 쓰기 시작하는 날·순서를 원문으로 확인했는지(모르면 날짜로 막지 않고 합계만 본다) */
+  /** 쓰기 시작하는 날·순서를 원문으로 확인했는지 */
   datesKnown: boolean;
   /** 넣은 시간의 합 */
   depositedHours: number;
@@ -391,9 +391,8 @@ function lotOrder(a: { from: Ymd | null; entry: SavingsEntry }, b: typeof a): nu
 
 /** 저축연가 기록(pool 'saved')을 날짜순으로 묶음에서 뺀다. 그날 쓸 수 있는 묶음 중 먼저 저축한 것부터 */
 function drain(
-  lots: { from: Ymd | null; left: number }[],
+  lots: { earliest: Ymd | null; left: number }[],
   uses: readonly LeaveRecord[],
-  datesKnown: boolean,
 ): SavingsShortage[] {
   const shortages: SavingsShortage[] = [];
   for (const use of uses) {
@@ -401,7 +400,7 @@ function drain(
     for (const lot of lots) {
       if (need === 0) break;
       if (lot.left === 0) continue;
-      if (datesKnown && lot.from !== null && lot.from > use.date) continue;
+      if (lot.earliest !== null && lot.earliest > use.date) continue;
       const take = Math.min(lot.left, need);
       lot.left -= take;
       need -= take;
@@ -427,10 +426,15 @@ export function savingsLedger(
     .filter((r) => r.pool === 'saved')
     .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.id < b.id ? -1 : 1));
   const past = uses.filter((r) => r.date <= today);
-  const all = base.map((l) => ({ from: l.from, left: l.entry.hours }));
-  const shortages = drain(all, uses, datesKnown);
-  const now = base.map((l) => ({ from: l.from, left: l.entry.hours }));
-  drain(now, past, datesKnown);
+  const balances = () =>
+    base.map(({ from, entry }) => ({
+      earliest:
+        from ?? (entry.kind === 'carry' ? formatYmd({ y: entry.year + 1, m: 1, d: 1 }) : null),
+      left: entry.hours,
+    }));
+  const shortages = drain(balances(), uses);
+  const now = balances();
+  drain(now, past);
   const lots: SavingsLot[] = base.map((l, i) => {
     const left = (now[i] as { left: number }).left;
     return { entry: l.entry, from: l.from, usedHours: l.entry.hours - left, leftHours: left };
@@ -438,11 +442,13 @@ export function savingsLedger(
   let availableHours = 0;
   let pendingHours = 0;
   let nextFrom: Ymd | null = null;
-  for (const lot of lots) {
-    if (!datesKnown || lot.from === null || lot.from <= today) availableHours += lot.leftHours;
+  for (const [i, lot] of lots.entries()) {
+    const earliest = now[i]!.earliest;
+    if (earliest === null || earliest <= today) availableHours += lot.leftHours;
     else {
       pendingHours += lot.leftHours;
-      if (lot.leftHours > 0 && (nextFrom === null || lot.from < nextFrom)) nextFrom = lot.from;
+      if (lot.from !== null && lot.leftHours > 0 && (nextFrom === null || lot.from < nextFrom))
+        nextFrom = lot.from;
     }
   }
   return {
@@ -494,9 +500,7 @@ export function savingsAvailableOn(
   const short = new Set(before.shortages.map((s) => s.recordId));
   const kept = short.size > 0 ? records.filter((r) => !short.has(r.id)) : records;
   // 위 끝: 그날 쓰기 시작한 칸에 넣은 시간의 합
-  let hi = before.lots
-    .filter((l) => !before.datesKnown || l.from === null || l.from <= date)
-    .reduce((s, l) => s + l.entry.hours, 0);
+  let hi = before.depositedHours - before.pendingHours;
   let lo = 0;
   // 1시간 단위 이분 탐색(fits 는 hours 에 대해 단조롭다)
   while (lo < hi) {

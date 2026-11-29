@@ -418,6 +418,27 @@ test.describe('연가 장부', () => {
     await expect(records.getByRole('button', { name: /저축연가로 바꾸기/ })).toHaveCount(1);
   });
 
+  test('지방직 연말 저축은 같은 해 사용 기록으로 바꿀 수 없다', async ({ page }) => {
+    await openApp(page, {
+      seed: makeSeedV7({ track: 'localGeneral', payTable: null }),
+      hash: 'leave',
+      time: '2026-12-31T10:30:00+09:00',
+    });
+    await page.getByRole('dialog').getByRole('button', { name: '확인' }).click();
+    await page.locator('#leave-entry').getByRole('button', { name: '1일', exact: true }).click();
+    await page.locator('#leave-comp').getByRole('button', { name: '연말 정리' }).click();
+    const dialog = page.getByRole('dialog');
+    const save = dialog.getByRole('textbox', { name: '저축', exact: true });
+    await save.fill('3');
+    await save.blur();
+    await dialog.getByRole('button', { name: '저축 3일을 통장에 넣기' }).click();
+    await expect(page.locator('#leave-savings-available')).toHaveText('0일');
+    await expect(
+      page.locator('#leave-records').getByRole('button', { name: /저축연가로 바꾸기/ }),
+    ).toHaveCount(0);
+    expect((await storedData(page))?.leave.records).toMatchObject([{ pool: 'annual' }]);
+  });
+
   test('참고용 장부임을 맨 위 창에서 밝힌다', async ({ page }) => {
     await expect(page.locator('#leave-summary #leave-reference')).toHaveText(
       '참고용 장부예요. 공식 기록은 소속 기관 인사시스템(e-사람 등)이 기준이에요.',
