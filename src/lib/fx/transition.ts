@@ -41,8 +41,10 @@ function buildPatterns(ctx: CanvasRenderingContext2D, color: string): void {
 let startedAt = 0;
 let rect = { x: 0, y: 0, w: 0, h: 0 };
 
-const painter = (ctx: CanvasRenderingContext2D, now: number): boolean => {
-  const step = Math.floor((now - startedAt) / STEP_MS);
+const painter = (ctx: CanvasRenderingContext2D): boolean => {
+  // 시작 시각과 같은 시계(performance.now)로 잰다. rAF 가 넘기는 시각은 브라우저마다 기준이 달라
+  // (WebKit 등) 음수 단계가 되어 아무것도 그리지 않을 수 있었다
+  const step = Math.max(0, Math.floor((performance.now() - startedAt) / STEP_MS));
   if (step >= LEVELS.length) return false;
   buildPatterns(ctx, cssColor('--bg', '#dbe3ea'));
   const pattern = patterns[step];
