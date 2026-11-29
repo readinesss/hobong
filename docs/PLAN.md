@@ -741,6 +741,8 @@ CI 의 WebKit(mobile-safari)에서 `responsive.spec.ts` '360px: 닫을 수 있�
 
 **첫 작업.** 흰 상자로 만든 교량 하나, 강변 착륙 지점 두 곳, 상승기류 하나로 비행 코스를 만든다. 고급 에셋을 제작하기 전에 플레이어가 어디서 스스로 한 번 더 날고 싶어 했는지 관찰한다. 첫 지역, 기준 PC, 제작 인력·예산·일정은 시제품 검토 때 결정한다.
 
+첫 코스의 구체적인 플레이와 장부 확장 후보는 [호봉이의 풍경 엽서](IDEAS.md#6-호봉이의-풍경-엽서)에 있다. 한강의 같은 다리를 서로 다른 높이에서 날고, 내가 찾아낸 구도로 출발 엽서에 답하는 경험부터 시험한다.
+
 ### 규정 갱신과 다음 기능
 
 - **연도 전환**은 위 수정과 병행할 수 있다. 현재 저장소의 2027년 파일은 봉급표를 2026년에서 이어 쓰고 공휴일은 별도 자료를 담는다. 봉급표 확정본과 월력요항을 확보하면 각각 원문·데이터·표시·대조 테스트를 갱신한다. `rules:check`는 보유 자료의 점검이며, 새 법령의 원문 확인은 별도 작업이다. [봉급표 #3](https://github.com/readinesss/hobong/issues/3) · [공휴일 #7](https://github.com/readinesss/hobong/issues/7) · [연가 미확인 #5](https://github.com/readinesss/hobong/issues/5) · [장기재직휴가 #6](https://github.com/readinesss/hobong/issues/6)
