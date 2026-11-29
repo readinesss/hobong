@@ -38,13 +38,14 @@ function buildPatterns(ctx: CanvasRenderingContext2D, color: string): void {
   });
 }
 
-let startedAt = 0;
+let startedAt = Number.NaN;
 let rect = { x: 0, y: 0, w: 0, h: 0 };
 
-const painter = (ctx: CanvasRenderingContext2D): boolean => {
-  // 시작 시각과 같은 시계(performance.now)로 잰다. rAF 가 넘기는 시각은 브라우저마다 기준이 달라
-  // (WebKit 등) 음수 단계가 되어 아무것도 그리지 않을 수 있었다
-  const step = Math.max(0, Math.floor((performance.now() - startedAt) / STEP_MS));
+const painter = (ctx: CanvasRenderingContext2D, now: number): boolean => {
+  // 시작 시각은 첫 프레임이 넘긴 시각으로 정한다. rAF 의 시각과 performance.now() 는 브라우저마다
+  // 기준이 어긋날 수 있어(WebKit·Firefox) 둘을 섞으면 단계가 틀어져 아무것도 그리지 않았다
+  if (Number.isNaN(startedAt)) startedAt = now;
+  const step = Math.max(0, Math.floor((now - startedAt) / STEP_MS));
   if (step >= LEVELS.length) return false;
   buildPatterns(ctx, cssColor('--bg', '#dbe3ea'));
   const pattern = patterns[step];
@@ -79,6 +80,6 @@ export function playTransition(target: Element | null = document.querySelector('
     w: Math.min(innerWidth, r.right) - Math.max(0, r.left),
     h: bottom - top,
   };
-  startedAt = performance.now();
+  startedAt = Number.NaN;
   paint(painter);
 }
