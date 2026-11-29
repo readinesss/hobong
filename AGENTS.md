@@ -19,3 +19,14 @@
 - `npm ci`로 설치하고 `npm run verify`로 린트·포맷·타입·단위 테스트·빌드를 확인한다. CI의 Node 버전은 `.nvmrc`에 있다. Windows PowerShell에서 npm 실행 정책에 걸리면 `npm.cmd`를 쓴다.
 - 규정 변경은 `npm run rules:check`와 원문 대조 테스트를 함께 본다. 화면 변경은 빌드 후 관련 Playwright 시나리오를 실행한다. 예를 들어 오프라인 배포는 `npm run test:e2e -- offline.spec.ts --project=desktop`으로 확인한다. 브라우저가 처음이면 `npx playwright install chromium`으로 준비한다.
 - 작업을 넘길 때는 바뀐 동작, 확인한 환경과 결과, 남은 판단을 적는다. 새 결정은 관련 이슈나 기존 설계 문서에서 찾을 수 있게 연결한다.
+
+## 여러 에이전트가 함께 일할 때 (Claude Code · Codex)
+
+같은 저장소를 Claude Code 와 Codex 가 번갈아, 때로는 동시에 고친다. 서로의 작업을 덮거나 같은 일을 두 번 하지 않도록 다음을 지킨다.
+
+- **통합 가지는 `claude/amazing-fermi-4esv6q` 하나다.** 각자는 `claude/…`·`codex/…` 작업 가지에서 고치고, 검증을 마친 뒤 통합 가지로 빠르게 감기(fast-forward)나 병합으로 올린다. 남의 가지를 강제로 덮어쓰거나 이력을 고쳐 쓰지 않는다.
+- **시작하기 전에 이슈에 '작업 시작' 댓글을 남긴다.** 누가(Claude/Codex), 어느 가지에서, 무엇까지 할지 한 줄로 적는다. 이미 다른 작업자의 '작업 시작'이 있고 끝맺음 댓글이 없으면 그 이슈는 건드리지 않는다. 겹치는 파일을 크게 고쳐야 하면 이슈에 먼저 묻는다.
+- **끝맺을 때는 넘김 댓글을 남긴다.** 바뀐 동작, 커밋, 확인한 환경(Chromium·Firefox·WebKit, 운영체제)과 결과, 남은 판단을 적는다. 통합 가지에 올렸으면 이슈를 닫거나, 사람 확인이 남았으면 열어 둔다.
+- **결정 기록(`docs/PLAN.md` 부록)은 글자를 하나씩 이어 쓴다.** 동시에 작업할 때는 시작 댓글에 쓸 부록 글자를 적어 겹치지 않게 한다. 마지막 '공동 개발 개선 계획' 절은 우선순위 표이므로 끝낸 항목을 지우지 말고 '완료(커밋)'로 고친다.
+- **CI 세 엔진을 기준으로 본다.** 로컬에 Chromium 만 있으면 Firefox·WebKit 은 CI(`.github/workflows/ci.yml`, WebKit 은 둘로 나눠 돎) 결과로 확인하고, 엔진마다 다른 값(기기 배율, 시계, 자동 재생, 표기)에 기대는 테스트를 쓰지 않는다. 가짜 시계에서 시간에 기대는 단언은 `page.clock.pauseAt` 으로 세운 뒤 `tick` 으로만 흘린다.
+- **진행 현황**은 [#40](https://github.com/readinesss/hobong/issues/40) 한 곳에 모은다.
