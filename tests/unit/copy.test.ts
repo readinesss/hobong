@@ -96,11 +96,26 @@ describe("'생애 봉급' 창(#30)의 낱말", () => {
   });
 });
 
+describe('지갑 창의 낱말(#45)', () => {
+  it("원문에 없는 봉급표 개정 시기를 확정으로 말하지 않는다('해마다 1월 시행')", () => {
+    expect(read('src/screens/home/WalletWindow.svelte')).not.toMatch(/해마다 1월|해마다 바뀌/);
+  });
+});
+
 describe('말투와 띄어쓰기', () => {
   const screens = sourceFiles().filter((f) => f.endsWith('.svelte'));
   it("화면 글은 해요체다(합쇼체 '-습니다·-ㅂ니다'를 섞지 않는다)", () => {
     for (const path of screens)
       expect(read(path.slice(ROOT.length + 1)), path).not.toMatch(/니다[.!?\s<]/);
+  });
+  it("호봉이의 한마디(data/lines.json)도 해요체다(합쇼체 '-습니다·-ㅂ니다'를 섞지 않는다, #45)", () => {
+    const lines = (JSON.parse(read('data/lines.json')) as { lines: Record<string, string[]> })
+      .lines;
+    const all = Object.entries(lines).flatMap(([group, list]) =>
+      list.map((line) => ({ group, line })),
+    );
+    expect(all.length).toBeGreaterThan(50);
+    for (const { group, line } of all) expect(line, group).not.toMatch(/니다([.!?\s]|$)/);
   });
   it("파일 이름 뒤 조사를 띄어 쓰지 않는다('hobong.html 을')", () => {
     for (const path of sourceFiles())

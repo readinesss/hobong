@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { untrack } from 'svelte';
+  import { tick, untrack } from 'svelte';
   import { emitCue } from '../lib/fx/cues.ts';
   import {
     busiestMonthText,
@@ -33,7 +33,7 @@
     workdaysInRange,
   } from '../lib/calc/leave.ts';
   import { spanTotalMonths } from '../lib/calc/career-span.ts';
-  import { savingsAvailableOn, savingsFits } from '../lib/calc/leave-bank.ts';
+  import { savingsAvailableOn, savingsFits, savingsLedger } from '../lib/calc/leave-bank.ts';
   import { isAvailable } from '../lib/rules/index.ts';
   import type { Unavailable } from '../lib/rules/types.ts';
   import { nav } from '../lib/app/nav.svelte.ts';
@@ -193,6 +193,25 @@
       ? savingsAvailableOn(savingRule, view.data.leave.savings, view.data.leave.records, date)
       : 0;
   const savedSelected = $derived(savedOn(selected));
+  /**
+   * 고른 날 쓸 저축연가가 없을 때의 안내(#45): 넣은 것이 아직 쓸 수 없는 것뿐이면(연말 저축 등) 언제부터인지,
+   * 통장이 비었으면 통장에 넣으라고
+   */
+  const savedEmptyHint = $derived.by(() => {
+    const none = '이날 쓸 수 있는 저축연가가 없어요.';
+    if (!savingRule || view.data.leave.savings.length === 0)
+      return `${none} 저축연가 통장에 넣으면 고를 수 있어요.`;
+    const at = savingsLedger(
+      savingRule,
+      view.data.leave.savings,
+      view.data.leave.records,
+      selected,
+    );
+    if (at.pendingHours > 0 && at.nextFrom)
+      return `${none} 넣은 저축연가는 ${formatMonthDayMaybeYear(at.nextFrom, selected, false)}부터 쓸 수 있어요.`;
+    if (at.pendingHours > 0) return `${none} 연말 저축은 그 해가 끝나야 생겨요.`;
+    return none;
+  });
   const POOL_LABEL: Record<LeavePool, string> = { annual: '올해 연가', saved: '저축연가' };
   const poolOptions = $derived([
     { value: 'annual' as const, label: POOL_LABEL.annual },
@@ -212,6 +231,16 @@
     const have = savedOn(date);
     if (need <= have) return '';
     return `저축연가가 모자라요. ${formatMonthDay(date, false)}에 쓸 수 있는 저축연가는 ${formatLeaveHours(have, hpd)}이에요.`;
+  }
+
+  let pickedEl = $state<HTMLElement>();
+  /**
+   * 달력에서 Enter(#45): 고른 날을 보이는 '고른 날' 줄로 포커스를 옮긴다. 그 줄(날짜·예정·기록됨)을 읽고
+   * 다음 Tab 이 바로 기록 단추로 간다
+   */
+  async function confirmPick() {
+    await tick();
+    pickedEl?.focus();
   }
 
   function select(date: Ymd) {
@@ -573,7 +602,7 @@
         <h2 id="leave-entry-title">연가 기록하기</h2>
       </header>
       <div class="win-body stack wide">
-        <div class="picked">
+        <div class="picked" id="leave-picked" tabindex="-1" bind:this={pickedEl}>
           <span class="muted">고른 날</span>
           <strong>{md(selected)}</strong>
           {#if selected === view.today}<span class="tag blue">
@@ -610,7 +639,7 @@
                 ? pool === 'saved'
                   ? `저축연가 ${formatLeaveHours(savedSelected, hpd)} 중에서 써요.`
                   : `이날 쓸 수 있는 저축연가 ${formatLeaveHours(savedSelected, hpd)}`
-                : '이날 쓸 수 있는 저축연가가 없어요. 저축연가 통장에 넣으면 고를 수 있어요.'}
+                : savedEmptyHint}
             </span>
           </div>
         {/if}
@@ -697,7 +726,13 @@
   </div>
   <div class="col">
     <Win title="달력" icon="icon-calendar" id="leave-calendar" area="calendar">
-      <LeaveCalendar {month} {selected} onselect={select} onmonth={(m) => (month = m)} />
+      <LeaveCalendar
+        {month}
+        {selected}
+        onselect={select}
+        onmonth={(m) => (month = m)}
+        onconfirm={confirmPick}
+      />
       {#if listYear !== leave.year}
         <p class="note">
           {listYear}년 날짜의 기록은 {listYear}년 장부에 들어가요. 위의 남은 연가는 {leave.year}년

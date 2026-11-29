@@ -150,13 +150,17 @@
     onfilled(message);
   }
 
-  /** 도우미 안의 칩에서 Enter 는 바깥 질문의 [다음]으로 가지 않는다 */
+  /**
+   * 도우미 안의 칩에서 Enter 는 바깥 질문의 [다음]으로 가지 않고, 그 칩을 고른다(#45 — Space 와 같게).
+   * 바깥으로 올리지 않으려고 기본 동작을 막으면 단추의 클릭도 사라지므로 직접 누른다
+   */
   function onkeydown(event: KeyboardEvent) {
     const target = event.target;
     if (event.key === 'Enter' && target instanceof HTMLElement && target.closest('.helper')) {
       if (target.getAttribute('role') === 'radio') {
         event.preventDefault();
         event.stopPropagation();
+        if (!event.isComposing && target.getAttribute('aria-disabled') !== 'true') target.click();
       }
       // 기간 칸의 Enter 로 바깥 질문이 넘어가지 않게(채우기는 버튼으로 한다)
       if (target instanceof HTMLInputElement) {

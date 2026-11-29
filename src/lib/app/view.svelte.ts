@@ -30,7 +30,7 @@ import {
   raisePeriodOf,
   stepCeiling,
 } from '../calc/career-profile.ts';
-import { leaveCreditActive, leaveCreditGate, tenureOn } from '../calc/career-span.ts';
+import { leaveCreditActive, leaveCreditGate, tenureOn, ZERO_SPAN } from '../calc/career-span.ts';
 import { homeStepWhy, leaveCreditPending } from './military-copy.ts';
 import {
   addDays,
@@ -38,7 +38,6 @@ import {
   diffDays,
   minYmd,
   parseYmd,
-  spanBetween,
   yearOf,
   type Ymd,
 } from '../calc/date.ts';
@@ -330,7 +329,17 @@ class View {
       ? null
       : careerProgress(this.profile.hireDate, this.retireDate, this.today),
   );
-  tenure = $derived(spanBetween(this.profile.hireDate, addDays(this.serviceDay, 1)));
+  /**
+   * 재직기간(오늘 전날까지 채운 기간, 퇴직했으면 퇴직일까지). 연가 화면의 재직기간과 같은 함수로 센다(#45 —
+   * 예전에는 오늘을 넣은 '째'의 기간이라 연가 화면과 하루 달랐다). 'N일째'는 career.daysServed 가 따로 센다
+   */
+  tenure = $derived(
+    tenureOn(
+      this.profile.hireDate,
+      ZERO_SPAN,
+      this.serviceDay < this.today ? addDays(this.serviceDay, 1) : this.today,
+    ),
+  );
   /** 오늘이 임용 N주년이면 N */
   anniversaryYears = $derived.by(() => {
     const hire = parseYmd(this.profile.hireDate);

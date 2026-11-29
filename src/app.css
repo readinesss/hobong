@@ -139,6 +139,16 @@ html {
   scroll-padding-bottom: calc(var(--tabbar-h) + var(--safe-b) + 24px);
 }
 
+/* 높이가 낮은 화면: 머리띠가 붙지 않으므로 위 여백을 줄이고, 아래 탭을 낮춘다(App.svelte, #45) */
+@media (max-height: 480px) {
+  :root {
+    --tabbar-h: 42px;
+  }
+  html {
+    scroll-padding-top: 12px;
+  }
+}
+
 body {
   margin: 0;
   min-height: 100vh;

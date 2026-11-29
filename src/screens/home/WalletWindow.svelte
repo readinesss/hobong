@@ -1,6 +1,6 @@
 <script lang="ts">
   import { formatDday } from '../../lib/app/format.ts';
-  import { view } from '../../lib/app/view.svelte.ts';
+  import { calendar, view } from '../../lib/app/view.svelte.ts';
   import { formatKorean, formatMonthDay } from '../../lib/calc/date.ts';
   import Icon from '../../lib/ui/Icon.svelte';
   import { isAvailable, type Unavailable } from '../../lib/rules/index.ts';
@@ -82,7 +82,8 @@
             ? `(${salary.annex})`
             : ''}를 임용일부터 그대로 적용한 어림값이에요({view.rankLabel
             ? `과거 봉급표·승진 전 ${noun}은`
-            : '과거 봉급표는'} 반영하지 않음).
+            : '과거 봉급표는'} 반영하지 않음). 봉급을 그 달 날수로 나눠 날마다 쌓은 값이라, 근무시간으로
+          나눈 오늘 창의 '이번 달'과 달라요.
         </p>
       </dl>
     {/if}
@@ -101,7 +102,7 @@
         {/if}
         <div class="kv">
           <span class="row"><Icon name="icon-document" /> 새 봉급표</span>
-          <span class="cap muted">해마다 1월 시행 · 금액은 확정되면 반영</span>
+          <span class="cap muted">개정되면 확정된 금액을 반영</span>
         </div>
       </div>{/if}
 
@@ -116,7 +117,12 @@
                 <strong class="num">{formatDday(view.today, bonus.date)}</strong>
               </div>
               <div class="kv">
-                <span class="cap">{formatMonthDay(bonus.date)}</span>
+                <!-- 명절휴가비의 날짜는 지급일이 아니라 명절 당일이다(#45): '설날 2월 7일 (일)' -->
+                <span class="cap">
+                  {bonus.kind === 'holiday'
+                    ? `${calendar.holidayName(bonus.date) ?? '명절'} `
+                    : ''}{formatMonthDay(bonus.date)}
+                </span>
                 <span><Money value={bonus.amount} approx /></span>
               </div>
               <p class="cap muted">

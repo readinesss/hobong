@@ -299,6 +299,16 @@ describe('호봉이의 한마디', () => {
     expect(categoriesFor({ ...base, mood: 'sleep', phase: 'after', hour: 23 }).categories).toEqual([
       'night',
     ]);
+    expect(categoriesFor({ ...base, mood: 'sleep', phase: 'off', hour: 2 }).categories).toEqual([
+      'night',
+    ]);
+    // 새벽 5시대에 깬 사람에게 '이제 주무셔야죠'라고 하지 않는다(#45)
+    for (const hour of [4, 5]) {
+      expect(categoriesFor({ ...base, mood: 'sleep', phase: 'before', hour }).categories).toEqual([
+        'dawn',
+      ]);
+      expect(lineFor({ ...base, mood: 'sleep', phase: 'before', hour })).not.toContain('주무셔');
+    }
     expect(categoriesFor(base).categories).toEqual(['default', 'morning']);
     expect(categoriesFor({ ...base, today: '2026-11-23', hour: 9 }).categories).toContain('monday');
     expect(categoriesFor({ ...base, today: '2026-11-27', hour: 15 }).categories).toContain(

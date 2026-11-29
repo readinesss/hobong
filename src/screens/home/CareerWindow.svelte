@@ -97,7 +97,7 @@
     {:else}
       <p class="cap muted">정년 계산은 준비 중이에요.</p>
     {/if}
-    <p class="cap muted">재직 {formatSpan(view.tenure)}째예요.</p>
+    <p class="cap muted">재직기간은 {formatSpan(view.tenure)}이에요.</p>
   {/if}
 </Win>
 

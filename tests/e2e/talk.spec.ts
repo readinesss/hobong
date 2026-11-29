@@ -437,7 +437,11 @@ test.describe('말을 거는 첫 입력', () => {
     await page.getByRole('button', { name: '들기' }).click();
     await expect(
       page.getByRole('heading', { level: 1, name: '이대로 깨워 볼까요?' }),
-    ).toBeFocused();
+    ).toBeVisible();
+    // 확인으로 돌아오면 고친 줄의 [고치기]로 돌아오고, 그 줄의 새 값을 설명으로 읽는다(#45, 부록 V9)
+    const editProp = page.getByRole('button', { name: '소품 고치기' });
+    await expect(editProp).toBeFocused();
+    await expect(editProp).toHaveAccessibleDescription(/손전등/);
     await expect(page.locator('#talk-summary')).toContainText('손전등');
     await page.getByRole('checkbox', { name: '홈에 직렬·계급 이름 보이기' }).uncheck();
     await page.getByRole('button', { name: '알 깨우기' }).click();

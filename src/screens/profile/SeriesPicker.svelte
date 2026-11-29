@@ -131,8 +131,23 @@
   const hits = $derived(find.hits);
   const mine = $derived(hits.filter((h) => h.scope === scope));
   const other = $derived(hits.filter((h) => h.scope !== scope));
+  /**
+   * 찾은 글자와 이름이 같은(rank 0·1) 이 표의 직렬·직류를 이미 골랐는지. 그러면 직종과 직렬이 맞게 골라진 것이라
+   * 다른 표 안내('…이면 직종에서 …을 골라 주세요')를 거둔다(#45 — 지방 일반직 + 교육행정을 골라도 국가 안내가 남았다)
+   */
+  const chosenHere = $derived(
+    find.how !== 'piece' &&
+      mine.some(
+        (h) =>
+          h.rank <= 1 &&
+          h.series === current &&
+          (h.by === 'jikryu' ? h.jikryu === currentJikryu : currentJikryu === null),
+      ),
+  );
   /** 다른 표 안내(그 표를 쓰는 직종이 데이터에 없으면 null) */
-  const note = $derived(other.length > 0 ? otherTableNote(rules, career, scope, other) : null);
+  const note = $derived(
+    other.length > 0 && !chosenHere ? otherTableNote(rules, career, scope, other) : null,
+  );
   /** 직종 말: 찾는 글자에 다른 직종의 이름이 들어 있으면('경찰행정' → 경찰) 그 직종이 따로 있다고 알린다 */
   const trackNote = $derived(trackWordNote(rules, career, find));
   /**
@@ -277,6 +292,21 @@
     select?.focus();
   }
 
+  /** Enter 로 고를 하나(onlyMatch)를 아직 고르지 않았으면 그것. [○○ 고르기] 단추도 같은 것을 고른다(#45) */
+  const pickable = $derived.by(() => {
+    const hit = onlyMatch;
+    if (!hit) return null;
+    const j = hit.by === 'jikryu' ? hit.jikryu : null;
+    return hit.series !== value || j !== currentJikryu ? { series: hit.series, jikryu: j } : null;
+  });
+
+  /** 하나만 찾았으면 그것을 고르고 목록으로 옮긴다(Enter 와 [○○ 고르기]가 같은 일을 한다) */
+  function pickOnly() {
+    const hit = pickable;
+    if (hit) choose(hit.series, hit.jikryu);
+    select?.focus();
+  }
+
   function onFindKey(event: KeyboardEvent) {
     if (event.key !== 'Enter') return;
     // 찾는 칸에서 Enter 를 눌러도 폼이 저장되지 않게 한다. 하나만 찾았으면 그것을 고른다
@@ -284,14 +314,7 @@
     // 한글 조합을 끝내는 Enter 는 고르지 않는다(조합이 끝나면 compositionend 가 찾기를 잇는다)
     if (event.isComposing) return;
     flush();
-    const hit = onlyMatch;
-    if (hit) {
-      const j = hit.by === 'jikryu' ? hit.jikryu : null;
-      if (hit.series !== value || j !== currentJikryu) {
-        choose(hit.series, j);
-      }
-    }
-    select?.focus();
+    pickOnly();
   }
 </script>
 
@@ -327,6 +350,14 @@
     />
   </div>
   <p class="cap muted" id="{idPrefix}-series-found" role="status">{statusText}</p>
+  {#if pickable}
+    <!-- 하나만 찾았으면 한 번에 고르는 단추(휴대폰에서 목록을 한 번 더 열지 않게). Enter 와 같은 규칙이고 저절로 고르지 않는다 -->
+    <div class="btn-row">
+      <button type="button" class="btn small" id="{idPrefix}-series-pick" onclick={pickOnly}>
+        {seriesText(pickable.series, pickable.jikryu)} 고르기
+      </button>
+    </div>
+  {/if}
   {#if guide}
     <!-- 안내 상자는 하나로 쌓는다(상자가 겹치지 않게): 흔히 부르는 이름 → 다른 표 → 직종 말. 그대로 쓰기는 목록 아래 -->
     <!-- id 는 #31 의 다른 표 안내 상자와 같다(그 안내도 이 상자의 한 칸이 되었다) -->

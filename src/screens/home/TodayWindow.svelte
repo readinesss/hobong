@@ -76,7 +76,7 @@
       {#if earn}
         <p class="big earn"><Money value={earn.today} /></p>
         <p class="cap muted">
-          이번 달 <Money value={earn.month} />{!hidden && status.workday
+          이번 달(근무시간 기준) <Money value={earn.month} />{!hidden && status.workday
             ? ` · 근무 1초에 약 ${earn.perSecond.toFixed(1)}원`
             : ''}
         </p>
@@ -143,7 +143,8 @@
     </ul>
     {#if earn}<p class="cap muted">
         월 봉급을 이번 달 근무일 {formatNumber(earn.workdays)}일과 하루 근무시간에 나눠 근무시간
-        동안 쌓이는 것으로 본 추정치예요.
+        동안 쌓이는 것으로 본 추정치예요. 지갑의 '올해 번 봉급'은 그 달 날수로 나눠 날마다 쌓은
+        값이라 이 값과 달라요.
       </p>{/if}
   </div>
 </Win>

@@ -43,6 +43,9 @@ function pick(pool: readonly string[], seed: string): string {
   return pool[hashString(seed) % pool.length] as string;
 }
 
+/** 이 시(현지 시각) 부터 잠든 모습이 끝날 때까지는 '새벽'(dawn) 문장을 쓴다 */
+export const DAWN_FROM = 4;
+
 /** 상황에 맞는 문장 묶음과, 그 묶음을 고른 이유(시드에 쓴다) */
 export function categoriesFor(ctx: LineContext): {
   categories: LineCategory[];
@@ -53,7 +56,11 @@ export function categoriesFor(ctx: LineContext): {
   if (ctx.anniversaryYears !== null)
     return { categories: ['anniversary'], slot: 'day', n: ctx.anniversaryYears };
   if (ctx.mood === 'vacation') return { categories: ['vacation'], slot: 'day', n: null };
-  if (ctx.mood === 'sleep') return { categories: ['night'], slot: 'night', n: null };
+  // 잠든 시각: 자정 넘어 새벽 4시 전까지는 '이제 주무셔야죠', 그 뒤 깨는 시각 전까지는 일찍 깬 사람에게 하는 말(#45)
+  if (ctx.mood === 'sleep')
+    return ctx.hour >= DAWN_FROM && ctx.hour < 12
+      ? { categories: ['dawn'], slot: 'dawn', n: null }
+      : { categories: ['night'], slot: 'night', n: null };
   if (ctx.phase === 'off') return { categories: ['restDay'], slot: 'day', n: null };
   if (ctx.isPayday && ctx.phase !== 'after')
     return { categories: ['payday'], slot: 'day', n: null };

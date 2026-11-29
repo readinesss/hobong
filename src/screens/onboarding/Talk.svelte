@@ -130,6 +130,8 @@
   let tried = $state(false);
   /** 확인 단계에서 '고치기'로 온 질문이면 답한 뒤 확인으로 돌아간다 */
   let returning = $state(false);
+  /** 확인 단계에서 [고치기]로 간 질문(돌아오면 그 줄의 [고치기]에 포커스를 둔다, #45) */
+  let editedRow: QuestionId | null = null;
   let showAdvanced = $state(false);
   /** 지금 질문의 [자세히]를 펼쳤는지(질문이 바뀌면 접는다) */
   let moreOpen = $state(false);
@@ -294,6 +296,19 @@
     tried && at !== 'greeting' && at !== 'summary' ? problemsOf(at, d.visibleErrors) : [],
   );
   const shown = $derived(tried ? d.visibleErrors : {});
+  /** 다음 승급일을 비운 채 [다음]: '잘 모르겠어요'로 채울 수 있으면 그 길을 알린다(#45 — 묻는 말과 맞게) */
+  const guessOffered = $derived(
+    !d.atMax &&
+      d.guessHidden !== 'higher' &&
+      d.guessHidden !== 'pending' &&
+      d.guessedNext !== null &&
+      d.nextStepDate !== d.guessedNext,
+  );
+  const nextError = $derived(
+    shown.nextStepDate && d.nextStepDate === '' && !d.dateProblems.nextStepDate && guessOffered
+      ? TALK.questions.nextStepDate.emptyGuess
+      : shown.nextStepDate,
+  );
 
   // ── 이동 ──────────────────────────────────────────────────────────────
   $effect(() => {
@@ -332,8 +347,16 @@
     if (place !== 'greeting' && place !== 'summary') egg?.glance();
     await tick();
     if (options.focus === false) return;
+    // 확인으로 돌아오면 방금 고친 줄의 [고치기]로(그 줄의 새 값을 설명으로 읽는다). 줄이 없으면 제목으로
+    const edited =
+      place === 'summary' && editedRow
+        ? panel?.querySelector<HTMLElement>(`[data-sum-edit="${editedRow}"]`)
+        : null;
+    if (place === 'summary' || place === 'greeting') editedRow = null;
     const target =
-      place === 'greeting' || place === 'summary' ? heading : (focusTarget(place) ?? heading);
+      place === 'greeting' || place === 'summary'
+        ? (edited ?? heading)
+        : (focusTarget(place) ?? heading);
     target?.focus({ preventScroll: true });
     settleScroll();
   }
@@ -532,6 +555,7 @@
   function edit(id: QuestionId) {
     ack = '';
     returning = true;
+    editedRow = id;
     void go(id);
   }
 
@@ -797,11 +821,15 @@
           {#each rows as row (row.id)}
             <li class="sum-row">
               <span class="cap muted">{row.label}</span>
-              <span class="val" class:empty={!row.value}>{row.value || TALK.summary.empty}</span>
+              <span class="val" class:empty={!row.value} id="tk-sum-{row.id}">
+                {row.value || TALK.summary.empty}
+              </span>
               <button
                 type="button"
                 class="btn small"
                 aria-label="{row.label} {TALK.summary.edit}"
+                aria-describedby="tk-sum-{row.id}"
+                data-sum-edit={row.id}
                 onclick={() => edit(row.id)}
               >
                 {TALK.summary.edit}
@@ -1049,7 +1077,7 @@
             bind:value={d.nextStepDate}
             required
             hint={d.nextHint}
-            error={shown.nextStepDate}
+            error={nextError}
           />
           {#if helperDate && d.nextStepDate === helperDate}
             <p class="cap" id="tk-helper-filled">

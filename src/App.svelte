@@ -563,6 +563,20 @@
     display: none;
   }
 
+  /*
+   * 높이가 낮은 화면(가로로 든 휴대폰, 확대 200% 의 640×360 등, #45): 머리띠를 붙이지 않고(본문과 함께 올라간다)
+   * 아래 탭은 아이콘과 이름을 한 줄에 놓아 낮춘다. 둘이 화면의 1/3 을 차지하지 않게
+   */
+  @media (max-height: 480px) {
+    .top {
+      position: static;
+    }
+    .tab {
+      grid-auto-flow: column;
+      gap: 6px;
+    }
+  }
+
   /* 옆 레일(태블릿·데스크톱) */
   @media (min-width: 720px) {
     .shell {

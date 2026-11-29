@@ -20,9 +20,11 @@
     selected: Ymd;
     onselect: (date: Ymd) => void;
     onmonth: (month: Ymd) => void;
+    /** 날짜 칸에서 Enter: 그 날을 고르고 기록하는 곳으로 간다(#45 — 키보드로 기록하기까지의 길을 줄인다) */
+    onconfirm?: (date: Ymd) => void;
   }
 
-  let { month, selected, onselect, onmonth }: Props = $props();
+  let { month, selected, onselect, onmonth, onconfirm }: Props = $props();
   /** 보고 있는 달이 속한 해의 공휴일이 규정 데이터에 있는지 */
   const holidaysKnown = $derived(calendar.hasHolidayData(parseYmd(month).y));
 
@@ -138,6 +140,12 @@
    * Home/End 는 그 주의 처음(일)·끝(토), PageUp/PageDown 은 한 달 앞·뒤의 같은 날.
    */
   function onKey(event: KeyboardEvent, date: Ymd) {
+    if (event.key === 'Enter' && onconfirm && !event.isComposing) {
+      event.preventDefault();
+      onselect(date);
+      onconfirm(date);
+      return;
+    }
     const dow = dayOfWeek(date);
     let next: Ymd | null = null;
     const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[event.key];
@@ -173,7 +181,12 @@
     </p>
   {/if}
 
-  <div class="grid" role="grid" aria-label="{title} 달력">
+  <div
+    class="grid"
+    role="grid"
+    aria-label="{title} 달력"
+    aria-describedby={onconfirm ? 'leave-cal-keys' : undefined}
+  >
     <div class="week head" role="row">
       {#each WEEKDAYS as name, i (name)}
         <span role="columnheader" class="cap" class:sun={i === 0} class:sat={i === 6}>{name}</span>
@@ -218,6 +231,11 @@
     {/each}
   </div>
 
+  {#if onconfirm}
+    <p class="cap muted" id="leave-cal-keys">
+      방향키로 날짜를 옮기고, Enter 를 누르면 그날을 기록하러 가요.
+    </p>
+  {/if}
   <ul class="legend cap muted">
     <li><i class="sw full"></i> 연가 1일</li>
     <li><i class="sw part"></i> 반일·시간</li>
