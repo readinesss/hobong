@@ -41,7 +41,8 @@ const talkEgg = (page: Page) => eggOf(page.locator('#welcome-talk'));
 const say = (scope: Page | Locator) => scope.locator('.egg-say');
 const canvasOf = (egg: Locator) =>
   egg.locator('canvas').evaluate((c) => (c as HTMLCanvasElement).toDataURL());
-const isMobile = (name: string) => name === 'mobile';
+/** 터치 기기 프로젝트(Chromium 'mobile', WebKit 'mobile-safari') */
+const isMobile = (name: string) => name === 'mobile' || name === 'mobile-safari';
 /** 움직임 줄이기에서 말하지 않는 몸짓 낱말 */
 const MOTION_WORDS = /튀|뛰|뒤척|꼼지락|폴짝|웅크|들썩|두리번|부르르|화들짝|깜빡|흔들|데굴/;
 

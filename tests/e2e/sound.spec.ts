@@ -14,19 +14,29 @@ async function spyAudio(page: Page): Promise<void> {
     };
     w.__audio = { made: 0, suspend: 0, resume: 0, states: [] };
     const Real = window.AudioContext;
+    // 상태(state)는 앱이 부른 resume·suspend 를 따라 정한다. 헤드리스 브라우저에는 소리 장치가 없어
+    // 진짜 상태가 'running' 이 되지 않기도 하므로(CI 의 Firefox), 엔진과 상관없이 앱의 동작만 견준다
+    // 브라우저가 부모 생성자 안에서 state 를 읽을 수 있어 비공개 칸(#) 대신 바깥 표에 둔다
+    const states = new WeakMap<object, AudioContextState>();
     class Spy extends Real {
       constructor(options?: AudioContextOptions) {
         super(options);
         w.__audio.made += 1;
-        this.addEventListener('statechange', () => w.__audio.states.push(this.state));
+      }
+      override get state(): AudioContextState {
+        return states.get(this) ?? 'suspended';
       }
       override suspend(): Promise<void> {
         w.__audio.suspend += 1;
-        return super.suspend();
+        states.set(this, 'suspended');
+        w.__audio.states.push('suspended');
+        return super.suspend().catch(() => undefined);
       }
       override resume(): Promise<void> {
         w.__audio.resume += 1;
-        return super.resume();
+        states.set(this, 'running');
+        w.__audio.states.push('running');
+        return super.resume().catch(() => undefined);
       }
     }
     w.AudioContext = Spy;
