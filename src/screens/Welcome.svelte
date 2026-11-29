@@ -212,7 +212,8 @@
         identity: { ...base.identity, showSeriesHome: showIdentity },
       },
       look,
-      { hatch: true },
+      // 올해 부여 일수(#47, 선택): 넣지 않았으면 null — 자동 계산 그대로
+      { hatch: true, leaveGrantHours: draft.leaveGrantHours },
     );
     // 저장하지 못했으면(이 탭은 더 쓰지 않음·다른 탭이 먼저 내 정보를 넣음) app 이 까닭을 알린다.
     // 다른 탭의 데이터를 따라갔으면 이 화면은 곧 사라진다(onLeave 가 기록 자리·포커스를 맡는다)
@@ -509,6 +510,7 @@
             <ProfileForm
               {draft}
               askPayday
+              askLeaveGrant
               submitLabel="알 깨우기"
               ready={{
                 icon: 'icon-egg',

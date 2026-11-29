@@ -221,7 +221,7 @@
           <div class="band-body">
             <p>
               저축연가를 부여 일수에 더해 두셨다면 이 통장으로 옮기고 부여 일수를 되돌려 주세요.
-              {MOVED_HINT} 가산 연가만 더했다면 그대로 두세요.
+              {MOVED_HINT} 인사기록의 부여 일수를 그대로 넣었거나 가산 연가만 더했다면 그대로 두세요.
             </p>
             <div class="btn-row">
               <button

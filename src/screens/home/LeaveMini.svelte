@@ -82,6 +82,12 @@
           ? ` (예정 ${formatLeaveHours(leave.plannedHours, hpd)} 포함)`
           : ''} · 사용률 {balance.rateText}
       </p>
+      {#if leave.overridden && !annualOff && leave.grantedHours !== leave.autoHours}
+        <!-- 넣은 부여 일수를 자동 계산과 구분한다(#47). 연가 화면과 같은 view.leave 를 읽는다 -->
+        <p class="cap muted" id="leave-mini-grant">
+          부여는 직접 넣은 값이에요 · 자동 계산 {formatLeaveHours(leave.autoHours, hpd)}
+        </p>
+      {/if}
       {@render savedLine()}
       <button type="button" class="btn wide" onclick={() => nav.go('leave')}>연가 장부 열기</button>
     {/if}

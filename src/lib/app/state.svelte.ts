@@ -613,13 +613,14 @@ class AppStore {
 
   /**
    * 첫 입력을 마쳐 새 데이터를 만든다. 깨어나는 연출은 첫 입력 화면이 맡으므로 여기서는 저장만 한다.
+   * leaveGrantHours 를 주면 올해(저장하는 날의 해) 부여 시간으로 넣는다(#47 — 넣지 않으면 자동 계산).
    * hatch 를 주면 연출이 끝날 때(finishHatch)까지 첫 화면을 유지한다. 저장했으면 true.
    */
   createProfile(
     profile: Profile,
     settings?: Partial<Settings>,
     look?: CharacterLook,
-    options: { hatch?: boolean } = {},
+    options: { hatch?: boolean; leaveGrantHours?: number | null } = {},
   ): boolean {
     // 첫 화면을 여는 동안 다른 탭이 먼저 내 정보를 넣었으면 그 데이터를 따라가고 이 입력은 저장하지 않는다.
     // 저장소가 비어 있으면(다른 탭이 지웠어도) 지킬 데이터가 없으므로 그대로 만든다.
@@ -650,6 +651,10 @@ class AppStore {
     );
     data.character.lastStep = mark.step;
     data.character.lastForm = mark.form;
+    // 첫 입력에서 넣은 올해 부여 일수(#47, 선택): 연가 화면의 '부여 일수 고치기'와 같은 칸(그 해 키 하나)
+    const grant = options.leaveGrantHours;
+    if (typeof grant === 'number' && Number.isFinite(grant))
+      data.leave.grantOverrideHours[String(yearOf(today))] = Math.max(0, Math.round(grant));
     this.hatching = options.hatch === true;
     this.celebration = null;
     this.data = data;

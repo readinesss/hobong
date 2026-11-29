@@ -18,6 +18,7 @@
   import PriorServiceField from './profile/PriorServiceField.svelte';
   import SeriesPicker from './profile/SeriesPicker.svelte';
   import StepHelper from './profile/StepHelper.svelte';
+  import LeaveGrantField from './onboarding/LeaveGrantField.svelte';
 
   interface Props {
     /** 고칠 때의 기존 값. 없으면 새로 만든다 */
@@ -25,6 +26,8 @@
     /** 처음 만들 때만 월급날을 함께 묻는다 */
     initialPayday?: number;
     askPayday?: boolean;
+    /** 처음 만들 때만 올해 연가 부여 일수를 선택으로 묻는다(#47) */
+    askLeaveGrant?: boolean;
     /**
      * 바깥이 가진 초안(첫 입력: 말을 거는 방식과 값을 함께 쓴다). 주지 않으면 initial 로 새로 만든다
      */
@@ -45,6 +48,7 @@
     initial,
     initialPayday,
     askPayday = false,
+    askLeaveGrant = false,
     draft,
     submitLabel,
     ready,
@@ -454,6 +458,10 @@
         {#if d.trackRules.payday.note}<span>{d.trackRules.payday.note}</span>{/if}
       </span>
     </fieldset>
+  {/if}
+
+  {#if askLeaveGrant}
+    <LeaveGrantField draft={d} prefix="pf" />
   {/if}
 
   <div class="stack">

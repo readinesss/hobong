@@ -41,7 +41,13 @@ import {
   yearOf,
   type Ymd,
 } from '../calc/date.ts';
-import { advanceLimitDays, dayLeaveKind, summarizeLeave, type DayLeave } from '../calc/leave.ts';
+import {
+  advanceLimitDays,
+  annualLeaveBasis,
+  dayLeaveKind,
+  summarizeLeave,
+  type DayLeave,
+} from '../calc/leave.ts';
 import {
   diligenceLeft,
   newYearsLeft,
@@ -536,6 +542,18 @@ class View {
       this.leaveRules,
       this.profile.hireDate,
       this.data.leave,
+      this.today,
+      this.retireDate ?? undefined,
+    ),
+  );
+  /**
+   * 올해 자동 계산의 근거(#47): 재직기간·구간·근무 개월. 직접 넣은 부여 일수가 있어도 자동 값의 근거로 보인다.
+   * 연가 일수가 꺼진 직종(준비 중)·재직 기간 밖이면 null
+   */
+  leaveBasis = $derived(
+    annualLeaveBasis(
+      this.leaveRules,
+      this.profile.hireDate,
       this.today,
       this.retireDate ?? undefined,
     ),

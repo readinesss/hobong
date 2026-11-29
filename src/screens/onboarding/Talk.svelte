@@ -82,6 +82,7 @@
   import EggPoke from './EggPoke.svelte';
   import EggStage, { REACTION_MOVE, type EggReaction } from './EggStage.svelte';
   import HapticsToggle from './HapticsToggle.svelte';
+  import LeaveGrantField from './LeaveGrantField.svelte';
 
   interface Props {
     draft: ProfileDraft;
@@ -837,6 +838,9 @@
             </li>
           {/each}
         </ul>
+
+        <!-- 올해 연가(#47, 선택): 질문을 하나 더 늘리지 않고 확인 단계에서 짧게 묻는다. 기본은 넣지 않음 -->
+        <LeaveGrantField draft={d} prefix="tk" />
 
         <div class="stack opts">
           <label class="switch">

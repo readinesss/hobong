@@ -15,11 +15,14 @@ import {
 import {
   careerMaxStep,
   careerOf,
+  leaveRulesOf,
   careerStepOn,
   raisePeriodOf,
   stepCeiling,
 } from '../calc/career-profile.ts';
 import { dateReachedStep, nextRaiseDate } from '../calc/step.ts';
+import { annualLeaveDays } from '../calc/leave.ts';
+import { effectiveRetirement } from '../calc/retirement.ts';
 import { estimateInitialStep, isPromoted, type InitialStepResult } from '../calc/initial-step.ts';
 import {
   careerLookup,
@@ -117,6 +120,11 @@ export class ProfileDraft {
           days: this.priorDays,
         },
   );
+  /**
+   * 첫 입력에서 넣는 올해 부여 일수(#47, 선택). null 이면 넣지 않음 — 자동 계산(연가 일수가 꺼진 직종은 나중에 넣기).
+   * 프로필이 아니라 연가 장부(leave.grantOverrideHours 의 올해 칸)에 들어간다. 일 단위만 받는다(시간은 연가 화면에서)
+   */
+  leaveGrantDays = $state<number | null>(null);
   payday = $state(25);
   /** 월급날을 직접 골랐으면 직종을 바꿔도 그대로 둔다 */
   paydayTouched = $state(false);
@@ -383,6 +391,32 @@ export class ProfileDraft {
     }
     return candidate;
   });
+
+  // ── 올해 연가(#47, 선택) ─────────────────────────────────────────────
+  /** 이 직종의 1일 연가 시간(부여 일수를 저장할 시간으로 바꿀 때) */
+  readonly leaveHoursPerDay = $derived(this.career.leave.units.hoursPerDay);
+  /**
+   * 넣은 값으로 셈한 올해 연가의 자동 계산(일). 연가 일수가 꺼진 직종(준비 중)이거나 임용일을 아직 모르면 null.
+   * 연가 화면과 같은 계산(임용 전 군 복무 크레딧·정년퇴직하는 해 비례 포함)을 쓴다
+   */
+  readonly autoLeaveDays = $derived.by<number | null>(() => {
+    const leave = leaveRulesOf(this.career, this.priorService);
+    if (!isAvailable(leave.annual) || !this.hireDate || this.errors.hireDate) return null;
+    let retire: Ymd | undefined;
+    if (this.birthDate && !this.errors.birthDate) {
+      const r = effectiveRetirement(this.career, {
+        birthDate: this.birthDate,
+        rankDate: (this.draft.rankDate || this.hireDate) as Ymd,
+        overrides: this.draft.overrides,
+      });
+      if (isAvailable(r)) retire = r.retireDate;
+    }
+    return annualLeaveDays(leave, this.hireDate, this.today, retire);
+  });
+  /** 저장할 올해 부여 시간(넣지 않았으면 null) */
+  readonly leaveGrantHours = $derived(
+    this.leaveGrantDays === null ? null : this.leaveGrantDays * this.leaveHoursPerDay,
+  );
 
   // ── 도움말 ────────────────────────────────────────────────────────────
   readonly trackStatus = $derived(trackStatusText(this.trackRules));

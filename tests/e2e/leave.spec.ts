@@ -115,7 +115,9 @@ test.describe('연가 장부', () => {
     await dialog.getByLabel('일', { exact: true }).fill('19');
     await dialog.getByRole('button', { name: '저장' }).click();
     await expect(page.locator('#leave-summary')).toContainText('19일');
-    await expect(page.locator('#leave-summary')).toContainText('직접 수정');
+    // '(직접 수정)'은 #47 에서 '(직접 넣은 값)'으로 하나로 맞췄고, 자동 계산 값을 나란히 보인다(부록 W4)
+    await expect(page.locator('#leave-summary')).toContainText('(직접 넣은 값)');
+    await expect(page.locator('#leave-auto-row')).toContainText('17일');
     expect((await storedData(page))?.leave.grantOverrideHours).toEqual({ '2026': 152 });
 
     // 자동 값(16일)보다 크게 고쳤으므로 연가보상비 어림 창에도 같은 이름의 버튼(띠)이 있다 — 맨 위 창의 버튼을 누른다

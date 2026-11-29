@@ -14,6 +14,7 @@ import {
 } from './date.ts';
 import type { Calendar } from './calendar.ts';
 import {
+  leaveCreditActive,
   leaveCreditGate,
   leaveReachDate,
   leaveTenureMonths,
@@ -173,6 +174,72 @@ export function annualLeaveDays(
     return first && on >= first.from ? first.days : 0;
   }
   return dayBeforeUseDays(rules, tiers, hireDate, on, retireDate);
+}
+
+/** 자동 계산의 근거(#47): 연가 화면이 '이렇게 셌어요'로 보이는 값. annualLeaveDays 와 같은 셈을 나눠 보인다 */
+export interface LeaveBasis {
+  /** 재직기간을 센 날(사용 직전일 기준이면 on, 연초 재직기간 직종이면 그해 처음 연가가 생긴 날) */
+  asOf: Ymd;
+  tenureBasis: 'day-before-use' | 'year-start';
+  /** 연가 재직기간(개월, 넣은 임용 전 군 복무 크레딧 포함) */
+  tenureMonths: number;
+  /** 임용 전 군 복무를 재직기간에 넣어 셌는지 */
+  creditIncluded: boolean;
+  /** 재직기간 구간(1개월 미만이면 null) */
+  tier: MonthTier | null;
+  /** 그 해 실제 근무하는 개월 수(12 미만이면 임용·퇴직하는 해라 비례로 줄였다) */
+  workedMonths: number;
+  /** 자동 계산한 그 해 연가 일수(annualLeaveDays 와 같다) */
+  autoDays: number;
+  /** 다음 재직기간 구간과 그 구간에 닿는 날(마지막 구간이면 null). 그날부터 일수가 늘어난다는 뜻은 사용 직전일 기준일 때만 */
+  nextTier: { tier: MonthTier; from: Ymd } | null;
+}
+
+/**
+ * on 날짜의 자동 계산 근거. 연가 일수가 꺼졌거나(준비 중) on 이 재직 기간 밖이면 null.
+ * 가산·공제·인정 경력(군 복무 말고)·기관의 조정은 들어 있지 않다 — 화면이 '자동으로 반영하지 않는 것'으로 알린다
+ */
+export function annualLeaveBasis(
+  rules: LeaveRulesLike,
+  hireDate: Ymd,
+  on: Ymd,
+  retireDate?: Ymd,
+): LeaveBasis | null {
+  if (!isAvailable(rules.annual)) return null;
+  if (on < hireDate) return null;
+  if (retireDate !== undefined && on > retireDate) return null;
+  const { tiers, tenureBasis } = rules.annual;
+  const credit = rules.credit ?? null;
+  let asOf = on;
+  if (tenureBasis === 'year-start') {
+    const steps = dayBeforeUseTimeline(rules, tiers, hireDate, yearOf(on), retireDate);
+    const first = steps.find((s) => s.days > 0);
+    if (first && on >= first.from) asOf = first.from;
+  }
+  const tenureMonths = leaveTenureMonths(credit, hireDate, asOf);
+  const tier =
+    tiers.find(
+      (t) => tenureMonths >= t.fromMonths && (t.toMonths === null || tenureMonths < t.toMonths),
+    ) ?? null;
+  const nextIndex = tier
+    ? tiers.indexOf(tier) + 1
+    : tiers.findIndex((t) => t.fromMonths > tenureMonths);
+  const next = nextIndex >= 0 ? tiers[nextIndex] : undefined;
+  return {
+    asOf,
+    tenureBasis,
+    tenureMonths,
+    creditIncluded: leaveCreditActive(credit, hireDate, asOf),
+    tier,
+    workedMonths: serviceMonthsInYear(
+      hireDate,
+      yearOf(on),
+      rules.firstYear.minDaysForMonth,
+      retireDate,
+    ),
+    autoDays: annualLeaveDays(rules, hireDate, on, retireDate),
+    nextTier: next ? { tier: next, from: leaveReachDate(credit, hireDate, next.fromMonths) } : null,
+  };
 }
 
 /**

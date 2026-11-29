@@ -292,11 +292,82 @@
     });
   }
 
+  // ── 자동 계산의 근거(#47) ───────────────────────────────────────────
+  /** 연가 일수를 계산하는 직종에서만(꺼진 직종은 넣은 값만 쓴다) */
+  const basis = $derived(annualOff ? null : view.leaveBasis);
+  /** '소속 기관 인사시스템(e-사람 등)' 대신 짧은 이름: 'e-사람'·'나이스' */
+  const recordSystemName = $derived(
+    screen ? screen.recordSystem.replace(/\(.*\)$/, '') : '인사기록(e-사람 등)',
+  );
+  const tenureText = (months: number) =>
+    months < 12
+      ? `${months}개월`
+      : months % 12 === 0
+        ? `${months / 12}년`
+        : `${Math.floor(months / 12)}년 ${months % 12}개월`;
+  const basisTierText = $derived.by(() => {
+    const b = basis;
+    if (!b) return '';
+    const when =
+      b.tenureBasis === 'year-start'
+        ? `${formatKorean(b.asOf, false)}에 센 연초 재직기간`
+        : '사용 직전일까지 센 기간';
+    const credit = b.creditIncluded ? ' · 임용 전 군 복무 포함' : '';
+    if (!b.tier)
+      return `연가 재직기간 ${tenureText(b.tenureMonths)}(${when}${credit})이라 아직 연가가 생기지 않았어요.`;
+    return `연가 재직기간 ${tenureText(b.tenureMonths)}(${when}${credit}) → ${bandText(b.tier)} 구간 ${b.tier.days}일.`;
+  });
+  const basisWorkedText = $derived.by(() => {
+    const b = basis;
+    if (!b || !b.tier || b.workedMonths >= 12) return '';
+    return `올해 근무하는 달이 ${b.workedMonths}개월이라 ${b.tier.days}일 × ${b.workedMonths} ÷ 12를 반올림해 ${b.autoDays}일이에요(${cite(rules.firstYear.source, true)}).`;
+  });
+  const basisNextText = $derived.by(() => {
+    const b = basis;
+    if (!b || !b.nextTier || b.tenureBasis !== 'day-before-use') return '';
+    const reach = tenureText(b.nextTier.tier.fromMonths);
+    return `재직 ${josa(reach, '이', '가')} 되는 ${formatKorean(b.nextTier.from, false)}부터는 ${bandText(b.nextTier.tier)} 구간 ${b.nextTier.tier.days}일로 셈해요.`;
+  });
+  /** 자동 계산이 모르는 것. 직종의 규정 데이터(군 복무 크레딧·저축)를 보고 해당하는 줄만 */
+  const basisGaps = $derived.by(() => {
+    const out: string[] = [];
+    const creditRule = career.priorService.leaveCredit;
+    out.push(
+      basis?.creditIncluded
+        ? '임용 전 군 복무 말고 재직기간에 들어가는 다른 경력(인정 경력)'
+        : isAvailable(creditRule) && !view.profile.priorService
+          ? "재직기간에 들어가는 임용 전 경력(군 복무는 설정 '내 정보'에서 넣을 수 있어요)"
+          : '재직기간에 들어가는 임용 전 경력(인정 경력)',
+    );
+    out.push(
+      savingNone
+        ? '성실 근무 가산(총 2일 이내)처럼 기관이 더한 일수'
+        : '가산 연가(유사 경력·성실 근무 등)처럼 기관이 더한 일수',
+    );
+    out.push('연도 중 휴직·정직·결근 등으로 줄어든 일수');
+    out.push('재직기간을 세는 기준일, 연도 중 임용·퇴직한 해의 근무 개월을 세는 방식의 차이');
+    if (savingRule) out.push('저축연가(부여 일수에 더하지 않고 저축연가 통장에 따로 넣어요)');
+    return out;
+  });
+  /** 넣은 값 − 자동 계산(같으면 '') */
+  const gapText = (granted: number, auto: number) => {
+    if (granted === auto) return '';
+    const diff = formatLeaveHours(Math.abs(granted - auto), hpd);
+    return granted > auto ? `넣은 값이 ${diff} 더 많아요` : `넣은 값이 ${diff} 더 적어요`;
+  };
+  const grantGap = $derived(gapText(leave.grantedHours, leave.autoHours));
+
   // ── 부여 일수 직접 수정 ──────────────────────────────────────────────
   let grantDays = $state(0);
   let grantHours = $state(0);
   /** 대화상자를 연 때의 app.dataGeneration(그 사이 다른 탭의 값을 따라갔으면 옛 값으로 채운 것을 쓰지 않는다) */
   let grantBase = 0;
+  /** 대화상자에서 고르는 값과 자동 계산을 나란히(#47) */
+  const grantCompare = $derived.by(() => {
+    const want = grantDays * hpd + grantHours;
+    const gap = gapText(want, leave.autoHours);
+    return `넣는 값 ${formatLeaveHours(want, hpd)} · 자동 계산 ${formatLeaveHours(leave.autoHours, hpd)}${gap ? ` (${gap})` : ''}`;
+  });
   function openGrant() {
     grantDays = Math.floor(leave.grantedHours / hpd);
     grantHours = leave.grantedHours % hpd;
@@ -472,15 +543,21 @@
               {:else}
                 {formatLeaveHours(leave.grantedHours, hpd)}
                 <span class="cap muted">
-                  {leave.overridden
-                    ? annualOff
-                      ? '(직접 넣은 값)'
-                      : '(직접 수정)'
-                    : '(재직기간으로 계산)'}
+                  {leave.overridden ? '(직접 넣은 값)' : '(재직기간으로 계산)'}
                 </span>
               {/if}
             </dd>
           </div>
+          {#if leave.overridden && !annualOff}
+            <!-- 넣은 값과 자동 계산을 나란히(#47): '기관 부여 20일 · 자동 계산 17일' -->
+            <div class="kv" id="leave-auto-row">
+              <dt>자동 계산</dt>
+              <dd>
+                {formatLeaveHours(leave.autoHours, hpd)}
+                {#if grantGap !== ''}<span class="cap muted">({grantGap})</span>{/if}
+              </dd>
+            </div>
+          {/if}
           <!-- 부여 일수를 넣기 전에는 위 큰 글자가 사용 시간이라 같은 줄을 되풀이하지 않는다(예정만 덧붙인다) -->
           {#if !leave.needsManualGrant || leave.plannedHours > 0}
             <div class="kv">
@@ -572,6 +649,30 @@
             </button>
           {/if}
         </div>
+        {#if basis}
+          <!-- 자동 계산의 근거와 자동으로 반영하지 않는 것(#47). 차이의 원인을 단정하지 않고 목록으로만 보인다 -->
+          <details class="basis cap" id="leave-basis">
+            <summary>자동 계산 근거와 차이가 날 수 있는 까닭</summary>
+            <div class="stack">
+              <p id="leave-basis-tier">{basisTierText}</p>
+              {#if basisWorkedText}<p>{basisWorkedText}</p>{/if}
+              {#if basisNextText}<p class="muted">{basisNextText}</p>{/if}
+              <p><strong>자동으로 반영하지 않는 것</strong></p>
+              <ul class="gaps" id="leave-basis-gaps">
+                {#each basisGaps as gap, i (i)}<li>{gap}</li>{/each}
+              </ul>
+              <p>
+                기관에서 부여한 일수와 다르면 이런 차이가 있을 수 있어요. 이 장부는 그 까닭을 알 수
+                없어서, {recordSystemName}에 나온 올해 일수를 그대로 넣어 주시면 그 값으로 세요.
+              </p>
+              <div class="btn-row">
+                <button type="button" class="btn small" onclick={openGrant}>
+                  <Icon name="icon-pencil" /> 기관 부여 일수 넣기
+                </button>
+              </div>
+            </div>
+          </details>
+        {/if}
         <!-- 연가 일수가 준비 중인 직종은 위 안내가 같은 말을 하므로 일반직용 도움말을 쓰지 않는다 -->
         {#if !annualOff}
           <p class="cap muted">
@@ -951,7 +1052,13 @@
       </div>
       {#if !annualOff}
         <p class="cap muted">재직기간으로 계산한 값: {formatLeaveHours(leave.autoHours, hpd)}</p>
+        <p class="cap" id="grant-compare">{grantCompare}</p>
       {/if}
+      <p class="cap muted" id="grant-year">
+        {leave.year}년에만 써요. 다음 해에는 {annualOff
+          ? '그 해 일수를 다시 넣어 주세요.'
+          : '다시 재직기간으로 자동 계산해요.'}
+      </p>
     </div>
     {#snippet actions()}
       {#if leave.overridden}
@@ -1136,6 +1243,27 @@
     padding: 3px 12px 3px 0;
     text-align: left;
     font-weight: 400;
+  }
+  .basis summary {
+    cursor: pointer;
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  /* display:flex 가 기본 펼침 표시를 지우므로 글자로 둔다(낭독은 details 의 펼침 상태가 맡는다) */
+  .basis summary::before {
+    content: '▶';
+    font-size: 11px;
+  }
+  .basis[open] summary::before {
+    content: '▼';
+  }
+  .gaps {
+    display: grid;
+    gap: 3px;
+    padding-left: 18px;
+    list-style: disc;
   }
   #leave-advance summary {
     cursor: pointer;

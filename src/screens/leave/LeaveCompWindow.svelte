@@ -96,7 +96,8 @@
           <div class="band-body">
             <p>
               부여 일수에 저축연가를 더해 두셨다면 어림이 실제보다 커요. 저축연가는 정해진 몇 가지
-              경우를 빼고 보상비가 없어요. 가산 연가만 더했다면 그대로 두세요.
+              경우를 빼고 보상비가 없어요. 인사기록의 부여 일수를 그대로 넣었거나 가산 연가만
+              더했다면 그대로 두세요.
             </p>
             <button type="button" class="btn small" onclick={onEditGrant}>
               <Icon name="icon-pencil" /> 부여 일수 고치기
