@@ -52,6 +52,9 @@ export const CUE_HAPTICS: Readonly<Partial<Record<CueName, HapticName>>> = {
   evolve: 'evolve',
   // 임용정보 패키지를 받았다: 보따리가 통 튀는 그림과 함께 짧게 한 번
   'package-saved': 'tick',
+  // 미니게임(#55): 부딪혔을 때와 도장 쾅만(받을 때마다 울리면 손이 지친다)
+  'game-hit': 'tick',
+  'game-blast': 'pop',
 };
 
 /** 한 번에 울릴 수 있는 가장 긴 무늬(ms)와 마디 수. 잘못 만든 무늬가 오래 울리지 않게 */

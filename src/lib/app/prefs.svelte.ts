@@ -10,6 +10,8 @@
  * - soundMemo: 머리줄 소리 단추(#24)로 소리를 껐을 때, 그 전에 켜 두었던 것(효과음·배경음악). 다시 누르면 그대로 켠다.
  *   값이 없으면 둘 다 켠다. 소리 설정 자체(켬·끔·음량)는 사용자 데이터 settings.sound 에 있다.
  * - leavePace: 연가 화면 '남은 연가 쓰기 페이스'(#57)에서 고른 페이스. 값이 없으면 '주 1일'.
+ * - gameBest: 쉬어 가기 미니게임(#55)의 이 기기 최고 점수(0 이상 정수, 점). 돈·봉급과 관계없는 놀이 점수라
+ *   사용자 데이터·패키지에 넣지 않는다. 너무 큰 값·소수·음수는 버린다.
  *
  * 저장소를 쓸 수 없으면(사생활 보호 창·정책) 이 탭의 메모리에만 둔다. 읽기·쓰기 실패는 조용히 넘긴다.
  */
@@ -26,7 +28,11 @@ export interface Prefs {
   turnAuto?: boolean;
   soundMemo?: { sfx: boolean; bgm: boolean };
   leavePace?: LeavePacePref;
+  gameBest?: number;
 }
+
+/** 미니게임 최고 점수로 받아 줄 가장 큰 값(한 판 45초로는 닿을 수 없는 넉넉한 값) */
+export const GAME_BEST_MAX = 999_999;
 
 const MODES: readonly string[] = ['talk', 'form'];
 const GUIDES: readonly string[] = ['pending', 'later', 'done'];
@@ -56,6 +62,13 @@ export function parsePrefs(raw: string | null): Prefs {
       (memo.sfx || memo.bgm)
     )
       out.soundMemo = { sfx: memo.sfx, bgm: memo.bgm };
+    if (
+      typeof dict.gameBest === 'number' &&
+      Number.isInteger(dict.gameBest) &&
+      dict.gameBest > 0 &&
+      dict.gameBest <= GAME_BEST_MAX
+    )
+      out.gameBest = dict.gameBest;
     return out;
   } catch {
     return {};
@@ -120,19 +133,39 @@ class PrefsStore {
     return this.value.leavePace;
   }
 
+  get gameBest(): number {
+    return this.value.gameBest ?? 0;
+  }
+
+  /** 미니게임 점수를 견줘 최고 기록이면 남긴다. 새 기록이면 true(저장소가 막혀도 이 탭에서는 기억한다) */
+  recordGame(score: number): boolean {
+    const best = this.#fresh().gameBest ?? 0;
+    const next = Math.min(GAME_BEST_MAX, Math.max(0, Math.floor(score)));
+    if (next <= best) {
+      if (best !== this.value.gameBest) this.value = { ...this.value, gameBest: best };
+      return false;
+    }
+    this.set({ gameBest: next });
+    return true;
+  }
+
   set(patch: Prefs): void {
     this.value = { ...this.#fresh(), ...patch };
     this.#save();
   }
 
-  /** 데이터를 모두 지울 때: 패키지 안내 상태는 처음으로, 고른 입력 방식·자동 회전·소리 단추 기억·연가 페이스는 기기 편의라 남긴다 */
+  /**
+   * 데이터를 모두 지울 때: 패키지 안내 상태는 처음으로, 고른 입력 방식·자동 회전·소리 단추 기억·연가 페이스·
+   * 미니게임 최고 점수는 기기 편의라 남긴다
+   */
   resetForNewStart(): void {
-    const { onboardMode, turnAuto, soundMemo, leavePace } = this.#fresh();
+    const { onboardMode, turnAuto, soundMemo, leavePace, gameBest } = this.#fresh();
     this.value = {
       ...(onboardMode ? { onboardMode } : {}),
       ...(turnAuto !== undefined ? { turnAuto } : {}),
       ...(soundMemo ? { soundMemo } : {}),
       ...(leavePace ? { leavePace } : {}),
+      ...(gameBest ? { gameBest } : {}),
     };
     this.#save();
   }

@@ -68,6 +68,17 @@ export const CUE_NAMES = [
   'card-saved',
   /** 주의 알림(저장 실패 등)을 띄웠다 — 혼내지 않는 소리 */
   'warn',
+  // 쉬어 가기 미니게임(#55). 한 걸음에 여러 개를 받아도 신호는 한 번(가장 큰 것)만 낸다
+  /** 서류·도장을 받았다. detail: combo(이어 받은 수) */
+  'game-catch',
+  /** 승급 별을 받았다 */
+  'game-star',
+  /** 야근 구름에 부딪혔다. detail: hearts(남은 하트) */
+  'game-hit',
+  /** 도장 쾅으로 구름을 걷어 냈다. detail: cleared */
+  'game-blast',
+  /** 한 판이 끝났다. detail: best(새 기록) */
+  'game-end',
 ] as const;
 
 export type CueName = (typeof CUE_NAMES)[number];

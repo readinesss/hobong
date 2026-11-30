@@ -56,6 +56,15 @@ export const CUE_SOUNDS: Readonly<Partial<Record<CueName, CueSound>>> = {
   'leave-recorded': { sfx: 'leaveRecorded' },
   'card-saved': { sfx: 'cardSaved' },
   warn: { sfx: 'error' },
+  // 미니게임(#55): 이어 받을수록 한 칸씩 오른다(알 콕과 같은 소리. 오르는 다섯 자리 C·D·F·G·A 를 돈다)
+  'game-catch': {
+    sfx: 'eggReact',
+    variant: (cue) => (typeof cue.detail.combo === 'number' ? (cue.detail.combo - 1) % 5 : 0),
+  },
+  'game-star': { sfx: 'payday' },
+  'game-hit': { sfx: 'error' },
+  'game-blast': { sfx: 'eggCrack' },
+  'game-end': { sfx: 'save' },
 };
 
 /** 설정 → 엔진 값(0~100 → 0~1) */

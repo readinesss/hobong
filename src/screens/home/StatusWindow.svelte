@@ -13,6 +13,7 @@
   import { view } from '../../lib/app/view.svelte.ts';
   import { formatKorean } from '../../lib/calc/date.ts';
   import Hobong360Dialog from '../../lib/ui/Hobong360Dialog.svelte';
+  import GameDialog from './GameDialog.svelte';
   import Icon from '../../lib/ui/Icon.svelte';
   import Progress from '../../lib/ui/Progress.svelte';
   import Sprite from '../../lib/ui/Sprite.svelte';
@@ -27,6 +28,8 @@
   let scale = $state(4);
   /** 돌려 보기(#22) 창. 홈 무대 자체는 돌리지 않는다(무대의 끌기는 쓰다듬기 #25 자리) */
   let turning = $state(false);
+  /** 쉬어 가기 미니게임(#55) 창 */
+  let playing = $state(false);
 
   /** 호봉이와 놀기(#25): 눈 따라오기·웃음·폴짝·하트. 그리기는 Sprite 가 pose 로 한다 */
   let pet = $state<PetPose | null>(null);
@@ -158,6 +161,16 @@
           >
             <Icon name="icon-turn" /> 돌려 보기
           </button>
+          <!-- 쉬어 가기(#55): 호봉이와 짧은 미니게임 한 판. 점수는 놀이 점수(돈·연가와 관계없음) -->
+          <button
+            type="button"
+            class="btn small"
+            id="status-game"
+            onclick={() => (playing = true)}
+            aria-label="쉬어 가기: 호봉이 결재 받기 미니게임"
+          >
+            <Icon name="icon-coffee" /> 쉬어 가기
+          </button>
         </div>
         {#if view.showIdentityHome && view.seriesHomeText}
           <!-- 직렬은 소속을 짐작하게 할 수 있다. 설정 '홈에 직렬·계급 이름 보이기'를 켰을 때만 -->
@@ -250,6 +263,10 @@
     label="호봉이. {lookName(characterRules, look)}, {look.moodLabel}"
     onclose={() => (turning = false)}
   />
+{/if}
+
+{#if playing}
+  <GameDialog look={view.look} onclose={() => (playing = false)} />
 {/if}
 
 <style>
