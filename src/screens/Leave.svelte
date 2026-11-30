@@ -49,6 +49,7 @@
   import LeaveCalendar from './leave/LeaveCalendar.svelte';
   import LeaveCompWindow from './leave/LeaveCompWindow.svelte';
   import LongLeaveWindow from './leave/LongLeaveWindow.svelte';
+  import PaceLine from './leave/PaceLine.svelte';
   import SavingsWindow from './leave/SavingsWindow.svelte';
   import YearEndDialog from './leave/YearEndDialog.svelte';
 
@@ -600,6 +601,8 @@
             연가로]를 눌러 바꿔 주세요.
           </p>
         {/if}
+        <!-- 남은 연가 소진 페이스(#57): 남은 연가가 하루 이상일 때만 -->
+        <PaceLine />
         {#if creditLine}<p class="cap muted" id="leave-credit">{creditLine}</p>{/if}
         {#if creditOff}<OffNote label="연가 재직기간" off={creditOff} id="leave-credit-off" />{/if}
         {#if leave.nextChange}
