@@ -18,6 +18,7 @@
   import PriorServiceField from './profile/PriorServiceField.svelte';
   import SeriesPicker from './profile/SeriesPicker.svelte';
   import StepHelper from './profile/StepHelper.svelte';
+  import SlipMatcher from './profile/SlipMatcher.svelte';
   import LeaveGrantField from './onboarding/LeaveGrantField.svelte';
 
   interface Props {
@@ -130,6 +131,13 @@
   /** 도우미가 채운 뒤: 호봉 칸으로 가서 채운 값을 한 번 읽는다 */
   function afterFill(message: string) {
     helperMessage = message;
+    requestAnimationFrame(() => formEl?.querySelector<HTMLElement>('#pf-step')?.focus());
+  }
+  // ── 명세서 본봉으로 맞춰 보기(#56) ─────────────────────────────────────
+  let slipOpen = $state(false);
+  let slipMessage = $state('');
+  function afterSlip(message: string) {
+    slipMessage = message;
     requestAnimationFrame(() => formEl?.querySelector<HTMLElement>('#pf-step')?.focus());
   }
   /** 지킴 줄의 [호봉 어림 도우미 열기] */
@@ -360,6 +368,14 @@
       <StepHelper {d} mode="form" idPrefix="pf" onfilled={afterFill} />
       <!-- 채운 뒤 한 번 읽는다(도우미를 열었을 때만 둔다 — 폼의 다른 알림 영역과 겹치지 않게) -->
       <p class="sr-only" role="status" aria-live="polite">{helperMessage}</p>
+    {/if}
+  </details>
+  <!-- 명세서 본봉으로 맞춰 보기(#56): 봉급표가 있는 직종이면 언제나(준비 중 직종도 다른 직종의 표와 견줄 수 있다) -->
+  <details class="cap helper-box" id="pf-slip" bind:open={slipOpen}>
+    <summary>명세서 본봉으로 맞춰 보기</summary>
+    {#if slipOpen}
+      <SlipMatcher {d} idPrefix="pf" onfilled={afterSlip} />
+      <p class="sr-only" role="status" aria-live="polite">{slipMessage}</p>
     {/if}
   </details>
 
