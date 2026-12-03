@@ -373,8 +373,8 @@ test.describe('데이터 내려받기·불러오기', () => {
     expect(fromV3?.settings.card.showRank).toBe(true);
     const version = () =>
       page.evaluate(() => JSON.parse(localStorage.getItem('hobong.data') ?? '{}').schemaVersion);
-    // 변환 사슬은 지금 형식(v7)까지 이어진다. v6 의 퇴직 예정 달은 없음(정년까지)
-    expect(await version()).toBe(7);
+    // 변환 사슬은 지금 형식(v8)까지 이어진다. v6 의 퇴직 예정 달은 없음(정년까지)
+    expect(await version()).toBe(8);
     expect(fromV3?.plan).toEqual({ retireMonth: null });
 
     await openApp(page, { seed: makeSeedV4({ ...v3, rank: '8', rankDate: '2024-07-01' }) });

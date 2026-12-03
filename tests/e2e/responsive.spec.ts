@@ -265,6 +265,9 @@ test.describe('반응형과 조작', () => {
     // 버튼은 Enter로
     await page.locator('#leave-entry').getByRole('button', { name: '오후 반일' }).focus();
     await page.keyboard.press('Enter');
+    await expect(page.locator('#leave-apply')).toBeEnabled();
+    await page.locator('#leave-apply').focus();
+    await page.keyboard.press('Enter');
     await expect(page.locator('#leave-records')).toContainText('오후 반일');
     // 입력란 안에서는 숫자 키가 화면을 바꾸지 않는다
     await page.getByLabel('메모').focus();

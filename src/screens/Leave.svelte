@@ -984,7 +984,7 @@
       {#snippet aside()}{listYear}년 · {yearRecords.length}건{/snippet}
       {#if yearRecords.length === 0}
         <p class="muted">
-          {listYear}년 기록이 아직 없어요. 달력에서 날짜를 고르고 "1일"을 눌러 보세요.
+          {listYear}년 기록이 아직 없어요. 날짜와 연가 종류를 고른 뒤 적용해 보세요.
         </p>
       {:else}
         <ul class="records">
