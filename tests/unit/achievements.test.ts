@@ -96,6 +96,16 @@ describe('연속 휴식 계산', () => {
     expect(longRestEnd(cal, records, 8, '2026-11-25')).not.toBeNull();
     expect(performance.now() - started).toBeLessThan(2000);
   });
+  it('60일을 넘는 휴식은 실제 마지막 날까지 배지를 주지 않는다', () => {
+    const records: LeaveRecord[] = [];
+    for (let d = '2026-08-03'; d <= '2026-10-30'; d = addDays(d, 1)) {
+      if (cal.isWorkday(d)) records.push(rec(d));
+    }
+    expect(longRestEnd(cal, records, 8, '2026-10-10')).toBeNull();
+    expect(longRestEnd(cal, records, 8, '2026-10-31')).toBeNull();
+    expect(longRestEnd(cal, records, 8, '2026-11-01')).toBe('2026-11-01');
+  });
+
   it('날짜 범위 끝의 연가에서도 예외가 나지 않는다', () => {
     expect(() =>
       longRestEnd(cal, [rec('1930-01-02'), rec('2150-12-30')], 8, '2026-11-25'),

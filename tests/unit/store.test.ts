@@ -1577,8 +1577,8 @@ describe('저장 형식 v6: 퇴직 예정 달(#30 생애 봉급)', () => {
   };
   const errorsOf = (r: ReturnType<typeof validateUserData>) => (r.ok ? [] : r.errors).join('\n');
 
-  it('새 사용자는 퇴직 예정 달이 없다(정년까지). 지금 저장 형식은 v6 다음 판(v7)이다', () => {
-    expect(SCHEMA_VERSION).toBe(7);
+  it('새 사용자는 퇴직 예정 달이 없다(정년까지). 지금 저장 형식은 분 단위를 지원하는 v8이다', () => {
+    expect(SCHEMA_VERSION).toBe(8);
     const data = newUserData(sampleProfile(), defaultSettings(R), NOW, TODAY);
     expect(data.plan).toEqual({ retireMonth: null });
     expect(validateUserData(data, stored).ok).toBe(true);
@@ -1797,8 +1797,8 @@ describe('저장 형식 v7: 지방 일반직·직류(#31), 연가 몫·저축연
     }
   };
 
-  it('V1: 지금 저장 형식은 v7 이고, 새 사용자는 직류·군 복무 없음, 빈 저축연가 통장·연가 정리 값이다', () => {
-    expect(SCHEMA_VERSION).toBe(7);
+  it('V1: 지금 저장 형식은 v8 이고, 새 사용자는 직류·군 복무 없음, 빈 저축연가 통장·연가 정리 값이다', () => {
+    expect(SCHEMA_VERSION).toBe(8);
     const data = newUserData(sampleProfile(), defaultSettings(R), NOW, TODAY);
     expect(data.leave).toEqual({ records: [], grantOverrideHours: {}, savings: [], years: {} });
     expect(validateUserData(data, stored).ok).toBe(true);
@@ -1880,18 +1880,18 @@ describe('저장 형식 v7: 지방 일반직·직류(#31), 연가 몫·저축연
         name,
       ).toBe(true);
       const again = parseBackup(serializeBackup(makeEnvelope(parsed.data, '0.3.0', NOW)), ctx);
-      expect(again.ok && again.fromVersion, name).toBe(7);
+      expect(again.ok && again.fromVersion, name).toBe(SCHEMA_VERSION);
       expect(again.ok && again.migrated, name).toBe(false);
       expect(again.ok && again.data, name).toEqual(parsed.data);
     }
   });
 
-  it('V3: v7 파일(지방 일반직·직류·군 복무·저축연가·연가 정리 값)은 글자까지 같게 왕복한다', () => {
+  it('V3: v7 파일은 버전만 v8로 바뀌고 나머지는 글자까지 같게 왕복한다', () => {
     const text = fixture('backup-v7.json');
     const parsed = parseBackup(text, ctx);
     expect(parsed.ok ? '' : parsed.details.join('\n')).toBe('');
     if (!parsed.ok) return;
-    expect(parsed.migrated).toBe(false);
+    expect(parsed.migrated).toBe(true);
     expect(parsed.fromVersion).toBe(7);
     expect(parsed.data).toEqual(JSON.parse(text).data);
     expect(parsed.data.profile).toMatchObject({
@@ -1902,7 +1902,8 @@ describe('저장 형식 v7: 지방 일반직·직류(#31), 연가 몫·저축연
       priorService: { kind: 'enlisted', months: 18, days: 0 },
     });
     const out = serializeBackup(makeEnvelope(parsed.data, '0.3.0', '2026-11-27T09:00:00.000Z'));
-    expect(out).toBe(`${JSON.stringify(JSON.parse(text), null, 2)}\n`);
+    const expected = { ...JSON.parse(text), schemaVersion: SCHEMA_VERSION };
+    expect(out).toBe(`${JSON.stringify(expected, null, 2)}\n`);
     // 저장 → 모두 지우기 → 파일에서 되살리기
     const store = memoryStore();
     expect(saveData(store, parsed.data, '0.3.0', NOW)).toBe(true);
@@ -2128,7 +2129,7 @@ describe('저장 형식 v7: 지방 일반직·직류(#31), 연가 몫·저축연
       ['종류 모름', (s) => (s[0].kind = 'gift')],
       ['0시간', (s) => (s[0].hours = 0)],
       ['1601시간', (s) => (s[0].hours = 1601)],
-      ['1.5시간', (s) => (s[0].hours = 1.5)],
+      ['분 단위가 아닌 시간', (s) => (s[0].hours = 1.501)],
       ['시간외 201시간', (s) => (s[2].hours = 201)],
       ['시간외가 아닌데 달', (s) => (s[0].month = '2024-12')],
       ['시간외인데 달 없음', (s) => (s[2].month = null)],

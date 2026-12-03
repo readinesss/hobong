@@ -65,6 +65,11 @@ function resolveChain(registry: RulesRegistry, year: number, seen: Set<number>):
     file.extends !== undefined
       ? resolveChain(registry, file.extends, seen)
       : { sections: {}, sectionYear: {}, payTableYear: {}, laws: {} };
+  // extends는 이전 연도의 규정을 잇는 용도다. 미래 규정의 소급 적용은 거부한다.
+  // 순환은 위의 재귀 검증에서 먼저 검출한다.
+  if (file.extends !== undefined && file.extends >= year) {
+    throw new RulesError(`${year}년 규정은 이전 연도만 extends할 수 있습니다(${file.extends})`);
+  }
 
   const sections: Partial<RuleSections> = { ...base.sections };
   const sectionYear: Partial<Record<RuleSectionKey, number>> = { ...base.sectionYear };
@@ -124,7 +129,8 @@ export function resolveRules(registry: RulesRegistry, year: number): Rules {
     target: file.target,
     laws: resolved.laws,
     meta: {
-      sectionYear: { ...sectionYear, holidays: sectionYear.holidays === year ? year : sourceYear },
+      // 공휴일 목록을 비워도 원본 근거가 온 연도까지 바꾸지는 않는다.
+      sectionYear,
       payTableYear,
       fallback: !exact,
       status: exact ? file.status : 'partial',

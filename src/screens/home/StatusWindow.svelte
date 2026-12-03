@@ -30,6 +30,7 @@
   let turning = $state(false);
   /** 쉬어 가기 미니게임(#55) 창 */
   let playing = $state(false);
+  let seniorPreview = $state(false);
 
   /** 호봉이와 놀기(#25): 눈 따라오기·웃음·폴짝·하트. 그리기는 Sprite 가 pose 로 한다 */
   let pet = $state<PetPose | null>(null);
@@ -140,6 +141,16 @@
           pose={pet ?? undefined}
           label="호봉이. {lookName(characterRules, look)}, {look.moodLabel}"
         />
+        {#if seniorPreview && view.senior.applicable && !view.retired}
+          <span class="senior-medal" aria-hidden="true">
+            <svg viewBox="0 0 16 16" shape-rendering="crispEdges" width="32" height="32">
+              <path fill="#365b85" d="M4 0h3v5H4zM9 0h3v5H9zM5 5h6v3H5z" />
+              <path fill="#8c571f" d="M5 6h6v2h2v6h-2v2H5v-2H3V8h2z" />
+              <path fill="#f3ce67" d="M6 7h4v2h2v4h-2v2H6v-2H4V9h2z" />
+              <path fill="#fff2ac" d="M7 9h2v4H7zM6 10h4v2H6z" />
+            </svg>
+          </span>
+        {/if}
       </button>
     </div>
 
@@ -164,14 +175,32 @@
           <!-- 쉬어 가기(#55): 호봉이와 짧은 미니게임 한 판. 점수는 놀이 점수(돈·연가와 관계없음) -->
           <button
             type="button"
-            class="btn small"
+            class="btn primary"
             id="status-game"
             onclick={() => (playing = true)}
             aria-label="쉬어 가기: 호봉이 결재 받기 미니게임"
           >
-            <Icon name="icon-coffee" /> 쉬어 가기
+            <Icon name="icon-coffee" /> 미니게임 시작
           </button>
         </div>
+        <p class="cap muted">
+          미니게임에서는 호봉이와 짧게 놀 수 있어요. 점수는 연가·급여와 무관해요.
+        </p>
+        {#if view.senior.applicable && !view.retired}
+          <button
+            type="button"
+            class="btn"
+            aria-pressed={seniorPreview}
+            onclick={() => (seniorPreview = !seniorPreview)}
+          >
+            {seniorPreview ? '기본 호봉이 보기' : '대우공무원 호봉이 미리 보기'}
+          </button>
+          {#if seniorPreview}
+            <p class="cap muted">
+              대우공무원 외형 미리 보기예요. 실제 선발 여부나 봉급은 바꾸지 않아요.
+            </p>
+          {/if}
+        {/if}
         {#if view.showIdentityHome && view.seriesHomeText}
           <!-- 직렬은 소속을 짐작하게 할 수 있다. 설정 '홈에 직렬·계급 이름 보이기'를 켰을 때만 -->
           <p class="cap" id="status-series">{view.seriesHomeText}</p>
@@ -270,6 +299,12 @@
 {/if}
 
 <style>
+  .senior-medal {
+    position: absolute;
+    bottom: 22%;
+    right: 17%;
+    pointer-events: none;
+  }
   .status {
     display: grid;
     gap: 12px;
@@ -291,6 +326,7 @@
   }
   /* 호봉이 쓰다듬기 단추: 모양은 그림 그대로(버튼 테두리 없음), 포커스 링만 */
   .pet {
+    position: relative;
     display: block;
     padding: 0;
     margin: 0;

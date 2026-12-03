@@ -520,9 +520,10 @@ describe('연가 (복무규정 제15조~제17조)', () => {
       '이날은 토요일이라 연가를 쓰지 않아도 되는 날이에요.',
     );
     expect(ok({ date: '2019-12-31', kind: 'day', hours: 0 })).toContain('임용일');
-    expect(ok({ date: '2026-11-25', kind: 'hours', hours: 0 })).toContain('1시간부터');
-    expect(ok({ date: '2026-11-25', kind: 'hours', hours: 9 })).toContain('1시간부터');
-    expect(ok({ date: '2026-11-25', kind: 'hours', hours: 1.5 })).toContain('1시간부터');
+    expect(ok({ date: '2026-11-25', kind: 'hours', hours: 0 })).toContain('1분부터');
+    expect(ok({ date: '2026-11-25', kind: 'hours', hours: 9 })).toContain('1분부터');
+    expect(ok({ date: '2026-11-25', kind: 'hours', hours: 1.5 })).toBeNull();
+    expect(ok({ date: '2026-11-25', kind: 'hours', hours: 1.501 })).toContain('1분부터');
   });
   it('여러 날 입력은 근무일만 고른다', () => {
     expect(workdaysInRange(cal, '2026-12-23', '2026-12-29')).toEqual([

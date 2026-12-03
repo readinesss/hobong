@@ -18,11 +18,14 @@ const STEP_MS = 40;
 
 let patterns: (CanvasPattern | null)[] = [];
 let patternColor = '';
+let patternDpr = 0;
 
 function buildPatterns(ctx: CanvasRenderingContext2D, color: string): void {
-  if (color === patternColor && patterns.length) return;
-  patternColor = color;
   const dpr = window.devicePixelRatio || 1;
+  // 화면 배율·모니터가 바뀌어도 도트의 CSS 픽셀 크기를 유지한다.
+  if (color === patternColor && dpr === patternDpr && patterns.length) return;
+  patternColor = color;
+  patternDpr = dpr;
   patterns = LEVELS.map((level) => {
     const tile = document.createElement('canvas');
     // 패턴은 기기 픽셀로 만든다(캔버스가 dpr 배로 그리므로 setTransform 으로 되돌려 칠한다)

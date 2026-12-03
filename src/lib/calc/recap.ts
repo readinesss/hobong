@@ -320,7 +320,7 @@ function leaveMark(day: YearDay): string {
       : day.leave === 'pm'
         ? ' 오후'
         : day.leave === 'hours'
-          ? ` ${day.hours}시간`
+          ? ` ${formatLeaveHours(day.hours, 24)}`
           : '';
   return `${day.day}일${kind}${day.planned ? ' 예정' : ''}`;
 }

@@ -60,7 +60,7 @@ test.describe('데이터 내려받기·불러오기', () => {
     const file = await download(page);
     expect(file.name).toBe('hobong-package-20261125.json');
     const envelope = JSON.parse(file.text);
-    expect(envelope).toMatchObject({ app: 'hobong', schemaVersion: 7, appVersion: '0.1.0' });
+    expect(envelope).toMatchObject({ app: 'hobong', schemaVersion: 8, appVersion: '0.1.0' });
     // 퇴직 예정 달을 정한 적이 없으면 파일에도 없음(null)으로 실린다
     expect(envelope.data.plan).toEqual({ retireMonth: null });
     expect(typeof envelope.exportedAt).toBe('string');

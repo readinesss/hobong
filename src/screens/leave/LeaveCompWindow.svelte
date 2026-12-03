@@ -46,11 +46,11 @@
     app.setLeaveYear(view.leave.year, { midYear: v === 'unknown' ? null : v });
   }
   /**
-   * 12월 보상 일수를 고른다(저장. 최대와 같으면 null — '최대로 보면'으로 돌아간다).
+   * 12월 보상 일수를 고른다(최대와 같아도 명시적으로 고른 값은 저장한다).
    * 연말 정리에서 저축을 고른 해는 그 값을 그대로 둔다(정리한 해의 값이 '최대로'로 바뀌어 사라지지 않게)
    */
-  function setDays(v: number, max: number, carryDays: number) {
-    app.setLeaveYear(view.leave.year, { compDays: v === max && carryDays === 0 ? null : v });
+  function setDays(v: number) {
+    app.setLeaveYear(view.leave.year, { compDays: v });
   }
   /** 부여 일수를 자동 값보다 크게 고친 해의 띠: 그 해·고친 값마다 한 번 닫는다(값이 바뀌면 다시 뜬다, #15 와 같은 방식) */
   const overrideKey = $derived(
@@ -148,7 +148,7 @@
             max={comp.maxDays}
             unit="일"
             hint={`최대 ${days(comp.maxDays)}${comp.usedMax ? ' · 최대로 보면' : ''}`}
-            onchange={(v) => setDays(v, comp.maxDays, comp.carryDays)}
+            onchange={(v) => setDays(v)}
           />
         {/if}
         {#if comp.salary === null && view.payOff}
@@ -226,7 +226,7 @@
               max={end.maxDays}
               unit="일"
               hint={`최대 ${days(end.maxDays)}${end.usedMax ? ' · 최대로 보면' : ''}`}
-              onchange={(v) => setDays(v, end.maxDays, end.carryDays)}
+              onchange={(v) => setDays(v)}
             />
             {#if end.carryDays > 0}
               <p class="cap muted" id="leave-comp-carry">

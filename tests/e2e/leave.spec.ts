@@ -42,6 +42,7 @@ test.describe('연가 장부', () => {
     // 2022-09-01 임용 → 재직 4년 2개월 → 17일
     await expect(summary).toContainText('17일');
     await page.locator('#leave-entry').getByRole('button', { name: '1일', exact: true }).click();
+    await page.locator('#leave-apply').click();
     await expect(summary).toContainText('16일');
     await expect(page.locator('#leave-records')).toContainText('2026. 11. 25. (수)');
     const data = await storedData(page);
@@ -53,17 +54,21 @@ test.describe('연가 장부', () => {
   test('반일과 시간 연가는 시간으로 합산된다', async ({ page }) => {
     const entry = page.locator('#leave-entry');
     await entry.getByRole('button', { name: '오전 반일' }).click();
+    await page.locator('#leave-apply').click();
     await expect(page.locator('#leave-summary')).toContainText('16일 4시간');
-    await entry.getByRole('button', { name: '2시간 기록' }).click();
+    await entry.getByRole('button', { name: '2시간 선택' }).click();
+    await page.locator('#leave-apply').click();
     await expect(page.locator('#leave-summary')).toContainText('16일 2시간');
     // 같은 날 8시간을 넘길 수 없다
     await entry.getByRole('button', { name: '1일', exact: true }).click();
+    await page.locator('#leave-apply').click();
     await expect(entry.getByRole('alert')).toContainText('8시간을 넘길 수 없어요');
     expect((await storedData(page))?.leave.records).toHaveLength(2);
   });
 
   test('되돌리기로 방금 기록을 취소한다', async ({ page }) => {
     await page.locator('#leave-entry').getByRole('button', { name: '1일', exact: true }).click();
+    await page.locator('#leave-apply').click();
     await expect(page.locator('#leave-summary')).toContainText('16일');
     await page.getByRole('button', { name: '되돌리기' }).click();
     await expect(page.locator('#leave-summary')).toContainText('17일');
@@ -75,6 +80,7 @@ test.describe('연가 장부', () => {
     await calendar.getByRole('gridcell', { name: /11월 27일/ }).click();
     await expect(page.locator('#leave-entry')).toContainText('11월 27일 (금)');
     await page.locator('#leave-entry').getByRole('button', { name: '1일', exact: true }).click();
+    await page.locator('#leave-apply').click();
     await expect(page.locator('#leave-records')).toContainText('예정');
     // 빗금(예정)은 낭독 문구와 범례에도 적는다
     await expect(calendar.getByRole('gridcell', { name: /11월 27일.*예정/ })).toHaveCount(1);
@@ -99,6 +105,7 @@ test.describe('연가 장부', () => {
 
   test('기록을 지우고 되살릴 수 있다', async ({ page }) => {
     await page.locator('#leave-entry').getByRole('button', { name: '1일', exact: true }).click();
+    await page.locator('#leave-apply').click();
     await tick(page, 7000);
     await page
       .locator('#leave-records')
@@ -230,6 +237,7 @@ test.describe('연가 장부', () => {
     await page.getByRole('radio', { name: '저축연가' }).click();
     await expect(page.locator('#leave-pool-hint')).toContainText('저축연가 3일 중에서 써요');
     await page.locator('#leave-entry').getByRole('button', { name: '1일', exact: true }).click();
+    await page.locator('#leave-apply').click();
     await expect(page.getByText('연가를 저축연가에서 기록했어요')).toBeVisible();
     // 기록한 뒤에는 칩이 올해 연가로 돌아간다(다음 기록이 모르고 저축연가에서 나가지 않게)
     await expect(page.getByRole('radio', { name: '올해 연가' })).toHaveAttribute(
@@ -340,10 +348,11 @@ test.describe('연가 장부', () => {
     await days.blur();
     await expect(days).toHaveValue('11');
     await expect(comp.locator('#leave-comp-end-sum')).toContainText('11일분');
-    // 보상 일수를 고르지 않았으니 '최대로'(저축을 뺀 11일)로 두고, 저축은 그대로다
+    // 연말 정리 저장으로 보상 11일도 명시적으로 배정한다.
     const data = await storedData(page);
-    expect(data?.leave.years['2026']?.compDays ?? null).toBeNull();
+    expect(data?.leave.years['2026']?.compDays).toBe(11);
     expect(data?.leave.savings).toMatchObject([{ kind: 'carry', year: 2026, hours: 48 }]);
+    await expect(page.locator('#leave-allocation')).toContainText('11일');
     // 1일 줄이면 그 값을 넣은 값으로 저장한다
     await comp.getByRole('button', { name: '보상받을 일수 줄이기' }).click();
     await expect.poll(async () => (await storedData(page))?.leave.years['2026']?.compDays).toBe(10);
@@ -365,7 +374,7 @@ test.describe('연가 장부', () => {
     await expect(page.getByText(/2026년 정리를 저장했어요\. 저축 2일 4시간은/)).toBeVisible();
     const data = await storedData(page);
     expect(data?.leave.savings).toMatchObject([{ id: 'c1', hours: 20 }]);
-    expect(data?.leave.years['2026']?.compDays ?? null).toBeNull();
+    expect(data?.leave.years['2026']?.compDays).toBe(15);
   });
 
   test('부여 일수 띠(검토 반영): 닫을 수 있고, 통장에 넣기는 늘린 날을 미리 채운다', async ({
@@ -411,6 +420,7 @@ test.describe('연가 장부', () => {
     page,
   }) => {
     await page.locator('#leave-entry').getByRole('button', { name: '1일', exact: true }).click();
+    await page.locator('#leave-apply').click();
     const records = page.locator('#leave-records');
     await expect(records.getByRole('button', { name: /저축연가로 바꾸기/ })).toHaveCount(0);
     await page.locator('#leave-savings').getByRole('button', { name: '처음 잔액 넣기' }).click();
@@ -428,6 +438,7 @@ test.describe('연가 장부', () => {
     });
     await page.getByRole('dialog').getByRole('button', { name: '확인' }).click();
     await page.locator('#leave-entry').getByRole('button', { name: '1일', exact: true }).click();
+    await page.locator('#leave-apply').click();
     await page.locator('#leave-comp').getByRole('button', { name: '연말 정리' }).click();
     const dialog = page.getByRole('dialog');
     const save = dialog.getByRole('textbox', { name: '저축', exact: true });
@@ -450,6 +461,7 @@ test.describe('연가 장부', () => {
   test('달력 칸은 반일의 오전·오후를 적고, 낭독도 기록 목록과 같은 말로 한다', async ({ page }) => {
     const entry = page.locator('#leave-entry');
     await entry.getByRole('button', { name: '오전 반일' }).click();
+    await page.locator('#leave-apply').click();
     const cell = page.locator('#leave-calendar [data-date="2026-11-25"]');
     await expect(cell).toContainText('오전');
     await expect(cell).toHaveAttribute('aria-label', /연가 오전 반일/);
@@ -480,6 +492,7 @@ test.describe('연가 장부', () => {
     await dialog.getByLabel('일', { exact: true }).fill('0');
     await dialog.getByRole('button', { name: '저장' }).click();
     await page.locator('#leave-entry').getByRole('button', { name: '1일', exact: true }).click();
+    await page.locator('#leave-apply').click();
     const summary = page.locator('#leave-summary');
     await expect(summary).toContainText('초과 사용');
     await expect(summary).not.toContainText('-1일');

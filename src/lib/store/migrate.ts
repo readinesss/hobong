@@ -250,6 +250,8 @@ const MIGRATIONS: Record<number, Migration> = {
   4: v4ToV5,
   5: v5ToV6,
   6: v6ToV7,
+  // v8은 기존 정수 시간·종류를 그대로 보존하고 분 단위와 근태 종류를 추가한다.
+  7: (data) => data,
 };
 
 export type MigrateResult =

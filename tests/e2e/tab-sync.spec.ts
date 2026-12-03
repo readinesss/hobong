@@ -148,6 +148,7 @@ test.describe('다른 탭이 바꾼 저장본', () => {
     await page.goto(`${page.url().split('#')[0]}#leave`);
     await tick(page, 600);
     await page.getByRole('button', { name: '1일', exact: true }).click();
+    await page.locator('#leave-apply').click();
     await tick(page, 300);
     const kept = await storedData(page);
     expect(kept?.profile.nickname).toBe('새 저장본');
@@ -287,6 +288,7 @@ test.describe('다른 탭이 바꾼 저장본', () => {
     await tick(page, 600);
     await page.getByLabel('메모').fill('중요한 메모');
     await page.locator('#leave-entry').getByRole('button', { name: '1일', exact: true }).click();
+    await page.locator('#leave-apply').click();
     await tick(page, 7000);
     await page
       .locator('#leave-records')

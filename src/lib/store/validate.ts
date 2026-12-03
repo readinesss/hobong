@@ -6,6 +6,7 @@
 import { josa } from '../app/format.ts';
 import { addDays, addMonthsClamped, isValidYmd, maxYmd, parseHm, type Ymd } from '../calc/date.ts';
 import { checkWorkHours } from '../calc/today.ts';
+import { isMinuteHours } from '../calc/duration.ts';
 import { TRACK_IDS, type PayTableId, type RankKey, type TrackId } from '../rules/types.ts';
 import {
   GENERAL_PAY_TABLES,
@@ -512,13 +513,13 @@ const WORK_LABELS = {
   lunchEnd: '점심 끝',
 } as const;
 
-const LEAVE_KINDS: readonly LeaveKind[] = ['day', 'am', 'pm', 'hours'];
+const LEAVE_KINDS: readonly LeaveKind[] = ['day', 'am', 'pm', 'hours', 'late', 'early', 'out'];
 
 /** 연가 종류와 시간이 맞는지(1일 = 8시간, 반일 = 4시간, 시간 연가 = 1~8시간) */
 function leaveHoursFit(kind: LeaveKind, hours: number): boolean {
   if (kind === 'day') return hours === LIMITS.leaveHoursPerDay;
   if (kind === 'am' || kind === 'pm') return hours === LIMITS.leaveHalfDayHours;
-  return hours >= 1 && hours <= LIMITS.leaveHoursPerDay;
+  return hours >= 1 / 60 && hours <= LIMITS.leaveHoursPerDay;
 }
 
 /** 연가 날짜가 날짜 계산이 안전하게 다루는 범위 안인지 */
@@ -553,7 +554,7 @@ function checkLeave(raw: unknown, errors: string[]): UserData['leave'] | null {
       !isValidYmd(item.date) ||
       !leaveDateInRange(item.date) ||
       typeof item.hours !== 'number' ||
-      !Number.isInteger(item.hours) ||
+      !isMinuteHours(item.hours) ||
       !LEAVE_KINDS.includes(item.kind as LeaveKind) ||
       !leaveHoursFit(item.kind as LeaveKind, item.hours) ||
       !LEAVE_POOLS.includes(pool as LeavePool)
@@ -644,7 +645,8 @@ function savingsEntryOf(item: Dict): SavingsEntry | null {
     if (Number(month.slice(0, 4)) !== year) return null;
   } else if (month !== null) return null;
   const maxHours = overtime ? LIMITS.maxOvertimeSavingHours : LIMITS.maxSavingHours;
-  if (!intIn(hours, 1, maxHours)) return null;
+  if (!isMinuteHours(hours) || hours < 1 / 60 || hours > maxHours) return null;
+  if (overtime && !Number.isInteger(hours)) return null;
   return {
     id,
     kind: kind as SavingsKind,

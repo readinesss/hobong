@@ -10,6 +10,7 @@
  */
 import { addDays, formatYmd, yearOf, type Ymd } from './date.ts';
 import type { RulesProvider } from './calendar.ts';
+import { addHours, minutesOf } from './duration.ts';
 import { careerOf, leaveRulesOf } from './career-profile.ts';
 import { annualLeaveDays, type LeaveRulesLike } from './leave.ts';
 import { floorRate } from './money.ts';
@@ -173,7 +174,7 @@ function usedAnnualHours(records: readonly LeaveRecord[], year: number, until: Y
   let sum = 0;
   for (const r of records) {
     if (r.pool === 'saved') continue;
-    if (r.date >= from && r.date <= until) sum += r.hours;
+    if (r.date >= from && r.date <= until) sum = addHours(sum, r.hours);
   }
   return sum;
 }
@@ -207,7 +208,7 @@ export function compensationYear(input: CompensationYearInput): CompensationYear
   const ledger = (on: Ymd): CompLedger => {
     const grantedHours = grantOn(on);
     const usedHours = usedAnnualHours(leave.records, year, on);
-    return { grantedHours, usedHours, remainingHours: grantedHours - usedHours };
+    return { grantedHours, usedHours, remainingHours: addHours(grantedHours, -usedHours) };
   };
   const retiringThisYear = retireDate !== undefined && yearOf(retireDate) === year;
   const lastDay = retiringThisYear ? (retireDate as Ymd) : dec31;
@@ -271,7 +272,7 @@ export function compensationYear(input: CompensationYearInput): CompensationYear
   const midBook: CompLedger = {
     grantedHours: midGranted,
     usedHours: midUsed,
-    remainingHours: midGranted - midUsed,
+    remainingHours: addHours(midGranted, -midUsed),
   };
   const minRemainingHours = rule.midYear.minRemainingDays * hpd;
   const beforeHire = profile.hireDate > midDate;
@@ -402,8 +403,8 @@ function drain(
       if (lot.left === 0) continue;
       if (lot.earliest !== null && lot.earliest > use.date) continue;
       const take = Math.min(lot.left, need);
-      lot.left -= take;
-      need -= take;
+      lot.left = addHours(lot.left, -take);
+      need = addHours(need, -take);
     }
     if (need > 0) shortages.push({ recordId: use.id, date: use.date, missingHours: need });
   }
@@ -437,16 +438,22 @@ export function savingsLedger(
   drain(now, past);
   const lots: SavingsLot[] = base.map((l, i) => {
     const left = (now[i] as { left: number }).left;
-    return { entry: l.entry, from: l.from, usedHours: l.entry.hours - left, leftHours: left };
+    return {
+      entry: l.entry,
+      from: l.from,
+      usedHours: addHours(l.entry.hours, -left),
+      leftHours: left,
+    };
   });
   let availableHours = 0;
   let pendingHours = 0;
   let nextFrom: Ymd | null = null;
   for (const [i, lot] of lots.entries()) {
     const earliest = now[i]!.earliest;
-    if (earliest === null || earliest <= today) availableHours += lot.leftHours;
+    if (earliest === null || earliest <= today)
+      availableHours = addHours(availableHours, lot.leftHours);
     else {
-      pendingHours += lot.leftHours;
+      pendingHours = addHours(pendingHours, lot.leftHours);
       if (lot.from !== null && lot.leftHours > 0 && (nextFrom === null || lot.from < nextFrom))
         nextFrom = lot.from;
     }
@@ -454,12 +461,12 @@ export function savingsLedger(
   return {
     lots,
     datesKnown,
-    depositedHours: savings.reduce((s, e) => s + e.hours, 0),
-    usedHours: past.reduce((s, r) => s + r.hours, 0),
+    depositedHours: savings.reduce((s, e) => addHours(s, e.hours), 0),
+    usedHours: past.reduce((s, r) => addHours(s, r.hours), 0),
     availableHours,
     pendingHours,
     nextFrom,
-    plannedHours: uses.filter((r) => r.date > today).reduce((s, r) => s + r.hours, 0),
+    plannedHours: uses.filter((r) => r.date > today).reduce((s, r) => addHours(s, r.hours), 0),
     shortages,
   };
 }
@@ -500,15 +507,15 @@ export function savingsAvailableOn(
   const short = new Set(before.shortages.map((s) => s.recordId));
   const kept = short.size > 0 ? records.filter((r) => !short.has(r.id)) : records;
   // 위 끝: 그날 쓰기 시작한 칸에 넣은 시간의 합
-  let hi = before.depositedHours - before.pendingHours;
+  let hi = minutesOf(before.depositedHours - before.pendingHours);
   let lo = 0;
-  // 1시간 단위 이분 탐색(fits 는 hours 에 대해 단조롭다)
+  // 정수 분 단위 이분 탐색
   while (lo < hi) {
     const mid = Math.ceil((lo + hi) / 2);
-    if (savingsFits(rule, savings, kept, date, mid)) lo = mid;
+    if (savingsFits(rule, savings, kept, date, mid / 60)) lo = mid;
     else hi = mid - 1;
   }
-  return lo;
+  return lo / 60;
 }
 
 // ── 연말 정리(#33 묶음 2) ─────────────────────────────────────────────────
@@ -553,7 +560,7 @@ export interface YearEndSplit {
 }
 
 export function yearEndSplit(i: YearEndInput): YearEndSplit {
-  const remaining = i.grantedHours - i.usedAnnualHours;
+  const remaining = addHours(i.grantedHours, -i.usedAnnualHours);
   const cap = Math.min(i.maxDays, i.capDays ?? i.maxDays);
   const unknownUnpaid = i.unpaidDays === null;
   const autoSaveUnknown = i.autoCarryUnderDay === null && !i.retiringThisYear;
@@ -576,7 +583,10 @@ export function yearEndSplit(i: YearEndInput): YearEndSplit {
   // 끝자리는 '보상하지 않는 일수를 뺀 나머지 연가' 안의 것만 저절로 저축한다(예규 (6)가 "나머지 연가일수 중 8시간 미만의
   // 잔여연가는 자동으로 이월·저축"). 보상하지 않는 일수만큼 쓰지 못했으면 나머지는 부여 − 보상하지 않는 일수다
   const savableHours = Math.max(0, Math.min(remaining, i.grantedHours - (i.unpaidDays ?? 0) * hpd));
-  const autoSaveHours = i.retiringThisYear || i.autoCarryUnderDay !== true ? 0 : savableHours % hpd;
+  const autoSaveHours =
+    i.retiringThisYear || i.autoCarryUnderDay !== true
+      ? 0
+      : (minutesOf(savableHours) % minutesOf(hpd)) / 60;
   const grantedDays = Math.floor(i.grantedHours / hpd);
   const poolDays = Math.min(wholeDays, Math.max(0, grantedDays - (i.unpaidDays ?? 0)));
   return {
