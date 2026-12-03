@@ -188,7 +188,9 @@
   const selectedHoliday = $derived(calendar.holidayName(selected));
   const todayIsWorkday = $derived(calendar.isWorkday(view.today));
   const selectedHours = $derived(
-    view.data.leave.records.filter((r) => r.date === selected).reduce((sum, r) => addHours(sum, r.hours), 0),
+    view.data.leave.records
+      .filter((r) => r.date === selected)
+      .reduce((sum, r) => addHours(sum, r.hours), 0),
   );
   const listYear = $derived(yearOf(month));
   const yearRecords = $derived([...recordsOfYear(view.data.leave.records, listYear)].reverse());
@@ -838,7 +840,9 @@
             {kindLabel(timeKind, timeHours)} 선택
           </button>
         </div>
-        <p class="cap muted">시간·분을 합쳐 기록해요. 질병·부상에 따른 병가는 여기에서 제외해 주세요.</p>
+        <p class="cap muted">
+          시간·분을 합쳐 기록해요. 질병·부상에 따른 병가는 여기에서 제외해 주세요.
+        </p>
         <div class="field">
           <label for="leave-memo">메모 <span class="cap muted">선택</span></label>
           <input

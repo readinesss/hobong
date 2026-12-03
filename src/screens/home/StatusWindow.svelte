@@ -183,7 +183,9 @@
             <Icon name="icon-coffee" /> 미니게임 시작
           </button>
         </div>
-        <p class="cap muted">미니게임에서는 호봉이와 짧게 놀 수 있어요. 점수는 연가·급여와 무관해요.</p>
+        <p class="cap muted">
+          미니게임에서는 호봉이와 짧게 놀 수 있어요. 점수는 연가·급여와 무관해요.
+        </p>
         {#if view.senior.applicable && !view.retired}
           <button
             type="button"
@@ -194,7 +196,9 @@
             {seniorPreview ? '기본 호봉이 보기' : '대우공무원 호봉이 미리 보기'}
           </button>
           {#if seniorPreview}
-            <p class="cap muted">대우공무원 외형 미리 보기예요. 실제 선발 여부나 봉급은 바꾸지 않아요.</p>
+            <p class="cap muted">
+              대우공무원 외형 미리 보기예요. 실제 선발 여부나 봉급은 바꾸지 않아요.
+            </p>
           {/if}
         {/if}
         {#if view.showIdentityHome && view.seriesHomeText}

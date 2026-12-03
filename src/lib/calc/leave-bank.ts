@@ -438,14 +438,20 @@ export function savingsLedger(
   drain(now, past);
   const lots: SavingsLot[] = base.map((l, i) => {
     const left = (now[i] as { left: number }).left;
-    return { entry: l.entry, from: l.from, usedHours: addHours(l.entry.hours, -left), leftHours: left };
+    return {
+      entry: l.entry,
+      from: l.from,
+      usedHours: addHours(l.entry.hours, -left),
+      leftHours: left,
+    };
   });
   let availableHours = 0;
   let pendingHours = 0;
   let nextFrom: Ymd | null = null;
   for (const [i, lot] of lots.entries()) {
     const earliest = now[i]!.earliest;
-    if (earliest === null || earliest <= today) availableHours = addHours(availableHours, lot.leftHours);
+    if (earliest === null || earliest <= today)
+      availableHours = addHours(availableHours, lot.leftHours);
     else {
       pendingHours = addHours(pendingHours, lot.leftHours);
       if (lot.from !== null && lot.leftHours > 0 && (nextFrom === null || lot.from < nextFrom))
@@ -577,7 +583,10 @@ export function yearEndSplit(i: YearEndInput): YearEndSplit {
   // 끝자리는 '보상하지 않는 일수를 뺀 나머지 연가' 안의 것만 저절로 저축한다(예규 (6)가 "나머지 연가일수 중 8시간 미만의
   // 잔여연가는 자동으로 이월·저축"). 보상하지 않는 일수만큼 쓰지 못했으면 나머지는 부여 − 보상하지 않는 일수다
   const savableHours = Math.max(0, Math.min(remaining, i.grantedHours - (i.unpaidDays ?? 0) * hpd));
-  const autoSaveHours = i.retiringThisYear || i.autoCarryUnderDay !== true ? 0 : (minutesOf(savableHours) % minutesOf(hpd)) / 60;
+  const autoSaveHours =
+    i.retiringThisYear || i.autoCarryUnderDay !== true
+      ? 0
+      : (minutesOf(savableHours) % minutesOf(hpd)) / 60;
   const grantedDays = Math.floor(i.grantedHours / hpd);
   const poolDays = Math.min(wholeDays, Math.max(0, grantedDays - (i.unpaidDays ?? 0)));
   return {
