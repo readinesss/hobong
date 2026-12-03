@@ -301,9 +301,6 @@
     right: 17%;
     pointer-events: none;
   }
-  .pet {
-    position: relative;
-  }
   .status {
     display: grid;
     gap: 12px;
@@ -325,6 +322,7 @@
   }
   /* 호봉이 쓰다듬기 단추: 모양은 그림 그대로(버튼 테두리 없음), 포커스 링만 */
   .pet {
+    position: relative;
     display: block;
     padding: 0;
     margin: 0;

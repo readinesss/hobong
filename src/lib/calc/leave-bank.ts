@@ -1,4 +1,3 @@
-import { addHours, minutesOf } from './duration.ts';
 /**
  * 연가보상비 어림(#33 묶음 1) — 공무원수당 등에 관한 규정 제18조의5, 국가공무원 복무규정 제16조제5항,
  * 공무원보수 등의 업무지침 제7장 Ⅶ. 3. 연가보상비, 국고금 관리법 제47조제1항.
@@ -11,6 +10,7 @@ import { addHours, minutesOf } from './duration.ts';
  */
 import { addDays, formatYmd, yearOf, type Ymd } from './date.ts';
 import type { RulesProvider } from './calendar.ts';
+import { addHours, minutesOf } from './duration.ts';
 import { careerOf, leaveRulesOf } from './career-profile.ts';
 import { annualLeaveDays, type LeaveRulesLike } from './leave.ts';
 import { floorRate } from './money.ts';
@@ -445,9 +445,9 @@ export function savingsLedger(
   let nextFrom: Ymd | null = null;
   for (const [i, lot] of lots.entries()) {
     const earliest = now[i]!.earliest;
-    if (earliest === null || earliest <= today) availableHours += lot.leftHours;
+    if (earliest === null || earliest <= today) availableHours = addHours(availableHours, lot.leftHours);
     else {
-      pendingHours += lot.leftHours;
+      pendingHours = addHours(pendingHours, lot.leftHours);
       if (lot.from !== null && lot.leftHours > 0 && (nextFrom === null || lot.from < nextFrom))
         nextFrom = lot.from;
     }
@@ -455,12 +455,12 @@ export function savingsLedger(
   return {
     lots,
     datesKnown,
-    depositedHours: savings.reduce((s, e) => s + e.hours, 0),
-    usedHours: past.reduce((s, r) => s + r.hours, 0),
+    depositedHours: savings.reduce((s, e) => addHours(s, e.hours), 0),
+    usedHours: past.reduce((s, r) => addHours(s, r.hours), 0),
     availableHours,
     pendingHours,
     nextFrom,
-    plannedHours: uses.filter((r) => r.date > today).reduce((s, r) => s + r.hours, 0),
+    plannedHours: uses.filter((r) => r.date > today).reduce((s, r) => addHours(s, r.hours), 0),
     shortages,
   };
 }
@@ -577,7 +577,7 @@ export function yearEndSplit(i: YearEndInput): YearEndSplit {
   // 끝자리는 '보상하지 않는 일수를 뺀 나머지 연가' 안의 것만 저절로 저축한다(예규 (6)가 "나머지 연가일수 중 8시간 미만의
   // 잔여연가는 자동으로 이월·저축"). 보상하지 않는 일수만큼 쓰지 못했으면 나머지는 부여 − 보상하지 않는 일수다
   const savableHours = Math.max(0, Math.min(remaining, i.grantedHours - (i.unpaidDays ?? 0) * hpd));
-  const autoSaveHours = i.retiringThisYear || i.autoCarryUnderDay !== true ? 0 : savableHours % hpd;
+  const autoSaveHours = i.retiringThisYear || i.autoCarryUnderDay !== true ? 0 : (minutesOf(savableHours) % minutesOf(hpd)) / 60;
   const grantedDays = Math.floor(i.grantedHours / hpd);
   const poolDays = Math.min(wholeDays, Math.max(0, grantedDays - (i.unpaidDays ?? 0)));
   return {

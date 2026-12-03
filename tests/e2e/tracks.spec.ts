@@ -213,6 +213,7 @@ test.describe('직종별 첫 입력 → 홈', () => {
     // 연가 일수 규정을 확인하지 못한 직종: 자동 부여 대신 직접 넣어 달라고 한다
     await expect(page.locator('#main')).toContainText('올해 연가 일수를 직접 넣어 주세요');
     await page.locator('#leave-entry').getByRole('button', { name: '1일', exact: true }).click();
+    await page.locator('#leave-apply').click();
     await tick(page);
     expect((await storedData(page))?.leave.records.length).toBe(1);
     // 기록이 있어도 부여 0을 계산값처럼 쓰지 않는다: '초과 사용'·'재직기간으로 계산'·제15조 문장 없음
