@@ -13,6 +13,7 @@ import {
   type Ymd,
 } from './date.ts';
 import type { Calendar } from './calendar.ts';
+import { addHours, formatDuration, isMinuteHours, minutesOf } from './duration.ts';
 import {
   leaveCreditActive,
   leaveCreditGate,
@@ -350,15 +351,15 @@ export function summarizeLeave(
   let todayHours = 0;
   for (const record of recordsOfYear(leave.records, year)) {
     const month = Number(record.date.slice(5, 7));
-    byMonth[month - 1] = (byMonth[month - 1] as number) + record.hours;
-    if (record.date === today) todayHours += record.hours;
+    byMonth[month - 1] = addHours(byMonth[month - 1] as number, record.hours);
+    if (record.date === today) todayHours = addHours(todayHours, record.hours);
     // 저축연가에서 쓴 기록은 올해 연가(부여 − 사용)에서 빼지 않는다(#33)
     if (record.pool === 'saved') {
-      usedSavedHours += record.hours;
+      usedSavedHours = addHours(usedSavedHours, record.hours);
       continue;
     }
-    usedHours += record.hours;
-    if (record.date > today) plannedHours += record.hours;
+    usedHours = addHours(usedHours, record.hours);
+    if (record.date > today) plannedHours = addHours(plannedHours, record.hours);
   }
 
   let lastUseDate: Ymd | null = null;
@@ -380,7 +381,7 @@ export function summarizeLeave(
     usedHours,
     plannedHours,
     usedSavedHours,
-    remainingHours: grantedHours - usedHours,
+    remainingHours: addHours(grantedHours, -usedHours),
     rate: grantedHours > 0 ? usedHours / grantedHours : 0,
     byMonth,
     lastUseDate,
@@ -401,7 +402,7 @@ export function dayLeaveKind(
   records: readonly Pick<LeaveRecord, 'kind' | 'hours'>[],
   hoursPerDay: number,
 ): DayLeave {
-  const hours = records.reduce((sum, r) => sum + r.hours, 0);
+  const hours = records.reduce((sum, r) => addHours(sum, r.hours), 0);
   if (hours <= 0) return null;
   if (hours >= hoursPerDay) return 'full';
   const only = records.length === 1 ? records[0] : undefined;
@@ -411,13 +412,7 @@ export function dayLeaveKind(
 
 /** 96 → '12일', 100 → '12일 4시간', 4 → '4시간', 0 → '0일', -10 → '-1일 2시간' */
 export function formatLeaveHours(hours: number, hoursPerDay = 8): string {
-  const sign = hours < 0 ? '-' : '';
-  const abs = Math.abs(hours);
-  const days = Math.floor(abs / hoursPerDay);
-  const rest = abs % hoursPerDay;
-  if (days === 0 && rest > 0) return `${sign}${rest}시간`;
-  if (rest === 0) return `${sign}${days}일`;
-  return `${sign}${days}일 ${rest}시간`;
+  return formatDuration(hours, hoursPerDay);
 }
 
 export function kindLabel(kind: LeaveKind, hours: number): string {
@@ -428,8 +423,14 @@ export function kindLabel(kind: LeaveKind, hours: number): string {
       return '오전 반일';
     case 'pm':
       return '오후 반일';
+    case 'late':
+      return `지각 ${formatDuration(hours, 24)}`;
+    case 'early':
+      return `조퇴 ${formatDuration(hours, 24)}`;
+    case 'out':
+      return `외출 ${formatDuration(hours, 24)}`;
     default:
-      return `${hours}시간`;
+      return formatDuration(hours, 24);
   }
 }
 
@@ -466,8 +467,8 @@ export function checkNewLeave(
   if ((entry.kind === 'am' || entry.kind === 'pm') && rules.units.halfDayHours === null)
     return HALF_DAY_PENDING_MESSAGE;
   const hours = hoursOfKind(rules, entry.kind, entry.hours);
-  if (!Number.isInteger(hours) || hours < 1 || hours > perDay) {
-    return `시간 연가는 1시간부터 ${perDay}시간까지 넣을 수 있어요.`;
+  if (!isMinuteHours(hours) || hours < 1 / 60 || hours > perDay) {
+    return `시간 연가는 1분부터 ${perDay}시간까지 넣을 수 있어요.`;
   }
   if (entry.date < hireDate) return '임용일보다 앞선 날짜예요.';
   if (!cal.isWorkday(entry.date)) {
@@ -477,12 +478,12 @@ export function checkNewLeave(
       : `이날은 ${weekdayName(entry.date)}요일이라 연가를 쓰지 않아도 되는 날이에요.`;
   }
   const sameDay = records.filter((r) => r.date === entry.date);
-  if (entry.kind !== 'hours' && sameDay.some((r) => r.kind === entry.kind)) {
+  if (['day', 'am', 'pm'].includes(entry.kind) && sameDay.some((r) => r.kind === entry.kind)) {
     return '같은 날에 같은 종류의 연가가 이미 있어요.';
   }
-  const total = sameDay.reduce((sum, r) => sum + r.hours, 0) + hours;
-  if (total > perDay)
-    return `하루에 ${perDay}시간을 넘길 수 없어요. (이미 ${total - hours}시간 기록됨)`;
+  const used = sameDay.reduce((sum, r) => sum + minutesOf(r.hours), 0);
+  if (used + minutesOf(hours) > minutesOf(perDay))
+    return `하루에 ${perDay}시간을 넘길 수 없어요. (이미 ${formatDuration(used / 60, 24)} 기록됨)`;
   return null;
 }
 

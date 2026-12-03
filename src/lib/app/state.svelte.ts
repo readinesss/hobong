@@ -1029,8 +1029,8 @@ class AppStore {
   ): boolean {
     const next = leaveYearOf(this.data?.leave.years[String(year)], patch);
     if (!next || !this.data || this.#tooManyLeaveYears(year, next)) return false;
-    const hours = Math.round(carryHours);
-    if (!Number.isInteger(hours) || hours < 0 || hours > LIMITS.maxSavingHours) return false;
+    const hours = Math.round(carryHours * 60) / 60;
+    if (!Number.isFinite(hours) || hours < 0 || hours > LIMITS.maxSavingHours) return false;
     const first = this.data.leave.savings.find((s) => s.kind === 'carry' && s.year === year);
     if (!first && hours > 0 && this.data.leave.savings.length >= LIMITS.maxSavings) return false;
     return this.#userWrite(

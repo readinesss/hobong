@@ -9,7 +9,7 @@
 import type { Ymd } from '../calc/date.ts';
 import type { RankKey, TrackId } from '../rules/types.ts';
 
-export const SCHEMA_VERSION = 7;
+export const SCHEMA_VERSION = 8;
 export const APP_ID = 'hobong';
 
 /** 일반직 직급 수(v3 까지 저장하던 grade, 별표 3 의 열). v4 부터 저장본은 계급 키(rank) 문자열을 쓴다 */
@@ -223,7 +223,7 @@ export interface Settings {
   sparkles: boolean;
 }
 
-export type LeaveKind = 'day' | 'am' | 'pm' | 'hours';
+export type LeaveKind = 'day' | 'am' | 'pm' | 'hours' | 'late' | 'early' | 'out';
 
 /** 연가 기록이 어느 몫에서 나갔는지(v7, #33): 그해 연가 / 저축연가 */
 export type LeavePool = 'annual' | 'saved';
@@ -232,7 +232,7 @@ export const LEAVE_POOLS: readonly LeavePool[] = ['annual', 'saved'];
 export interface LeaveRecord {
   id: string;
   date: Ymd;
-  /** 사용 시간(1일 = 8시간, 반일 = 4시간) */
+  /** 사용 시간(분 단위, 1일 = 8시간, 반일 = 4시간) */
   hours: number;
   kind: LeaveKind;
   memo: string;

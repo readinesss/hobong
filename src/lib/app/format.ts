@@ -1,5 +1,6 @@
 /** 화면 표시용 서식 */
 import { diffDays, formatMonthDay, parseYmd, type Ymd } from '../calc/date.ts';
+import { formatDuration } from '../calc/duration.ts';
 
 const WON = new Intl.NumberFormat('ko-KR');
 
@@ -77,17 +78,14 @@ export function busiestMonthText(byMonth: readonly number[], hoursPerDay = 8): s
 /** 월별 막대 위의 값: 1일 미만은 '2시간', 그 밖은 내림 소수 한 자리 일수('1.5') */
 export function formatMonthBarValue(hours: number, hoursPerDay = 8): string {
   if (hours <= 0) return '';
-  if (hours < hoursPerDay) return `${hours}시간`;
+  if (hours < hoursPerDay) return formatDuration(hours, hoursPerDay);
   if (hours % hoursPerDay === 0) return String(hours / hoursPerDay);
   return String(Math.floor((hours / hoursPerDay) * 10) / 10);
 }
 
 /** 시간 → '1일', '2일 4시간', '2시간' */
 function formatDaysAmount(hours: number, hoursPerDay: number): string {
-  const days = Math.floor(hours / hoursPerDay);
-  const rest = hours % hoursPerDay;
-  if (days === 0) return `${rest}시간`;
-  return rest === 0 ? `${days}일` : `${days}일 ${rest}시간`;
+  return formatDuration(hours, hoursPerDay);
 }
 
 /** 2027-09-01 → '2027년 9월 1일' */

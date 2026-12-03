@@ -110,8 +110,8 @@ function groupOfMilestone(m: Milestone): AchievementGroup {
 /** 하루를 통째로 쉰 연가 날짜 */
 export function fullDayLeaveDates(records: readonly LeaveRecord[], hoursPerDay: number): Set<Ymd> {
   const hours = new Map<Ymd, number>();
-  for (const r of records) hours.set(r.date, (hours.get(r.date) ?? 0) + r.hours);
-  return new Set([...hours].filter(([, h]) => h >= hoursPerDay).map(([d]) => d));
+  for (const r of records) hours.set(r.date, (hours.get(r.date) ?? 0) + Math.round(r.hours * 60));
+  return new Set([...hours].filter(([, h]) => h >= hoursPerDay * 60).map(([d]) => d));
 }
 
 /** 연가를 붙여 minDays일 이상 이어 쉰 적이 있으면 그 마지막 날(오늘까지 끝난 것만) */
