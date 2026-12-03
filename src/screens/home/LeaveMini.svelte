@@ -12,7 +12,11 @@
 
   const leave = $derived(view.leave);
   const hpd = $derived(leave.hoursPerDay);
-  const balance = $derived(leaveBalance(leave.remainingHours, leave.grantedHours, leave.rate, hpd));
+  const allocation = $derived(view.leaveAvailable);
+  const balance = $derived(
+    leaveBalance(allocation.availableHours, leave.grantedHours, leave.rate, hpd),
+  );
+  const hasAllocation = $derived(allocation.compHours > 0 || allocation.savingHours > 0);
   /** 연가 일수 계산이 꺼진 직종(준비 중): 직접 넣기 전에는 남은·초과 숫자를 보이지 않는다(Q4) */
   const annualOff = $derived(
     isAvailable(view.careerRules.leave.annual)
@@ -65,12 +69,28 @@
       </div>
     {:else}
       <div class="kv">
-        <span>{balance.label}</span>
+        <span>{hasAllocation ? (balance.over ? '배정 초과' : '사용 가능 연가') : balance.label}</span>
         <span>
           <strong class="big" class:warn={balance.over}>{balance.value}</strong>
           <span class="cap muted">/ {formatLeaveHours(leave.grantedHours, hpd)}</span>
         </span>
       </div>
+      {#if hasAllocation}
+        <div class="stack cap" id="leave-mini-allocation">
+          <div class="kv">
+            <span>차감 전 잔여</span>
+            <span>{formatLeaveHours(leave.remainingHours, hpd)}</span>
+          </div>
+          <div class="kv">
+            <span>보상 예정</span>
+            <span>{formatLeaveHours(allocation.compHours, hpd)}</span>
+          </div>
+          <div class="kv">
+            <span>올해 말 저축 예정</span>
+            <span>{formatLeaveHours(allocation.savingHours, hpd)}</span>
+          </div>
+        </div>
+      {/if}
       <Progress
         value={leave.rate}
         label="올해 연가 사용률"

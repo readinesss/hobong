@@ -1880,7 +1880,7 @@ describe('저장 형식 v7: 지방 일반직·직류(#31), 연가 몫·저축연
         name,
       ).toBe(true);
       const again = parseBackup(serializeBackup(makeEnvelope(parsed.data, '0.3.0', NOW)), ctx);
-      expect(again.ok && again.fromVersion, name).toBe(7);
+      expect(again.ok && again.fromVersion, name).toBe(SCHEMA_VERSION);
       expect(again.ok && again.migrated, name).toBe(false);
       expect(again.ok && again.data, name).toEqual(parsed.data);
     }
@@ -1891,7 +1891,7 @@ describe('저장 형식 v7: 지방 일반직·직류(#31), 연가 몫·저축연
     const parsed = parseBackup(text, ctx);
     expect(parsed.ok ? '' : parsed.details.join('\n')).toBe('');
     if (!parsed.ok) return;
-    expect(parsed.migrated).toBe(false);
+    expect(parsed.migrated).toBe(true);
     expect(parsed.fromVersion).toBe(7);
     expect(parsed.data).toEqual(JSON.parse(text).data);
     expect(parsed.data.profile).toMatchObject({

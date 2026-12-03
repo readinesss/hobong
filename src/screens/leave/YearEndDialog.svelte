@@ -191,8 +191,8 @@
     const carry = canSave ? carryHours : (firstCarry?.hours ?? 0);
     const said = canSave && carry > 0 ? hours(carry) : '';
     const from = saving?.availableFrom === 'nextYear' ? `${y + 1}년 1월 1일부터` : '';
-    // 보상 일수를 건드리지 않았으면 넣어 둔 값(없으면 null — '최대로 보면')을 그대로 둔다
-    const keepComp = compTouched ? compDays : (stored?.compDays ?? null);
+    // 연말 정리의 저장 버튼을 누르면 현재 보상 일수를 명시적 배정으로 기록한다.
+    const keepComp = compDays;
     const kept = app.applyYearEnd(
       y,
       { unpaidDays: unpaid, capDays: cap, compDays: split.poolDays > 0 ? keepComp : null },

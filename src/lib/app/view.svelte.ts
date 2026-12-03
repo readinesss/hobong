@@ -15,6 +15,7 @@ import {
 } from '../achievements.ts';
 import { missingHolidayYearForBonuses, upcomingBonuses } from '../calc/bonus.ts';
 import { findBridges } from '../calc/bridge.ts';
+import { leaveAvailability } from '../calc/leave-availability.ts';
 import {
   compensationYear,
   savingsLedger,
@@ -586,6 +587,15 @@ class View {
   }
   /** 올해 연가 정리 값(저장된 것, v7 leave.years). 넣지 않았으면 null */
   leaveYearPlan = $derived(this.data.leave.years[String(this.leave.year)] ?? null);
+  leaveAvailable = $derived(
+    leaveAvailability(
+      this.leave.remainingHours,
+      this.leave.year,
+      this.leave.hoursPerDay,
+      this.leaveYearPlan,
+      this.data.leave.savings,
+    ),
+  );
   /** 저장된 올해 정리 값(상반기 지급 여부·보상 일수·한도·보상하지 않는 일수)으로 본 어림. 넣지 않았으면 '모름'·'최대로' */
   leaveComp = $derived(this.leaveCompFor(this.leaveYearPlan));
   /**

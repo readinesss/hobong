@@ -31,6 +31,8 @@
     padding: 9px;
   }
   summary {
+    min-height: 44px;
+    line-height: 44px;
     cursor: pointer;
   }
   p {

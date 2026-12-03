@@ -242,7 +242,7 @@ describe('암호 걸기 → 풀기', () => {
     expect(opened).toEqual({ ok: true, plain: v7 });
     if (!opened.ok) return;
     const parsed = parseBackup(opened.plain, ctx);
-    expect(parsed.ok && parsed.migrated).toBe(false);
+    expect(parsed.ok && parsed.migrated).toBe(true);
     expect(parsed.ok && parsed.fromVersion).toBe(7);
     expect(parsed.ok && parsed.data).toEqual(JSON.parse(v7).data);
   });
