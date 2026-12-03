@@ -13,6 +13,12 @@
       "effective": "2027-01-01",
       "promulgation": "2027년 달력자료, 자료생성 2026. 6. 30.",
       "url": "https://astro.kasi.re.kr/life/post/calendarData?year=2027"
+    },
+    "kasa2027": {
+      "name": "우주항공청 2027년 월력요항 발표",
+      "effective": "2027-01-01",
+      "promulgation": "2026. 6. 29. 공고 제2026-0078호 및 보도자료",
+      "url": "https://www.kasa.go.kr/prog/plcyBrf/brief/kor/sub01_01_04/view.do?plcyBrfNo=431"
     }
   },
   "holidays": {
@@ -46,8 +52,11 @@
       "law": "holidayRegulation",
       "article": "제2조·제3조",
       "snapshot": "kasi-calendar-2027.txt",
-      "also": [{ "law": "kasi", "article": "2027년 달력자료(음력 명절 날짜)", "snapshot": "kasi-calendar-2027.txt" }],
-      "note": "일요일을 뺀 관공서 공휴일. 음력 명절 날짜는 한국천문연구원 2027년 달력자료 기준이고, 대체공휴일은 규정 제3조로 다시 계산해 맞췄어요. 월력요항 원문은 확보하지 못했어요. 임시공휴일은 지정되면 직접 추가해요."
+      "also": [
+        { "law": "kasi", "article": "2027년 달력자료(음력 명절 날짜)", "snapshot": "kasi-calendar-2027.txt" },
+        { "law": "kasa2027", "article": "2027년 월력요항 발표(공휴일 총계·연휴)", "snapshot": "kasa-almanac-2027-brief.txt" }
+      ],
+      "note": "일요일 외에 지정된 공휴일 목록(일요일과 겹치는 명절 포함). 천문연 달력자료 및 규정 제3조를 바탕으로 하고 우주항공청 2026. 6. 29. 발표의 공휴일 총계와 주요 연휴를 대조했어요. 공고 첨부 원문 전체 대조는 남았어요. 임시공휴일은 지정되면 직접 추가해요."
     }
   }
 }

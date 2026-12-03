@@ -124,24 +124,22 @@ export function longRestEnd(
 ): Ymd | null {
   const leaveDays = fullDayLeaveDates(records, hoursPerDay);
   const isOff = (d: Ymd) => leaveDays.has(d) || !cal.isWorkday(d);
-  const MAX_RUN = 60;
-  let best: Ymd | null = null;
-  // 이미 살펴본 쉬는 구간의 끝. 그 안의 날은 다시 보지 않는다(연가가 수천 건이어도 한 번씩만 걷는다).
+  // 근무일 연가는 유한한 기록이며, 그 사이의 주말·공휴일만 이어서 걷는다.
+  // 구간을 60일에서 자르면 아직 쉬는 중인데도 배지가 생기므로 실제 끝을 확인한다.
+  // 이미 지나간 구간은 건너뛰고, 오늘 이후까지 이어지면 더 늦은 구간도 완료될 수 없다.
   let coveredUntil: Ymd | null = null;
   for (const day of [...leaveDays].sort()) {
+    if (day > today) break;
     if (coveredUntil !== null && day <= coveredUntil) continue;
     let start = day;
-    for (let i = 0; i < MAX_RUN && isOff(addDays(start, -1)); i += 1) start = addDays(start, -1);
+    while (isOff(addDays(start, -1))) start = addDays(start, -1);
     let end = day;
-    let length = diffDays(start, day) + 1;
-    while (length < MAX_RUN && isOff(addDays(end, 1))) {
-      end = addDays(end, 1);
-      length += 1;
-    }
+    while (end <= today && isOff(addDays(end, 1))) end = addDays(end, 1);
+    if (end > today) return null;
     coveredUntil = end;
-    if (length >= minDays && end <= today && (best === null || end < best)) best = end;
+    if (diffDays(start, end) + 1 >= minDays) return end;
   }
-  return best;
+  return null;
 }
 
 /**

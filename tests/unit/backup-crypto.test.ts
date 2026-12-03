@@ -7,7 +7,7 @@
  */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { careerLookup, rulesFor } from '../../src/lib/rules/index.ts';
 import {
   backupFileName,
@@ -336,6 +336,36 @@ describe('형식 검사(암호를 쓰기 전에 거른다)', () => {
     const newer = edit(text, (c) => (c.version = 2));
     expect(readEncrypted(newer)).toEqual({ ok: false, code: 'newer' });
     expect(await decryptBackup(newer, PASSWORD)).toEqual({ ok: false, code: 'newer' });
+  });
+
+  it('비정상 크기의 salt·IV는 base64 디코딩 전에 거른다', async () => {
+    const text = await locked();
+    const large = 'A'.repeat(1024 * 1024);
+    const invalid = [
+      edit(text, (c) => (c.kdf.salt = large)),
+      edit(text, (c) => (c.cipher.iv = large)),
+    ];
+    const decode = vi.spyOn(globalThis, 'atob');
+    try {
+      for (const value of invalid) {
+        expect(readEncrypted(value)).toEqual({ ok: false, code: 'format' });
+      }
+      expect(decode).not.toHaveBeenCalled();
+    } finally {
+      decode.mockRestore();
+    }
+  });
+
+  it('머리 값의 알파벳·디코딩 길이가 틀리면 암호문을 읽지 않는다', async () => {
+    const text = await locked();
+    const invalidSalt = edit(text, (c) => (c.kdf.salt = 'A'.repeat(24)));
+    const decode = vi.spyOn(globalThis, 'atob');
+    try {
+      expect(readEncrypted(invalidSalt)).toEqual({ ok: false, code: 'format' });
+      expect(decode).toHaveBeenCalledTimes(1);
+    } finally {
+      decode.mockRestore();
+    }
   });
 
   it('너무 큰 글자는 읽지 않는다', () => {

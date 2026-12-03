@@ -895,6 +895,22 @@ describe('법령 원문 발췌본과 대조', () => {
     expect([...new Set(fromData)].sort()).toEqual([...new Set(fromCalendar)].sort());
   });
 
+  it('공휴일: 2027년 우주항공청 발표의 휴일 총계와 일치한다', () => {
+    const items = resolveRules(registry, 2027).holidays.items;
+    const holidays = new Set(items.map((item) => item.date));
+    expect(holidays.size).toBe(24);
+    let publicDays = 0;
+    let fiveDayWeekDays = 0;
+    for (let date: Ymd = '2027-01-01'; date < '2028-01-01'; date = addDays(date, 1)) {
+      const weekday = dayOfWeek(date);
+      const publicHoliday = weekday === 0 || holidays.has(date);
+      if (publicHoliday) publicDays += 1;
+      if (publicHoliday || weekday === 6) fiveDayWeekDays += 1;
+    }
+    expect(publicDays).toBe(72);
+    expect(fiveDayWeekDays).toBe(119);
+  });
+
   it('공휴일: 2026년 날짜가 달력자료 + 그 뒤 시행된 노동절·제헌절과 같다', () => {
     const k26 = snap('kasi-calendar-2026.txt');
     expect(k26).toContain('설날 2월16일~ 2월18일');
