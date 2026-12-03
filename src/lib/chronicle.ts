@@ -2,7 +2,10 @@
 import { isValidYmd, type Ymd } from './calc/date.ts';
 import type { Profile } from './store/schema.ts';
 
-export type ChronicleProfile = Pick<Profile, 'hireDate' | 'rankDate' | 'rank' | 'stepAsOf' | 'step'>;
+export type ChronicleProfile = Pick<
+  Profile,
+  'hireDate' | 'rankDate' | 'rank' | 'stepAsOf' | 'step'
+>;
 
 export interface ChronicleEntry {
   id: 'hire' | 'rank' | 'step';

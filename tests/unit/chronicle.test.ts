@@ -27,8 +27,14 @@ describe('공직 연대기', () => {
 
   it('임용일과 같은 직급 기록이나 직급이 없는 직종은 중복하지 않는다', () => {
     const initial = { ...profile, rankDate: profile.hireDate };
-    expect(careerChronicle(initial, '2026-11-25').map((entry) => entry.id)).toEqual(['hire', 'step']);
+    expect(careerChronicle(initial, '2026-11-25').map((entry) => entry.id)).toEqual([
+      'hire',
+      'step',
+    ]);
     const noRank = { ...profile, rank: null };
-    expect(careerChronicle(noRank, '2026-11-25').map((entry) => entry.id)).toEqual(['hire', 'step']);
+    expect(careerChronicle(noRank, '2026-11-25').map((entry) => entry.id)).toEqual([
+      'hire',
+      'step',
+    ]);
   });
 });
