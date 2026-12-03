@@ -18,10 +18,9 @@ describe('실제 사용 가능 연가', () => {
   });
 
   it('분 단위를 보존하며 과다 배정은 숨기지 않는다', () => {
-    expect(
-      leaveAvailability(8, 2026, 8, { compDays: 1 }, [
-        { kind: 'carry', year: 2026, hours: 1 / 60 },
-      ]).availableHours,
-    ).toBe(-1 / 60);
+    const result = leaveAvailability(8, 2026, 8, { compDays: 1 }, [
+      { kind: 'carry', year: 2026, hours: 1 / 60 },
+    ]);
+    expect(result.availableHours).toBe(-1 / 60);
   });
 });

@@ -17,6 +17,9 @@
     leaveBalance(allocation.availableHours, leave.grantedHours, leave.rate, hpd),
   );
   const hasAllocation = $derived(allocation.compHours > 0 || allocation.savingHours > 0);
+  const balanceLabel = $derived(
+    hasAllocation ? (balance.over ? '배정 초과' : '사용 가능 연가') : balance.label,
+  );
   /** 연가 일수 계산이 꺼진 직종(준비 중): 직접 넣기 전에는 남은·초과 숫자를 보이지 않는다(Q4) */
   const annualOff = $derived(
     isAvailable(view.careerRules.leave.annual)
@@ -69,7 +72,7 @@
       </div>
     {:else}
       <div class="kv">
-        <span>{hasAllocation ? (balance.over ? '배정 초과' : '사용 가능 연가') : balance.label}</span>
+        <span>{balanceLabel}</span>
         <span>
           <strong class="big" class:warn={balance.over}>{balance.value}</strong>
           <span class="cap muted">/ {formatLeaveHours(leave.grantedHours, hpd)}</span>

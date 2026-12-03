@@ -522,6 +522,9 @@
     leaveBalance(allocation.availableHours, leave.grantedHours, leave.rate, hpd),
   );
   const hasAllocation = $derived(allocation.compHours > 0 || allocation.savingHours > 0);
+  const balanceLabel = $derived(
+    hasAllocation ? (balance.over ? '배정 초과' : '사용 가능 연가') : balance.label,
+  );
 
   /** 기록 목록은 최근 것부터 몇 건만 보여 주고 '더 보기'로 펼친다(페이지 안 스크롤 상자 대신) */
   const RECORDS_STEP = 10;
@@ -541,7 +544,7 @@
           </div>
         {:else}
           <div class="kv">
-            <span>{hasAllocation ? (balance.over ? '배정 초과' : '사용 가능 연가') : balance.label}</span>
+            <span>{balanceLabel}</span>
             <strong class="big" class:warn={balance.over}>
               {balance.value}
             </strong>
@@ -561,7 +564,9 @@
                 <span>{formatLeaveHours(allocation.savingHours, hpd)}</span>
               </div>
               {#if balance.over}
-                <p class="note warn">보상·저축 배정이 잔여 연가를 넘어요. 연말 정리에서 조정해 주세요.</p>
+                <p class="note warn">
+                  보상·저축 배정이 잔여 연가를 넘어요. 연말 정리에서 조정해 주세요.
+                </p>
               {/if}
             </div>
           {/if}
