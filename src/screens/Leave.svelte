@@ -33,6 +33,7 @@
     workdaysInRange,
   } from '../lib/calc/leave.ts';
   import { spanTotalMonths } from '../lib/calc/career-span.ts';
+  import { addHours } from '../lib/calc/duration.ts';
   import { savingsAvailableOn, savingsFits, savingsLedger } from '../lib/calc/leave-bank.ts';
   import { isAvailable } from '../lib/rules/index.ts';
   import type { Unavailable } from '../lib/rules/types.ts';
@@ -169,6 +170,10 @@
   let selected = $state<Ymd>(untrack(() => firstWorkdayFrom(view.today)));
   let month = $state<Ymd>(untrack(() => startOfMonth(firstWorkdayFrom(view.today))));
   let hours = $state(2);
+  let minutes = $state(0);
+  let pickedKind = $state<LeaveKind | null>(null);
+  let timeKind = $state<'hours' | 'late' | 'early' | 'out'>('hours');
+  const timeHours = $derived((hours * 60 + minutes) / 60);
   let memo = $state('');
   let message = $state('');
   let showGrant = $state(false);
@@ -183,7 +188,7 @@
   const selectedHoliday = $derived(calendar.holidayName(selected));
   const todayIsWorkday = $derived(calendar.isWorkday(view.today));
   const selectedHours = $derived(
-    view.data.leave.records.filter((r) => r.date === selected).reduce((sum, r) => sum + r.hours, 0),
+    view.data.leave.records.filter((r) => r.date === selected).reduce((sum, r) => addHours(sum, r.hours), 0),
   );
   const listYear = $derived(yearOf(month));
   const yearRecords = $derived([...recordsOfYear(view.data.leave.records, listYear)].reverse());
@@ -246,12 +251,18 @@
 
   function select(date: Ymd) {
     selected = date;
+    pickedKind = null;
     message = '';
     if (date.slice(0, 7) !== month.slice(0, 7)) month = startOfMonth(date);
   }
 
+  function choose(kind: LeaveKind) {
+    pickedKind = kind;
+    message = '';
+  }
+
   function add(kind: LeaveKind) {
-    const entry = { date: selected, kind, hours: kind === 'hours' ? hours : 0 };
+    const entry = { date: selected, kind, hours: timeHours };
     const problem = checkNewLeave(
       rules,
       calendar,
@@ -259,7 +270,7 @@
       view.profile.hireDate,
       entry,
     );
-    const amount = hoursOfKind(rules, kind, hours);
+    const amount = hoursOfKind(rules, kind, timeHours);
     const short = problem ? '' : pool === 'saved' ? savedShort(selected, amount) : '';
     if (problem || short) {
       message = problem ?? short;
@@ -273,6 +284,7 @@
     const added = view.data.leave.records.filter((r) => !before.has(r.id)).map((r) => r.id);
     emitCue('leave-recorded');
     memo = '';
+    pickedKind = null;
     // 다음 기록이 모르고 저축연가에서 나가지 않게, 기록한 뒤에는 늘 올해 연가로 돌린다
     pool = 'annual';
     app.toast(
@@ -750,8 +762,10 @@
         <div class="units">
           <button
             type="button"
-            class="btn primary"
-            onclick={() => add('day')}
+            class="btn"
+            class:primary={pickedKind === 'day'}
+            aria-pressed={pickedKind === 'day'}
+            onclick={() => choose('day')}
             disabled={!selectedIsWorkday}
           >
             1일
@@ -760,7 +774,9 @@
             <button
               type="button"
               class="btn"
-              onclick={() => add('am')}
+              class:primary={pickedKind === 'am'}
+              aria-pressed={pickedKind === 'am'}
+              onclick={() => choose('am')}
               disabled={!selectedIsWorkday}
             >
               오전 반일
@@ -768,7 +784,9 @@
             <button
               type="button"
               class="btn"
-              onclick={() => add('pm')}
+              class:primary={pickedKind === 'pm'}
+              aria-pressed={pickedKind === 'pm'}
+              onclick={() => choose('pm')}
               disabled={!selectedIsWorkday}
             >
               오후 반일
@@ -776,24 +794,51 @@
           {/if}
         </div>
         {#if halfDayOff}<OffNote label="반일 연가" off={halfDayOff} id="leave-half-off" />{/if}
+        <div class="field">
+          <label for="leave-time-kind">시간 단위 기록 종류</label>
+          <select
+            id="leave-time-kind"
+            class="input"
+            bind:value={timeKind}
+            onchange={() => choose(timeKind)}
+          >
+            <option value="hours">시간 연가</option>
+            <option value="late">지각 (질병·부상 외)</option>
+            <option value="early">조퇴 (질병·부상 외)</option>
+            <option value="out">외출 (질병·부상 외)</option>
+          </select>
+        </div>
         <div class="hours">
           <Stepper
             id="leave-hours"
-            label="시간 연가"
+            label="시간"
             bind:value={hours}
-            min={1}
-            max={hpd - 1}
+            min={0}
+            max={hpd}
             unit="시간"
+            onchange={() => choose(timeKind)}
+          />
+          <Stepper
+            id="leave-minutes"
+            label="분"
+            bind:value={minutes}
+            min={0}
+            max={59}
+            unit="분"
+            onchange={() => choose(timeKind)}
           />
           <button
             type="button"
             class="btn"
-            onclick={() => add('hours')}
+            class:primary={pickedKind === timeKind}
+            aria-pressed={pickedKind === timeKind}
+            onclick={() => choose(timeKind)}
             disabled={!selectedIsWorkday}
           >
-            {hours}시간 기록
+            {kindLabel(timeKind, timeHours)} 선택
           </button>
         </div>
+        <p class="cap muted">시간·분을 합쳐 기록해요. 질병·부상에 따른 병가는 여기에서 제외해 주세요.</p>
         <div class="field">
           <label for="leave-memo">메모 <span class="cap muted">선택</span></label>
           <input
@@ -809,6 +854,24 @@
           <span class="hint cap" id="leave-memo-hint">
             이름이나 민감한 내용은 적지 마세요. 임용정보 패키지 파일에 그대로 담겨요.
           </span>
+        </div>
+        <div class="stack">
+          <p class="cap" aria-live="polite">
+            {pickedKind === null
+              ? '연가 종류와 시간을 고른 뒤 적용해 주세요.'
+              : `${formatMonthDay(selected)} · ${kindLabel(pickedKind, hoursOfKind(rules, pickedKind, timeHours))} · ${POOL_LABEL[pool]}`}
+          </p>
+          <button
+            type="button"
+            class="btn primary"
+            id="leave-apply"
+            disabled={!selectedIsWorkday || pickedKind === null}
+            onclick={() => {
+              if (pickedKind !== null) add(pickedKind);
+            }}
+          >
+            연가 적용
+          </button>
         </div>
         {#if message}<p class="note warn" role="alert">{message}</p>{/if}
         <div class="btn-row">

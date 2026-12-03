@@ -96,6 +96,7 @@
   let year = $state(0);
   let days = $state(0);
   let rest = $state(0);
+  let restMinutes = $state(0);
   let month = $state('');
   let otHours = $state(8);
   let memo = $state('');
@@ -112,7 +113,8 @@
     year = entry?.year ?? now - 1;
     days =
       entry && kind !== 'overtime' ? Math.floor(entry.hours / hpd) : moved ? overrideExtraDays : 0;
-    rest = entry && kind !== 'overtime' ? entry.hours % hpd : 0;
+    rest = entry && kind !== 'overtime' ? Math.floor(entry.hours % hpd) : 0;
+    restMinutes = entry && kind !== 'overtime' ? Math.round(entry.hours * 60) % 60 : 0;
     month = entry?.month ?? thisMonth;
     otHours = entry && kind === 'overtime' ? entry.hours : 8;
     memo = entry?.memo ?? (moved ? MOVED_MEMO : '');
@@ -121,7 +123,9 @@
     base = untrack(() => app.dataGeneration);
   }
 
-  const draftHours = $derived(draft?.kind === 'overtime' ? otHours : days * hpd + rest);
+  const draftHours = $derived(
+    draft?.kind === 'overtime' ? otHours : (days * hpd * 60 + rest * 60 + restMinutes) / 60,
+  );
   const monthError = $derived(
     draft?.kind !== 'overtime'
       ? ''
@@ -135,8 +139,8 @@
   );
   const draftError = $derived(
     monthError ||
-      (draftHours < 1
-        ? '1시간 이상 넣어 주세요.'
+      (draftHours < (draft?.kind === 'overtime' ? 1 : 1 / 60)
+        ? '사용 가능한 최소 시간 이상 넣어 주세요.'
         : draftHours >
             (draft?.kind === 'overtime' ? LIMITS.maxOvertimeSavingHours : LIMITS.maxSavingHours)
           ? '한 줄에 넣을 수 있는 시간을 넘었어요. 나눠 넣어 주세요.'
@@ -413,6 +417,15 @@
             unit="시간"
             onchange={() => (touched = true)}
           />
+          <Stepper
+            id="saving-minutes"
+            label="분"
+            bind:value={restMinutes}
+            min={0}
+            max={59}
+            unit="분"
+            onchange={() => (touched = true)}
+          />
         </div>
       {/if}
       <div class="field">
@@ -433,8 +446,8 @@
       {#if failed}<p class="note warn" role="alert" id="saving-failed">{failed}</p>{/if}
       {#if touched && draftError && !monthError}<p class="note warn" role="alert">
           {draftError}
-        </p>{:else if draftHours < 1}<p class="cap muted">
-          1시간 이상 넣으면 넣기를 누를 수 있어요.
+        </p>{:else if draftHours <= 0}<p class="cap muted">
+          시간을 넣으면 넣기를 누를 수 있어요.
         </p>{/if}
     </div>
     {#snippet actions()}
