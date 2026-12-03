@@ -144,6 +144,10 @@ test.describe('손맛', () => {
     await openApp(page, { seed: lively(), hash: 'home' });
     // 숫자 키로 바꾼다(탭을 누르면 그 자리에 누름 조각이 튀어 레일 쪽 칸이 칠해진다)
     await page.mouse.move(700, 880);
+    // 짧은 연출은 테스트의 IPC·캔버스 읽기 시간에 따라 끝나면 안 된다.
+    // 가짜 시계를 정지한 뒤 키를 누르고 tick 으로만 프레임을 진행한다.
+    const now = await page.evaluate(() => Date.now());
+    await page.clock.pauseAt(new Date(now + 1000));
     await page.keyboard.press('2');
     await tick(page, 20);
     const main = await page.locator('main').boundingBox();
