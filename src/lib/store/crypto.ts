@@ -136,18 +136,25 @@ export function readEncrypted(text: string): ReadResult {
   ) {
     return { ok: false, code: 'iterations' };
   }
-  const salt = typeof kdf.salt === 'string' ? fromBase64(kdf.salt) : null;
-  const iv = typeof cipher.iv === 'string' ? fromBase64(cipher.iv) : null;
-  const data = typeof obj.data === 'string' ? fromBase64(obj.data) : null;
+  // 고정 크기 머리 값과 암호문의 인코딩 길이를 먼저 검사한다.
+  // 비정상 salt·IV 때문에 수 MB를 디코딩하거나 암호문을 중복 할당하지 않는다.
   if (
-    !salt ||
-    salt.length !== SALT_BYTES ||
-    !iv ||
-    iv.length !== IV_BYTES ||
-    !data ||
-    data.length < TAG_BYTES ||
-    data.length > MAX_DATA_BYTES
+    typeof kdf.salt !== 'string' ||
+    kdf.salt.length !== Math.ceil(SALT_BYTES / 3) * 4 ||
+    typeof cipher.iv !== 'string' ||
+    cipher.iv.length !== Math.ceil(IV_BYTES / 3) * 4 ||
+    typeof obj.data !== 'string' ||
+    obj.data.length < Math.ceil(TAG_BYTES / 3) * 4 ||
+    obj.data.length > Math.ceil(MAX_DATA_BYTES / 3) * 4
   ) {
+    return { ok: false, code: 'format' };
+  }
+  const salt = fromBase64(kdf.salt);
+  if (!salt || salt.length !== SALT_BYTES) return { ok: false, code: 'format' };
+  const iv = fromBase64(cipher.iv);
+  if (!iv || iv.length !== IV_BYTES) return { ok: false, code: 'format' };
+  const data = fromBase64(obj.data);
+  if (!data || data.length < TAG_BYTES || data.length > MAX_DATA_BYTES) {
     return { ok: false, code: 'format' };
   }
   return { ok: true, iterations, salt, iv, data };
