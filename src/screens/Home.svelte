@@ -1,5 +1,7 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte';
+  import { DEFAULT_HOME_ORDER, loadHomeOrder, swapHomePanels } from '../lib/app/home-layout.ts';
+  import type { HomePanel } from '../lib/app/home-layout.ts';
   import { takeHandoff } from '../lib/app/handoff.ts';
   import { app } from '../lib/app/state.svelte.ts';
   import { view } from '../lib/app/view.svelte.ts';
@@ -35,6 +37,88 @@
   const GUIDE_AFTER_MS = 300;
 
   let dash = $state<HTMLDivElement>();
+  let order = $state<HomePanel[]>([...DEFAULT_HOME_ORDER]);
+  let editing = $state(false);
+  let selected = $state<number | null>(null);
+  let storageWarning = $state(false);
+  let announcement = $state('');
+  const names: Record<HomePanel, string> = {
+    status: '상태창',
+    today: '오늘',
+    growth: '승급',
+    wallet: '지갑',
+    career: '정년',
+    lifetime: '생애 봉급',
+    leave: '연가',
+    upcoming: '다가오는 일정',
+  };
+
+  function persist() {
+    try {
+      localStorage.setItem('hobong.home-layout.v1', JSON.stringify(order));
+      storageWarning = false;
+    } catch {
+      storageWarning = true;
+    }
+  }
+
+  function exchange(from: number, to: number) {
+    if (from === to) return;
+    const moved = order[from];
+    if (!moved) return;
+    order = swapHomePanels(order, from, to);
+    selected = null;
+    announcement = `${names[moved]} 위치를 바꿨어요.`;
+    persist();
+  }
+
+  function pick(index: number) {
+    if (selected === null) selected = index;
+    else if (selected === index) selected = null;
+    else exchange(selected, index);
+  }
+
+  let pointer: { index: number; x: number; y: number; id: number } | null = null;
+  let suppressClick = false;
+  function down(event: PointerEvent, index: number) {
+    if (event.button !== 0 || !event.isPrimary) return;
+    pointer = { index, x: event.clientX, y: event.clientY, id: event.pointerId };
+    (event.currentTarget as HTMLElement).setPointerCapture?.(event.pointerId);
+  }
+
+  function up(event: PointerEvent) {
+    const start = pointer;
+    pointer = null;
+    if (!start || start.id !== event.pointerId) return;
+    if (Math.hypot(event.clientX - start.x, event.clientY - start.y) < 8) return;
+    suppressClick = true;
+    const target = document.elementFromPoint(event.clientX, event.clientY);
+    const slot = target?.closest('[data-home-slot]');
+    if (!slot) return;
+    const to = Number(slot.getAttribute('data-home-slot'));
+    exchange(start.index, to);
+  }
+
+  function moveByKey(event: KeyboardEvent, index: number) {
+    if (event.key === 'Escape') {
+      selected = null;
+      return;
+    }
+    const direction =
+      event.key === 'ArrowUp' || event.key === 'ArrowLeft'
+        ? -1
+        : event.key === 'ArrowDown' || event.key === 'ArrowRight'
+          ? 1
+          : 0;
+    if (!direction) return;
+    event.preventDefault();
+    const to = Math.max(0, Math.min(order.length - 1, index + direction));
+    exchange(index, to);
+    void tick().then(() => {
+      const selector = `[data-home-slot="${to}"] button.move-panel`;
+      dash?.querySelector<HTMLButtonElement>(selector)?.focus();
+    });
+  }
   let entering = $state(false);
   let arrived = $state('');
   /** 차례 등장이 끝났는지(끝나야 패키지 안내가 나온다) */
@@ -44,6 +128,11 @@
   let ghostEl = $state<HTMLDivElement>();
 
   onMount(() => {
+    try {
+      order = loadHomeOrder(localStorage.getItem('hobong.home-layout.v1'));
+    } catch {
+      storageWarning = true;
+    }
     const kind = app.entrance;
     const from = takeHandoff();
     if (kind === null) return;
@@ -131,30 +220,118 @@
   </div>
 {/if}
 <RecapHint />
+<div class="row wrap layout-controls">
+  <button
+    type="button"
+    class="btn"
+    id="home-layout-edit"
+    aria-pressed={editing}
+    onclick={() => {
+      editing = !editing;
+      selected = null;
+    }}
+  >
+    {editing ? '배치 편집 완료' : '패널 배치 편집'}
+  </button>
+  {#if editing}
+    <button
+      type="button"
+      class="btn"
+      onclick={() => {
+        order = [...DEFAULT_HOME_ORDER];
+        selected = null;
+        persist();
+        announcement = '기본 배치로 되돌렸어요.';
+      }}
+    >
+      기본 배치 복원
+    </button>
+    <p class="cap muted">손잡이를 끌거나 두 손잡이를 차례로 눌러요. 방향키도 쓸 수 있어요.</p>
+  {/if}
+  {#if storageWarning}<p class="cap muted">이 환경에서는 배치를 저장하지 못해요.</p>{/if}
+  <p class="sr-only" role="status">{announcement}</p>
+</div>
+
+{#snippet panel(index: number)}
+  {@const id = order[index]!}
+  <div
+    class="panel-slot"
+    class:picked={selected === index}
+    style:grid-area={DEFAULT_HOME_ORDER[index]}
+    data-home-slot={index}
+    data-home-panel={id}
+  >
+    {#if editing}
+      <button
+        type="button"
+        class="btn move-panel"
+        aria-pressed={selected === index}
+        aria-label="{names[id]} 패널 이동"
+        onpointerdown={(event) => {
+          suppressClick = false;
+          down(event, index);
+        }}
+        onpointerup={up}
+        onpointercancel={() => {
+          pointer = null;
+          suppressClick = false;
+        }}
+        onclick={() => {
+          if (suppressClick) {
+            suppressClick = false;
+            return;
+          }
+          pick(index);
+        }}
+        onkeydown={(event) => moveByKey(event, index)}
+      >
+        ↕ {names[id]} 이동
+      </button>
+    {/if}
+    {#if id === 'status'}
+      <StatusWindow>
+        {#snippet nudge()}
+          {#if settled}<PackageCard />{/if}
+        {/snippet}
+      </StatusWindow>
+    {:else if id === 'career'}
+      <CareerWindow />
+    {:else if id === 'lifetime'}
+      <LifetimeWindow />
+    {:else if id === 'upcoming'}
+      <UpcomingWindow />
+    {:else if id === 'today'}
+      <TodayWindow />
+    {:else if id === 'growth'}
+      <GrowthWindow />
+    {:else if id === 'leave'}
+      <LeaveMini />
+    {:else}
+      <WalletWindow />
+    {/if}
+  </div>
+{/snippet}
+
 <div class="dash" class:entering bind:this={dash}>
   <div class="col c1">
     <div class="col c1a">
-      <!-- 임용정보 패키지 안내는 상태창 안, 호봉이 무대 바로 아래에 끼운다(휴대폰 첫 화면에서도 보이게) -->
-      <div class="status-cell">
-        <StatusWindow>
-          {#snippet nudge()}
-            {#if settled}<PackageCard />{/if}
-          {/snippet}
-        </StatusWindow>
-      </div>
-      <CareerWindow />
-      <!-- 정년까지의 길(날짜 진행률) 바로 아래에 생애 봉급(금액 진행률): 두 막대를 견줘 본다 -->
-      <LifetimeWindow />
+      {@render panel(0)}
+      {@render panel(4)}
+      {@render panel(5)}
     </div>
-    <div class="col c1b"><UpcomingWindow /></div>
+    <div class="col c1b">
+      {@render panel(7)}
+    </div>
   </div>
   <div class="col c2">
     <div class="col c2a">
-      <TodayWindow />
-      <GrowthWindow />
-      <LeaveMini />
+      {@render panel(1)}
+      {@render panel(2)}
+      {@render panel(6)}
     </div>
-    <div class="col c2b"><WalletWindow /></div>
+    <div class="col c2b">
+      {@render panel(3)}
+    </div>
   </div>
 </div>
 
@@ -177,15 +354,30 @@
   .col {
     display: contents;
   }
-  .status-cell {
-    grid-area: status;
+  .layout-controls {
+    margin-bottom: 9px;
+  }
+  .panel-slot {
     display: grid;
-    gap: 9px;
+    gap: 4px;
     min-width: 0;
     align-content: start;
   }
-  .status-cell :global(.win) {
+  .panel-slot :global(.win) {
     grid-area: auto !important;
+  }
+  .move-panel {
+    min-height: 44px;
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+  }
+  .move-panel:active {
+    cursor: grabbing;
+  }
+  .picked {
+    outline: 2px dashed currentColor;
+    outline-offset: 2px;
   }
   /*
     차례 등장: 창마다 120ms 씩 늦게, 아래에서 올라오며 나타난다. 움직임 줄이기면 이 클래스를 붙이지 않는다.
@@ -271,9 +463,8 @@
     .col :global(.win) {
       grid-area: auto !important;
     }
-    .status-cell {
-      grid-area: auto;
-      gap: 12px;
+    .panel-slot {
+      grid-area: auto !important;
     }
   }
   @media (min-width: 1100px) {

@@ -17,6 +17,7 @@ test('종류 선택만으로 저장하지 않고 적용한 분 단위 조퇴가 
   expect(records?.[0]).toMatchObject({ kind: 'early', hours: 35 / 60 });
   await expect(entry.locator('#leave-apply')).toBeDisabled();
   await expect(page.locator('#leave-records')).toContainText('조퇴 35분');
+  await expect(page.locator('#leave-calendar [data-date="2026-11-25"]')).toContainText('35분');
   await page.reload();
   await expect(page.locator('#leave-records')).toContainText('조퇴 35분');
 });

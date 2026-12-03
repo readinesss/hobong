@@ -27,3 +27,15 @@ export function formatDuration(hours: number, hoursPerDay = 8): string {
   const parts = [days ? `${days}일` : '', h ? `${h}시간` : '', m ? `${m}분` : ''];
   return sign + (parts.filter(Boolean).join(' ') || '0일');
 }
+
+/** 잔여 연가에는 일·시간의 자리를 명시한다. 1시간 미만도 버리지 않는다. */
+export function formatDetailedDuration(hours: number, hoursPerDay = 8): string {
+  const total = minutesOf(hours);
+  const perDay = minutesOf(hoursPerDay);
+  const abs = Math.abs(total);
+  const days = Math.floor(abs / perDay);
+  const rest = abs % perDay;
+  const h = Math.floor(rest / 60);
+  const m = rest % 60;
+  return `${total < 0 ? '-' : ''}${days}일 ${h}시간${m ? ` ${m}분` : ''}`;
+}
