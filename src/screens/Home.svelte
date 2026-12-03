@@ -96,7 +96,8 @@
     if (!start || start.id !== event.pointerId) return;
     if (Math.hypot(event.clientX - start.x, event.clientY - start.y) < 8) return;
     suppressClick = true;
-    const slot = document.elementFromPoint(event.clientX, event.clientY)?.closest('[data-home-slot]');
+    const target = document.elementFromPoint(event.clientX, event.clientY);
+    const slot = target?.closest('[data-home-slot]');
     if (!slot) return;
     const to = Number(slot.getAttribute('data-home-slot'));
     exchange(start.index, to);
@@ -117,9 +118,10 @@
     event.preventDefault();
     const to = Math.max(0, Math.min(order.length - 1, index + direction));
     exchange(index, to);
-    void tick().then(() =>
-      dash?.querySelector<HTMLButtonElement>(`[data-home-slot="${to}"] button.move-panel`)?.focus(),
-    );
+    void tick().then(() => {
+      const selector = `[data-home-slot="${to}"] button.move-panel`;
+      dash?.querySelector<HTMLButtonElement>(selector)?.focus();
+    });
   }
   let entering = $state(false);
   let arrived = $state('');
