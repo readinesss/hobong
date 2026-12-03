@@ -29,9 +29,14 @@ export function loadHomeOrder(raw: string | null): HomePanel[] {
   return [...DEFAULT_HOME_ORDER];
 }
 
-export function swapHomePanels(order: readonly HomePanel[], from: number, to: number): HomePanel[] {
+export function swapHomePanels(
+  order: readonly HomePanel[],
+  from: number,
+  to: number,
+): HomePanel[] {
   const result = [...order];
-  if (!Number.isInteger(from) || !Number.isInteger(to) || !result[from] || !result[to]) return result;
+  if (!Number.isInteger(from) || !Number.isInteger(to) || !result[from] || !result[to])
+    return result;
   const a = result[from];
   result[from] = result[to];
   result[to] = a;

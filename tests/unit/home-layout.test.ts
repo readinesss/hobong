@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_HOME_ORDER, loadHomeOrder, swapHomePanels } from '../../src/lib/app/home-layout.ts';
+import {
+  DEFAULT_HOME_ORDER,
+  loadHomeOrder,
+  swapHomePanels,
+} from '../../src/lib/app/home-layout.ts';
 
 describe('홈 패널 배치', () => {
   it('두 패널을 바꾸고 저장한 순서가 그대로 돌아온다', () => {

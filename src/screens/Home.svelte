@@ -96,9 +96,7 @@
     if (!start || start.id !== event.pointerId) return;
     if (Math.hypot(event.clientX - start.x, event.clientY - start.y) < 8) return;
     suppressClick = true;
-    const slot = document
-      .elementFromPoint(event.clientX, event.clientY)
-      ?.closest('[data-home-slot]');
+    const slot = document.elementFromPoint(event.clientX, event.clientY)?.closest('[data-home-slot]');
     if (!slot) return;
     const to = Number(slot.getAttribute('data-home-slot'));
     exchange(start.index, to);

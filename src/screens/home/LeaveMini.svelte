@@ -75,7 +75,9 @@
       <div class="kv">
         <span>{balanceLabel}</span>
         <span>
-          <strong class="big" class:warn={balance.over}>{formatDetailedDuration(Math.abs(allocation.availableHours), hpd)}</strong>
+          <strong class="big" class:warn={balance.over}>
+            {formatDetailedDuration(Math.abs(allocation.availableHours), hpd)}
+          </strong>
           <span class="cap muted">/ {formatLeaveHours(leave.grantedHours, hpd)}</span>
         </span>
       </div>
