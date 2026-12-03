@@ -1,11 +1,6 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte';
-  import {
-    DEFAULT_HOME_ORDER,
-    loadHomeOrder,
-    swapHomePanels,
-    type HomePanel,
-  } from '../lib/app/home-layout.ts';
+  import { DEFAULT_HOME_ORDER, loadHomeOrder, swapHomePanels, type HomePanel } from '../lib/app/home-layout.ts';
   import { takeHandoff } from '../lib/app/handoff.ts';
   import { app } from '../lib/app/state.svelte.ts';
   import { view } from '../lib/app/view.svelte.ts';
@@ -251,7 +246,8 @@
       기본 배치 복원
     </button>
     <p class="cap muted">
-      이동 손잡이를 끌어 다른 패널에 놓거나, 두 손잡이를 차례로 눌러 자리를 바꿔요. 방향키도 사용할 수 있어요.
+      이동 손잡이를 끌어 다른 패널에 놓거나, 두 손잡이를 차례로 눌러 자리를 바꿔요.
+      방향키도 사용할 수 있어요.
     </p>
   {/if}
   {#if storageWarning}<p class="cap muted">이 환경에서는 배치를 저장하지 못해요.</p>{/if}
@@ -325,7 +321,9 @@
       {@render panel(4)}
       {@render panel(5)}
     </div>
-    <div class="col c1b">{@render panel(7)}</div>
+    <div class="col c1b">
+      {@render panel(7)}
+    </div>
   </div>
   <div class="col c2">
     <div class="col c2a">
@@ -333,7 +331,9 @@
       {@render panel(2)}
       {@render panel(6)}
     </div>
-    <div class="col c2b">{@render panel(3)}</div>
+    <div class="col c2b">
+      {@render panel(3)}
+    </div>
   </div>
 </div>
 
