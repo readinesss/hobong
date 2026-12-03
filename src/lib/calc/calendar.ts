@@ -2,7 +2,16 @@
  * 공휴일·근무일·보수 지급일 계산.
  * 공휴일 목록은 연도별 규정 데이터에서 온다(일요일은 목록에 없고 요일로 판단).
  */
-import { addDays, dayOfWeek, daysInMonth, formatYmd, parseYmd, yearOf, type Ymd } from './date.ts';
+import {
+  addDays,
+  dayOfWeek,
+  daysInMonth,
+  diffDays,
+  formatYmd,
+  parseYmd,
+  yearOf,
+  type Ymd,
+} from './date.ts';
 import type { Holiday, Rules } from '../rules/types.ts';
 
 export type RulesProvider = (year: number) => Rules;
@@ -75,9 +84,22 @@ export class Calendar {
 
   /** from(포함)부터 to(제외)까지의 근무일 수 */
   workdaysBetween(from: Ymd, to: Ymd): number {
-    let count = 0;
-    for (let cur = from; cur < to; cur = addDays(cur, 1)) {
-      if (this.isWorkday(cur)) count += 1;
+    if (to <= from) return 0;
+    const days = diffDays(from, to);
+    // 완전한 한 주에는 평일이 5일. 남은 0~6일만 요일을 센다.
+    const weekday = dayOfWeek(from);
+    let count = Math.floor(days / 7) * 5;
+    for (let i = 0; i < days % 7; i += 1) {
+      const w = (weekday + i) % 7;
+      if (w !== 0 && w !== 6) count += 1;
+    }
+    // 주말은 이미 제외했으므로 범위 안의 평일 공휴일만 한 번 뺀다.
+    // 공휴일이 없는 해는 기존과 같이 주말만 제외한 추정치다.
+    const lastYear = yearOf(to);
+    for (let year = yearOf(from); year <= lastYear; year += 1) {
+      for (const date of this.#holidaysOf(year).keys()) {
+        if (date >= from && date < to && !this.isWeekend(date)) count -= 1;
+      }
     }
     return count;
   }
