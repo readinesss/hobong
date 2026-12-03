@@ -11,6 +11,7 @@
     type Ymd,
   } from '../../lib/calc/date.ts';
   import { kindLabel } from '../../lib/calc/leave.ts';
+  import { addHours, formatDuration } from '../../lib/calc/duration.ts';
   import type { LeaveKind } from '../../lib/store/schema.ts';
   import Icon from '../../lib/ui/Icon.svelte';
 
@@ -37,7 +38,7 @@
     const map = new Map<Ymd, { hours: number; kinds: LeaveKind[] }>();
     for (const r of view.data.leave.records) {
       const entry = map.get(r.date) ?? { hours: 0, kinds: [] };
-      entry.hours += r.hours;
+      entry.hours = addHours(entry.hours, r.hours);
       entry.kinds.push(r.kind);
       map.set(r.date, entry);
     }
@@ -78,7 +79,7 @@
       if (holiday) parts.push(holiday);
       if (hours >= perDay) parts.push('연가 1일');
       else if (halfKind) parts.push(`연가 ${kindLabel(halfKind, hours)}`);
-      else if (hours > 0) parts.push(`연가 ${hours}시간`);
+      else if (hours > 0) parts.push(`연가 ${formatDuration(hours, perDay)}`);
       // 빗금(예정)은 색으로만 구분되므로 낭독 문구에도 적는다
       if (hours > 0 && date > view.today) parts.push('예정');
       if (date === view.today) parts.push('오늘');
@@ -97,7 +98,7 @@
               : halfKind === 'pm'
                 ? '오후'
                 : hours > 0
-                  ? `${hours}시간`
+                  ? formatDuration(hours, perDay)
                   : '',
         today: date === view.today,
         selected: date === selected,

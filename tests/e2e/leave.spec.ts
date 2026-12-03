@@ -374,7 +374,7 @@ test.describe('연가 장부', () => {
     await expect(page.getByText(/2026년 정리를 저장했어요\. 저축 2일 4시간은/)).toBeVisible();
     const data = await storedData(page);
     expect(data?.leave.savings).toMatchObject([{ id: 'c1', hours: 20 }]);
-    expect(data?.leave.years['2026']?.compDays).toBe(15);
+    expect(data?.leave.years['2026']?.compDays).toBe(14);
   });
 
   test('부여 일수 띠(검토 반영): 닫을 수 있고, 통장에 넣기는 늘린 날을 미리 채운다', async ({

@@ -3,6 +3,7 @@
   import { view } from '../../lib/app/view.svelte.ts';
   import { leaveBalance } from '../../lib/app/format.ts';
   import { formatLeaveHours } from '../../lib/calc/leave.ts';
+  import { formatDetailedDuration } from '../../lib/calc/duration.ts';
   import { dayText } from '../../lib/app/leave-comp-copy.ts';
   import { isAvailable } from '../../lib/rules/index.ts';
   import type { Unavailable } from '../../lib/rules/types.ts';
@@ -74,7 +75,7 @@
       <div class="kv">
         <span>{balanceLabel}</span>
         <span>
-          <strong class="big" class:warn={balance.over}>{balance.value}</strong>
+          <strong class="big" class:warn={balance.over}>{formatDetailedDuration(Math.abs(allocation.availableHours), hpd)}</strong>
           <span class="cap muted">/ {formatLeaveHours(leave.grantedHours, hpd)}</span>
         </span>
       </div>

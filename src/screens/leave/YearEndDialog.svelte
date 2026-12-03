@@ -111,7 +111,17 @@
     });
   });
   /** 보상 상한: 정리 표의 상한과, 저축으로 고른 날을 뺀 나머지 중 작은 것 */
-  const compMax = $derived(split ? Math.max(0, Math.min(maxComp, split.poolDays - saveDays)) : 0);
+  const compMax = $derived.by(() => {
+    if (!split) return 0;
+    const reserved = !canSave
+      ? 0
+      : !saveTouched && firstCarry
+        ? firstCarry.hours
+        : saveDays * hpd + split.autoSaveHours;
+    const poolHours = Math.min(split.remainingHours, split.poolDays * hpd + split.autoSaveHours);
+    const days = Math.floor(Math.round((poolHours - reserved) * 60) / (hpd * 60));
+    return Math.max(0, Math.min(maxComp, days));
+  });
   /** 저축 상한: 보상 또는 저축할 수 있는 날 전부(저축을 늘리면 보상이 그만큼 줄어든다) */
   const saveMax = $derived(split && canSave ? split.poolDays : 0);
   // 보상 일수를 고르지 않았으면(넣어 둔 값도 없음) 늘 최대를 따라가고, 골랐으면 상한을 넘을 때만 맞춘다.

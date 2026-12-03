@@ -225,25 +225,27 @@ export function compensationYear(input: CompensationYearInput): CompensationYear
   const amountOn = (salary: SalaryPoint | null, days: number) =>
     salary ? compensationAmount(lr, salary.amount, days) : null;
   /** 그 해 말 저축으로 옮긴 날(연말 정리 값). 같은 남은 연가를 보상과 저축에 겹쳐 셈하지 않는다 */
-  const carryDays = input.excludeCarry
+  const carryMinutes = input.excludeCarry
     ? 0
-    : Math.floor(
-        leave.savings
-          .filter((s) => s.kind === 'carry' && s.year === year)
-          .reduce((sum, s) => sum + s.hours, 0) / hpd,
-      );
-  const lessCarry = (n: number) => Math.max(0, n - carryDays);
+    : leave.savings
+        .filter((s) => s.kind === 'carry' && s.year === year)
+        .reduce((sum, s) => sum + minutesOf(s.hours), 0);
+  const dayMinutes = minutesOf(hpd);
+  const carryDays = Math.floor(carryMinutes / dayMinutes);
+  // 저축 분량을 먼저 빼고 온전한 보상 일수를 센다. 저축의 8시간 미만을 버리지 않는다.
+  const afterCarry = (hours: number) =>
+    Math.max(0, Math.floor((minutesOf(hours) - carryMinutes) / dayMinutes));
 
   const midDate = formatYmd({ y: year, m: rule.midYear.month, d: rule.midYear.day });
   if (retiringThisYear && (retireDate as Ymd) <= midDate) {
     const r = retireDate as Ymd;
     const book = ledger(r);
     const maxDays = Math.min(
-      lessCarry(Math.floor(book.remainingHours / hpd)),
+      afterCarry(book.remainingHours),
       rule.maxDays,
       rule.retire.beforeJulyMaxDays,
       cap,
-      lessCarry(unpaidCap(book)),
+      afterCarry(unpaidCap(book) * hpd),
     );
     const salaryDate = addDays(r, -1);
     const salary = salaryOn(rules, profile, salaryDate);
@@ -298,10 +300,10 @@ export function compensationYear(input: CompensationYearInput): CompensationYear
   const salaryDate = retiringThisYear ? addDays(endDate, -1) : endDate;
   const endSalary = salaryOn(rules, profile, salaryDate);
   const maxDays = Math.min(
-    lessCarry(Math.floor(endBook.remainingHours / hpd)),
+    afterCarry(endBook.remainingHours),
     rule.maxDays,
     cap,
-    lessCarry(unpaidCap(endBook)),
+    afterCarry(unpaidCap(endBook) * hpd),
   );
   const pick = choose(maxDays);
   const total = amountOn(endSalary, pick.chosenDays);

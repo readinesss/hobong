@@ -544,6 +544,14 @@ describe('검토 반영(#33): 저축연가 새 기록·연말 저축과 보상�
     // 연말 정리 대화상자는 저축을 다시 정하므로 빼지 않고 본다
     expect(asYear(run({ leave, excludeCarry: true })).end.maxDays).toBe(10);
   });
+  it('온전한 잔여 11일 중 저축 6일 5분이면 보상은 4일까지다', () => {
+    const leave = {
+      ...ledger(days('2026-02-02', 10)),
+      savings: [lot('c', 'carry', 2026, d(6) + 5 / 60)],
+    };
+    const c = asYear(run({ leave }));
+    expect(c.end.maxDays).toBe(4);
+  });
   it('보상하지 않는 일수를 다 쓰지 못했으면 끝자리는 저절로 저축하지 않는다(예규 (6)가 "나머지 연가일수 중")', () => {
     const base = {
       grantedHours: 160,

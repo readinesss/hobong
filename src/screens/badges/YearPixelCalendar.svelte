@@ -54,7 +54,7 @@
     if (d.leave === 'full') parts.push('연가 1일');
     else if (d.leave === 'am') parts.push('연가 오전 반일');
     else if (d.leave === 'pm') parts.push('연가 오후 반일');
-    else if (d.leave === 'hours') parts.push(`연가 ${d.hours}시간`);
+    else if (d.leave === 'hours') parts.push(`연가 ${formatLeaveHours(d.hours, hoursPerDay)}`);
     if (d.planned) parts.push('예정');
     if (d.opened) parts.push('들른 날');
     if (d.raise) parts.push(d.future ? '승급일(예정)' : '승급한 날');

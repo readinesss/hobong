@@ -33,7 +33,7 @@
     workdaysInRange,
   } from '../lib/calc/leave.ts';
   import { spanTotalMonths } from '../lib/calc/career-span.ts';
-  import { addHours } from '../lib/calc/duration.ts';
+  import { addHours, formatDetailedDuration, minutesOf } from '../lib/calc/duration.ts';
   import { savingsAvailableOn, savingsFits, savingsLedger } from '../lib/calc/leave-bank.ts';
   import { isAvailable } from '../lib/rules/index.ts';
   import type { Unavailable } from '../lib/rules/types.ts';
@@ -546,7 +546,7 @@
           <div class="kv">
             <span>{balanceLabel}</span>
             <strong class="big" class:warn={balance.over}>
-              {balance.value}
+              {formatDetailedDuration(Math.abs(allocation.availableHours), hpd)}
             </strong>
           </div>
           {#if hasAllocation}
@@ -1054,9 +1054,15 @@
           <div class="m">
             <!-- '4시간'은 좁은 막대에서 '4시/간'으로 쪼개지지 않게 숫자와 단위를 두 줄로 나눠 적는다 -->
             <span class="cap val" aria-hidden="true">
-              {#if h > 0 && h < hpd}<span>{h}</span><span class="unit">
-                  시간
-                </span>{:else}{formatMonthBarValue(h, hpd)}{/if}
+              {#if h > 0 && h < hpd}
+                {#if minutesOf(h) < 60}
+                  <span>{minutesOf(h)}</span><span class="unit">분</span>
+                {:else if minutesOf(h) % 60 === 0}
+                  <span>{Math.floor(h)}</span><span class="unit">시간</span>
+                {:else}
+                  <span>{Math.floor(h)}시간</span><span>{minutesOf(h) % 60}분</span>
+                {/if}
+              {:else}{formatMonthBarValue(h, hpd)}{/if}
             </span>
             <i style="height:{Math.round((h / maxMonthHours) * 60)}px" class:zero={h === 0}></i>
             <span class="cap muted">{i + 1}</span>
