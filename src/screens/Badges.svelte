@@ -14,6 +14,7 @@
   import Sprite from '../lib/ui/Sprite.svelte';
   import Win from '../lib/ui/Win.svelte';
   import YearPixelCalendar from './badges/YearPixelCalendar.svelte';
+  import CareerChronicle from './badges/CareerChronicle.svelte';
 
   const seen = $derived(new Set(view.data.character.seenForms));
   const noun = $derived(view.careerRules.ladder?.noun ?? '직급');
@@ -174,6 +175,7 @@
         {/each}
       </ul>
       <p class="cap muted">배지를 누르면 자세한 내용을 볼 수 있어요.</p>
+      <CareerChronicle profile={view.profile} today={view.today} />
     </Win>
   </div>
   <div class="col right">

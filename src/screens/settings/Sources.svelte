@@ -222,7 +222,13 @@
         : SECTION_LABELS[item.section],
       year: view.rules.meta.sectionYear[item.section],
       source: item.pick(view.rules),
-      off: null,
+      off:
+        item.key === 'holidays' && view.holidayDataMissing
+          ? {
+              status: 'pending' as const,
+              reason: `${view.rules.year}년 공휴일 자료가 없어 주말만 제외해 계산해요.`,
+            }
+          : null,
     })),
   );
   const laws = $derived(view.rules.laws);

@@ -86,6 +86,14 @@ export class Calendar {
   workdaysBetween(from: Ymd, to: Ymd): number {
     if (to <= from) return 0;
     const days = diffDays(from, to);
+    // 짧은 구간은 전체 연도 공휴일 목록을 훑는 것보다 직접 세는 편이 단순하다.
+    if (days <= 7) {
+      let count = 0;
+      for (let cur = from; cur < to; cur = addDays(cur, 1)) {
+        if (this.isWorkday(cur)) count += 1;
+      }
+      return count;
+    }
     // 완전한 한 주에는 평일이 5일. 남은 0~6일만 요일을 센다.
     const weekday = dayOfWeek(from);
     let count = Math.floor(days / 7) * 5;
@@ -95,7 +103,8 @@ export class Calendar {
     }
     // 주말은 이미 제외했으므로 범위 안의 평일 공휴일만 한 번 뺀다.
     // 공휴일이 없는 해는 기존과 같이 주말만 제외한 추정치다.
-    const lastYear = yearOf(to);
+    // 종료일은 제외한다. 1월 1일에 끝나면 다음 해 규정은 요청하지 않는다.
+    const lastYear = yearOf(addDays(to, -1));
     for (let year = yearOf(from); year <= lastYear; year += 1) {
       for (const date of this.#holidaysOf(year).keys()) {
         if (date >= from && date < to && !this.isWeekend(date)) count -= 1;

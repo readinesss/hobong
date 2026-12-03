@@ -45,6 +45,16 @@ describe('근무일 계산의 독립 일별 오라클', () => {
     }
   });
 
+  it('1월 1일에 끝나는 범위에서 다음 해 규정을 읽지 않는다', () => {
+    const limited = new Calendar((year) => {
+      if (year !== 2026) throw new Error('범위 밖 규정 조회');
+      return rulesFor(year);
+    });
+    expect(limited.workdaysBetween('2026-12-01', '2027-01-01')).toBe(
+      daily(cal, '2026-12-01', '2027-01-01'),
+    );
+  });
+
   it('범위 끝 공휴일은 제외하고 주말 공휴일은 두 번 빼지 않는다', () => {
     expect(cal.workdaysBetween('2027-05-01', '2027-05-03')).toBe(0);
     expect(cal.workdaysBetween('2027-05-03', '2027-05-04')).toBe(0);
