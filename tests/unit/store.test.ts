@@ -1886,7 +1886,7 @@ describe('저장 형식 v7: 지방 일반직·직류(#31), 연가 몫·저축연
     }
   });
 
-  it('V3: v7 파일(지방 일반직·직류·군 복무·저축연가·연가 정리 값)은 글자까지 같게 왕복한다', () => {
+  it('V3: v7 파일은 버전만 v8로 바뀌고 나머지는 글자까지 같게 왕복한다', () => {
     const text = fixture('backup-v7.json');
     const parsed = parseBackup(text, ctx);
     expect(parsed.ok ? '' : parsed.details.join('\n')).toBe('');
@@ -1902,7 +1902,8 @@ describe('저장 형식 v7: 지방 일반직·직류(#31), 연가 몫·저축연
       priorService: { kind: 'enlisted', months: 18, days: 0 },
     });
     const out = serializeBackup(makeEnvelope(parsed.data, '0.3.0', '2026-11-27T09:00:00.000Z'));
-    expect(out).toBe(`${JSON.stringify(JSON.parse(text), null, 2)}\n`);
+    const expected = { ...JSON.parse(text), schemaVersion: SCHEMA_VERSION };
+    expect(out).toBe(`${JSON.stringify(expected, null, 2)}\n`);
     // 저장 → 모두 지우기 → 파일에서 되살리기
     const store = memoryStore();
     expect(saveData(store, parsed.data, '0.3.0', NOW)).toBe(true);
