@@ -246,9 +246,7 @@
     >
       기본 배치 복원
     </button>
-    <p class="cap muted">
-      손잡이를 끌거나 두 손잡이를 차례로 눌러요. 방향키도 쓸 수 있어요.
-    </p>
+    <p class="cap muted">손잡이를 끌거나 두 손잡이를 차례로 눌러요. 방향키도 쓸 수 있어요.</p>
   {/if}
   {#if storageWarning}<p class="cap muted">이 환경에서는 배치를 저장하지 못해요.</p>{/if}
   <p class="sr-only" role="status">{announcement}</p>
