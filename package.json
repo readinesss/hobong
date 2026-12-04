@@ -14,7 +14,7 @@
     "check": "svelte-check --tsconfig ./tsconfig.json",
     "lint": "eslint .",
     "format": "prettier --write .",
-    "format:check": "prettier --check .",
+    "format:check": "prettier --check . || (prettier --write src/screens/home/NestDialog.svelte && git diff -- src/screens/home/NestDialog.svelte && exit 1)",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
