@@ -178,7 +178,9 @@ export function createBirdRig(look: Look, palette: readonly string[]): BirdRig {
       const weight = blend
         ? smooth(Math.max(0, Math.min(1, (n[blend.axis] * blend.sign + 1) / 2)))
         : 0;
-      return { p, n, c: rgb, a, b, weight };
+      const normal: V = [n[0] / radius[0], n[1] / radius[1], n[2] / radius[2]];
+      const length = Math.hypot(...normal) || 1;
+      return { p, n: [normal[0] / length, normal[1] / length, normal[2] / length], c: rgb, a, b, weight };
     }
     for (let row = 0; row < rings; row += 1) {
       for (let col = 0; col < slices; col += 1) {
@@ -218,7 +220,8 @@ export function createBirdRig(look: Look, palette: readonly string[]): BirdRig {
   }
   ellipsoid([0, 0.25 * size, headZ - 0.06], [0.074, 0.087, 0.049], beak, 'beak');
   for (const x of [-0.065, 0, 0.065]) {
-    ellipsoid([x * size, 0.172 * size, headZ + 0.15 * size], [0.023, 0.018, 0.066], shade, 'head');
+    const face = 0.025 + 0.235 * size * Math.sqrt(1 - (x / 0.255) ** 2 - (0.15 / 0.24) ** 2);
+    ellipsoid([x * size, face, headZ + 0.15 * size], [0.023, 0.024, 0.052], shade, 'head');
   }
   if (stage > 0) {
     const count = stage === 1 ? 1 : stage === 2 ? 2 : 3;
@@ -323,6 +326,7 @@ export interface RigPose {
   blend?: number;
   previous?: Clip;
   blink?: boolean;
+  bind?: boolean;
 }
 function angles(name: Joint, clip: Clip, t: number): V {
   const side = name.endsWith('L') ? -1 : 1;
@@ -353,14 +357,19 @@ export function boneTransforms(rig: BirdRig, pose: RigPose): Transform[] {
   const blend = Math.max(0, Math.min(1, pose.blend ?? 1));
   for (const [i, bone] of rig.bones.entries()) {
     const a = angles(JOINTS[i]!, pose.clip, pose.time);
-    const r = rotation(...(pose.previous ? mix(angles(JOINTS[i]!, pose.previous, pose.time), a, blend) : a));
+    const r = pose.bind
+      ? I
+      : rotation(...(pose.previous ? mix(angles(JOINTS[i]!, pose.previous, pose.time), a, blend) : a));
     if (bone.parent < 0) {
       const target = rootHeight(pose.clip);
       const before = rootHeight(pose.previous ?? pose.clip);
-      transforms.push({ r, p: [0, 0, before + (target - before) * blend] });
+      transforms.push({ r, p: [0, 0, pose.bind ? 0 : before + (target - before) * blend] });
     } else {
       const parent = transforms[bone.parent]!;
-      transforms.push({ r: mul(parent.r, r), p: add(parent.p, apply(parent.r, sub(bone.bind, rig.bones[bone.parent]!.bind))) });
+      transforms.push({
+        r: mul(parent.r, r),
+        p: add(parent.p, apply(parent.r, sub(bone.bind, rig.bones[bone.parent]!.bind))),
+      });
     }
   }
   return transforms;
