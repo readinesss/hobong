@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
+  appendLedger,
   bond,
+  manualLeaveBalance,
   emptyLife,
   emptyWork,
   lifeForm,
@@ -45,6 +47,22 @@ describe('공통 생활 성장과 근무 기록', () => {
     expect(
       recordWork(emptyLife(), { ...emptyWork(), start: '2026-12-05', end: '2026-12-04' }),
     ).toBeNull();
+  });
+
+  it('사용자 확인 기준일 이후의 휴가만 반영하고 급여는 분리한다', () => {
+    const base = { ...emptyWork(), leave: 600, leaveAt: '2026-12-01' };
+    const used = appendLedger(base, { day: '2026-12-02', kind: 'leave', amount: 120, note: '' });
+    if (!used) throw new Error('record');
+    const credited = appendLedger(used, { day: '2026-12-03', kind: 'leaveCredit', amount: 60, note: '' });
+    if (!credited) throw new Error('record');
+    const paid = appendLedger(credited, { day: '2026-12-03', kind: 'pay', amount: 1000000, note: '' });
+    if (!paid) throw new Error('record');
+    const past = appendLedger(paid, { day: '2026-12-01', kind: 'leave', amount: 60, note: '' });
+    if (!past) throw new Error('record');
+    expect(manualLeaveBalance(past)).toBe(540);
+    expect(manualLeaveBalance({ ...past, leaveAt: '' })).toBeNull();
+    expect(manualLeaveBalance({ ...past, leave: 0 })).toBe(-60);
+    expect(appendLedger(base, { day: '2026-12-02', kind: 'pay', amount: -1, note: '' })).toBeNull();
   });
 
   it('자정을 넘기는 근무시간과 미확인을 구별한다', () => {

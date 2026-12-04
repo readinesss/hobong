@@ -45,6 +45,14 @@ export interface CustomCondition {
   name: string;
   value: string;
 }
+export const LEDGER_KINDS = ['leave', 'pay', 'leaveCredit'] as const;
+export type LedgerKind = (typeof LEDGER_KINDS)[number];
+export interface LedgerEntry {
+  day: string;
+  kind: LedgerKind;
+  amount: number;
+  note: string;
+}
 export interface WorkRecord {
   role: LifeRole;
   route: EntryRoute;
@@ -65,6 +73,8 @@ export interface WorkRecord {
   pay: number | null;
   payUnit: 'month' | 'hour' | 'day' | 'year';
   leave: number | null;
+  leaveAt: string;
+  ledger: LedgerEntry[];
   payday: number | null;
 }
 export const DECORATIONS = ['plant', 'lamp', 'books', 'star'] as const;
@@ -122,6 +132,8 @@ export const emptyWork = (): WorkRecord => ({
   pay: null,
   payUnit: 'month',
   leave: null,
+  leaveAt: '',
+  ledger: [],
   payday: null,
 });
 const object = (value: unknown): Record<string, unknown> | null =>
@@ -140,6 +152,37 @@ export function workMinutes(record: WorkRecord): number | null {
   if (a === null || b === null || a === b || record.rest === null) return null;
   const duration = (b - a + 1440) % 1440;
   return record.rest <= duration ? duration - record.rest : null;
+}
+
+function readLedgerEntry(value: unknown): LedgerEntry | null {
+  const v = object(value);
+  if (!v || !isValidYmd(v.day) || !LEDGER_KINDS.some((kind) => kind === v.kind)) return null;
+  if (
+    typeof v.amount !== 'number' ||
+    !Number.isInteger(v.amount) ||
+    v.amount <= 0 ||
+    v.amount > (v.kind === 'pay' ? 1_000_000_000 : 10_000_000) ||
+    !text(v.note, 100)
+  ) {
+    return null;
+  }
+  return { day: v.day, kind: v.kind as LedgerKind, amount: v.amount, note: v.note };
+}
+
+/** 사용자가 확인한 기준일 종료 잔액 + 이후 기록만. 법정 연차 발생/수당 산정 아님. */
+export function manualLeaveBalance(work: WorkRecord): number | null {
+  if (work.leave === null || !isValidYmd(work.leaveAt)) return null;
+  return work.ledger.reduce((total, entry) => {
+    if (entry.day <= work.leaveAt || entry.kind === 'pay') return total;
+    return total + (entry.kind === 'leaveCredit' ? entry.amount : -entry.amount);
+  }, work.leave);
+}
+
+export function appendLedger(work: WorkRecord, value: LedgerEntry): WorkRecord | null {
+  const entry = readLedgerEntry(value);
+  if (!entry || work.ledger.length >= 2000) return null;
+  if ((work.start && entry.day < work.start) || (work.end && entry.day > work.end)) return null;
+  return { ...work, ledger: [...work.ledger, entry] };
 }
 
 export function readWork(value: unknown): WorkRecord | null {
@@ -170,6 +213,8 @@ export function readWork(value: unknown): WorkRecord | null {
   const arrangement = v.arrangement ?? '';
   const schedule = v.schedule ?? '';
   const rawConditions = v.conditions ?? [];
+  const leaveAt = v.leaveAt ?? '';
+  const rawLedger = v.ledger ?? [];
   if (
     !SCOPES.some((x) => x === scope) ||
     !text(catalogNote, 200) ||
@@ -177,6 +222,9 @@ export function readWork(value: unknown): WorkRecord | null {
     !text(recruitment, 100) ||
     !text(arrangement, 80) ||
     !text(schedule, 100) ||
+    !date(leaveAt) ||
+    !Array.isArray(rawLedger) ||
+    rawLedger.length > 2000 ||
     !Array.isArray(rawConditions) ||
     rawConditions.length > 20
   ) {
@@ -189,6 +237,12 @@ export function readWork(value: unknown): WorkRecord | null {
     if (entry.name.trim() || entry.value.trim()) {
       conditions.push({ name: entry.name, value: entry.value });
     }
+  }
+  const ledger: LedgerEntry[] = [];
+  for (const item of rawLedger) {
+    const entry = readLedgerEntry(item);
+    if (!entry) return null;
+    ledger.push(entry);
   }
   return {
     role: v.role as LifeRole,
@@ -210,6 +264,8 @@ export function readWork(value: unknown): WorkRecord | null {
     pay: v.pay,
     payUnit: v.payUnit as WorkRecord['payUnit'],
     leave: v.leave,
+    leaveAt,
+    ledger,
     payday: v.payday,
   };
 }

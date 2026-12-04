@@ -1,0 +1,77 @@
+<script lang="ts">
+  import { clock } from '../../lib/app/clock.svelte.ts';
+  import {
+    appendLedger,
+    manualLeaveBalance,
+    type LedgerKind,
+    type WorkRecord,
+  } from '../../lib/character/life.ts';
+
+  let { work, onapply }: { work: WorkRecord; onapply: (expected: WorkRecord, next: WorkRecord) => boolean } =
+    $props();
+  let kind = $state<LedgerKind>('leave');
+  let day = $state('');
+  let amount = $state<number | undefined>();
+  let note = $state('');
+  let notice = $state('');
+  const labels: Record<LedgerKind, string> = {
+    leave: '휴가 사용',
+    leaveCredit: '확인된 휴가 증가',
+    pay: '실제 지급 급여',
+  };
+  const balance = $derived(manualLeaveBalance(work));
+
+  function add() {
+    const next = appendLedger(work, { day: day || clock.today, kind, amount: amount ?? 0, note });
+    if (!next || !onapply(work, next)) {
+      notice = '날짜·금액·시간·저장 상태를 확인해 주세요.';
+      return;
+    }
+    amount = undefined;
+    note = '';
+    notice = '기록을 추가했어요. 저장 상태는 생활 화면에서 확인해 주세요.';
+  }
+</script>
+
+<details class="stack">
+  <summary>실제 급여·휴가 원장</summary>
+  <p>확인한 휴가 잔액: {work.leave === null ? '미확인' : work.leave + '분'}</p>
+  <p>확인일: {work.leaveAt || '미확인'}</p>
+  <p>기록 반영 잔액: {balance === null ? '미확인' : balance + '분'}</p>
+  {#if balance !== null && balance < 0}
+    <p class="note warn">음수 잔액이에요. 실제 기록과 확인일을 다시 확인해 주세요.</p>
+  {/if}
+  <p class="cap muted">
+    확인일 당일까지의 사용은 이미 잔액에 포함된 것으로 보고 이후 기록만 더하거나 빼요.
+    자동 연차 발생이나 법정 수당 계산은 하지 않아요.
+  </p>
+  <label class="stack">
+    기록 종류
+    <select class="input" bind:value={kind}>
+      <option value="leave">휴가 사용</option>
+      <option value="leaveCredit">확인된 휴가 증가</option>
+      <option value="pay">실제 지급 급여</option>
+    </select>
+  </label>
+  <label class="stack">
+    기록 날짜 (비우면 오늘)
+    <input class="input" type="date" bind:value={day} />
+  </label>
+  <label class="stack">
+    {kind === 'pay' ? '지급 금액 (원)' : '휴가 시간 (분)'}
+    <input class="input" type="number" min="1" max={kind === 'pay' ? 1000000000 : 10000000} bind:value={amount} />
+  </label>
+  <label class="stack">
+    메모 (선택)
+    <input class="input" maxlength="100" bind:value={note} />
+  </label>
+  <button type="button" class="btn" onclick={add}>실제 기록 추가</button>
+  <p role="status">{notice}</p>
+  <p class="cap muted">최근 입력 20건 · 전체 {work.ledger.length}건은 생활 기록에 보관해요.</p>
+  {#each work.ledger.slice(-20).reverse() as entry, i (i)}
+    <p>
+      {entry.day} · {labels[entry.kind]} · {entry.amount.toLocaleString()}{entry.kind === 'pay' ? '원' : '분'}
+      {entry.note}
+    </p>
+  {/each}
+</details>

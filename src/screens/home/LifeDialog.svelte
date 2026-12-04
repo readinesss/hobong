@@ -43,6 +43,7 @@
   import Sprite from '../../lib/ui/Sprite.svelte';
   import NestDialog from './NestDialog.svelte';
   import GameDialog from './GameDialog.svelte';
+  import LifeLedger from './LifeLedger.svelte';
 
   let { onclose, careerLook }: { onclose: () => void; careerLook?: Look } = $props();
   let work = $state<WorkRecord>(emptyWork());
@@ -136,9 +137,26 @@
       : '내려받지 못했어요.';
   }
 
+  function applyLedger(expected: WorkRecord, next: WorkRecord) {
+    life.load();
+    if (JSON.stringify(data.current) !== JSON.stringify(expected)) {
+      message = '다른 탭에서 일터 기록이 바뀌었어요. 다시 확인해 주세요.';
+      return false;
+    }
+    if (!life.set({ ...data, current: next })) {
+      message = '기록 한도를 확인해 주세요.';
+      return false;
+    }
+    return true;
+  }
+
   function structuredWork(): WorkRecord {
     const current = data.current ?? emptyWork();
-    return { ...current, conditions: current.conditions.map((item) => ({ ...item })) };
+    return {
+      ...current,
+      conditions: current.conditions.map((item) => ({ ...item })),
+      ledger: current.ledger.map((item) => ({ ...item })),
+    };
   }
 
   function begin(newRecord: boolean) {
@@ -460,8 +478,12 @@
             <input class="input" type="number" min="1" max="31" bind:value={work.payday} />
           </label>
           <label class="stack">
-            실제 남은 휴가 (분)
+            확인한 휴가 잔액 (분)
             <input class="input" type="number" min="0" max="10000000" bind:value={work.leave} />
+          </label>
+          <label class="stack">
+            휴가 잔액 확인일 (그날 종료 기준)
+            <input class="input" type="date" bind:value={work.leaveAt} />
           </label>
           <fieldset class="stack">
             <legend>기관별 추가 조건</legend>
@@ -540,7 +562,7 @@
                 ? '미확인'
                 : data.current.pay.toLocaleString() + '원'}
             </p>
-            <p>휴가: {data.current.leave === null ? '미확인' : data.current.leave + '분'}</p>
+            <LifeLedger work={data.current} onapply={applyLedger} />
             {#each data.current.conditions as condition, i (i)}
               <p>{condition.name}: {condition.value}</p>
             {/each}
@@ -561,6 +583,7 @@
           {#each data.history as record, i (i)}
             <p>
               {ROLE_NAMES[record.role]} · {record.title || '호칭 미정'} · {record.start || '미확인'}
+              · 급여·휴가 기록 {record.ledger.length}건
             </p>
           {/each}
         </details>
