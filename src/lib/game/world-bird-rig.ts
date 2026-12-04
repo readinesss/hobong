@@ -1,0 +1,253 @@
+import type { Look } from '../character/look.ts';
+import type { Mesh } from './world-mesh.ts';
+import { colorOf } from './world-mesh.ts';
+
+type V = [number, number, number];
+type M = [number, number, number, number, number, number, number, number, number];
+export const JOINTS = [
+  'root', 'body', 'head', 'beak', 'eyeL', 'eyeR', 'crest', 'tail',
+  'shoulderL', 'elbowL', 'wristL', 'shoulderR', 'elbowR', 'wristR',
+  'hipL', 'kneeL', 'footL', 'hipR', 'kneeR', 'footR',
+] as const;
+export type Joint = (typeof JOINTS)[number];
+export type Clip = 'idle' | 'walk' | 'takeoff' | 'fly' | 'land' | 'rest';
+interface Bone {
+  parent: number;
+  bind: V;
+}
+interface Vertex {
+  p: V;
+  n: V;
+  c: V;
+  a: number;
+  b: number;
+  weight: number;
+}
+interface Transform {
+  r: M;
+  p: V;
+}
+export interface BirdRig {
+  bones: Bone[];
+  vertices: Vertex[];
+  mesh: Mesh;
+}
+const I: M = [1, 0, 0, 0, 1, 0, 0, 0, 1];
+const add = (a: V, b: V): V => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+const sub = (a: V, b: V): V => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+function apply(m: M, v: V): V {
+  const [x, y, z] = v;
+  return [
+    m[0] * x + m[1] * y + m[2] * z,
+    m[3] * x + m[4] * y + m[5] * z,
+    m[6] * x + m[7] * y + m[8] * z,
+  ];
+}
+function mul(a: M, b: M): M {
+  const out = [...I] as M;
+  for (let i = 0; i < 3; i += 1) {
+    for (let j = 0; j < 3; j += 1) {
+      out[i * 3 + j] = a[i * 3]! * b[j]! + a[i * 3 + 1]! * b[j + 3]! + a[i * 3 + 2]! * b[j + 6]!;
+    }
+  }
+  return out;
+}
+function rotation(x: number, y: number, z: number): M {
+  const a = Math.cos(x), b = Math.sin(x);
+  const c = Math.cos(y), d = Math.sin(y);
+  const e = Math.cos(z), f = Math.sin(z);
+  return mul(mul([1, 0, 0, 0, a, -b, 0, b, a], [c, 0, d, 0, 1, 0, -d, 0, c]), [e, -f, 0, f, e, 0, 0, 0, 1]);
+}
+const index = (name: Joint) => JOINTS.indexOf(name);
+const smooth = (t: number) => t * t * (3 - 2 * t);
+const mix = (a: V, b: V, t: number): V => [
+  a[0] + (b[0] - a[0]) * t,
+  a[1] + (b[1] - a[1]) * t,
+  a[2] + (b[2] - a[2]) * t,
+];
+
+/** Original volumetric low-poly model, with bind-pose joints and per-vertex weights. */
+export function createBirdRig(look: Look, palette: readonly string[]): BirdRig {
+  const stage = Math.max(0, ['egg', 'chick', 'fledgling', 'bird', 'phoenix'].indexOf(look.form.id));
+  const egg = stage === 0;
+  const size = [0.81, 0.9, 1, 1.1, 1.18][stage]!;
+  const span = [0.17, 0.21, 0.31, 0.4, 0.47][stage]!;
+  const bodyZ = egg ? 0.48 : 0.48 * size;
+  const headZ = bodyZ + 0.28 * size;
+  const bones: Bone[] = [];
+  const vertices: Vertex[] = [];
+  const color = (i: number) => colorOf(palette[i] ?? '#ffcd75');
+  const body = color(look.paint.body[4] ?? 4);
+  const shade = color(look.paint.body[3] ?? 3);
+  const feather = color(look.paint.plume[stage === 2 ? 12 : 10] ?? (stage === 2 ? 12 : 10));
+  const crest = color(look.paint.crest[2] ?? 2);
+  const beak = color(look.paint.beak ?? 3);
+  function joint(name: Joint, parent: Joint | null, bind: V) {
+    if (index(name) !== bones.length) throw new Error('bone order');
+    bones.push({ parent: parent === null ? -1 : index(parent), bind });
+  }
+  joint('root', null, [0, 0, 0]);
+  joint('body', 'root', [0, 0, bodyZ]);
+  joint('head', 'body', [0, 0.025, headZ]);
+  joint('beak', 'head', [0, 0.22 * size, headZ - 0.06]);
+  joint('eyeL', 'head', [-0.1 * size, 0.23 * size, headZ + 0.035]);
+  joint('eyeR', 'head', [0.1 * size, 0.23 * size, headZ + 0.035]);
+  joint('crest', 'head', [0, 0, headZ + 0.22 * size]);
+  joint('tail', 'body', [0, -0.22 * size, bodyZ]);
+  for (const side of [-1, 1]) {
+    const suffix = side === -1 ? 'L' : 'R';
+    const shoulder: V = [side * 0.22 * size, 0, bodyZ + 0.06];
+    joint(('shoulder' + suffix) as Joint, 'body', shoulder);
+    joint(('elbow' + suffix) as Joint, ('shoulder' + suffix) as Joint, add(shoulder, [side * span * 0.55, -0.025, -0.025]));
+    joint(('wrist' + suffix) as Joint, ('elbow' + suffix) as Joint, add(shoulder, [side * span, -0.055, -0.07]));
+  }
+  for (const side of [-1, 1]) {
+    const suffix = side === -1 ? 'L' : 'R';
+    joint(('hip' + suffix) as Joint, 'body', [side * 0.11 * size, 0, 0.27 * size]);
+    joint(('knee' + suffix) as Joint, ('hip' + suffix) as Joint, [side * 0.11 * size, -0.025, 0.15 * size]);
+    joint(('foot' + suffix) as Joint, ('knee' + suffix) as Joint, [side * 0.11 * size, 0.025, 0.075]);
+  }
+
+  function ellipsoid(center: V, radius: V, rgb: V, bone: Joint, blend?: { joint: Joint; axis: 0 | 1 | 2; sign: number }) {
+    const a = index(bone), b = blend ? index(blend.joint) : a;
+    const rings = 8, slices = 12;
+    function vertex(row: number, col: number): Vertex {
+      const lat = (row / rings - 0.5) * Math.PI;
+      const lon = col / slices * Math.PI * 2;
+      const n: V = [Math.cos(lat) * Math.cos(lon), Math.cos(lat) * Math.sin(lon), Math.sin(lat)];
+      const p: V = [center[0] + n[0] * radius[0], center[1] + n[1] * radius[1], center[2] + n[2] * radius[2]];
+      const weight = blend ? smooth(Math.max(0, Math.min(1, (n[blend.axis] * blend.sign + 1) / 2))) : 0;
+      return { p, n, c: rgb, a, b, weight };
+    }
+    for (let row = 0; row < rings; row += 1) {
+      for (let col = 0; col < slices; col += 1) {
+        const a0 = vertex(row, col), a1 = vertex(row, col + 1);
+        const b0 = vertex(row + 1, col), b1 = vertex(row + 1, col + 1);
+        if (row > 0) vertices.push(a0, a1, b0);
+        if (row < rings - 1) vertices.push(a1, b1, b0);
+      }
+    }
+  }
+  ellipsoid([0, 0, bodyZ], [0.29 * size, 0.25 * size, 0.29 * size], body, 'body', { joint: 'head', axis: 2, sign: 1 });
+  ellipsoid([0, 0.025, headZ], [0.255 * size, 0.235 * size, 0.24 * size], body, 'head');
+  if (stage >= 3) ellipsoid([0, 0.205 * size, bodyZ - 0.045], [0.18 * size, 0.075, 0.19 * size], color(look.paint.chest ?? 12), 'body');
+  for (const side of [-1, 1]) {
+    const eye = side < 0 ? 'eyeL' : 'eyeR';
+    const e = bones[index(eye)]!.bind;
+    ellipsoid(e, [0.049, 0.024, 0.066], color(0), eye);
+    ellipsoid(add(e, [-0.012, 0.021, 0.023]), [0.013, 0.007, 0.016], color(12), eye);
+    ellipsoid([side * 0.18 * size, 0.208 * size, headZ - 0.064], [0.045, 0.018, 0.029], color(look.paint.cheek ?? 3), 'head');
+  }
+  ellipsoid([0, 0.25 * size, headZ - 0.06], [0.074, 0.087, 0.049], beak, 'beak');
+  for (const x of [-0.065, 0, 0.065]) {
+    ellipsoid([x * size, 0.172 * size, headZ + 0.15 * size], [0.023, 0.018, 0.066], shade, 'head');
+  }
+  if (stage > 0) {
+    const count = stage === 1 ? 1 : stage === 2 ? 2 : 3;
+    for (let i = 0; i < count; i += 1) {
+      ellipsoid([(i - (count - 1) / 2) * 0.07, -0.015, headZ + 0.245 * size], [0.055, 0.054, 0.09 + i * 0.008], stage === 1 ? body : crest, 'crest');
+    }
+  }
+  for (const side of [-1, 1]) {
+    const s = side < 0 ? 'L' : 'R';
+    const shoulder = ('shoulder' + s) as Joint;
+    const elbow = ('elbow' + s) as Joint;
+    const wrist = ('wrist' + s) as Joint;
+    const base = bones[index(shoulder)]!.bind;
+    ellipsoid(add(base, [side * span * 0.27, 0, -0.025]), [span * 0.52, 0.105, 0.12], stage < 2 ? body : feather, shoulder, { joint: elbow, axis: 0, sign: side });
+    ellipsoid(add(base, [side * span * 0.72, -0.035, -0.05]), [span * 0.43, 0.087, 0.09], stage < 2 ? shade : feather, elbow, { joint: wrist, axis: 0, sign: side });
+    if (stage >= 2) {
+      for (let i = 0; i < 3; i += 1) {
+        const ink = stage === 2 ? 12 : stage === 3 ? 9 : [9, 10, 6][i]!;
+        ellipsoid(add(base, [side * (span * 0.91 + i * 0.035), -0.065 - i * 0.045, -0.045 - i * 0.045]), [span * 0.29, 0.052, 0.075], color(look.paint.plume[ink] ?? ink), wrist);
+      }
+    }
+    const hip = ('hip' + s) as Joint;
+    const knee = ('knee' + s) as Joint;
+    const foot = ('foot' + s) as Joint;
+    if (!egg) {
+      ellipsoid(bones[index(knee)]!.bind, [0.043, 0.047, 0.105 * size], beak, hip, { joint: knee, axis: 2, sign: -1 });
+      ellipsoid(bones[index(foot)]!.bind, [0.078, 0.115, 0.054], beak, foot);
+      for (const toe of [-1, 0, 1]) ellipsoid(add(bones[index(foot)]!.bind, [toe * 0.038, 0.077, -0.008]), [0.026, 0.061, 0.033], beak, foot);
+    }
+  }
+  if (egg) {
+    // Half-shell with a jagged rim; no fake walking legs.
+    const shell = color(12);
+    ellipsoid([0, 0, 0.18], [0.31, 0.29, 0.19], shell, 'root');
+    for (let i = 0; i < 10; i += 1) {
+      const a = i / 10 * 2 * Math.PI;
+      ellipsoid([Math.cos(a) * 0.25, Math.sin(a) * 0.235, 0.29 + (i % 2) * 0.055], [0.072, 0.072, 0.084], shell, 'root');
+    }
+  }
+  if (stage >= 3) {
+    for (let i = -1; i <= 1; i += 1) {
+      const ink = stage === 4 ? [2, 4, 7][i + 1]! : 9;
+      ellipsoid([i * 0.085, -0.3, bodyZ + 0.02], [0.083, stage === 4 ? 0.32 : 0.2, 0.082], color(look.paint.plume[ink] ?? ink), 'tail');
+    }
+  }
+  // Represent selected decorations as real geometry attached to the appropriate bone.
+  if (look.custom.pin) ellipsoid([0.14, 0.17, headZ + 0.16], [0.065, 0.045, 0.063], color(12), 'head');
+  if (look.custom.chest) ellipsoid([0.12, 0.25, bodyZ + 0.04], [0.067, 0.023, 0.067], color(4), 'body');
+  return { bones, vertices, mesh: new Float32Array(vertices.length * 6) };
+}
+
+export interface RigPose {
+  clip: Clip;
+  time: number;
+  /** 0..1 transition weight toward the new clip. */
+  blend?: number;
+  previous?: Clip;
+  blink?: boolean;
+}
+function angles(name: Joint, clip: Clip, t: number): V {
+  const side = name.endsWith('L') ? -1 : 1;
+  const wave = Math.sin(t * 9);
+  const flap = Math.sin(t * 8);
+  if (name === 'body') return [clip === 'fly' ? -0.2 : clip === 'rest' ? 0.12 : 0, 0, 0];
+  if (name === 'head') return [clip === 'fly' ? 0.12 : clip === 'rest' ? 0.2 : 0.035 * Math.sin(t * 2), 0, clip === 'idle' ? 0.08 * Math.sin(t * 1.5) : 0];
+  if (name === 'tail') return [clip === 'fly' ? 0.15 + flap * 0.12 : 0.08 * Math.sin(t * 3), 0, 0];
+  if (name.startsWith('shoulder')) return [0, side * (clip === 'fly' || clip === 'takeoff' ? flap * 0.85 : clip === 'land' ? -0.38 : 0.9 + (clip === 'walk' ? wave * 0.08 : 0.05)), 0];
+  if (name.startsWith('elbow')) return [0, side * (clip === 'fly' ? 0.18 + flap * 0.32 : 0.25), side * 0.12];
+  if (name.startsWith('wrist')) return [0, side * (clip === 'fly' ? flap * 0.24 : 0.16), 0];
+  if (name.startsWith('hip')) return [clip === 'walk' ? side * wave * 0.45 : clip === 'fly' ? -0.55 : clip === 'rest' ? 0.25 : 0, 0, 0];
+  if (name.startsWith('knee')) return [clip === 'walk' ? Math.max(0, side * wave) * 0.55 : clip === 'fly' ? 0.7 : 0, 0, 0];
+  if (name.startsWith('foot')) return [clip === 'walk' ? -side * wave * 0.2 : clip === 'fly' ? -0.15 : 0, 0, 0];
+  if (name === 'crest') return [0.08 * Math.sin(t * 3), 0, 0];
+  return [0, 0, 0];
+}
+export function boneTransforms(rig: BirdRig, pose: RigPose): Transform[] {
+  const transforms: Transform[] = [];
+  for (const [i, bone] of rig.bones.entries()) {
+    const a = angles(JOINTS[i]!, pose.clip, pose.time);
+    const r = rotation(...(pose.previous ? mix(angles(JOINTS[i]!, pose.previous, pose.time), a, pose.blend ?? 1) : a));
+    if (bone.parent < 0) {
+      const bob = pose.clip === 'walk' ? Math.abs(Math.sin(pose.time * 9)) * 0.035 : pose.clip === 'fly' ? Math.sin(pose.time * 8) * 0.025 : 0;
+      transforms.push({ r, p: [0, 0, bob - (pose.clip === 'rest' ? 0.06 : 0)] });
+    } else {
+      const parent = transforms[bone.parent]!;
+      transforms.push({ r: mul(parent.r, r), p: add(parent.p, apply(parent.r, sub(bone.bind, rig.bones[bone.parent]!.bind))) });
+    }
+  }
+  return transforms;
+}
+/** Linear blend skinning using inverse bind translations and hierarchical joint matrices. */
+export function skinBird(rig: BirdRig, pose: RigPose): Mesh {
+  const transforms = boneTransforms(rig, pose);
+  const offsets = transforms.map((t, i) => sub(t.p, apply(t.r, rig.bones[i]!.bind)));
+  for (let i = 0; i < rig.vertices.length; i += 1) {
+    const v = rig.vertices[i]!;
+    const a = transforms[v.a]!, b = transforms[v.b]!;
+    const p = mix(add(apply(a.r, v.p), offsets[v.a]!), add(apply(b.r, v.p), offsets[v.b]!), v.weight);
+    const n = mix(apply(a.r, v.n), apply(b.r, v.n), v.weight);
+    if (pose.blink && (v.a === index('eyeL') || v.a === index('eyeR'))) {
+      const center = transforms[v.a]!.p;
+      p[2] = center[2] + (p[2] - center[2]) * 0.12;
+    }
+    const light = 0.63 + Math.max(0, (n[0] * -0.3 + n[1] * 0.35 + n[2] * 0.8) / (Math.hypot(...n) || 1)) * 0.37;
+    const at = i * 6;
+    rig.mesh.set(p, at);
+    rig.mesh.set([v.c[0] * light, v.c[1] * light, v.c[2] * light], at + 3);
+  }
+  return rig.mesh;
+}
