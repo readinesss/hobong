@@ -11,6 +11,7 @@
   import { view } from '../lib/app/view.svelte.ts';
   import { yearOf } from '../lib/calc/date.ts';
   import { eggStageFor } from '../lib/character/egg.ts';
+  import { formMeeting, type FormMeetingKey } from '../lib/onboarding/meeting.ts';
   import { resolveLook } from '../lib/character/look.ts';
   import { characterRules } from '../lib/character/rules.ts';
   import { emitCue } from '../lib/fx/cues.ts';
@@ -263,17 +264,26 @@
   const formStage = $derived(eggStageFor(formFilled, FORM_KEYS.length));
   let formEgg = $state<ReturnType<typeof EggStage>>();
   let seenFilled = 0;
+  let seenKeys: FormMeetingKey[] = [];
+  let formGreeting = $state('');
   /** 알을 콕 누른 수(대화·폼). 많이 눌렀으면 깨어난 호봉이의 인사가 기억한다. 메모리에만 둔다(#39) */
   let talkPokes = 0;
   let formPokes = 0;
   let poked = $state(false);
   const countPokes = () => (poked = talkPokes + formPokes >= POKE.greetPokedAt);
   function onFormFocusOut() {
-    const filled = formFilled;
+    const keys = FORM_KEYS.filter((key) => !draft.errors[key]);
+    const filled = keys.length;
     if (filled > seenFilled) {
-      formEgg?.react(filled === FORM_KEYS.length ? 'hop' : 'tap');
+      const key = keys.find((item) => !seenKeys.includes(item));
+      if (key) {
+        const answer = formMeeting(key);
+        formGreeting = answer.line;
+        formEgg?.react(filled === FORM_KEYS.length ? 'hop' : answer.reaction);
+      }
       emitCue(filled === FORM_KEYS.length ? 'egg-ready' : 'egg-crack');
     }
+    seenKeys = keys;
     seenFilled = filled;
   }
 
@@ -538,6 +548,9 @@
               />
             </span>
           </EggPoke>
+          {#if formGreeting}
+            <p class="cap note center" id="form-meeting-reply" role="status">{formGreeting}</p>
+          {/if}
           <div class="win-body" onfocusout={onFormFocusOut}>
             <ProfileForm
               {draft}

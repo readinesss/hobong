@@ -162,10 +162,13 @@ for (const [role, label] of [
     await page.getByRole('button', { name: `${label}으로 시작` }).click();
     const dialog = page.getByRole('dialog', { name: '호봉이와 나의 생활' });
     await expect(dialog.getByLabel('직업', { exact: true })).toHaveValue(role);
+    await expect(dialog.locator('#work-meeting-reply')).toContainText(/작은|함께/);
     await dialog.getByRole('button', { name: '다음·건너뛰기' }).click();
+    await expect(dialog.locator('#work-meeting-reply')).toContainText(/가방|수첩/);
     await dialog.getByLabel('시작일', { exact: true }).fill('2026-11-01');
     await dialog.getByLabel('종료일', { exact: true }).fill('2026-12-31');
     await dialog.getByRole('button', { name: '다음·건너뛰기' }).click();
+    await expect(dialog.locator('#work-meeting-reply')).toContainText('달력');
     await dialog.getByLabel('급여 단위').selectOption('hour');
     await dialog.getByLabel('실제 계약 급여 (원)').fill('12000');
     await dialog.getByLabel('급여일', { exact: true }).fill('25');

@@ -43,6 +43,9 @@
   import { toRgba } from '../../lib/character/compose.ts';
   import { nextIdle, type IdleAction } from '../../lib/character/nest.ts';
   import { env } from '../../lib/fx/core.ts';
+  import { emitCue } from '../../lib/fx/cues.ts';
+  import { workMeeting } from '../../lib/onboarding/meeting.ts';
+  import EggStage from '../onboarding/EggStage.svelte';
   import Modal from '../../lib/ui/Modal.svelte';
   import LifeCatalogPicker from '../../lib/ui/LifeCatalogPicker.svelte';
   import RecruitmentPicker from '../../lib/ui/RecruitmentPicker.svelte';
@@ -72,6 +75,9 @@
   let usedExtra = $state<number | undefined>();
   let dayMinutes = $state<number | undefined>();
   let step = $state(0);
+  let meetingEgg = $state<ReturnType<typeof EggStage>>();
+  let meetingLine = $state('');
+  let firstMeeting = $state(false);
   let message = $state('');
   let nesting = $state(false);
   let payrollOpen = $state(false);
@@ -210,9 +216,22 @@
         ? Math.floor(work.initialUsed / dayMinutes)
         : undefined;
     usedExtra = work.initialUsed !== null && dayMinutes ? work.initialUsed % dayMinutes : undefined;
+    firstMeeting = !data.current;
+    meetingLine = '';
     editing = true;
     step = 0;
     message = '편한 만큼만 알려 주세요. 빈칸은 미확인으로 남아요.';
+  }
+
+  function advanceMeeting() {
+    if (step >= 2) return;
+    if (firstMeeting) {
+      const answer = workMeeting(work.role, step, !!work.start, !!work.end);
+      meetingLine = answer.line;
+      meetingEgg?.react(answer.reaction);
+      emitCue('egg-react');
+    }
+    step += 1;
   }
 
   function save() {
@@ -264,7 +283,14 @@
       return;
     }
     editing = false;
-    message = '우리의 일터 기록을 남겼어요.';
+    if (firstMeeting) {
+      reaction = true;
+      emitCue('greet');
+      message = '작은 첫 장을 완성했어요. 이제 하루하루 함께해요!';
+    } else {
+      message = '우리의 일터 기록을 남겼어요.';
+    }
+    firstMeeting = false;
   }
 
   function care(kind: CareAction, action: string) {
@@ -488,6 +514,14 @@
     {#if editing}
       <fieldset class="stack">
         <legend>나의 일터 만들기 · {step + 1}/3</legend>
+        {#if firstMeeting}
+          <div class="stack center">
+            <EggStage bind:this={meetingEgg} stage={step} scale={2} rows={30} />
+            <p class="note" id="work-meeting-reply" role="status">
+              {meetingLine || workMeeting(work.role, -1, false, false).line}
+            </p>
+          </div>
+        {/if}
         {#if step === 0}
           <label class="stack">
             직업
@@ -703,10 +737,10 @@
         {/if}
         <div class="btn-row wrap">
           {#if step > 0}
-            <button type="button" class="btn" onclick={() => (step -= 1)}>이전</button>
+            <button type="button" class="btn" onclick={() => { step -= 1; meetingLine = ''; }}>이전</button>
           {/if}
           {#if step < 2}
-            <button type="button" class="btn primary" onclick={() => (step += 1)}>
+            <button type="button" class="btn primary" onclick={advanceMeeting}>
               다음·건너뛰기
             </button>
           {:else}
