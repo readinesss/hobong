@@ -15,6 +15,9 @@
     DECORATION_NAMES,
     DECORATIONS,
     unlockedDecorations,
+    placementOf,
+    moveDecoration,
+    type Decoration,
     type CareAction,
     emptyLife,
     emptyWork,
@@ -56,6 +59,7 @@
   let showCareer = $state(true);
   let showDetails = $state(false);
   let reaction = $state(false);
+  let selectedDecoration = $state<Decoration | null>(null);
   let idle = $state<IdleAction | null>(null);
   let sceneEl = $state<HTMLElement>();
   let replacement = $state<string | null>(null);
@@ -275,7 +279,7 @@
 <Modal title="호봉이와 나의 생활" icon="icon-heart" {onclose} wide>
   <div class="stack wide life">
     <div class="scene" bind:this={sceneEl}>
-      <PixelNestBackground room={data.room} decorations={data.decorations} />
+      <PixelNestBackground room={data.room} decorations={data.decorations} placements={data.placements} />
       <div class="pet-pose" data-idle={idle}>
         <Sprite {look} scale={3} animate={false} pose={{ smile: reaction }} label="나의 호봉이" />
       </div>
@@ -344,6 +348,27 @@
           </button>
         {/each}
       </div>
+      <label class="stack">
+        배치할 장식
+        <select class="input" bind:value={selectedDecoration}>
+          <option value={null}>장식 선택</option>
+          {#each data.decorations as item (item)}
+            <option value={item}>{DECORATION_NAMES[item]}</option>
+          {/each}
+        </select>
+      </label>
+      {#if selectedDecoration && data.decorations.includes(selectedDecoration)}
+        <p class="cap">
+          배치 위치: {placementOf(data, selectedDecoration).x}, {placementOf(data, selectedDecoration).y}
+        </p>
+        <div class="btn-row wrap">
+          {#each [{ label: '왼쪽', dx: -4, dy: 0 }, { label: '오른쪽', dx: 4, dy: 0 }, { label: '위', dx: 0, dy: -4 }, { label: '아래', dx: 0, dy: 4 }] as direction (direction.label)}
+            <button type="button" class="btn small" onclick={() => {
+              if (selectedDecoration) life.set(moveDecoration(data, selectedDecoration, direction.dx, direction.dy));
+            }}>{direction.label}으로 옮기기</button>
+          {/each}
+        </div>
+      {/if}
       <p class="cap">최근 함께한 추억 (최대 14일 표시)</p>
       {#each data.memories.slice(-14).reverse() as memory (memory.day)}
         <p>{memory.day} · {memoryLabels[memory.action]}</p>

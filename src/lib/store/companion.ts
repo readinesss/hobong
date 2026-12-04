@@ -91,7 +91,8 @@ export function mergeCompanion(
     (!same(life.current, other.current) ||
       !same(life.history, other.history) ||
       life.room !== other.room ||
-      !same(life.decorations, other.decorations))
+      !same(life.decorations, other.decorations) ||
+      !same(life.placements, other.placements))
   )
     return null;
   const localNest = prefs.nest ?? newNest();

@@ -1,8 +1,8 @@
 <script lang="ts">
   import { theme } from '../app/theme.svelte.ts';
-  import type { Decoration, Room } from '../character/life.ts';
+  import { DEFAULT_PLACEMENTS, type Decoration, type LifeData, type Room } from '../character/life.ts';
 
-  let { room = 'office', decorations = [] }: { room?: Room; decorations?: Decoration[] } = $props();
+  let { room = 'office', decorations = [], placements = {} }: { room?: Room; decorations?: Decoration[]; placements?: LifeData['placements'] } = $props();
 
   let canvas = $state<HTMLCanvasElement>();
 
@@ -64,24 +64,36 @@
       }
     }
     if (decorations.includes('plant')) {
-      rect(12, 65, 13, 9, '#765d49');
-      rect(17, 55, 2, 10, '#257179');
-      rect(12, 57, 6, 3, '#38b764');
-      rect(19, 53, 6, 4, '#a7f070');
+      const point = placements.plant ?? DEFAULT_PLACEMENTS.plant;
+      const ox = point.x - DEFAULT_PLACEMENTS.plant.x;
+      const oy = point.y - DEFAULT_PLACEMENTS.plant.y;
+      rect(12 + ox, 65 + oy, 13, 9, '#765d49');
+      rect(17 + ox, 55 + oy, 2, 10, '#257179');
+      rect(12 + ox, 57 + oy, 6, 3, '#38b764');
+      rect(19 + ox, 53 + oy, 6, 4, '#a7f070');
     }
     if (decorations.includes('lamp')) {
-      rect(110, 62, 2, 13, '#765d49');
-      rect(106, 74, 10, 2, '#765d49');
-      rect(105, 57, 12, 5, '#ffcd75');
-      rect(108, 54, 6, 3, '#f4f4f4');
+      const point = placements.lamp ?? DEFAULT_PLACEMENTS.lamp;
+      const ox = point.x - DEFAULT_PLACEMENTS.lamp.x;
+      const oy = point.y - DEFAULT_PLACEMENTS.lamp.y;
+      rect(110 + ox, 62 + oy, 2, 13, '#765d49');
+      rect(106 + ox, 74 + oy, 10, 2, '#765d49');
+      rect(105 + ox, 57 + oy, 12, 5, '#ffcd75');
+      rect(108 + ox, 54 + oy, 6, 3, '#f4f4f4');
     }
     if (decorations.includes('books')) {
-      rect(8, 45, 20, 2, '#765d49');
-      for (let i = 0; i < 4; i += 1) rect(10 + i * 4, 39, 3, 6, i % 2 ? '#ef7d57' : '#257179');
+      const point = placements.books ?? DEFAULT_PLACEMENTS.books;
+      const ox = point.x - DEFAULT_PLACEMENTS.books.x;
+      const oy = point.y - DEFAULT_PLACEMENTS.books.y;
+      rect(8 + ox, 45 + oy, 20, 2, '#765d49');
+      for (let i = 0; i < 4; i += 1) rect(10 + i * 4 + ox, 39 + oy, 3, 6, i % 2 ? '#ef7d57' : '#257179');
     }
     if (decorations.includes('star')) {
-      rect(98, 11, 3, 9, '#ffcd75');
-      rect(95, 14, 9, 3, '#ffcd75');
+      const point = placements.star ?? DEFAULT_PLACEMENTS.star;
+      const ox = point.x - DEFAULT_PLACEMENTS.star.x;
+      const oy = point.y - DEFAULT_PLACEMENTS.star.y;
+      rect(98 + ox, 11 + oy, 3, 9, '#ffcd75');
+      rect(95 + ox, 14 + oy, 9, 3, '#ffcd75');
     }
     if (dark) {
       for (const [x, y] of [

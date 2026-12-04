@@ -94,6 +94,40 @@ export interface Memory {
   day: string;
   action: CareAction;
 }
+export interface Placement {
+  x: number;
+  y: number;
+}
+export const DEFAULT_PLACEMENTS: Record<Decoration, Placement> = {
+  plant: { x: 12, y: 53 },
+  lamp: { x: 105, y: 54 },
+  books: { x: 8, y: 39 },
+  star: { x: 95, y: 11 },
+};
+export const DECORATION_SIZE: Record<Decoration, Placement> = {
+  plant: { x: 13, y: 21 },
+  lamp: { x: 12, y: 22 },
+  books: { x: 20, y: 8 },
+  star: { x: 9, y: 9 },
+};
+export function placementOf(data: LifeData, id: Decoration): Placement {
+  return data.placements[id] ?? DEFAULT_PLACEMENTS[id];
+}
+export function moveDecoration(
+  data: LifeData,
+  id: Decoration,
+  dx: number,
+  dy: number,
+): LifeData {
+  if (!data.decorations.includes(id) || !Number.isInteger(dx) || !Number.isInteger(dy))
+    return data;
+  const point = placementOf(data, id);
+  const size = DECORATION_SIZE[id];
+  const x = Math.max(0, Math.min(160 - size.x, point.x + dx));
+  const y = Math.max(0, Math.min(80 - size.y, point.y + dy));
+  if (x === point.x && y === point.y) return data;
+  return { ...data, placements: { ...data.placements, [id]: { x, y } } };
+}
 export interface LifeData {
   version: 1;
   current: WorkRecord | null;
@@ -101,6 +135,7 @@ export interface LifeData {
   days: string[];
   room: Room;
   decorations: Decoration[];
+  placements: Partial<Record<Decoration, Placement>>;
   memories: Memory[];
 }
 export const emptyLife = (): LifeData => ({
@@ -110,6 +145,7 @@ export const emptyLife = (): LifeData => ({
   days: [],
   room: 'office',
   decorations: [],
+  placements: {},
   memories: [],
 });
 export const emptyWork = (): WorkRecord => ({
@@ -289,6 +325,20 @@ export function readLife(raw: string): LifeData | null {
       return null;
     const unlocked = unlockedDecorations(days.length);
     if (!decorations.every((x) => unlocked.some((id) => id === x))) return null;
+    const rawPlacements = object(v.placements ?? {});
+    if (!rawPlacements) return null;
+    const placements: LifeData['placements'] = {};
+    for (const [key, value] of Object.entries(rawPlacements)) {
+      const id = DECORATIONS.find((item) => item === key);
+      const point = object(value);
+      if (!id || !unlocked.includes(id) || !point ||
+        typeof point.x !== 'number' || typeof point.y !== 'number' ||
+        !Number.isInteger(point.x) || !Number.isInteger(point.y) ||
+        point.x < 0 || point.y < 0 ||
+        point.x + DECORATION_SIZE[id].x > 160 || point.y + DECORATION_SIZE[id].y > 80)
+        return null;
+      placements[id] = { x: point.x, y: point.y };
+    }
     const memoryMap = new Map<string, Memory>();
     const daySet = new Set(days);
     for (const item of memories) {
@@ -310,6 +360,7 @@ export function readLife(raw: string): LifeData | null {
       days,
       room: room as Room,
       decorations: DECORATIONS.filter((id) => decorations.includes(id)),
+      placements,
       memories: [...memoryMap.values()].sort((a, b) => a.day.localeCompare(b.day)),
     };
   } catch {
