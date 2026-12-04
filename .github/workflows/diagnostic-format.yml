@@ -1,0 +1,24 @@
+name: Diagnostic formatter
+on:
+  push:
+    branches: ['codex/diagnostic-format-e3fad31']
+permissions:
+  contents: read
+jobs:
+  format:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Format source and print exact patch
+        run: |
+          npx prettier --write src/screens/home/LifeLedger.svelte
+          git diff -- src/screens/home/LifeLedger.svelte
+          npx prettier --check src/screens/home/LifeLedger.svelte
+      - run: npm run check
+      - run: npx vitest run tests/unit/life.test.ts tests/unit/life-ledger-correction.test.ts
