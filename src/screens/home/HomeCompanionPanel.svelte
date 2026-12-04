@@ -66,7 +66,11 @@
       <button type="button" class="btn" onclick={onlife}>나의 생활 성장</button>
     </div>
   </div>
-  {#if careReply}<p class="cap reply" role="status">{careReply}</p>{:else if life.status === 'saved'}<p class="cap reply">{welcome}</p>{/if}
+  {#if careReply}
+    <p class="cap reply" role="status">{careReply}</p>
+  {:else if life.status === 'saved'}
+    <p class="cap reply">{welcome}</p>
+  {/if}
   <div class="companion-details">
     <PlayStylePanel compact />
     <LifeAlbumPanel
