@@ -65,8 +65,14 @@ export function departWorld(
       { transform: 'translate(0,0) scale(1)', offset: 0 },
       { transform: 'translate(0,9px) scale(1.08,.91)', offset: 0.14 },
       { transform: 'translate(12px,-26px) rotate(-9deg) scale(.96,1.07)', offset: 0.28 },
-      { transform: `translate(${dx * 0.34}px,${dy * 0.32}px) rotate(14deg) scale(1.06,.89)`, offset: 0.46 },
-      { transform: `translate(${dx * 0.62}px,${dy * 0.65}px) rotate(-7deg) scale(.91,1.04)`, offset: 0.67 },
+      {
+        transform: `translate(${dx * 0.34}px,${dy * 0.32}px) rotate(14deg) scale(1.06,.89)`,
+        offset: 0.46,
+      },
+      {
+        transform: `translate(${dx * 0.62}px,${dy * 0.65}px) rotate(-7deg) scale(.91,1.04)`,
+        offset: 0.67,
+      },
       { transform: `translate(${dx}px,${dy}px) rotate(13deg) scale(.75)`, opacity: 0, offset: 1 },
     ],
     { duration: 760, easing: 'ease-in-out', fill: 'both' },
@@ -98,7 +104,6 @@ export function departWorld(
     drawFlying();
     flapping = window.setInterval(drawFlying, 85);
   }, 120);
-  let deadline: number;
   function finish(navigate: boolean) {
     if (!active) return;
     active = false;
@@ -121,7 +126,7 @@ export function departWorld(
   }
   document.addEventListener('visibilitychange', visibility);
   window.addEventListener('hashchange', cancel);
-  deadline = window.setTimeout(() => finish(true), 850);
+  const deadline = window.setTimeout(() => finish(true), 850);
   void animation.finished.then(() => finish(true), cancel);
   return cancel;
 }
