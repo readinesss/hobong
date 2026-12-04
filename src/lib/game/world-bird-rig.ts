@@ -79,7 +79,8 @@ export function createBirdRig(look: Look, palette: readonly string[]): BirdRig {
   const color = (i: number) => colorOf(palette[i] ?? '#ffcd75');
   const body = color(look.paint.body[4] ?? 4);
   const shade = color(look.paint.body[3] ?? 3);
-  const feather = color(look.paint.plume[stage === 2 ? 12 : 10] ?? (stage === 2 ? 12 : 10));
+  const featherIndex = stage === 2 ? 12 : 10;
+  const feather = color(look.paint.plume[featherIndex] ?? featherIndex);
   const crest = color(look.paint.crest[2] ?? 2);
   const beak = color(look.paint.beak ?? 3);
   function joint(name: Joint, parent: Joint | null, bind: V) {
@@ -181,9 +182,11 @@ export function createBirdRig(look: Look, palette: readonly string[]): BirdRig {
     }
   }
   if (stage >= 3) {
-    for (let i = -1; i <= 1; i += 1) {
-      const ink = stage === 4 ? [2, 4, 7][i + 1]! : 9;
-      ellipsoid([i * 0.085, -0.3, bodyZ + 0.02], [0.083, stage === 4 ? 0.32 : 0.2, 0.082], color(look.paint.plume[ink] ?? ink), 'tail');
+    const count = stage === 4 ? 5 : 3;
+    for (let i = 0; i < count; i += 1) {
+      const offset = i - (count - 1) / 2;
+      const ink = stage === 4 ? [2, 4, 7, 10, 9][i]! : 9;
+      ellipsoid([offset * 0.085, -0.3, bodyZ + 0.02], [0.083, stage === 4 ? 0.32 : 0.2, 0.082], color(look.paint.plume[ink] ?? ink), 'tail');
     }
   }
   // Represent selected decorations as real geometry attached to the appropriate bone.
@@ -235,19 +238,41 @@ export function boneTransforms(rig: BirdRig, pose: RigPose): Transform[] {
 export function skinBird(rig: BirdRig, pose: RigPose): Mesh {
   const transforms = boneTransforms(rig, pose);
   const offsets = transforms.map((t, i) => sub(t.p, apply(t.r, rig.bones[i]!.bind)));
+  const eyeL = index('eyeL');
+  const eyeR = index('eyeR');
   for (let i = 0; i < rig.vertices.length; i += 1) {
     const v = rig.vertices[i]!;
-    const a = transforms[v.a]!, b = transforms[v.b]!;
-    const p = mix(add(apply(a.r, v.p), offsets[v.a]!), add(apply(b.r, v.p), offsets[v.b]!), v.weight);
-    const n = mix(apply(a.r, v.n), apply(b.r, v.n), v.weight);
-    if (pose.blink && (v.a === index('eyeL') || v.a === index('eyeR'))) {
-      const center = transforms[v.a]!.p;
-      p[2] = center[2] + (p[2] - center[2]) * 0.12;
-    }
-    const light = 0.63 + Math.max(0, (n[0] * -0.3 + n[1] * 0.35 + n[2] * 0.8) / (Math.hypot(...n) || 1)) * 0.37;
+    const a = transforms[v.a]!.r;
+    const b = transforms[v.b]!.r;
+    const oa = offsets[v.a]!;
+    const ob = offsets[v.b]!;
+    const w = v.weight;
+    const [x, y, z] = v.p;
+    const [nx, ny, nz] = v.n;
     const at = i * 6;
-    rig.mesh.set(p, at);
-    rig.mesh.set([v.c[0] * light, v.c[1] * light, v.c[2] * light], at + 3);
+    let lightX = 0;
+    let lightY = 0;
+    let lightZ = 0;
+    for (let k = 0; k < 3; k += 1) {
+      const j = k * 3;
+      const p1 = a[j]! * x + a[j + 1]! * y + a[j + 2]! * z + oa[k]!;
+      const p2 = b[j]! * x + b[j + 1]! * y + b[j + 2]! * z + ob[k]!;
+      const n1 = a[j]! * nx + a[j + 1]! * ny + a[j + 2]! * nz;
+      const n2 = b[j]! * nx + b[j + 1]! * ny + b[j + 2]! * nz;
+      rig.mesh[at + k] = p1 + (p2 - p1) * w;
+      const n = n1 + (n2 - n1) * w;
+      if (k === 0) lightX = n;
+      else if (k === 1) lightY = n;
+      else lightZ = n;
+    }
+    if (pose.blink && (v.a === eyeL || v.a === eyeR)) {
+      const center = transforms[v.a]!.p[2];
+      rig.mesh[at + 2] = center + (rig.mesh[at + 2]! - center) * 0.12;
+    }
+    const light = 0.63 + Math.max(0, (-lightX * 0.3 + lightY * 0.35 + lightZ * 0.8) / (Math.hypot(lightX, lightY, lightZ) || 1)) * 0.37;
+    rig.mesh[at + 3] = v.c[0] * light;
+    rig.mesh[at + 4] = v.c[1] * light;
+    rig.mesh[at + 5] = v.c[2] * light;
   }
   return rig.mesh;
 }
