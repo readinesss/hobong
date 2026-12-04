@@ -60,6 +60,8 @@ interface Transform {
 export interface BirdRig {
   bones: Bone[];
   vertices: Vertex[];
+  indices: Uint32Array;
+  skinned: Float32Array;
   mesh: Mesh;
   egg: boolean;
   accessoryCount: number;
@@ -121,6 +123,7 @@ export function createBirdRig(look: Look, palette: readonly string[]): BirdRig {
   const headZ = bodyZ + 0.28 * size;
   const bones: Bone[] = [];
   const vertices: Vertex[] = [];
+  const indices: number[] = [];
   const color = (i: number) => colorOf(palette[i] ?? '#ffcd75');
   const body = color(look.paint.body[4] ?? 4);
   const shade = color(look.paint.body[3] ?? 3);
@@ -160,7 +163,7 @@ export function createBirdRig(look: Look, palette: readonly string[]): BirdRig {
     joint(('hip' + suffix) as Joint, 'body', [side * 0.11 * size, 0, 0.27 * size]);
     joint(('knee' + suffix) as Joint, ('hip' + suffix) as Joint, [
       side * 0.11 * size,
-      -0.025,
+      -0.065,
       0.15 * size,
     ]);
     joint(('foot' + suffix) as Joint, ('knee' + suffix) as Joint, [
@@ -196,7 +199,7 @@ export function createBirdRig(look: Look, palette: readonly string[]): BirdRig {
     function vertex(row: number, col: number): Vertex {
       const lat = (row / rings - 0.5) * Math.PI;
       const lon = (col / slices) * Math.PI * 2;
-      const n: V = [Math.cos(lat) * Math.cos(lon), Math.cos(lat) * Math.sin(lon), Math.sin(lat)];
+      const n: V = row === 0 ? [0, 0, -1] : row === rings ? [0, 0, 1] : [Math.cos(lat) * Math.cos(lon), Math.cos(lat) * Math.sin(lon), Math.sin(lat)];
       const p: V = [
         center[0] + n[0] * radius[0],
         center[1] + n[1] * radius[1],
@@ -216,14 +219,27 @@ export function createBirdRig(look: Look, palette: readonly string[]): BirdRig {
         weight,
       };
     }
+    // Indexed UV topology: share seam and pole vertices, no degenerate pole triangles.
+    const first = vertices.length;
+    vertices.push(vertex(0, 0));
+    for (let row = 1; row < rings; row += 1) {
+      for (let col = 0; col < slices; col += 1) vertices.push(vertex(row, col));
+    }
+    const top = vertices.length;
+    vertices.push(vertex(rings, 0));
+    function at(row: number, col: number) {
+      if (row === 0) return first;
+      if (row === rings) return top;
+      return first + 1 + (row - 1) * slices + (col % slices);
+    }
     for (let row = 0; row < rings; row += 1) {
       for (let col = 0; col < slices; col += 1) {
-        const a0 = vertex(row, col),
-          a1 = vertex(row, col + 1);
-        const b0 = vertex(row + 1, col),
-          b1 = vertex(row + 1, col + 1);
-        if (row > 0) vertices.push(a0, a1, b0);
-        if (row < rings - 1) vertices.push(a1, b1, b0);
+        const a0 = at(row, col);
+        const a1 = at(row, col + 1);
+        const b0 = at(row + 1, col);
+        const b1 = at(row + 1, col + 1);
+        if (row > 0) indices.push(a0, a1, b0);
+        if (row < rings - 1) indices.push(a1, b1, b0);
       }
     }
   }
@@ -360,10 +376,19 @@ export function createBirdRig(look: Look, palette: readonly string[]): BirdRig {
     for (let i = 0; i < mesh.length; i += 6) {
       const p: V = add(offset, [mesh[i]!, mesh[i + 1]!, mesh[i + 2]!]);
       const rgb: V = [mesh[i + 3]!, mesh[i + 4]!, mesh[i + 5]!];
+      indices.push(vertices.length);
       vertices.push({ p, n: [0, 1, 0], c: rgb, a: index(bone), b: index(bone), weight: 0 });
     }
   }
-  return { bones, vertices, mesh: new Float32Array(vertices.length * 6), egg, accessoryCount: props.length };
+  return {
+    bones,
+    vertices,
+    indices: Uint32Array.from(indices),
+    skinned: new Float32Array(vertices.length * 6),
+    mesh: new Float32Array(indices.length * 6),
+    egg,
+    accessoryCount: props.length,
+  };
 }
 
 export interface RigPose {
@@ -522,15 +547,15 @@ export function skinBird(rig: BirdRig, pose: RigPose): Mesh {
       const p2 = b[j]! * x + b[j + 1]! * y + b[j + 2]! * z + ob[k]!;
       const n1 = a[j]! * nx + a[j + 1]! * ny + a[j + 2]! * nz;
       const n2 = b[j]! * nx + b[j + 1]! * ny + b[j + 2]! * nz;
-      rig.mesh[at + k] = p1 + (p2 - p1) * w;
+      rig.skinned[at + k] = p1 + (p2 - p1) * w;
       const n = n1 + (n2 - n1) * w;
       if (k === 0) lightX = n;
       else if (k === 1) lightY = n;
       else lightZ = n;
     }
-    if ((pose.blink || pose.mood === 'sleep' || pose.mood === 'tired') && (v.a === eyeL || v.a === eyeR)) {
+    if ((pose.blink || pose.mood === 'sleep' || pose.mood === 'tired' || pose.mood === 'celebrate' || pose.mood === 'payday') && (v.a === eyeL || v.a === eyeR)) {
       const center = transforms[v.a]!.p[2];
-      rig.mesh[at + 2] = center + (rig.mesh[at + 2]! - center) * (pose.blink || pose.mood === 'sleep' ? 0.12 : 0.55);
+      rig.skinned[at + 2] = center + (rig.skinned[at + 2]! - center) * (pose.blink || pose.mood === 'sleep' ? 0.12 : pose.mood === 'tired' ? 0.55 : 0.36);
     }
     const light =
       0.63 +
@@ -539,9 +564,13 @@ export function skinBird(rig: BirdRig, pose: RigPose): Mesh {
         (-lightX * 0.3 + lightY * 0.35 + lightZ * 0.8) / (Math.hypot(lightX, lightY, lightZ) || 1),
       ) *
         0.37;
-    rig.mesh[at + 3] = v.c[0] * light;
-    rig.mesh[at + 4] = v.c[1] * light;
-    rig.mesh[at + 5] = v.c[2] * light;
+    rig.skinned[at + 3] = v.c[0] * light;
+    rig.skinned[at + 4] = v.c[1] * light;
+    rig.skinned[at + 5] = v.c[2] * light;
+  }
+  for (let i = 0; i < rig.indices.length; i += 1) {
+    const at = rig.indices[i]! * 6;
+    for (let k = 0; k < 6; k += 1) rig.mesh[i * 6 + k] = rig.skinned[at + k]!;
   }
   return rig.mesh;
 }
