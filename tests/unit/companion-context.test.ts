@@ -1,12 +1,23 @@
 import { describe, expect, it } from 'vitest';
 import {
   companionMoment,
+  companionWelcome,
   companionEventIdle,
   workCompanionContext,
 } from '../../src/lib/character/companion-context.ts';
 import { emptyWork } from '../../src/lib/character/life.ts';
 
 describe('평생 동반자의 생활 맥락', () => {
+  it('저장된 교감만 반영하고 오랜 부재에도 부담을 주지 않는다', () => {
+    const today = '2026-12-04';
+    const days = ['2026-11-20', '2026-12-05', 'invalid'];
+    expect(companionWelcome([], today)).toContain('오늘부터');
+    expect(companionWelcome(days, today)).toContain('다시 만나서 반가워요');
+    expect(companionWelcome(['2026-12-03'], today)).toContain('또 만났네요');
+    expect(companionWelcome([today], today)).toContain('오늘도 함께해서');
+    expect(companionWelcome(days, 'invalid')).toBe('');
+    expect(days).toEqual(['2026-11-20', '2026-12-05', 'invalid']);
+  });
   it('생활 맥락에 맞는 몸짓과 연속 반복 방지를 적용한다', () => {
     expect(companionEventIdle('raise', null)).toBe('hop');
     expect(companionEventIdle('leave', null)).toBe('sway');
