@@ -667,7 +667,9 @@ export function skinBird(rig: BirdRig, pose: RigPose): Mesh {
   const eyeL = index('eyeL');
   const eyeR = index('eyeR');
   const closed = pose.blink || pose.mood === 'sleep';
-  const cheerful = (pose.delight ?? 0) > 0.2 || ['celebrate', 'payday', 'off', 'lunch', 'vacation'].includes(pose.mood ?? '');
+  const cheerful =
+    (pose.delight ?? 0) > 0.2 ||
+    ['celebrate', 'payday', 'off', 'lunch', 'vacation'].includes(pose.mood ?? '');
   for (let i = 0; i < rig.vertices.length; i += 1) {
     const v = rig.vertices[i]!;
     const a = transforms[v.a]!.r;
