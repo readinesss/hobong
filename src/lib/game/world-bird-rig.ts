@@ -180,7 +180,14 @@ export function createBirdRig(look: Look, palette: readonly string[]): BirdRig {
         : 0;
       const normal: V = [n[0] / radius[0], n[1] / radius[1], n[2] / radius[2]];
       const length = Math.hypot(...normal) || 1;
-      return { p, n: [normal[0] / length, normal[1] / length, normal[2] / length], c: rgb, a, b, weight };
+      return {
+        p,
+        n: [normal[0] / length, normal[1] / length, normal[2] / length],
+        c: rgb,
+        a,
+        b,
+        weight,
+      };
     }
     for (let row = 0; row < rings; row += 1) {
       for (let col = 0; col < slices; col += 1) {
@@ -332,16 +339,47 @@ function angles(name: Joint, clip: Clip, t: number): V {
   const side = name.endsWith('L') ? -1 : 1;
   const wave = Math.sin(t * 9);
   const flap = Math.sin(t * 8);
-  if (name === 'body') return [clip === 'fly' ? -0.2 : clip === 'takeoff' ? -0.12 : clip === 'land' ? 0.17 : clip === 'rest' ? 0.12 : 0, 0, 0];
-  if (name === 'head') return [clip === 'fly' ? 0.12 : clip === 'rest' ? 0.2 : 0.035 * Math.sin(t * 2), 0, clip === 'idle' ? 0.08 * Math.sin(t * 1.5) : 0];
+  if (name === 'body') {
+    const pitch = { idle: 0, walk: 0, takeoff: -0.12, fly: -0.2, land: 0.17, rest: 0.12 };
+    return [pitch[clip], 0, 0];
+  }
+  if (name === 'head')
+    return [
+      clip === 'fly' ? 0.12 : clip === 'rest' ? 0.2 : 0.035 * Math.sin(t * 2),
+      0,
+      clip === 'idle' ? 0.08 * Math.sin(t * 1.5) : 0,
+    ];
   if (name === 'beak') return [clip === 'rest' ? 0.05 * Math.sin(t * 2) : 0, 0, 0];
   if (name === 'tail') return [clip === 'fly' ? 0.15 + flap * 0.12 : 0.08 * Math.sin(t * 3), 0, 0];
-  if (name.startsWith('shoulder')) return [0, side * (clip === 'fly' || clip === 'takeoff' ? flap * 0.85 : clip === 'land' ? -0.38 : 0.9 + (clip === 'walk' ? wave * 0.08 : 0.05)), 0];
-  if (name.startsWith('elbow')) return [0, side * (clip === 'fly' ? 0.18 + flap * 0.32 : 0.25), side * 0.12];
+  if (name.startsWith('shoulder'))
+    return [
+      0,
+      side *
+        (clip === 'fly' || clip === 'takeoff'
+          ? flap * 0.85
+          : clip === 'land'
+            ? -0.38
+            : 0.9 + (clip === 'walk' ? wave * 0.08 : 0.05)),
+      0,
+    ];
+  if (name.startsWith('elbow'))
+    return [0, side * (clip === 'fly' ? 0.18 + flap * 0.32 : 0.25), side * 0.12];
   if (name.startsWith('wrist')) return [0, side * (clip === 'fly' ? flap * 0.24 : 0.16), 0];
-  if (name.startsWith('hip')) return [clip === 'walk' ? side * wave * 0.45 : clip === 'fly' ? -0.55 : clip === 'takeoff' ? -0.3 : clip === 'land' ? 0.18 : clip === 'rest' ? 0.25 : 0, 0, 0];
-  if (name.startsWith('knee')) return [clip === 'walk' ? Math.max(0, side * wave) * 0.55 : clip === 'fly' ? 0.7 : 0, 0, 0];
-  if (name.startsWith('foot')) return [clip === 'walk' ? -side * wave * 0.2 : clip === 'fly' ? -0.15 : 0, 0, 0];
+  if (name.startsWith('hip')) {
+    const pitch = {
+      idle: 0,
+      walk: side * wave * 0.45,
+      fly: -0.55,
+      takeoff: -0.3,
+      land: 0.18,
+      rest: 0.25,
+    };
+    return [pitch[clip], 0, 0];
+  }
+  if (name.startsWith('knee'))
+    return [clip === 'walk' ? Math.max(0, side * wave) * 0.55 : clip === 'fly' ? 0.7 : 0, 0, 0];
+  if (name.startsWith('foot'))
+    return [clip === 'walk' ? -side * wave * 0.2 : clip === 'fly' ? -0.15 : 0, 0, 0];
   if (name === 'crest') return [0.08 * Math.sin(t * 3), 0, 0];
   return [0, 0, 0];
 }
@@ -359,7 +397,9 @@ export function boneTransforms(rig: BirdRig, pose: RigPose): Transform[] {
     const a = angles(JOINTS[i]!, pose.clip, pose.time);
     const r = pose.bind
       ? I
-      : rotation(...(pose.previous ? mix(angles(JOINTS[i]!, pose.previous, pose.time), a, blend) : a));
+      : rotation(
+          ...(pose.previous ? mix(angles(JOINTS[i]!, pose.previous, pose.time), a, blend) : a),
+        );
     if (bone.parent < 0) {
       const target = rootHeight(pose.clip);
       const before = rootHeight(pose.previous ?? pose.clip);
