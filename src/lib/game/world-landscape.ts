@@ -1,0 +1,37 @@
+import type { Block } from './world-voxel.ts';
+import { WORLD_HEIGHT, WORLD_WIDTH } from './world.ts';
+import type { Season } from './world-life.ts';
+
+/** Scenic geometry is separate from collision tiles; no save or movement rules change. */
+export function landscapeBlocks(season: Season): Block[] {
+  const result: Block[] = [];
+  const snow = season === 'winter';
+  const fall = season === 'autumn';
+  const meadow = snow ? '#dce9ec' : fall ? '#c4ad72' : '#91ba77';
+  const hill = snow ? '#b8d1d6' : fall ? '#a9a06d' : '#83a776';
+  const forest = snow ? '#8eafb2' : fall ? '#aa7850' : '#63936f';
+  function box(x: number, y: number, z: number, w: number, d: number, h: number, color: string) {
+    result.push({ x, y, z, w, d, h, color });
+  }
+  // Continuous base and low terraced hills: the play area does not float above the sky.
+  box(-16, -16, -1.1, WORLD_WIDTH + 32, WORLD_HEIGHT + 32, 0.65, meadow);
+  for (let y = -16; y < WORLD_HEIGHT + 16; y += 2) {
+    for (let x = -16; x < WORLD_WIDTH + 16; x += 2) {
+      if (x >= 0 && x < WORLD_WIDTH && y >= 0 && y < WORLD_HEIGHT) continue;
+      const edge = Math.max(0, -x, -y, x - WORLD_WIDTH + 2, y - WORLD_HEIGHT + 2);
+      const fade = Math.min(1, edge / 13);
+      const rolling = 0.5 + 0.25 * Math.sin(x * 0.24 + y * 0.13) + 0.25 * Math.cos(y * 0.23);
+      const top = Math.round((fade * rolling * 2.4 - 0.15) * 5) / 5;
+      const n = Math.abs((x * 37 + y * 67 + x * y * 11) % 17);
+      box(x, y, -0.45, 2, 2, Math.max(0.05, top + 0.45), edge > 8 ? hill : meadow);
+      if (n % 5 === 0 && edge > 2) {
+        const trunk = 0.55 + (n % 4) * 0.1;
+        const ground = Math.max(-0.4, top);
+        box(x + 0.88, y + 0.88, ground, 0.24, 0.24, trunk, '#816750');
+        box(x + 0.48, y + 0.48, ground + trunk * 0.65, 1.04, 1.04, 0.53, forest);
+        box(x + 0.72, y + 0.72, ground + trunk * 0.65 + 0.53, 0.56, 0.56, 0.43, forest);
+      }
+    }
+  }
+  return result;
+}

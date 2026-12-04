@@ -1,0 +1,144 @@
+import { describe, expect, it } from 'vitest';
+import type { Look } from '../../src/lib/character/look.ts';
+import { characterRules } from '../../src/lib/character/rules.ts';
+import { rigProps } from '../../src/lib/game/world-rig-props.ts';
+import {
+  boneTransforms,
+  createBirdRig,
+  JOINTS,
+  skinBird,
+  type Clip,
+} from '../../src/lib/game/world-bird-rig.ts';
+
+const forms = characterRules.forms;
+function look(form: (typeof forms)[number]): Look {
+  return {
+    form,
+    paint: { body: {}, crest: {}, plume: {}, beak: null, cheek: null, chest: null },
+    custom: { pin: null, chest: null },
+  } as Look;
+}
+
+describe('호봉월드 3D 리깅', () => {
+  it('다섯 성장 단계가 별도 체형을 가지며 모든 관절은 유효한 부모에 연결된다', () => {
+    let previousHeight = 0;
+    for (const form of forms) {
+      const rig = createBirdRig(look(form), characterRules.palette);
+      expect(rig.bones.length).toBe(JOINTS.length);
+      expect(JOINTS.length).toBe(31);
+      expect(rig.bones[0]?.parent).toBe(-1);
+      expect(rig.bones.slice(1).every((b, i) => b.parent >= 0 && b.parent <= i)).toBe(true);
+      expect(rig.vertices.every((v) => v.weight >= 0 && v.weight <= 1)).toBe(true);
+      expect(rig.vertices.some((v) => v.a !== v.b && v.weight > 0 && v.weight < 1)).toBe(true);
+      skinBird(rig, { clip: 'idle', time: 0, bind: true });
+      const bind = rig.skinned;
+      const matchesBind = rig.vertices.every((v, i) => {
+        return v.p.every((p, k) => Math.abs(p - bind[i * 6 + k]!) < 0.000001);
+      });
+      expect(matchesBind).toBe(true);
+      const height = rig.vertices.reduce((max, v) => Math.max(max, v.p[2]), 0);
+      expect(height).toBeGreaterThan(previousHeight);
+      previousHeight = height;
+      for (const clip of ['idle', 'walk', 'takeoff', 'fly', 'land', 'rest'] as Clip[]) {
+        const mesh = skinBird(rig, { clip, time: 1.25, blink: true });
+        expect(mesh.length).toBe(rig.indices.length * 6);
+        expect(rig.indices.every((n) => n < rig.vertices.length)).toBe(true);
+        expect(mesh.every(Number.isFinite)).toBe(true);
+        const transforms = boneTransforms(rig, { clip, time: 1.25 });
+        for (const [i, b] of rig.bones.entries()) {
+          if (b.parent < 0) continue;
+          const parent = rig.bones[b.parent]!;
+          const len = Math.hypot(...b.bind.map((v, k) => v - parent.bind[k]!));
+          const pos = transforms[i]!.p;
+          const pp = transforms[b.parent]!.p;
+          const animated = Math.hypot(...pos.map((v, k) => v - pp[k]!));
+          expect(animated).toBeCloseTo(len, 6);
+        }
+      }
+    }
+  });
+
+  it('관절 회전이 자식 관절로 전달되고 클립 혼합의 양 끝이 일치한다', () => {
+    const rig = createBirdRig(look(forms[3]!), characterRules.palette);
+    const at = (name: (typeof JOINTS)[number]) => JOINTS.indexOf(name);
+    const a = boneTransforms(rig, { clip: 'idle', time: 0.2 });
+    const b = boneTransforms(rig, { clip: 'fly', time: 0.2 });
+    expect(a[at('wristL')]?.p).not.toEqual(b[at('wristL')]?.p);
+    expect(a[at('footR')]?.p).not.toEqual(b[at('footR')]?.p);
+    const mesh = Array.from(skinBird(rig, { clip: 'fly', time: 0.2 }));
+    expect(
+      Array.from(skinBird(rig, { clip: 'fly', time: 0.2, previous: 'idle', blend: 1 })),
+    ).toEqual(mesh);
+  });
+
+  it('꾸미기 몸 색이 원본 3D 모델에 반영되고 실제 정점이 변형된다', () => {
+    const base = look(forms[1]!);
+    const sunny = createBirdRig(base, characterRules.palette);
+    const blue = createBirdRig(
+      { ...base, paint: { ...base.paint, body: { 4: 11, 3: 10 } } },
+      characterRules.palette,
+    );
+    expect(sunny.vertices[0]?.c).not.toEqual(blue.vertices[0]?.c);
+    const idle = Array.from(skinBird(sunny, { clip: 'idle', time: 0.3 }));
+    const fly = Array.from(skinBird(sunny, { clip: 'fly', time: 0.3 }));
+    expect(idle).not.toEqual(fly);
+  });
+});
+
+describe('접지·깃털·메시 토폴로지', () => {
+  it('공유 정점으로 연결된 삼각형을 만들고 날개깃은 독립적으로 변형된다', () => {
+    const rig = createBirdRig(look(forms[4]!), characterRules.palette);
+    expect(rig.indices.length).toBeGreaterThan(rig.vertices.length * 3);
+    for (let i = 0; i < rig.indices.length; i += 3) {
+      const a = rig.indices[i]!;
+      const b = rig.indices[i + 1]!;
+      const c = rig.indices[i + 2]!;
+      if (a === b || b === c || a === c) throw new Error('degenerate index');
+    }
+    const edges = new Map<string, number>();
+    for (let i = 0; i < rig.torsoIndexCount; i += 3) {
+      const tri = [rig.indices[i]!, rig.indices[i + 1]!, rig.indices[i + 2]!];
+      for (let k = 0; k < 3; k += 1) {
+        const a = tri[k]!;
+        const b = tri[(k + 1) % 3]!;
+        const key = Math.min(a, b) + ':' + Math.max(a, b);
+        edges.set(key, (edges.get(key) ?? 0) + 1);
+      }
+    }
+    expect([...edges.values()].every((count) => count === 2)).toBe(true);
+    const a = boneTransforms(rig, { clip: 'fly', time: 0.1 });
+    const b = boneTransforms(rig, { clip: 'fly', time: 0.3 });
+    expect(a[JOINTS.indexOf('featherL2')]?.r).not.toEqual(b[JOINTS.indexOf('featherL2')]?.r);
+  });
+
+  it('도달 가능한 지면 목표에 양 발을 고정한다', () => {
+    const rig = createBirdRig(look(forms[3]!), characterRules.palette);
+    const l = rig.bones[JOINTS.indexOf('footL')]!.bind;
+    const r = rig.bones[JOINTS.indexOf('footR')]!.bind;
+    const feet: [typeof l, typeof r] = [
+      [l[0], l[1], 0.065],
+      [r[0], r[1], 0.065],
+    ];
+    const transforms = boneTransforms(rig, { clip: 'idle', time: 0, feet });
+    expect(transforms[JOINTS.indexOf('footL')]!.p[2]).toBeCloseTo(0.065, 5);
+    expect(transforms[JOINTS.indexOf('footR')]!.p[2]).toBeCloseTo(0.065, 5);
+  });
+});
+
+describe('3D 소품 카탈로그', () => {
+  it('기존 모든 정적 착용 아이템과 직렬 소품·장식·기분 소품의 입체 형상이 존재한다', () => {
+    const sprites = new Set([
+      ...characterRules.items.map((item) => item.sprite),
+      ...characterRules.custom.props.map((item) => item.sprite),
+      ...characterRules.custom.decos.map((item) => item.sprite),
+      ...Object.values(characterRules.moods).flatMap((mood) => mood.items),
+    ]);
+    const base = look(forms[3]!);
+    const result = rigProps(
+      { ...base, parts: [...sprites].map((sprite) => ({ sprite })) },
+      characterRules.palette,
+    );
+    expect(result.length).toBe(sprites.size);
+    expect(result.every((p) => p.blocks.length > 0 && p.blocks.every((b) => b.d > 0))).toBe(true);
+  });
+});

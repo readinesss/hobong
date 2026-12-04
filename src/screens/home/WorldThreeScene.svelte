@@ -1,0 +1,311 @@
+<script lang="ts">
+  import { onMount } from 'svelte';
+  import { env } from '../../lib/fx/core.ts';
+  import type { Look } from '../../lib/character/look.ts';
+  import { characterRules } from '../../lib/character/rules.ts';
+  import {
+    WORLD_HEIGHT,
+    WORLD_WIDTH,
+    WORLD_MAP,
+    walkable,
+    type Point,
+  } from '../../lib/game/world.ts';
+  import type { Season, WorldLife } from '../../lib/game/world-life.ts';
+  import { worldBlocks } from '../../lib/game/world-voxel.ts';
+  import { landscapeBlocks } from '../../lib/game/world-landscape.ts';
+  import { meshBlocks } from '../../lib/game/world-mesh.ts';
+  import { newPlant, stepPlant, type FootPlant, type Vec } from '../../lib/game/world-leg-ik.ts';
+  import {
+    createBirdRig,
+    skinBird,
+    type Clip,
+    type BirdRig,
+    JOINTS,
+  } from '../../lib/game/world-bird-rig.ts';
+  import { createWorldRenderer, type WorldRenderer } from '../../lib/game/world-webgl.ts';
+  import WorldVoxelScene from './WorldVoxelScene.svelte';
+
+  interface Props {
+    look: Look;
+    point: Point;
+    season: Season;
+    living: WorldLife | null;
+    night: boolean;
+    flying: boolean;
+    resting: boolean;
+    yaw: number;
+    zoom: number;
+    altitude: number;
+    residentPoint: Point;
+  }
+  let {
+    look,
+    point,
+    season,
+    living,
+    night,
+    flying,
+    resting,
+    yaw,
+    zoom,
+    altitude,
+    residentPoint,
+  }: Props = $props();
+  let canvas = $state<HTMLCanvasElement>();
+  let renderer = $state<WorldRenderer | null>(null);
+  let fallback = $state(false);
+  let visible = $state(true);
+  const terrain = $derived(
+    meshBlocks([...landscapeBlocks(season), ...worldBlocks(season, living, residentPoint)]),
+  );
+  const companion = $derived(createBirdRig(look, characterRules.palette));
+
+  let displayed: Point | undefined;
+  let height = 0;
+  let cameraYaw = Math.PI / 4;
+  let heading = Math.PI / 4;
+  let cameraDistance = 8.8;
+  let lastFrame = 0;
+  let previousGoal: Point | undefined;
+  let uploadedTerrain: Float32Array | undefined;
+  let clip: Clip = 'idle';
+  let previousClip: Clip = 'idle';
+  let clipStarted = 0;
+  let lastRender = 0;
+  let plants: [FootPlant, FootPlant] | null = null;
+  let plantRig: BirdRig | null = null;
+  let bank = 0;
+
+  onMount(() => {
+    let active: WorldRenderer | null = null;
+    const element = canvas;
+    let inView = true;
+    let observer: IntersectionObserver | undefined;
+    function lose() {
+      fallback = true;
+      renderer = null;
+    }
+    function visibility() {
+      visible = !document.hidden && inView;
+    }
+    document.addEventListener('visibilitychange', visibility);
+    visibility();
+    if (element && typeof IntersectionObserver !== 'undefined') {
+      observer = new IntersectionObserver(([entry]) => {
+        inView = entry?.isIntersecting ?? true;
+        visibility();
+      });
+      observer.observe(element);
+    }
+    try {
+      if (element) active = createWorldRenderer(element);
+      renderer = active;
+      if (!active) fallback = true;
+    } catch {
+      fallback = true;
+    }
+    element?.addEventListener('webglcontextlost', lose);
+    return () => {
+      observer?.disconnect();
+      document.removeEventListener('visibilitychange', visibility);
+      element?.removeEventListener('webglcontextlost', lose);
+      active?.dispose();
+    };
+  });
+
+  $effect(() => {
+    const engine = renderer;
+    if (!engine || !visible) return;
+    if (uploadedTerrain !== terrain) {
+      engine.terrain(terrain);
+      uploadedTerrain = terrain;
+    }
+    const rig = companion;
+    const isResting = resting;
+    const mood = look.mood;
+    const goal = { x: point.x, y: point.y };
+    displayed ??= goal;
+    const dx = goal.x - (previousGoal?.x ?? goal.x);
+    const dy = goal.y - (previousGoal?.y ?? goal.y);
+    const moved = Math.hypot(dx, dy) > 0.005;
+    previousGoal = goal;
+    const wanted = ((yaw % 4) * Math.PI) / 2 + Math.PI / 4;
+    const facing = moved ? Math.atan2(dx, dy) : heading;
+    const ground = WORLD_MAP[Math.round(goal.y)]?.[Math.round(goal.x)] === '+' ? 0.16 : 0;
+    const targetHeight = flying ? altitude : ground + 0.02;
+    const distance = zoom === 1 ? 34 : zoom > 2 ? 3.7 : flying ? 10.3 : 8.8;
+    const dark = night;
+    const inFlight = flying;
+    const overview = zoom === 1;
+    const reduced = env.reduced || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let frame = 0;
+    function angleStep(from: number, to: number, t: number) {
+      return from + Math.atan2(Math.sin(to - from), Math.cos(to - from)) * t;
+    }
+    function draw(now: number) {
+      if (!engine || document.hidden || !displayed) return;
+      const pendingMove = Math.hypot(goal.x - displayed.x, goal.y - displayed.y) > 0.015;
+      const frameInterval = inFlight || clip !== 'idle' || zoom > 2 || pendingMove ? 32 : 80;
+      if (!reduced && now - lastRender < frameInterval) {
+        frame = requestAnimationFrame(draw);
+        return;
+      }
+      lastRender = now;
+      const dt = Math.max(0.016, Math.min(0.08, (now - lastFrame) / 1000));
+      lastFrame = now;
+      const t = reduced ? 1 : 1 - Math.exp(-dt * 14);
+      const dx = goal.x - displayed.x;
+      const dy = goal.y - displayed.y;
+      const length = Math.hypot(dx, dy);
+      // Keep walking speed compatible with stride length; large jumps are teleports.
+      const step =
+        reduced || inFlight || length > 2.5 ? t : Math.min(t, (dt * 1.6) / (length || 1));
+      if (length > 2.5) plants = null;
+      const x = displayed.x + dx * step;
+      const y = displayed.y + dy * step;
+      displayed = { x, y };
+      height += (targetHeight - height) * t;
+      cameraYaw = angleStep(cameraYaw, wanted, t);
+      const oldHeading = heading;
+      heading = angleStep(heading, facing, t);
+      const turn = Math.atan2(Math.sin(heading - oldHeading), Math.cos(heading - oldHeading));
+      bank += ((inFlight ? Math.max(-0.4, Math.min(0.4, -turn * 2.5)) : 0) - bank) * t;
+      cameraDistance += (distance - cameraDistance) * t;
+      const moving = Math.hypot(goal.x - x, goal.y - y) > 0.015;
+      const desired: Clip = inFlight
+        ? height < targetHeight - 0.35
+          ? 'takeoff'
+          : 'fly'
+        : height > 0.28
+          ? 'land'
+          : isResting
+            ? 'rest'
+            : moving
+              ? 'walk'
+              : 'idle';
+      if (clip !== desired) {
+        previousClip = clip;
+        clip = desired;
+        clipStarted = now;
+      }
+      const time = reduced ? 0 : now / 1000;
+      let feet: [Vec, Vec] | undefined;
+      if (inFlight || height > ground + 0.15 || rig.egg || reduced) {
+        plants = null;
+      } else {
+        const cx = x + 0.5;
+        const cy = y + 0.5;
+        const cos = Math.cos(heading);
+        const sin = Math.sin(heading);
+        const desired = (['footL', 'footR'] as const).map((name): Vec => {
+          const bind = rig.bones[JOINTS.indexOf(name)]!.bind;
+          let wx = cx + bind[0] * cos + bind[1] * sin;
+          let wy = cy - bind[0] * sin + bind[1] * cos;
+          if (!walkable({ x: Math.floor(wx), y: Math.floor(wy) })) {
+            wx = cx;
+            wy = cy;
+          }
+          const floor = WORLD_MAP[Math.floor(wy)]?.[Math.floor(wx)] === '+' ? 0.16 : 0;
+          return [wx, wy, floor + 0.055];
+        }) as [Vec, Vec];
+        if (
+          !plants ||
+          plantRig !== rig ||
+          plants.some((p) => Math.hypot(p.anchor[0] - cx, p.anchor[1] - cy) > 0.65)
+        ) {
+          plants = [newPlant(desired[0]), newPlant(desired[1])];
+          plantRig = rig;
+        }
+        const local = (v: Vec): Vec => {
+          const dx = v[0] - cx;
+          const dy = v[1] - cy;
+          return [dx * cos - dy * sin, dx * sin + dy * cos, v[2] - height];
+        };
+        const left = stepPlant(plants[0], desired[0], dt, 0.08, !plants[1].swingTo);
+        const right = stepPlant(plants[1], desired[1], dt, 0.08, !plants[0].swingTo);
+        feet = [local(left), local(right)];
+      }
+      engine.companion(
+        skinBird(rig, {
+          clip,
+          time,
+          previous: previousClip,
+          blend: reduced ? 1 : Math.min(1, (now - clipStarted) / 220),
+          blink: !reduced && time % 4.7 > 4.55,
+          feet,
+          bank,
+          mood,
+        }),
+      );
+      engine.draw(
+        {
+          x: overview ? WORLD_WIDTH / 2 : x + 0.5,
+          y: overview ? WORLD_HEIGHT / 2 : y + 0.5,
+          z: overview ? 0 : zoom > 2 ? height + 0.55 : height * 0.65 + 0.15,
+          yaw: cameraYaw,
+          distance: cameraDistance,
+          pitch: zoom > 2 ? 0.35 : inFlight ? 0.7 : 0.79,
+        },
+        {
+          x: x + 0.5,
+          y: y + 0.5,
+          z: height,
+          heading,
+        },
+        dark,
+      );
+      const unsettled =
+        moving ||
+        Math.abs(height - targetHeight) > 0.01 ||
+        Math.abs(cameraDistance - distance) > 0.02 ||
+        Math.abs(Math.sin((cameraYaw - wanted) / 2)) > 0.005 ||
+        Math.abs(Math.sin((heading - facing) / 2)) > 0.005;
+      if (!reduced && (unsettled || inFlight || !overview)) frame = requestAnimationFrame(draw);
+    }
+    draw(performance.now());
+    return () => cancelAnimationFrame(frame);
+  });
+</script>
+
+{#if fallback}
+  <WorldVoxelScene
+    {look}
+    {point}
+    {season}
+    {living}
+    {night}
+    {flying}
+    {resting}
+    {yaw}
+    {zoom}
+    {residentPoint}
+  />
+{:else}
+  <canvas
+    bind:this={canvas}
+    width="960"
+    height="576"
+    class:night
+    data-renderer={renderer ? 'webgl' : 'loading'}
+    data-rig-joints={companion.bones.length}
+    data-rig-accessories={companion.accessoryCount}
+    aria-hidden="true"
+  ></canvas>
+{/if}
+
+<style>
+  canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    background:
+      radial-gradient(ellipse at 21% 19%, #fff4d6aa 0%, transparent 19%),
+      linear-gradient(#86b7d3, #d9e8d8 75%, #c8dbc1);
+  }
+  canvas.night {
+    background:
+      radial-gradient(circle at 18% 14%, #e8ebd4 0 1.8%, transparent 2%),
+      linear-gradient(#172642, #516c87);
+  }
+</style>

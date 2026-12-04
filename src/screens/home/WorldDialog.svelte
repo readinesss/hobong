@@ -7,7 +7,16 @@
   import type { Look } from '../../lib/character/look.ts';
   import Sprite from '../../lib/ui/Sprite.svelte';
   import Modal from '../../lib/ui/Modal.svelte';
-  import WorldVoxelScene from './WorldVoxelScene.svelte';
+  import WorldThreeScene from './WorldThreeScene.svelte';
+  import WorldFishing from './WorldFishing.svelte';
+  import {
+    airAdvance,
+    airCruise,
+    airLand,
+    airStart,
+    airTile,
+    type AirState,
+  } from '../../lib/game/world-flight.ts';
   import {
     WORLD_MAP,
     WORLD_WIDTH,
@@ -21,6 +30,7 @@
     loadPostcards,
     savePostcard,
     type Direction,
+    type Point,
   } from '../../lib/game/world.ts';
 
   import {
@@ -50,17 +60,37 @@
   let night = $state(false);
   let resting = $state(false);
   let flight = $state<Flight | null>(null);
+  let air = $state<AirState | null>(null);
+  let held: Direction[] = [];
+  let climb = 0;
   let living = $state(loadWorldLife());
   let season = $state<Season>('spring');
-  let zoom = $state(1);
+  let zoom = $state(1.5);
+  let mapButton = $state<HTMLButtonElement>();
+  let target = $state<Point | null>(null);
   let voxel = $state(true);
   let yaw = $state(0);
+  let drag: { x: number; yaw: number; pointer: number } | null = null;
+  let skipClick = false;
   let automatic = $state(false);
   let destination = 0;
   const seasonNames = { spring: '봄', summer: '여름', autumn: '가을', winter: '겨울' };
   const decorationNames = { plain: '기본 집', lantern: '등불', flowers: '화단', books: '책장' };
   const gardenNames = { empty: '빈 화단', seed: '씨앗', sprout: '새싹', bloom: '꽃이 활짝' };
-  const resident = $derived(point.x === 3 && point.y === 4);
+  const residentRoute = [
+    { x: 3, y: 4 },
+    { x: 3, y: 3 },
+    { x: 4, y: 3 },
+    { x: 5, y: 3 },
+    { x: 5, y: 4 },
+    { x: 4, y: 4 },
+  ];
+  let residentIndex = 0;
+  let residentPoint = $state({ ...residentRoute[0]! });
+  const resident = $derived(
+    Math.abs(point.x - residentPoint.x) + Math.abs(point.y - residentPoint.y) <= 1 &&
+      !placeAt(point),
+  );
   let message = $state('바람의 둥지에 도착했어요. 함께 산책해요!');
   const place = $derived(placeAt(point));
   const cameraX = $derived(cameraOffset(point.x, WORLD_WIDTH, zoom));
@@ -85,34 +115,94 @@
 
   onMount(() => {
     life.load();
+    if (standalone) mapButton?.focus({ preventScroll: true });
     function sync(event: StorageEvent) {
       if (event.key === WORLD_KEY || event.key === null) postcards = loadPostcards();
       if (event.key === WORLD_LIFE_KEY || event.key === null) living = loadWorldLife();
     }
     window.addEventListener('storage', sync);
+    window.addEventListener('blur', clearInput);
+    document.addEventListener('visibilitychange', clearInput);
+    let lastFlightTick = performance.now();
+    const flightTimer = window.setInterval(() => {
+      const now = performance.now();
+      const dt = Math.min(0.15, Math.max(0, (now - lastFlightTick) / 1000));
+      lastFlightTick = now;
+      if (!air || document.hidden) return;
+      if (!held.length && climb === 0 && !air.vx && !air.vy) return;
+      advanceAir([...held], dt, climb, true);
+    }, 33);
+    const residentTimer = window.setInterval(() => {
+      if (document.hidden || env.reduced || resident || flight) return;
+      residentIndex = (residentIndex + 1) % residentRoute.length;
+      residentPoint = { ...residentRoute[residentIndex]! };
+    }, 5500);
     const timer = window.setInterval(() => {
-      if (!automatic || document.hidden || env.reduced || flight) return;
+      if ((!automatic && !target) || document.hidden || flight) return;
+      if (automatic && env.reduced) return;
       if (document.activeElement?.matches('input, select, textarea')) return;
-      const target = PLACES[destination % PLACES.length]!;
-      if (point.x === target.x && point.y === target.y) {
+      const goal = target ?? PLACES[destination % PLACES.length]!;
+      if (point.x === goal.x && point.y === goal.y) {
         resting = true;
-        destination += 1;
-        message = target.name + '에서 잠시 쉬어 가요.';
+        if (target) target = null;
+        else destination += 1;
+        message = (placeAt(goal)?.name ?? '목적지') + '에 도착했어요!';
         return;
       }
-      point = walkToward(point, target);
+      const next = walkToward(point, goal);
+      if (next.x === point.x && next.y === point.y) {
+        target = null;
+        automatic = false;
+        message = '길을 찾지 못했어요. 직접 조작해 주세요.';
+        return;
+      }
+      point = next;
       resting = false;
-      message = target.name + ' 쪽으로 천천히 산책하고 있어요.';
-    }, 2400);
+    }, 420);
     return () => {
       window.removeEventListener('storage', sync);
+      window.removeEventListener('blur', clearInput);
+      document.removeEventListener('visibilitychange', clearInput);
+      window.clearInterval(flightTimer);
+      window.clearInterval(residentTimer);
       window.clearInterval(timer);
     };
   });
 
+  function hold(direction: Direction) {
+    if (!held.includes(direction)) held.push(direction);
+  }
+  function release(direction: Direction) {
+    held = held.filter((item) => item !== direction);
+  }
+  function clearInput() {
+    held = [];
+    climb = 0;
+    if (air) air = { ...air, vx: 0, vy: 0 };
+  }
+  function advanceAir(directions: Direction[], dt: number, rise = 0, smooth = false) {
+    if (!air) return;
+    let next = air;
+    let remaining = Math.min(0.15, dt);
+    while (remaining > 0.000001) {
+      const step = Math.min(0.05, remaining);
+      next = smooth
+        ? airCruise(next, directions, step, rise)
+        : airAdvance(next, directions, step, rise);
+      remaining -= step;
+    }
+    air = next;
+    const tile = airTile(next);
+    if (tile.x !== point.x || tile.y !== point.y) point = tile;
+  }
   function move(direction: Direction) {
     automatic = false;
+    target = null;
     resting = false;
+    if (air) {
+      advanceAir([direction], 0.05);
+      return;
+    }
     if (flight) {
       const next = flyStep(flight, direction);
       if (next === flight) {
@@ -138,23 +228,28 @@
 
   function finishFlight() {
     if (!flight) return;
-    point = land(flight);
+    point = air ? airLand(air) : land(flight);
+    air = null;
     flight = null;
+    clearInput();
     message = '안전한 땅에 내려왔어요.';
   }
   function toggleFlight(free = false) {
     automatic = false;
+    target = null;
     resting = false;
     if (flight) finishFlight();
     else {
       flight = takeOff(point, free);
       if (flight) {
+        if (free) air = airStart(point);
         message = free ? '자유 비행을 시작해요. 원할 때 착지해요.' : '이륙! 다섯 칸을 활공해요.';
       }
     }
   }
   function activity(action: WorldActivity, line: string) {
     automatic = false;
+    target = null;
     if (flight) return;
     const next = saveWorldActivity(action);
     if (!next) {
@@ -166,12 +261,16 @@
   }
   function interact() {
     automatic = false;
+    target = null;
     if (flight) {
       finishFlight();
       return;
     }
     if (resident) {
-      activity({ type: 'greet' }, '솔잎 주민: 안녕! 언제든 놀러 와요.');
+      const line = living?.greeted
+        ? '솔잎: 또 만났네요! 오늘은 ' + seasonNames[season] + ' 풍경을 같이 구경해요.'
+        : '솔잎: 반가워요! 다리 건너 달빛 호수에도 꼭 가 보세요.';
+      activity({ type: 'greet' }, line);
       return;
     }
     if (!place) {
@@ -188,16 +287,86 @@
     message = place.name + ' 엽서를 우리 여행 앨범에 남겼어요!';
   }
 
+  function beginOrbit(event: PointerEvent) {
+    if (!voxel || event.button !== 0 || event.pointerType !== 'mouse') return;
+    skipClick = false;
+    drag = { x: event.clientX, yaw, pointer: event.pointerId };
+    (event.currentTarget as HTMLButtonElement).setPointerCapture(event.pointerId);
+  }
+  function orbit(event: PointerEvent) {
+    if (!drag || event.pointerId !== drag.pointer) return;
+    const delta = event.clientX - drag.x;
+    if (Math.abs(delta) > 5) skipClick = true;
+    if (skipClick) yaw = (((drag.yaw - delta / 110) % 4) + 4) % 4;
+  }
+  function endOrbit() {
+    drag = null;
+  }
+  function mapClick() {
+    if (skipClick) {
+      skipClick = false;
+      return;
+    }
+    interact();
+  }
+
   function keys(event: KeyboardEvent) {
     if (event.ctrlKey || event.altKey || event.metaKey || event.isComposing) return;
-    const direction = directionForKey(event.key.toLowerCase()) ?? directionForKey(event.key);
+    const key = event.key.toLowerCase();
+    if (key === 'f' || key === 'ㄹ') {
+      event.preventDefault();
+      if (!event.repeat) toggleFlight(true);
+      return;
+    }
+    if (key === 'e' || key === 'ㄷ') {
+      event.preventDefault();
+      if (!event.repeat) interact();
+      return;
+    }
+    if (key === 'q' || key === 'ㅂ') {
+      event.preventDefault();
+      if (!event.repeat) yaw = (yaw + 1) % 4;
+      return;
+    }
+    if (air && (key === 'r' || key === 'v')) {
+      event.preventDefault();
+      climb = key === 'r' ? 1 : -1;
+      if (!event.repeat) advanceAir([], 0.05, climb);
+      return;
+    }
+    const direction = directionForKey(key) ?? directionForKey(event.key);
     if (!direction) return;
     event.preventDefault();
-    move(direction);
+    if (air) {
+      if (!held.includes(direction)) advanceAir([direction], 0.05);
+      hold(direction);
+    } else move(direction);
+  }
+
+  function keyup(event: KeyboardEvent) {
+    const key = event.key.toLowerCase();
+    const direction = directionForKey(key) ?? directionForKey(event.key);
+    if (direction) release(direction);
+    if (key === 'r' || key === 'v') climb = 0;
+  }
+  function miniColor(tile: string) {
+    if (tile === '~') return '#71bed5';
+    if (tile === '#') return '#3c6e50';
+    if (tile === '=' || tile === '+') return '#d5be8c';
+    return '#a4c885';
+  }
+  function travelTo(value: string) {
+    const goal = PLACES.find((item) => item.id === value);
+    if (!goal || flight) return;
+    automatic = false;
+    target = { x: goal.x, y: goal.y };
+    message = goal.name + '까지 길을 따라 이동해요. 직접 조작하면 취소돼요.';
+    mapButton?.focus({ preventScroll: true });
   }
 
   function rememberTravel() {
     automatic = false;
+    target = null;
     life.load();
     if (life.status !== 'saved') {
       message = '생활 기록의 저장 상태를 먼저 확인해 주세요.';
@@ -216,8 +385,11 @@
   }
 
   function home() {
+    target = null;
     point = { ...SPAWN };
     flight = null;
+    air = null;
+    clearInput();
     automatic = false;
     resting = false;
     message = '바람의 둥지로 돌아왔어요.';
@@ -226,10 +398,17 @@
 
 {#snippet content()}
   <div class="stack wide world">
-    <p class="cap muted">호봉이와 자유롭게 산책하고 네 곳의 여행 엽서를 모아 보세요.</p>
+    <div class="world-heading">
+      <div>
+        <p class="cap muted">HOBONG WORLD · 바람의 마을</p>
+        <strong>{place?.name ?? '탐험 중'} · {flight ? '비행' : resting ? '휴식' : '산책'}</strong>
+      </div>
+      <span class="tag blue">여행 엽서 {postcards?.length ?? 0}/{PLACES.length}</span>
+    </div>
     <button
       type="button"
       class="world-map"
+      bind:this={mapButton}
       class:night
       data-autofocus
       data-world-x={point.x}
@@ -239,12 +418,21 @@
       data-voxel={voxel}
       aria-label="탐험 지도. 위치 {point.x}, {point.y}. 방향키로 이동, Enter로 상호작용"
       onkeydown={keys}
-      onclick={interact}
+      onkeyup={keyup}
+      onblur={clearInput}
+      onpointerdown={beginOrbit}
+      onpointermove={orbit}
+      onpointerup={endOrbit}
+      onpointercancel={endOrbit}
+      onlostpointercapture={endOrbit}
+      onclick={mapClick}
     >
       {#if voxel}
-        <WorldVoxelScene
+        <WorldThreeScene
           {look}
-          {point}
+          point={air ?? point}
+          altitude={air?.altitude ?? 1.7}
+          {residentPoint}
           {season}
           {living}
           {night}
@@ -260,7 +448,11 @@
           style:transform={`translate(${cameraX}%, ${cameraY}%) scale(${zoom})`}
           aria-hidden="true"
         >
-          <span class="tiles">
+          <span
+            class="tiles"
+            style:grid-template-columns={'repeat(' + WORLD_WIDTH + ', minmax(0, 1fr))'}
+            style:grid-template-rows={'repeat(' + WORLD_HEIGHT + ', minmax(0, 1fr))'}
+          >
             {#each WORLD_MAP as row, y (y)}
               {#each [...row] as tile, x (x)}
                 {@const landmark = placeAt({ x, y })}
@@ -277,7 +469,7 @@
                     <span class="landmark">{living?.garden === 'bloom' ? '❀' : '✿'}</span>
                   {:else if landmark}
                     <span class="landmark">{landmark.mark}</span>
-                  {:else if x === 3 && y === 4}
+                  {:else if x === residentPoint.x && y === residentPoint.y}
                     <span class="resident">솔</span>
                   {/if}
                 </span>
@@ -296,12 +488,51 @@
           </span>
         </span>
       {/if}
+      <span class="scene-hud" aria-hidden="true">
+        <span class="scene-location">{place?.name ?? '바람의 마을'}</span>
+        <span class="scene-mode">
+          {flight ? '비행 중' : resting ? '휴식 중' : '탐험 중'}
+          {air ? ' · ' + air.altitude.toFixed(1) + 'm' : ''}
+        </span>
+      </span>
+      <span class="mini-map" aria-hidden="true">
+        <svg viewBox="0 0 {WORLD_WIDTH} {WORLD_HEIGHT}">
+          {#each WORLD_MAP as row, y (y)}
+            {#each [...row] as tile, x (x)}
+              <rect {x} {y} width="1" height="1" fill={miniColor(tile)} />
+            {/each}
+          {/each}
+          <circle cx={residentPoint.x + 0.5} cy={residentPoint.y + 0.5} r="0.38" fill="#f6b986" />
+          {#each PLACES as item (item.id)}
+            <circle cx={item.x + 0.5} cy={item.y + 0.5} r="0.32" fill="#fff1bc" />
+          {/each}
+          <circle
+            cx={(air?.x ?? point.x) + 0.5}
+            cy={(air?.y ?? point.y) + 0.5}
+            r="0.56"
+            fill="#fff"
+            stroke="#503b31"
+            stroke-width="0.22"
+          />
+        </svg>
+      </span>
     </button>
     <div class="row wrap world-status">
       <strong>{place?.name ?? '강변 산책길'}</strong>
       <span class="tag blue">엽서 {postcards?.length ?? 0}/{PLACES.length}</span>
+      {#if target}
+        <button type="button" class="btn" onclick={() => (target = null)}>길 안내 취소</button>
+      {/if}
     </div>
     <p class="note" role="status">{message}</p>
+    <p class="cap muted">WASD·방향키 이동 / F 비행·착지 / E 교감 / Q 또는 마우스 드래그 회전</p>
+    {#if air}
+      <div class="row wrap">
+        <strong>고도 {air.altitude.toFixed(1)}m</strong>
+        <button type="button" class="btn" onclick={() => advanceAir([], 0.05, 5)}>상승 (R)</button>
+        <button type="button" class="btn" onclick={() => advanceAir([], 0.05, -5)}>하강 (V)</button>
+      </div>
+    {/if}
     <div class="world-controls">
       <div class="directions" aria-label="이동 버튼">
         {#each controls as control (control.direction)}
@@ -310,6 +541,15 @@
             class="btn"
             class:up={control.direction === 'up'}
             aria-label={control.label + ' 이동'}
+            onpointerdown={(event) => {
+              if (!air) return;
+              event.currentTarget.focus({ preventScroll: true });
+              event.currentTarget.setPointerCapture(event.pointerId);
+              hold(control.direction);
+            }}
+            onpointerup={() => release(control.direction)}
+            onpointercancel={() => release(control.direction)}
+            onlostpointercapture={() => release(control.direction)}
             onclick={() => move(control.direction)}
           >
             {control.mark}
@@ -326,11 +566,36 @@
         </button>
       </div>
     </div>
+    <label class="row travel-select">
+      목적지 길 안내
+      <select
+        class="input"
+        disabled={flight !== null}
+        value=""
+        onchange={(e) => {
+          travelTo(e.currentTarget.value);
+          e.currentTarget.value = '';
+        }}
+      >
+        <option value="">어디로 갈까요?</option>
+        {#each PLACES as item (item.id)}
+          <option value={item.id}>{item.name}</option>
+        {/each}
+      </select>
+    </label>
     <div class="row wrap">
       <button type="button" class="btn" aria-pressed={voxel} onclick={() => (voxel = !voxel)}>
         {voxel ? '2D 지도 보기' : '입체 월드 보기'}
       </button>
       {#if voxel}
+        <button
+          type="button"
+          class="btn"
+          aria-pressed={zoom > 2}
+          onclick={() => (zoom = zoom > 2 ? 1.5 : 2.5)}
+        >
+          {zoom > 2 ? '기본 카메라' : '호봉이 가까이 보기'}
+        </button>
         <button type="button" class="btn" onclick={() => (yaw = (yaw + 1) % 4)}>
           카메라 회전
         </button>
@@ -354,7 +619,10 @@
         class="btn"
         aria-pressed={automatic}
         disabled={flight !== null}
-        onclick={() => (automatic = !automatic)}
+        onclick={() => {
+          target = null;
+          automatic = !automatic;
+        }}
       >
         {automatic ? '직접 조작' : '자동 산책'}
       </button>
@@ -400,15 +668,12 @@
             {living?.garden === 'empty' ? '씨앗 심기' : '물 주기'}
           </button>
         </div>
-      {:else if place?.id === 'bridge' || place?.id === 'shore'}
-        <button
-          type="button"
-          class="btn"
-          disabled={living?.fish.length === 3}
-          onclick={() => activity({ type: 'fish' }, '물고기를 관찰하고 기록했어요!')}
-        >
-          낚시하기 · 관찰 {living?.fish.length ?? 0}/3
-        </button>
+      {:else if place?.id === 'bridge' || place?.id === 'shore' || place?.id === 'lake'}
+        <WorldFishing
+          count={living?.fish.length ?? 0}
+          disabled={living === null}
+          oncatch={() => activity({ type: 'fish' }, '물고기를 관찰하고 기록했어요!')}
+        />
       {/if}
     {/if}
     <button type="button" class="btn" onclick={rememberTravel}>오늘의 여행 추억 남기기</button>
@@ -451,19 +716,64 @@
 
 <style>
   .world-page {
-    max-width: 900px;
+    max-width: 1240px;
     margin-inline: auto;
+  }
+  .world-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .travel-select {
+    flex-wrap: wrap;
   }
   .world-map {
     display: block;
     position: relative;
     width: 100%;
-    aspect-ratio: 12 / 8;
+    aspect-ratio: 5 / 3;
     padding: 0;
     border: 3px solid var(--shadow);
     overflow: hidden;
     background: #92ba73;
     cursor: pointer;
+  }
+  .scene-hud {
+    position: absolute;
+    top: 12px;
+    left: 12px;
+    display: grid;
+    gap: 3px;
+    padding: 8px 12px;
+    background: #203a3be0;
+    color: #fff4d6;
+    text-align: left;
+    border: 1px solid #fff4d655;
+    pointer-events: none;
+  }
+  .scene-location {
+    font-size: clamp(12px, 2vw, 17px);
+    font-weight: 700;
+  }
+  .scene-mode {
+    font-size: 11px;
+  }
+  .mini-map {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    display: block;
+    width: clamp(66px, 18%, 154px);
+    border: 2px solid #fff4d6;
+    background: #314d42;
+    box-shadow: 0 3px 12px #17282966;
+    pointer-events: none;
+  }
+  .mini-map svg {
+    display: block;
+    width: 100%;
+    shape-rendering: crispEdges;
   }
   .scene {
     position: absolute;
@@ -506,8 +816,6 @@
     position: absolute;
     inset: 0;
     display: grid;
-    grid-template-columns: repeat(12, minmax(0, 1fr));
-    grid-template-rows: repeat(8, minmax(0, 1fr));
   }
   .tile {
     position: relative;
@@ -558,7 +866,9 @@
     place-items: center;
     pointer-events: none;
     transform: translate(-50%, -72%);
-    transition: left 90ms linear, top 90ms linear;
+    transition:
+      left 90ms linear,
+      top 90ms linear;
   }
   .traveler.flying {
     transform: translate(-50%, -110%);

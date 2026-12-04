@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { fixture, openApp, storedData } from './helpers.ts';
+import { fixture, openApp, storedData, tick } from './helpers.ts';
 
 test('호봉월드 이동·엽서·재입장과 인사 데이터 분리', async ({ page }) => {
   await openApp(page, { seed: fixture('backup-v7.json'), hash: 'home' });
@@ -12,20 +12,20 @@ test('호봉월드 이동·엽서·재입장과 인사 데이터 분리', async 
   await map.press('ArrowUp');
   await expect(map).toHaveAttribute('data-world-y', '1');
   await map.press('Enter');
-  await expect(dialog.getByText('엽서 1/4', { exact: true })).toBeVisible();
+  await expect(dialog.getByText('엽서 1/7', { exact: true })).toBeVisible();
   for (let i = 0; i < 4; i += 1) await map.press('ArrowRight');
   await dialog.getByRole('button', { name: '아래 이동' }).click();
   await expect(map).toHaveAttribute('data-world-x', '5');
   await expect(map).toHaveAttribute('data-world-y', '2');
   await dialog.getByRole('button', { name: '여행 엽서 남기기' }).click();
-  await expect(dialog.getByText('엽서 2/4', { exact: true })).toBeVisible();
+  await expect(dialog.getByText('엽서 2/7', { exact: true })).toBeVisible();
   await dialog.getByRole('button', { name: '밤 풍경 보기' }).click();
   await expect(dialog.getByRole('button', { name: '낮 풍경 보기' })).toBeVisible();
   await dialog.getByRole('button', { name: '닫기', exact: true }).click();
   await expect(enter).toBeFocused();
   await page.reload();
   await enter.click();
-  await expect(dialog.getByText('엽서 2/4', { exact: true })).toBeVisible();
+  await expect(dialog.getByText('엽서 2/7', { exact: true })).toBeVisible();
   expect((await storedData(page))?.profile).toEqual(before);
 });
 
@@ -93,4 +93,47 @@ test('독립 호봉월드 메뉴에서 입장하고 새로고침해도 세계 �
   await page.getByRole('link', { name: '홈', exact: true }).click();
   await expect(page).toHaveURL(/#home$/);
   await expect(page.locator('#status')).toBeVisible();
+});
+
+test('확장된 세계에서 목적지 길 안내와 수동 조작이 함께 작동한다', async ({ page }) => {
+  await openApp(page, { seed: fixture('backup-v7.json'), hash: 'home' });
+  await page.getByRole('link', { name: '호봉월드', exact: true }).click();
+  const map = page.getByRole('button', { name: /^탐험 지도/ });
+  await page.getByLabel('목적지 길 안내').selectOption('forest');
+  await expect(page.getByRole('button', { name: '길 안내 취소' })).toBeVisible();
+  await map.press('ArrowRight');
+  await expect(page.getByRole('button', { name: '길 안내 취소' })).toHaveCount(0);
+  await map.press('f');
+  await expect(map).toHaveAttribute('data-flight', 'true');
+  await map.press('f');
+  await expect(map).toHaveAttribute('data-flight', 'false');
+});
+
+test('3D 그래픽과 연속 비행 조작은 화면 전환 후에도 정상 동작한다', async ({ page }) => {
+  await openApp(page, { seed: fixture('backup-v7.json'), hash: 'world' });
+  const map = page.getByRole('button', { name: /^탐험 지도/ });
+  const canvas = map.locator('canvas');
+  await expect(canvas).toHaveAttribute('data-renderer', /^(webgl|canvas)$/);
+  if ((await canvas.getAttribute('data-renderer')) === 'webgl') {
+    const ok = await canvas.evaluate((element: HTMLCanvasElement) => {
+      const gl = element.getContext('webgl');
+      return !!gl && !gl.isContextLost() && gl.getError() === gl.NO_ERROR;
+    });
+    expect(ok).toBe(true);
+  }
+  await map.press('f');
+  await expect(map).toHaveAttribute('data-flight', 'true');
+  await page.keyboard.down('ArrowRight');
+  await tick(page, 700);
+  await page.keyboard.up('ArrowRight');
+  await expect.poll(async () => Number(await map.getAttribute('data-world-x'))).toBeGreaterThan(2);
+  await page.keyboard.down('r');
+  await tick(page, 600);
+  await page.keyboard.up('r');
+  await map.press('f');
+  await expect(map).toHaveAttribute('data-flight', 'false');
+  await page.getByRole('button', { name: '둥지로 돌아가기' }).click();
+  await expect(map).toHaveAttribute('data-world-x', '1');
+  await page.getByRole('button', { name: '2D 지도 보기' }).click();
+  await expect(map).toHaveAttribute('data-voxel', 'false');
 });

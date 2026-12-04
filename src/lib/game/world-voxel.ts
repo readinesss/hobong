@@ -3,8 +3,8 @@ import type { Season, WorldLife } from './world-life.ts';
 
 export type Vec3 = { x: number; y: number; z: number };
 export type Block = Vec3 & { w: number; d: number; h: number; color: string };
-export const VIEW_W = 640;
-export const VIEW_H = 400;
+export const VIEW_W = 800;
+export const VIEW_H = 480;
 
 export function project(v: Vec3, yaw: number, zoom: number, focus: Point): Vec3 {
   const a = ((yaw % 4) * Math.PI) / 2 + Math.PI / 4;
@@ -12,11 +12,19 @@ export function project(v: Vec3, yaw: number, zoom: number, focus: Point): Vec3 
   const y = v.y - focus.y - 0.5;
   const u = x * Math.cos(a) - y * Math.sin(a);
   const d = x * Math.sin(a) + y * Math.cos(a);
-  const unit = 23 * zoom;
-  return { x: VIEW_W / 2 + u * unit, y: VIEW_H / 2 + d * unit * 0.56 - v.z * unit, z: d === 0 ? 0 : d };
+  const unit = (zoom === 1 ? 23 : 31) * zoom;
+  return {
+    x: VIEW_W / 2 + u * unit,
+    y: VIEW_H / 2 + d * unit * 0.56 - v.z * unit,
+    z: d === 0 ? 0 : d,
+  };
 }
 
-export function worldBlocks(season: Season, life: WorldLife | null): Block[] {
+export function worldBlocks(
+  season: Season,
+  life: WorldLife | null,
+  resident: Point = { x: 3, y: 4 },
+): Block[] {
   const grass = { spring: '#accb83', summer: '#78b86a', autumn: '#d2af68', winter: '#deebeb' }[
     season
   ];
@@ -31,24 +39,81 @@ export function worldBlocks(season: Season, life: WorldLife | null): Block[] {
     for (let x = 0; x < WORLD_WIDTH; x += 1) {
       const tile = WORLD_MAP[y]?.[x];
       const water = tile === '~';
-      const color = water ? '#72abc5' : tile === '=' ? '#e0c699' : grass;
+      const variation = (x * 19 + y * 31 + x * y * 7) % 13;
+      const shades = {
+        spring: ['#accb83', '#b9d28e', '#a2c27b'],
+        summer: ['#78b86a', '#83be74', '#70ad62'],
+        autumn: ['#d2af68', '#c9a56b', '#dfbd79'],
+        winter: ['#deebeb', '#d5e4e8', '#e8f1f0'],
+      };
+      const color = water
+        ? '#72abc5'
+        : tile === '='
+          ? '#e0c699'
+          : (shades[season][variation % 3] ?? grass);
       box(x, y, -0.28, 1, 1, water ? 0.15 : 0.28, color);
       if (tile === '#') {
-        box(x + 0.4, y + 0.4, 0, 0.2, 0.2, 0.8, '#835d42');
-        box(x + 0.12, y + 0.12, 0.5, 0.76, 0.76, 0.65, leaves);
-        box(x + 0.29, y + 0.29, 1.15, 0.42, 0.42, 0.36, leaves);
+        if (y === 0 && (x === 1 || x === 2)) continue;
+        const h = 0.75 + variation * 0.06;
+        const crown = season === 'spring' && variation % 5 === 0 ? '#dfacb5' : leaves;
+        box(x + 0.22, y + 0.22, 0.008, 0.63, 0.63, 0.014, '#819b68');
+        box(x + 0.41, y + 0.41, 0, 0.18, 0.18, h, '#835d42');
+        if (variation % 3 === 0) {
+          box(x + 0.07, y + 0.07, h * 0.55, 0.86, 0.86, 0.48, crown);
+          box(x + 0.19, y + 0.18, h * 0.55 + 0.48, 0.64, 0.64, 0.4, crown);
+          box(x + 0.34, y + 0.33, h * 0.55 + 0.88, 0.34, 0.34, 0.32, crown);
+        } else {
+          box(x + 0.13, y + 0.17, h * 0.65, 0.74, 0.68, 0.45, crown);
+          box(x + 0.03, y + 0.24, h * 0.65 + 0.25, 0.48, 0.51, 0.42, crown);
+          box(x + 0.45, y + 0.12, h * 0.65 + 0.22, 0.48, 0.53, 0.42, crown);
+          box(x + 0.24, y + 0.24, h * 0.65 + 0.57, 0.51, 0.53, 0.35, crown);
+        }
       } else if (tile === '+') {
         box(x, y, 0, 1, 1, 0.16, '#ba9360');
+        box(x, y + 0.03, 0.16, 1, 0.08, 0.24, '#795b42');
+        box(x, y + 0.89, 0.16, 1, 0.08, 0.24, '#795b42');
+      } else if (water) {
+        box(x + 0.12, y + 0.21, -0.122, 0.38 + variation * 0.018, 0.035, 0.012, '#acd7df');
+        box(x + 0.46, y + 0.73, -0.122, 0.31, 0.028, 0.012, '#8ec4d6');
+      } else if (tile === '.' && variation < 6 && season !== 'winter') {
+        const flower = ['#f6d9a5', '#f3b8c5', '#f4edce', '#c7b9e3'][variation % 4]!;
+        for (let i = 0; i < 2; i += 1) {
+          const px = x + 0.14 + i * 0.17;
+          const py = y + 0.71 - i * 0.12;
+          box(px, py, 0, 0.04, 0.04, 0.13 + i * 0.04, '#688d59');
+          box(px - 0.045, py - 0.045, 0.13 + i * 0.04, 0.13, 0.13, 0.045, flower);
+        }
+      } else if (tile === '=' && variation < 5) {
+        box(x + 0.17, y + 0.23, 0.006, 0.12, 0.055, 0.012, '#c9af83');
+        box(x + 0.63, y + 0.68, 0.006, 0.09, 0.07, 0.012, '#e9d2a7');
       }
     }
   }
-  box(1.08, 1.08, 0, 0.84, 0.84, 0.8, '#e9d1a5');
-  box(1.02, 1.02, 0.8, 0.96, 0.96, 0.2, '#af694c');
-  box(1.15, 1.15, 1, 0.7, 0.7, 0.15, '#c58359');
+  // Keep the arrival tile unobstructed; the cabin sits behind the player.
+  box(1.05, 0.08, 0, 1.55, 0.84, 0.8, '#e9d1a5');
+  box(0.96, 0.02, 0.8, 1.73, 0.96, 0.19, '#af694c');
+  box(1.08, 0.12, 0.99, 1.49, 0.74, 0.18, '#c58359');
+  box(1.22, 0.25, 1.17, 1.21, 0.48, 0.17, '#d79b6d');
+  box(2.25, 0.25, 1.28, 0.19, 0.19, 0.32, '#9a6f59');
+  box(1.6, 0.94, 0.02, 0.28, 0.045, 0.53, '#886148');
+  box(1.18, 0.94, 0.36, 0.25, 0.045, 0.25, '#ffe5a1');
+  box(2.13, 0.94, 0.36, 0.25, 0.045, 0.25, '#ffe5a1');
+  box(1.42, 0.96, 0, 0.65, 0.22, 0.08, '#af9a7b');
   const decor = life?.decoration ?? 'plain';
-  if (decor !== 'plain') {
-    const tint = { lantern: '#f8cf67', flowers: '#ec99b6', books: '#87a9d1' }[decor];
-    box(1.76, 1.65, 0, 0.22, 0.24, 0.35, tint);
+  if (decor === 'lantern') {
+    box(2.68, 0.7, 0, 0.1, 0.1, 0.75, '#926b46');
+    box(2.57, 0.59, 0.75, 0.32, 0.32, 0.27, '#ffdc7a');
+    box(2.53, 0.55, 1.02, 0.4, 0.4, 0.09, '#936647');
+  } else if (decor === 'flowers') {
+    box(2.5, 0.68, 0, 0.43, 0.32, 0.17, '#ad8060');
+    for (let i = 0; i < 3; i += 1) {
+      box(2.53 + i * 0.12, 0.79, 0.17, 0.05, 0.05, 0.16, '#5c9657');
+      box(2.49 + i * 0.12, 0.75, 0.33, 0.13, 0.13, 0.1, '#ef9db5');
+    }
+  } else if (decor === 'books') {
+    box(2.53, 0.61, 0, 0.4, 0.35, 0.4, '#906f4b');
+    box(2.56, 0.64, 0.4, 0.13, 0.26, 0.1, '#87a9d1');
+    box(2.7, 0.64, 0.4, 0.17, 0.26, 0.07, '#c78772');
   }
   for (let i = 0; i < 3; i += 1) {
     box(5.12 + i * 0.26, 2.15, 0, 0.17, 0.7, 0.14, '#926d4a');
@@ -59,10 +124,24 @@ export function worldBlocks(season: Season, life: WorldLife | null): Block[] {
       }
     }
   }
-  box(3.3, 4.3, 0, 0.38, 0.38, 0.48, '#d6b16e');
-  box(3.24, 4.24, 0.48, 0.5, 0.5, 0.2, '#7eae76');
+  const { x: rx, y: ry } = resident;
+  box(rx + 0.1, ry + 0.03, 0, 0.35, 0.32, 0.43, '#d6b16e');
+  box(rx + 0.04, ry + 0.02, 0.43, 0.46, 0.43, 0.34, '#d8c896');
+  box(rx + 0.09, ry + 0.04, 0.77, 0.36, 0.34, 0.12, '#7eae76');
+  box(rx + 0.12, ry + 0.44, 0.55, 0.07, 0.03, 0.08, '#654936');
+  box(rx + 0.34, ry + 0.44, 0.55, 0.07, 0.03, 0.08, '#654936');
   box(10.28, 6.28, 0, 0.44, 0.44, 0.65, '#9d8dc1');
   box(10.35, 6.35, 0.65, 0.3, 0.3, 0.2, '#ffdb76');
+  // Scenic destinations: distinct silhouettes, visible without map labels.
+  box(4.14, 13.14, 0, 0.72, 0.72, 0.18, '#b68c62');
+  box(4.35, 13.35, 0.18, 0.3, 0.3, 0.9, '#815c41');
+  box(4.05, 13.05, 0.9, 0.9, 0.9, 0.55, leaves);
+  box(13.1, 8.1, 0, 0.8, 0.8, 0.2, '#c8b39b');
+  box(13.3, 8.3, 0.2, 0.4, 0.4, 1, '#e8cd9b');
+  box(13.2, 8.2, 1.2, 0.6, 0.6, 0.2, '#f9d67b');
+  box(20.1, 12.1, 0, 0.8, 0.8, 0.18, '#b8b4d2');
+  box(20.3, 12.3, 0.18, 0.4, 0.4, 0.85, '#9a8bc4');
+  box(20.25, 12.25, 1.03, 0.5, 0.5, 0.18, '#ffe7a3');
   return blocks;
 }
 

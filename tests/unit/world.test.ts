@@ -15,6 +15,8 @@ import {
 describe('호봉월드 강변 탐험', () => {
   it('모든 지도 행의 크기가 같고 물·나무·경계는 통과하지 못한다', () => {
     expect(WORLD_MAP.every((row) => row.length === WORLD_WIDTH)).toBe(true);
+    expect(WORLD_MAP.length * WORLD_WIDTH).toBe(384);
+    expect(PLACES.length).toBe(7);
     expect(walkable({ x: -1, y: 1 })).toBe(false);
     expect(walkable({ x: 7, y: 2 })).toBe(false);
     expect(walkable({ x: 7, y: 3 })).toBe(true);
@@ -49,6 +51,13 @@ describe('호봉월드 강변 탐험', () => {
     expect(directionForKey('toString')).toBeUndefined();
     expect(readPostcards(null)).toEqual([]);
     expect(readPostcards('["garden","home","garden"]')).toEqual(['home', 'garden']);
+    expect(readPostcards('["home","garden","bridge","shore"]')).toEqual([
+      'home',
+      'garden',
+      'bridge',
+      'shore',
+    ]);
+    expect(readPostcards('["forest","lake"]')).toEqual(['forest', 'lake']);
     expect(readPostcards('["unknown"]')).toBeNull();
     expect(readPostcards('{"profile":"private"}')).toBeNull();
     expect(readPostcards('{')).toBeNull();
