@@ -179,7 +179,11 @@ export function createBirdRig(look: Look, palette: readonly string[]): BirdRig {
     const wrist = ('wrist' + s) as Joint;
     const base = bones[index(('shoulder' + s) as Joint)]!.bind;
     for (let i = 0; i < 3; i += 1) {
-      joint(('feather' + s + i) as Joint, wrist, add(base, [side * (span * 0.82 + i * 0.035), -0.055 - i * 0.045, -0.045 - i * 0.045]));
+      joint(
+        ('feather' + s + i) as Joint,
+        wrist,
+        add(base, [side * (span * 0.82 + i * 0.035), -0.055 - i * 0.045, -0.045 - i * 0.045]),
+      );
     }
   }
   for (let i = 0; i < 5; i += 1) {
@@ -200,7 +204,12 @@ export function createBirdRig(look: Look, palette: readonly string[]): BirdRig {
     function vertex(row: number, col: number): Vertex {
       const lat = (row / rings - 0.5) * Math.PI;
       const lon = (col / slices) * Math.PI * 2;
-      const n: V = row === 0 ? [0, 0, -1] : row === rings ? [0, 0, 1] : [Math.cos(lat) * Math.cos(lon), Math.cos(lat) * Math.sin(lon), Math.sin(lat)];
+      const n: V =
+        row === 0
+          ? [0, 0, -1]
+          : row === rings
+            ? [0, 0, 1]
+            : [Math.cos(lat) * Math.cos(lon), Math.cos(lat) * Math.sin(lon), Math.sin(lat)];
       const p: V = [
         center[0] + n[0] * radius[0],
         center[1] + n[1] * radius[1],
@@ -415,14 +424,23 @@ export function createBirdRig(look: Look, palette: readonly string[]): BirdRig {
   const props = rigProps(look, palette);
   for (const prop of props) {
     const anchor = prop.anchor;
-    const bone: Joint = anchor === 'handL' ? 'wristL' : anchor === 'handR' ? 'wristR' :
-      anchor === 'head' || anchor === 'crown' || anchor === 'eyes' ? 'head' : 'body';
+    const bone: Joint =
+      anchor === 'handL'
+        ? 'wristL'
+        : anchor === 'handR'
+          ? 'wristR'
+          : anchor === 'head' || anchor === 'crown' || anchor === 'eyes'
+            ? 'head'
+            : 'body';
     const base = bones[index(bone)]!.bind;
-    const offset: V = anchor === 'crown' || anchor === 'head'
-      ? [base[0], base[1], headZ + 0.24 * size]
-      : anchor === 'eyes' ? [0, 0.27 * size, headZ + 0.035]
-      : bone === 'body' ? [anchor === 'chest' ? 0.12 : 0, 0.26 * size, bodyZ + 0.11]
-      : add(base, [0, 0.12, 0]);
+    const offset: V =
+      anchor === 'crown' || anchor === 'head'
+        ? [base[0], base[1], headZ + 0.24 * size]
+        : anchor === 'eyes'
+          ? [0, 0.27 * size, headZ + 0.035]
+          : bone === 'body'
+            ? [anchor === 'chest' ? 0.12 : 0, 0.26 * size, bodyZ + 0.11]
+            : add(base, [0, 0.12, 0]);
     const mesh = meshBlocks(prop.blocks);
     for (let i = 0; i < mesh.length; i += 6) {
       const p: V = add(offset, [mesh[i]!, mesh[i + 1]!, mesh[i + 2]!]);
@@ -521,11 +539,31 @@ function align(from: V, to: V): M {
   if (d < -0.9999) {
     const q = unit(cross(a, Math.abs(a[0]) < 0.8 ? [1, 0, 0] : [0, 1, 0]));
     const [x, y, z] = q;
-    return [2*x*x-1, 2*x*y, 2*x*z, 2*y*x, 2*y*y-1, 2*y*z, 2*z*x, 2*z*y, 2*z*z-1];
+    return [
+      2 * x * x - 1,
+      2 * x * y,
+      2 * x * z,
+      2 * y * x,
+      2 * y * y - 1,
+      2 * y * z,
+      2 * z * x,
+      2 * z * y,
+      2 * z * z - 1,
+    ];
   }
   const [x, y, z] = v;
   const s = 1 / (1 + d);
-  return [1-s*(y*y+z*z), -z+s*x*y, y+s*x*z, z+s*x*y, 1-s*(x*x+z*z), -x+s*y*z, -y+s*x*z, x+s*y*z, 1-s*(x*x+y*y)];
+  return [
+    1 - s * (y * y + z * z),
+    -z + s * x * y,
+    y + s * x * z,
+    z + s * x * y,
+    1 - s * (x * x + z * z),
+    -x + s * y * z,
+    -y + s * x * z,
+    x + s * y * z,
+    1 - s * (x * x + y * y),
+  ];
 }
 export function boneTransforms(rig: BirdRig, pose: RigPose): Transform[] {
   const transforms: Transform[] = [];
@@ -562,8 +600,15 @@ export function boneTransforms(rig: BirdRig, pose: RigPose): Transform[] {
       });
     }
   }
-  if (pose.feet && !pose.bind && !rig.egg && (pose.clip === 'idle' || pose.clip === 'walk' || pose.clip === 'rest')) {
-    for (const [side, target] of (['L', 'R'] as const).map((s, i) => [s, pose.feet![i]!] as const)) {
+  if (
+    pose.feet &&
+    !pose.bind &&
+    !rig.egg &&
+    (pose.clip === 'idle' || pose.clip === 'walk' || pose.clip === 'rest')
+  ) {
+    for (const [side, target] of (['L', 'R'] as const).map(
+      (s, i) => [s, pose.feet![i]!] as const,
+    )) {
       const h = index(('hip' + side) as Joint);
       const k = index(('knee' + side) as Joint);
       const f = index(('foot' + side) as Joint);
