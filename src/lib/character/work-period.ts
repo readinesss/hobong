@@ -16,7 +16,11 @@ export function workPeriod(work: Pick<WorkRecord, 'start' | 'end'>, today: strin
   return { elapsed, remaining, progress };
 }
 
-/** 입력한 월 지급일의 달력상 참고값. 휴일 조정과 퇴직 정산은 별도 확인한다. */
+/**
+ * 근로기준법 제43조 정기 지급 원칙 참고(2026-12-04 확인).
+ * 입력한 월 지급일의 달력상 참고값. 휴일 조정과 퇴직 정산은 별도 확인한다.
+ * https://www.law.go.kr/lsLinkCommonInfo.do?chrClsCd=010202&lsJoLnkSeq=1027161983
+ */
 export function nextRegularPayday(work: Pick<WorkRecord, 'payday' | 'start' | 'end'>, today: string) {
   const day = work.payday;
   if (!isValidYmd(today) || day === null || !Number.isInteger(day) || day < 1 || day > 31)
@@ -27,7 +31,11 @@ export function nextRegularPayday(work: Pick<WorkRecord, 'payday' | 'start' | 'e
     return month.slice(0, 8) + String(Math.min(day, Number(last.slice(8)))).padStart(2, '0');
   };
   let date = candidate(anchor);
-  if (date < anchor) date = candidate(addMonthsClamped(startOfMonth(anchor), 1));
+  if (date < anchor) {
+    const next = addMonthsClamped(startOfMonth(anchor), 1);
+    if (!isValidYmd(next)) return null;
+    date = candidate(next);
+  }
   if (!isValidYmd(date) || (isValidYmd(work.end) && date > work.end)) return null;
   return { date, remaining: diffDays(today, date) };
 }
