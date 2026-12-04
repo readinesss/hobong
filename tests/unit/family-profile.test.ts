@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { changeNest, newNest, readNest } from '../../src/lib/character/nest.ts';
-import { familyAxes, readFamilyProfiles, mergeFamilyProfiles } from '../../src/lib/character/family-profile.ts';
+import { familyAxes, readFamilyProfiles, mergeFamilyProfiles, mainPlayStyle } from '../../src/lib/character/family-profile.ts';
 const id = 'a'.repeat(32);
 function family() {
   let nest = changeNest(newNest(), {kind:'lay', theme:'leaf', inherited:'calm', id});
@@ -27,6 +27,12 @@ describe('개체별 가족 생활', () => {
     expect(familyAxes(profile,'2026-12-03').count).toBe(3);
     expect(familyAxes(profile,'2026-12-03').scores).toEqual([6,3,0,-6]);
     expect(familyAxes({...profile,style:'INTJ'},'2026-12-03').style).toBe('ENTP');
+  });
+  it('주인공의 놀이 성향은 연동을 켠 경우에만 변한다', () => {
+    const memories = ['2026-12-01','2026-12-02','2026-12-03'].map(day => ({ day, action: 'play' as const }));
+    expect(mainPlayStyle('INTJ', false, memories, '2026-12-04')).toBe('INTJ');
+    expect(mainPlayStyle('INTJ', true, memories, '2026-12-04')).toBe('ENTP');
+    expect(mainPlayStyle(undefined, true, memories, '2026-12-04')).toBeUndefined();
   });
   it('없는 개체와 충돌하는 이름을 거부한다', () => {
     const nest = family();

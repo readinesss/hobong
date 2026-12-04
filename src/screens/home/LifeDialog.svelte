@@ -59,6 +59,7 @@
   import GameDialog from './GameDialog.svelte';
   import LifeLedger from './LifeLedger.svelte';
   import WorkOverview from './WorkOverview.svelte';
+  import { mainPlayStyle } from '../../lib/character/family-profile.ts';
   import { playIdle, playMoment, playReply } from '../../lib/character/play-style.ts';
   import PlayStylePanel from './PlayStylePanel.svelte';
   import FamilyHome from './FamilyHome.svelte';
@@ -114,7 +115,7 @@
   const career = $derived(recordedCareer(data.history, data.current, clock.today));
   const discovered = $derived(memoryPersonality(data.memories));
   const personality = $derived(effectivePersonality(prefs.value.nest, discovered));
-  const style = $derived(prefs.value.nest?.playStyle);
+  const style = $derived(mainPlayStyle(prefs.value.nest?.playStyle, prefs.value.nest?.followMemory, data.memories, clock.today));
   const hour = $derived(clock.now.getHours());
   const moment = $derived(style ? playMoment(style, hour) : null);
   const payUnitNames: Record<WorkRecord['payUnit'], string> = {

@@ -1,9 +1,13 @@
 <script lang="ts">
+  import { life } from '../../lib/app/life.svelte.ts';
+  import { clock } from '../../lib/app/clock.svelte.ts';
+  import { familyAxes } from '../../lib/character/family-profile.ts';
   import { prefs } from '../../lib/app/prefs.svelte.ts';
   import { PLAY_STYLES, PLAY_AXES, isPlayStyle } from '../../lib/character/play-style.ts';
 
   let { compact = false }: { compact?: boolean } = $props();
   const selected = $derived(prefs.value.nest?.playStyle);
+  const learned = $derived(selected ? familyAxes({ name: '', style: selected, memories: life.value.memories }, clock.today) : null);
 </script>
 
 <details class="stack">
@@ -26,6 +30,13 @@
     </select>
   </label>
   {#if selected}
+    <label class="row">
+      <input type="checkbox" checked={prefs.value.nest?.followMemory === true} onchange={(event) => prefs.changeNest({ kind: 'followMemory', value: event.currentTarget.checked })} />
+      추억으로 네 가지 성향 자라기
+    </label>
+    {#if prefs.value.nest?.followMemory && learned}
+      <p>현재 놀이 유형: {learned.style ?? selected} · 최근 교감 {learned.count}일</p>
+    {/if}
     {#each PLAY_AXES as axis, i (i)}
       <p class="cap">{axis.letters[0] === selected[i] ? axis.labels[0] : axis.labels[1]}</p>
     {/each}

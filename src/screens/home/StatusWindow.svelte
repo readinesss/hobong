@@ -2,6 +2,9 @@
   import { onMount, type Snippet } from 'svelte';
   import { prefs } from '../../lib/app/prefs.svelte.ts';
   import { clock } from '../../lib/app/clock.svelte.ts';
+  import { life } from '../../lib/app/life.svelte.ts';
+  import { mainPlayStyle } from '../../lib/character/family-profile.ts';
+  import { effectivePersonality, memoryPersonality } from '../../lib/character/memory-personality.ts';
   import { playIdle, playMoment } from '../../lib/character/play-style.ts';
   import FamilyHome from './FamilyHome.svelte';
   import PlayStylePanel from './PlayStylePanel.svelte';
@@ -41,7 +44,8 @@
   let seniorPreview = $state(false);
   let nesting = $state(false);
   let idleAction = $state<IdleAction | null>(null);
-  const style = $derived(prefs.value.nest?.playStyle);
+  const style = $derived(mainPlayStyle(prefs.value.nest?.playStyle, prefs.value.nest?.followMemory, life.value.memories, clock.today));
+  onMount(() => life.load());
   const hour = $derived(clock.now.getHours());
   const moment = $derived(style ? playMoment(style, hour) : null);
 
@@ -49,7 +53,7 @@
   $effect(() => {
     const nest = prefs.value.nest;
     if (!nest?.autonomous) return;
-    const personality = nest.personality;
+    const personality = effectivePersonality(nest, memoryPersonality(life.value.memories));
     let timer: ReturnType<typeof setTimeout>;
     let previous: IdleAction | null = null;
     const quiet = () => {

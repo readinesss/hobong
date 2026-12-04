@@ -77,3 +77,14 @@ export function familyAxes(profile: FamilyProfile, today: string) {
   const candidate = scores.map((v,i) => v === 0 ? base?.[i] ?? '?' : v > 0 ? left[i] : right[i]).join('');
   return { scores, count: memories.length, style: (base || memories.length >= 3) && isPlayStyle(candidate) ? candidate : null };
 }
+
+/** The owner's information is not used. Only explicitly recorded pet interactions change the style. */
+export function mainPlayStyle(
+  base: PlayStyle | undefined,
+  followMemory: boolean | undefined,
+  memories: Memory[],
+  today: string,
+): PlayStyle | undefined {
+  if (!base || !followMemory) return base;
+  return familyAxes({ name: '', style: base, memories }, today).style ?? base;
+}

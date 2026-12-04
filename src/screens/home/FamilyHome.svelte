@@ -18,6 +18,12 @@
   const profile = $derived(active ? prefs.value.nest?.familyProfiles?.[active.id] ?? { name: '', memories: [] } : null);
   const axes = $derived(profile ? familyAxes(profile, clock.today) : null);
   let reply = $state('');
+  function rename(name: string) {
+    if (active) prefs.changeNest({ kind: 'familyName', id: active.id, name });
+  }
+  function selectStyle(value: string) {
+    if (active) prefs.changeNest({ kind: 'familyStyle', id: active.id, value: isPlayStyle(value) ? value : null });
+  }
   function care(action: CareAction) {
     if (!active) return;
     const result = prefs.changeNest({ kind: 'familyCare', id: active.id, day: clock.today, action });
@@ -66,14 +72,11 @@
         <div class="stack">
           <label class="stack">
             가족 이름
-            <input class="input" maxlength="24" value={profile.name} onchange={(event) => prefs.changeNest({ kind: 'familyName', id: active.id, name: event.currentTarget.value })} />
+            <input class="input" maxlength="24" value={profile.name} onchange={(event) => rename(event.currentTarget.value)} />
           </label>
           <label class="stack">
             가족의 시작 성향
-            <select class="input" value={profile.style ?? ''} onchange={(event) => {
-              const value = event.currentTarget.value;
-              prefs.changeNest({ kind: 'familyStyle', id: active.id, value: isPlayStyle(value) ? value : null });
-            }}>
+            <select class="input" value={profile.style ?? ''} onchange={(event) => selectStyle(event.currentTarget.value)}>
               <option value="">추억에서 발견하기</option>
               {#each PLAY_STYLES as style (style)}<option value={style}>{style}</option>{/each}
             </select>
