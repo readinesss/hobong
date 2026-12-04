@@ -9,6 +9,7 @@
   import Sprite from '../../lib/ui/Sprite.svelte';
   import Modal from '../../lib/ui/Modal.svelte';
   import { cameraAngle, relativeHeldStep, WALK_REPEAT_MS } from '../../lib/game/world-controls.ts';
+  import { WorldAmbience } from '../../lib/game/world-ambience.ts';
   import WorldThreeScene from './WorldThreeScene.svelte';
   import WorldFishing from './WorldFishing.svelte';
   import {
@@ -70,6 +71,47 @@
   let affection = $state(0);
   let affectionTimer: ReturnType<typeof setTimeout> | undefined;
   let night = $state(false);
+  let indoors = $state(false);
+  let sound = $state(false);
+  let audioPending = $state(false);
+  const ambience = new WorldAmbience();
+  let mounted = true;
+  $effect(() => {
+    const nearWater = ['bridge', 'shore', 'lake'].includes(place?.id ?? '');
+    if (sound) ambience.adjust(nearWater, indoors);
+  });
+  async function toggleSound() {
+    if (audioPending) return;
+    if (sound) {
+      ambience.dispose();
+      sound = false;
+      return;
+    }
+    audioPending = true;
+    try {
+      await ambience.start();
+      if (!mounted) { ambience.dispose(); return; }
+      sound = true;
+      if (document.hidden) ambience.pause();
+    } catch {
+      message = '이 브라우저에서는 환경음을 재생하지 못했어요.';
+    } finally {
+      audioPending = false;
+    }
+  }
+  function audioVisibility() {
+    if (document.hidden) ambience.pause();
+    else if (sound) void ambience.resume().catch(() => { sound = false; ambience.dispose(); });
+  }
+  function toggleRoom() {
+    if (!indoors && (flight || place?.id !== 'home' || !voxel)) return;
+    indoors = !indoors;
+    target = null;
+    automatic = false;
+    resting = indoors;
+    clearInput();
+    message = indoors ? '우리 집에서 편하게 쉬어요.' : '다시 바람의 마을로 나왔어요.';
+  }
   let resting = $state(false);
   let flight = $state<Flight | null>(null);
   let air = $state<AirState | null>(null);
@@ -164,6 +206,7 @@
     window.addEventListener('storage', sync);
     window.addEventListener('blur', clearInput);
     document.addEventListener('visibilitychange', clearInput);
+    document.addEventListener('visibilitychange', audioVisibility);
     let lastFlightTick = performance.now();
     const flightTimer = window.setInterval(() => {
       const now = performance.now();
@@ -211,6 +254,9 @@
       window.removeEventListener('storage', sync);
       window.removeEventListener('blur', clearInput);
       document.removeEventListener('visibilitychange', clearInput);
+      document.removeEventListener('visibilitychange', audioVisibility);
+      mounted = false;
+      ambience.dispose();
       window.clearInterval(flightTimer);
       window.clearInterval(residentTimer);
       window.clearInterval(timer);
@@ -248,6 +294,7 @@
     if (tile.x !== point.x || tile.y !== point.y) point = tile;
   }
   function moveHeld(directions: readonly Direction[]) {
+    if (indoors) return;
     automatic = false;
     target = null;
     resting = false;
@@ -314,6 +361,7 @@
     message = '안전한 땅에 내려왔어요.';
   }
   function toggleFlight(free = false) {
+    if (indoors) return;
     automatic = false;
     target = null;
     resting = false;
@@ -340,6 +388,7 @@
     message = line;
   }
   function interact() {
+    if (indoors) { pet(); return; }
     automatic = false;
     target = null;
     if (flight) {
@@ -369,7 +418,7 @@
 
   function beginOrbit(event: PointerEvent) {
     skipClick = false;
-    if (!voxel || event.button !== 0 || !event.isPrimary) return;
+    if (!voxel || indoors || event.button !== 0 || !event.isPrimary) return;
     drag = { x: event.clientX, yaw, pointer: event.pointerId };
     (event.currentTarget as HTMLButtonElement).setPointerCapture(event.pointerId);
   }
@@ -434,7 +483,7 @@
   }
   function travelTo(value: string) {
     const goal = PLACES.find((item) => item.id === value);
-    if (!goal || flight) return;
+    if (!goal || flight || indoors) return;
     automatic = false;
     target = { x: goal.x, y: goal.y };
     message = goal.name + '까지 길을 따라 이동해요. 직접 조작하면 취소돼요.';
@@ -485,6 +534,7 @@
   }
 
   function home() {
+    indoors = false;
     clearTimeout(affectionTimer);
     affection = 0;
     target = null;
@@ -518,6 +568,7 @@
       data-flight={flight !== null}
       data-season={season}
       data-voxel={voxel}
+      data-indoors={indoors}
       aria-label="탐험 지도. 위치 {point.x}, {point.y}. 방향키로 이동, Enter로 상호작용"
       onkeydown={keys}
       onkeyup={keyup}
@@ -536,6 +587,7 @@
           altitude={air?.altitude ?? 1.7}
           {residentPoint}
           {affection}
+          {indoors}
           {season}
           {living}
           {night}
@@ -593,12 +645,13 @@
         </span>
       {/if}
       <span class="scene-hud" aria-hidden="true">
-        <span class="scene-location">{place?.name ?? '바람의 마을'}</span>
+        <span class="scene-location">{indoors ? '우리 집 안' : (place?.name ?? '바람의 마을')}</span>
         <span class="scene-mode">
           {flight ? '비행 중' : resting ? '휴식 중' : '탐험 중'}
           {air ? ' · ' + air.altitude.toFixed(1) + 'm' : ''}
         </span>
       </span>
+      {#if !indoors}
       <span class="mini-map" aria-hidden="true">
         <span class="map-compass"><span class="compass-arrow">▲</span> N</span>
         <svg viewBox="0 0 {WORLD_WIDTH} {WORLD_HEIGHT}">
@@ -621,6 +674,7 @@
           />
         </svg>
       </span>
+      {/if}
     </button>
     <div class="row wrap world-status">
       <strong>{place?.name ?? '강변 산책길'}</strong>
@@ -631,6 +685,10 @@
     </div>
     <p class="note" role="status">{message}</p>
     <div class="row wrap world-quiet">
+      <button type="button" class="btn" disabled={audioPending} aria-pressed={sound} onclick={toggleSound}>{sound ? '환경음 끄기' : '환경음 켜기'}</button>
+      {#if voxel && place?.id === 'home' && !flight}
+        <button type="button" class="btn" onclick={toggleRoom}>{indoors ? '집 밖으로 나가기' : '집 안으로 들어가기'}</button>
+      {/if}
       <button type="button" class="btn" disabled={flight !== null} onclick={pet}>
         호봉이 쓰다듬기
       </button>
@@ -681,6 +739,7 @@
             type="button"
             class="btn"
             class:up={control.direction === 'up'}
+            disabled={indoors}
             aria-label={control.label + ' 이동'}
             onpointerdown={(event) => pointerDirection(event, control.direction)}
             onpointerup={endDirection}
@@ -708,7 +767,7 @@
       목적지 길 안내
       <select
         class="input"
-        disabled={flight !== null}
+        disabled={flight !== null || indoors}
         value=""
         onchange={(e) => {
           travelTo(e.currentTarget.value);
@@ -727,6 +786,7 @@
         class="btn"
         aria-pressed={voxel}
         onclick={() => {
+          indoors = false;
           clearInput();
           renderedAngle = cameraAngle(0);
           voxel = !voxel;
@@ -747,11 +807,11 @@
         <button type="button" class="btn" onclick={() => rotateCamera(1)}>카메라 회전</button>
         <button type="button" class="btn" onclick={resetCamera}>시점 초기화</button>
       {/if}
-      <button type="button" class="btn" onclick={() => toggleFlight()}>
+      <button type="button" class="btn" disabled={indoors} onclick={() => toggleFlight()}>
         {flight ? '착지' : '활공 시작'}
       </button>
       {#if !flight}
-        <button type="button" class="btn" onclick={() => toggleFlight(true)}>자유 비행</button>
+        <button type="button" class="btn" disabled={indoors} onclick={() => toggleFlight(true)}>자유 비행</button>
       {/if}
       <button
         type="button"
@@ -765,7 +825,7 @@
         type="button"
         class="btn"
         aria-pressed={automatic}
-        disabled={flight !== null}
+        disabled={flight !== null || indoors}
         onclick={() => {
           target = null;
           automatic = !automatic;
