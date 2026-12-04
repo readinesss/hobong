@@ -55,7 +55,7 @@
     cancelDeparture = departWorld(petEl?.querySelector('canvas') ?? null, look, () => {
       departing = false;
       exploring = true;
-    });
+    }, () => { departing = false; });
   }
   onMount(() => () => cancelDeparture?.());
   let seniorPreview = $state(false);
