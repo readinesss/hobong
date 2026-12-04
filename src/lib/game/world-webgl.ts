@@ -28,12 +28,12 @@ uniform vec2 uHeading;
 uniform float uMoving;
 uniform float uDistance;
 uniform float uAspect;
-uniform float uActor;
+uniform mediump float uActor;
 uniform float uFlight;
 uniform float uPhase;
 varying vec3 vColor;
 varying float vDepth;
-varying vec3 vWorld;
+varying mediump vec3 vWorld;
 void main() {
   vec3 p = aPosition;
   if (uActor > 0.5) {
@@ -60,10 +60,11 @@ const FRAGMENT = `
 precision mediump float;
 uniform vec3 uSky;
 uniform float uNight;
-uniform float uActor;
+uniform mediump float uActor;
 uniform vec3 uActorPosition;
 varying vec3 vColor;
 varying float vDepth;
+varying mediump vec3 vWorld;
 void main() {
   vec3 light = mix(vec3(1.0, 0.98, 0.94), vec3(0.51, 0.63, 0.89), uNight);
   float fog = smoothstep(11.0, 44.0, vDepth);
