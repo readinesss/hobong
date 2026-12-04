@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { env } from '../../lib/fx/core.ts';
+  import { PLAIN_PAINT } from '../../lib/character/regions.ts';
   import type { Look } from '../../lib/character/look.ts';
   import { characterRules } from '../../lib/character/rules.ts';
   import {
@@ -70,13 +71,14 @@
     indoors
       ? meshBlocks(roomBlocks(living?.decoration ?? 'plain'))
       : combineMeshes(
-          meshBlocks([...landscapeBlocks(season, true), ...worldBlocks(season, living, residentPoint, true)]),
+          meshBlocks([...landscapeBlocks(season, true), ...worldBlocks(season, living, undefined, true)]),
           landscapeMesh(season),
           cabinMesh(season),
         ),
   );
   const nature = $derived(indoors ? new Float32Array(0) : natureMesh(season));
   const companion = $derived(createBirdRig(look, characterRules.palette));
+  const residentRig = $derived(createBirdRig({ ...look, form: characterRules.forms[2]!, mood: 'off', parts: [], paint: { ...PLAIN_PAINT, body: { 4: 5, 3: 6 }, crest: { 2: 6 }, plume: { 12: 5, 10: 6 } } }, characterRules.palette));
 
   let displayed: Point | undefined;
   let height = 0;
@@ -97,6 +99,9 @@
   let stridePhase = 0;
   let nextFoot = 0;
   let lastIndoors = false;
+  let residentDisplayed: Point | undefined;
+  let residentHeading = 0;
+  let residentStride = 0;
 
   onMount(() => {
     let active: WorldRenderer | null = null;
@@ -148,6 +153,9 @@
       uploadedNature = nature;
     }
     const rig = companion;
+    const npcRig = residentRig;
+    const npcGoal = { ...residentPoint };
+    residentDisplayed ??= npcGoal;
     const isResting = resting;
     const mood = look.mood;
     const pleased = affection > 0;
@@ -306,6 +314,20 @@
           stridePhase,
         }),
       );
+      let npc;
+      if (!inRoom && residentDisplayed) {
+        const rx = npcGoal.x - residentDisplayed.x;
+        const ry = npcGoal.y - residentDisplayed.y;
+        const movingNPC = Math.hypot(rx, ry) > 0.015;
+        const move = reduced ? 1 : Math.min(1, dt * 1.8 / (Math.hypot(rx, ry) || 1));
+        residentDisplayed = { x: residentDisplayed.x + rx * move, y: residentDisplayed.y + ry * move };
+        if (movingNPC) {
+          residentHeading = angleStep(residentHeading, Math.atan2(rx, ry), t);
+          residentStride += Math.hypot(rx, ry) * move * 16;
+        }
+        engine.resident(skinBird(npcRig, { clip: movingNPC ? 'walk' : 'idle', time, stridePhase: residentStride }));
+        npc = { x: residentDisplayed.x + 0.5, y: residentDisplayed.y + 0.5, z: 0.02, heading: residentHeading };
+      }
       engine.draw(
         { ...focus, distance: cameraDistance },
         {
@@ -316,6 +338,7 @@
         },
         dark,
         time,
+        npc,
       );
       reportAngle?.(cameraYaw);
       const unsettled =
