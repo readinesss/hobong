@@ -288,6 +288,12 @@
     if (direction) release(direction);
     if (key === 'r' || key === 'v') climb = 0;
   }
+  function miniColor(tile: string) {
+    if (tile === '~') return '#71bed5';
+    if (tile === '#') return '#3c6e50';
+    if (tile === '=' || tile === '+') return '#d5be8c';
+    return '#a4c885';
+  }
   function travelTo(value: string) {
     const goal = PLACES.find((item) => item.id === value);
     if (!goal || flight) return;
@@ -419,26 +425,14 @@
         <span class="scene-location">{place?.name ?? '바람의 마을'}</span>
         <span class="scene-mode">
           {flight ? '비행 중' : resting ? '휴식 중' : '탐험 중'}
-          {#if air} · {air.altitude.toFixed(1)}m{/if}
+          {air ? ' · ' + air.altitude.toFixed(1) + 'm' : ''}
         </span>
       </span>
       <span class="mini-map" aria-hidden="true">
         <svg viewBox="0 0 {WORLD_WIDTH} {WORLD_HEIGHT}">
           {#each WORLD_MAP as row, y (y)}
             {#each [...row] as tile, x (x)}
-              <rect
-                {x}
-                {y}
-                width="1"
-                height="1"
-                fill={tile === '~'
-                  ? '#71bed5'
-                  : tile === '#'
-                    ? '#3c6e50'
-                    : tile === '=' || tile === '+'
-                      ? '#d5be8c'
-                      : '#a4c885'}
-              />
+              <rect {x} {y} width="1" height="1" fill={miniColor(tile)} />
             {/each}
           {/each}
           {#each PLACES as item (item.id)}
