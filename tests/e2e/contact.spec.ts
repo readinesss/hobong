@@ -64,7 +64,7 @@ test.describe('제안·문의와 호봉이의 꿈', () => {
   });
 });
 
-test('우측 하단 문의는 시작 화면에서도 열리고 로컬 이미지 첨부·삭제가 가능하다', async ({
+test('문의는 시작 화면에서도 열리고 로컬 이미지 첨부·삭제가 가능하다', async ({
   page,
 }) => {
   await openApp(page);
@@ -80,9 +80,30 @@ test('우측 하단 문의는 시작 화면에서도 열리고 로컬 이미지 
     ),
   });
   await expect(dialog.getByRole('img', { name: '첨부 예정 화면 미리보기' })).toBeVisible();
-  await expect(dialog.getByRole('button', { name: '이미지 내려받기' })).toBeVisible();
+  const download = dialog.getByRole('button', { name: '이미지 내려받기' });
+  const copy = dialog.getByRole('button', { name: '이미지 복사' });
+  const reviewed = dialog.getByRole('checkbox', { name: /민감정보가 없는지 확인/ });
+  await expect(download).toBeDisabled();
+  await expect(copy).toBeDisabled();
+  await reviewed.check();
+  await expect(download).toBeEnabled();
+  await expect(copy).toBeEnabled();
+  await reviewed.uncheck();
+  await expect(download).toBeDisabled();
+  await expect(copy).toBeDisabled();
   await dialog.getByRole('button', { name: '첨부 제거' }).click();
   await expect(dialog.getByRole('img', { name: '첨부 예정 화면 미리보기' })).toHaveCount(0);
   await dialog.getByRole('button', { name: '닫기', exact: true }).click();
   await expect(page.getByRole('button', { name: '개발자에게 문의', exact: true })).toBeVisible();
+});
+
+test('문의 버튼은 데스크톱에서 본문을 덮지 않는다', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await openApp(page, { seed: makeSeed(), hash: 'leave' });
+  const launcher = page.getByRole('button', { name: '개발자에게 문의', exact: true });
+  await expect(launcher).toBeVisible();
+  expect(await launcher.evaluate((el) => getComputedStyle(el).position)).not.toBe('fixed');
+  await launcher.click();
+  await page.getByRole('dialog').getByRole('button', { name: '닫기', exact: true }).click();
+  await expect(launcher).toBeFocused();
 });
