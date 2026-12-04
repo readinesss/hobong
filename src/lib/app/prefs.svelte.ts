@@ -30,7 +30,10 @@ export type PackageGuide = 'pending' | 'later' | 'done';
 /** 연가 소진 페이스(calc/leave-pace.ts 의 LeavePace 와 같은 값) */
 export type LeavePacePref = 'week1' | 'week2' | 'month2';
 
+export type StartTab = 'home' | 'leave' | 'badges' | 'card' | 'settings';
+
 export interface Prefs {
+  startTab?: StartTab;
   onboardMode?: OnboardMode;
   packageGuide?: PackageGuide;
   turnAuto?: boolean;
@@ -55,6 +58,8 @@ export function parsePrefs(raw: string | null): Prefs {
     if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
     const dict = value as Record<string, unknown>;
     const out: Prefs = {};
+    if (typeof dict.startTab === 'string' && ['home', 'leave', 'badges', 'card', 'settings'].includes(dict.startTab))
+      out.startTab = dict.startTab as StartTab;
     if (typeof dict.onboardMode === 'string' && MODES.includes(dict.onboardMode))
       out.onboardMode = dict.onboardMode as OnboardMode;
     if (typeof dict.packageGuide === 'string' && GUIDES.includes(dict.packageGuide))
@@ -231,9 +236,10 @@ class PrefsStore {
    */
   resetForNewStart(): void {
     const fresh = this.#fresh();
-    const { onboardMode, turnAuto, soundMemo, leavePace, gameBest } = fresh;
+    const { onboardMode, turnAuto, soundMemo, leavePace, gameBest, startTab } = fresh;
     this.#stage(fresh, {
       ...(onboardMode ? { onboardMode } : {}),
+      ...(startTab ? { startTab } : {}),
       ...(turnAuto !== undefined ? { turnAuto } : {}),
       ...(soundMemo ? { soundMemo } : {}),
       ...(leavePace ? { leavePace } : {}),

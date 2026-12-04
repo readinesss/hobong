@@ -42,7 +42,7 @@
   onMount(() => {
     app.init();
     clock.start();
-    nav.start();
+    nav.start(prefs.value.startTab ?? 'home');
 
     const dark = window.matchMedia('(prefers-color-scheme: dark)');
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');

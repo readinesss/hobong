@@ -10,9 +10,9 @@ export const TABS = [
 
 export type TabId = (typeof TABS)[number]['id'];
 
-function fromHash(hash: string): TabId {
+export function fromHash(hash: string, fallback: TabId = 'home'): TabId {
   const id = hash.replace(/^#\/?/, '');
-  return TABS.some((t) => t.id === id) ? (id as TabId) : 'home';
+  return TABS.some((t) => t.id === id) ? (id as TabId) : fallback;
 }
 
 class Nav {
@@ -26,8 +26,8 @@ class Nav {
   /** 설정 화면을 열면서 '호봉이 꾸미기' 고르는 창도 바로 열어 달라는 요청(홈 안내 창의 [호봉이 꾸미기]) */
   lookRequested = $state(false);
 
-  start(): void {
-    this.tab = fromHash(location.hash);
+  start(preferred: TabId = 'home'): void {
+    this.tab = fromHash(location.hash, preferred);
     window.addEventListener('hashchange', () => {
       this.tab = fromHash(location.hash);
     });

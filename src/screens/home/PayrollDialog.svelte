@@ -74,7 +74,11 @@
       message = '정정 시 지급월·지급일·구분·명세 이름은 유지해 주세요. 새 명세는 새로 쓰기로 시작해요.';
       return;
     }
-    if (summary.checks.includes(false)) {
+    if (!selected && latest.some((item) => statementKey(item) === statementKey(normalized))) {
+      message = '이미 같은 명세가 있어요. 기존 명세를 열어 정정해 주세요.';
+      return;
+    }
+    if (summarizeStatement(normalized).checks.includes(false)) {
       message = '명세서 합계가 일치하지 않아요. 원본을 확인해 주세요.';
       return;
     }
@@ -98,7 +102,7 @@
     {#if visible}
       <div class="btn-row wrap">
         <button type="button" class="btn" onclick={reset}>새 명세 쓰기</button>
-        {#each latest.slice(0, 24) as s (statementKey(s))}
+        {#each latest as s (statementKey(s))}
           <button type="button" class="btn" onclick={() => open(s)}>{s.month} · {PAY_LABELS[s.kind]} · {s.label}</button>
         {/each}
       </div>

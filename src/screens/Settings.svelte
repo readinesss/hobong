@@ -18,7 +18,7 @@
   import { engine } from '../lib/sound/engine.ts';
   import { formatInstant } from '../lib/app/format.ts';
   import { PAY_TABLE_SHORT, paydayChipLabel, trackStatusText } from '../lib/app/track.ts';
-  import { nav } from '../lib/app/nav.svelte.ts';
+  import { nav, TABS, type TabId } from '../lib/app/nav.svelte.ts';
   import { session } from '../lib/app/session.svelte.ts';
   import { APP_VERSION, app } from '../lib/app/state.svelte.ts';
   import { view } from '../lib/app/view.svelte.ts';
@@ -734,6 +734,26 @@
       </Win>
 
       <Win title="화면" icon="icon-sun" id="set-display">
+        <div class="stack">
+          <label class="stack">
+            시작 화면
+            <select
+              class="input"
+              aria-label="시작 화면"
+              value={prefs.value.startTab ?? 'home'}
+              onchange={(event) => prefs.set({ startTab: event.currentTarget.value as TabId })}
+            >
+              {#each TABS as tab (tab.id)}
+                <option value={tab.id}>{tab.label}</option>
+              {/each}
+            </select>
+          </label>
+          <p class="cap muted">주소에 화면이 지정되지 않은 새 접속에서 적용해요. 기본은 홈이에요.</p>
+          {#if prefs.saveState !== 'saved'}
+            <p class="note warn">설정을 저장하지 못했어요. 현재 탭에는 남아 있어요.</p>
+            <button type="button" class="btn small" onclick={() => prefs.retrySave()}>설정 다시 저장</button>
+          {/if}
+        </div>
         <div class="stack wide">
           <div class="stack">
             <span id="theme-label">밝기</span>

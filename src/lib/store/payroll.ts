@@ -95,7 +95,7 @@ export function latestStatements(records: PayStatement[]): PayStatement[] {
 }
 export function appendStatement(records: PayStatement[], draft: PayStatement): PayStatement[] | null {
   const valid = readStatement(draft);
-  if (!valid || records.length >= 240) return null;
+  if (!valid || records.length >= 240 || summarizeStatement(valid).checks.includes(false)) return null;
   const last = latestStatements(records).find((s) => statementKey(s) === statementKey(valid));
   if (last && JSON.stringify(last) === JSON.stringify(valid)) return records;
   return [...records, valid];
@@ -103,13 +103,13 @@ export function appendStatement(records: PayStatement[], draft: PayStatement): P
 export function summarizeStatement(s: PayStatement) {
   const sum = (side: PaySide) => {
     const rows = s.rows.filter((r) => r.side === side);
-    return rows.some((r) => r.amount === null) ? null : rows.reduce((n, r) => n + (r.amount ?? 0), 0);
+    return rows.some((r) => r.amount == null) ? null : rows.reduce((n, r) => n + (r.amount ?? 0), 0);
   };
   const gross = sum('pay');
   const deduction = sum('deduction');
   const net = s.complete && gross !== null && deduction !== null ? gross - deduction : null;
   const check = (value: number | null, declared: number | null) =>
-    !s.complete || value === null || declared === null ? null : value === declared;
+    !s.complete || value === null || declared == null ? null : value === declared;
   return { gross, deduction, net, checks: [
     check(gross, s.declaredGross), check(deduction, s.declaredDeduction), check(net, s.declaredNet),
   ] };
