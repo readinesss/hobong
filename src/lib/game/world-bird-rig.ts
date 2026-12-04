@@ -444,7 +444,31 @@ export function createBirdRig(look: Look, palette: readonly string[]): BirdRig {
           ? [0, 0.27 * size, headZ + 0.035]
           : bone === 'body'
             ? [anchor === 'chest' ? 0.12 : 0, 0.26 * size, bodyZ + 0.11]
-            : add(base, [0, 0.12, 0]);
+            : add(base, [0, 0.08, 0]);
+    // Native rounded glasses frames; catalog relief meshes remain the fallback for other items.
+    if (prop.sprite === 'item-glasses' || prop.sprite === 'item-sunglasses') {
+      const frame = color(0);
+      const lens = color(8);
+      for (const side of [-1, 1]) {
+        const x = side * 0.115 * size;
+        const y = 0.275 * size;
+        const z = headZ + 0.035;
+        for (let i = 0; i < 20; i += 1) {
+          const angle = (i / 20) * Math.PI * 2;
+          ellipsoid(
+            [x + Math.cos(angle) * 0.102 * size, y, z + Math.sin(angle) * 0.076 * size],
+            [0.019, 0.026, 0.019],
+            frame,
+            'head',
+          );
+        }
+        if (prop.sprite === 'item-sunglasses')
+          ellipsoid([x, y - 0.005, z], [0.085 * size, 0.019, 0.064 * size], lens, 'head');
+        ellipsoid([side * 0.22 * size, y - 0.09, z], [0.019, 0.12, 0.018], frame, 'head');
+      }
+      ellipsoid([0, 0.285 * size, headZ + 0.053], [0.038, 0.025, 0.017], frame, 'head');
+      continue;
+    }
     const mesh = meshBlocks(prop.blocks);
     for (let i = 0; i < mesh.length; i += 6) {
       const p: V = add(offset, [mesh[i]!, mesh[i + 1]!, mesh[i + 2]!]);
