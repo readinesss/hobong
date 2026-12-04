@@ -52,8 +52,7 @@
       };
       displayed = p;
       height = fromHeight + (toHeight - fromHeight) * t;
-      const focus =
-        magnification > 1 ? p : { x: (WORLD_WIDTH - 1) / 2, y: (WORLD_HEIGHT - 1) / 2 };
+      const focus = magnification > 1 ? p : { x: (WORLD_WIDTH - 1) / 2, y: (WORLD_HEIGHT - 1) / 2 };
       const gradient = ctx.createLinearGradient(0, 0, 0, VIEW_H);
       gradient.addColorStop(0, dark ? '#24334d' : '#91c4d2');
       gradient.addColorStop(1, dark ? '#56617c' : '#dcebd4');
@@ -128,7 +127,13 @@
       const size = magnification > 1 ? 2 : 1;
       const pose = poseOf(appearance, { smile: happy, tick: Math.floor(elapsed * 4) });
       if (pose) {
-        paintPose(ctx, pose, Math.round(actor.x - 24 * size), Math.round(actor.y - 36 * size), size);
+        paintPose(
+          ctx,
+          pose,
+          Math.round(actor.x - 24 * size),
+          Math.round(actor.y - 36 * size),
+          size,
+        );
       }
       if (elapsed < 1) frame = requestAnimationFrame(render);
     }
