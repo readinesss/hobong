@@ -625,7 +625,9 @@ export function boneTransforms(rig: BirdRig, pose: RigPose): Transform[] {
     const r = pose.bind
       ? I
       : rotation(
-          ...(pose.previous ? mix(angles(JOINTS[i]!, pose.previous, pose.time, pose.stridePhase), a, blend) : a),
+          ...(pose.previous
+            ? mix(angles(JOINTS[i]!, pose.previous, pose.time, pose.stridePhase), a, blend)
+            : a),
         );
     if (bone.parent < 0) {
       const target = rootHeight(pose.clip);
