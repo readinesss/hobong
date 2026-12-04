@@ -18,11 +18,17 @@ function seed(reduced = true): string {
 async function openGame(page: Page, reduced = true): Promise<Locator> {
   await openApp(page, { seed: seed(reduced) });
   await closeDialogs(page);
+  await freezeClock(page);
   await page.locator('#status-game').click();
   const dialog = page.getByRole('dialog', { name: '호봉이 결재 받기' });
   await expect(dialog).toBeVisible();
   await tick(page, 200);
   return dialog;
+}
+
+async function freezeClock(page: Page): Promise<void> {
+  const now = await page.evaluate(() => Date.now());
+  await page.clock.pauseAt(new Date(now + 1000));
 }
 
 const stage = (page: Page) => page.locator('.game .stage');
@@ -179,6 +185,7 @@ test.describe('쉬어 가기 미니게임', () => {
     const errors = collectErrors(page);
     await openApp(page, { seed: seed() });
     await closeDialogs(page);
+    await freezeClock(page);
     await page.evaluate(() => {
       const set = Storage.prototype.setItem;
       const get = Storage.prototype.getItem;

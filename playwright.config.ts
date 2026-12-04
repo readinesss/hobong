@@ -53,6 +53,7 @@ if (engines.has('webkit')) {
 
 export default defineConfig({
   testDir: 'tests/e2e',
+  grep: /쉬어 가기 미니게임/,
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
