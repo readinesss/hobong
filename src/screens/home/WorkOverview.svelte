@@ -7,6 +7,7 @@
   } from '../../lib/character/work-period.ts';
 
   import LaborPremium from './LaborPremium.svelte';
+  import WeeklyHolidayPay from './WeeklyHolidayPay.svelte';
 
   let { work, today }: { work: WorkRecord; today: string } = $props();
   const period = $derived(workPeriod(work, today));
@@ -59,5 +60,6 @@
   </p>
   {#if work.role === 'worker' || work.role === 'intern' || work.role === 'fixedWorker' || work.role === 'publicEmployee' || work.role === 'employee'}
     <LaborPremium />
+    <WeeklyHolidayPay />
   {/if}
 </fieldset>
