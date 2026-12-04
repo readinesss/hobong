@@ -60,7 +60,7 @@
   let resting = $state(false);
   let flight = $state<Flight | null>(null);
   let air = $state<AirState | null>(null);
-  const held = new Set<Direction>();
+  let held: Direction[] = [];
   let climb = 0;
   let living = $state(loadWorldLife());
   let season = $state<Season>('spring');
@@ -107,7 +107,7 @@
     window.addEventListener('blur', clearInput);
     document.addEventListener('visibilitychange', clearInput);
     const flightTimer = window.setInterval(() => {
-      if (!air || document.hidden || (!held.size && climb === 0)) return;
+      if (!air || document.hidden || (!held.length && climb === 0)) return;
       advanceAir([...held], 0.033, climb);
     }, 33);
     const timer = window.setInterval(() => {
@@ -141,8 +141,14 @@
     };
   });
 
+  function hold(direction: Direction) {
+    if (!held.includes(direction)) held.push(direction);
+  }
+  function release(direction: Direction) {
+    held = held.filter((item) => item !== direction);
+  }
   function clearInput() {
-    held.clear();
+    held = [];
     climb = 0;
   }
   function advanceAir(directions: Direction[], dt: number, rise = 0) {
@@ -270,15 +276,15 @@
     if (!direction) return;
     event.preventDefault();
     if (air) {
-      if (!held.has(direction)) advanceAir([direction], 0.05);
-      held.add(direction);
+      if (!held.includes(direction)) advanceAir([direction], 0.05);
+      hold(direction);
     } else move(direction);
   }
 
   function keyup(event: KeyboardEvent) {
     const key = event.key.toLowerCase();
     const direction = directionForKey(key) ?? directionForKey(event.key);
-    if (direction) held.delete(direction);
+    if (direction) release(direction);
     if (key === 'r' || key === 'v') climb = 0;
   }
   function travelTo(value: string) {
@@ -435,12 +441,13 @@
             aria-label={control.label + ' 이동'}
             onpointerdown={(event) => {
               if (!air) return;
+              event.currentTarget.focus({ preventScroll: true });
               event.currentTarget.setPointerCapture(event.pointerId);
-              held.add(control.direction);
+              hold(control.direction);
             }}
-            onpointerup={() => held.delete(control.direction)}
-            onpointercancel={() => held.delete(control.direction)}
-            onlostpointercapture={() => held.delete(control.direction)}
+            onpointerup={() => release(control.direction)}
+            onpointercancel={() => release(control.direction)}
+            onlostpointercapture={() => release(control.direction)}
             onclick={() => move(control.direction)}
           >
             {control.mark}
@@ -663,7 +670,6 @@
     position: absolute;
     inset: 0;
     display: grid;
-
   }
   .tile {
     position: relative;
@@ -714,7 +720,9 @@
     place-items: center;
     pointer-events: none;
     transform: translate(-50%, -72%);
-    transition: left 90ms linear, top 90ms linear;
+    transition:
+      left 90ms linear,
+      top 90ms linear;
   }
   .traveler.flying {
     transform: translate(-50%, -110%);
