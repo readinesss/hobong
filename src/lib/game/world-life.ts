@@ -91,8 +91,19 @@ export function flyStep(flight: Flight, direction: Direction): Flight {
   };
   const step = delta[direction];
   const point = { x: flight.point.x + step.x, y: flight.point.y + step.y };
-  const tile = WORLD_MAP[point.y]?.[point.x];
-  if (!tile || tile === '#') return flight;
+  return flyTo(flight, point);
+}
+/** Consume one glide step after validating a camera-relative target. */
+export function flyTo(flight: Flight, point: Point): Flight {
+  if (flight.remaining <= 0 || point === flight.point) return flight;
+  const dx = Math.abs(point.x - flight.point.x);
+  const dy = Math.abs(point.y - flight.point.y);
+  if (!Number.isInteger(point.x) || !Number.isInteger(point.y) || dx > 1 || dy > 1 || dx + dy === 0) return flight;
+  const passable = (p: Point) => {
+    const tile = WORLD_MAP[p.y]?.[p.x];
+    return !!tile && tile !== '#';
+  };
+  if (!passable(point) || (dx && dy && (!passable({ x: point.x, y: flight.point.y }) || !passable({ x: flight.point.x, y: point.y })))) return flight;
   return {
     point,
     lastLand: walkable(point) ? point : flight.lastLand,
