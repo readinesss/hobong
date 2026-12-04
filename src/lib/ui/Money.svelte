@@ -3,7 +3,8 @@
   import { formatWon, formatWonShort, MASKED_WON } from '../app/format.ts';
 
   interface Props {
-    value: number;
+    value: number | null;
+    precision?: number;
     /** 큰 금액을 '억·만' 단위로 줄여 쓴다 */
     short?: boolean;
     /** 앞에 붙일 부호(+ 등) */
@@ -12,16 +13,18 @@
     approx?: boolean;
   }
 
-  let { value, short = false, sign = '', approx = false }: Props = $props();
+  let { value, short = false, sign = '', approx = false, precision }: Props = $props();
   let revealed = $state(false);
   const hidden = $derived((app.data?.settings.hideAmounts ?? true) && !revealed);
-  $effect(() => { void value; void app.data?.settings.hideAmounts; revealed = false; });
+  $effect(() => { void app.data?.settings.hideAmounts; revealed = false; });
   const text = $derived(
-    `${approx ? '약 ' : ''}${sign}${short ? formatWonShort(value) : formatWon(value)}`,
+    value === null ? '미확인' : `${approx ? '약 ' : ''}${sign}${precision !== undefined ? value.toLocaleString('ko-KR', { maximumFractionDigits: precision }) + '원' : short ? formatWonShort(value) : formatWon(value)}`,
   );
 </script>
 
-{#if hidden}
+{#if value === null}
+  <span class="num">미확인</span>
+{:else if hidden}
   <button type="button" class="num masked money-mask" aria-label="금액 가려짐, 클릭하면 금액 보기" title="클릭하면 금액이 보여요" data-tip="클릭하면 금액이 보여요" onclick={() => (revealed = true)}>{MASKED_WON}</button>
 {:else}
   {#if revealed && (app.data?.settings.hideAmounts ?? true)}

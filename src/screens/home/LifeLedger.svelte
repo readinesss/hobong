@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Money from '../../lib/ui/Money.svelte';
   import { clock } from '../../lib/app/clock.svelte.ts';
   import {
     appendLedger,
@@ -79,12 +80,12 @@
         <input class="input" type="number" min="0" max="31" bind:value={plannedDays} />
       </label>
     {/if}
-    <p>계약 급여 참고액: {estimate === null ? '미확인' : estimate.toLocaleString() + '원'}</p>
+    <p>계약 급여 참고액: <Money value={estimate} /></p>
     <p class="cap muted">
       입력한 일정과 계약단가의 단순 환산이에요. 주휴·가산·세금·보험·실제 지급액은 포함하지 않아요.
     </p>
   </details>
-  <p>기록된 실제 지급액 합계: {recordedPay(work, clock.today).toLocaleString()}원 (오늘까지)</p>
+  <p>기록된 실제 지급액 합계: <Money value={recordedPay(work, clock.today)} /> (오늘까지)</p>
   <p>오늘 기준 기록 반영 잔액: {balance === null ? '미확인' : balance + '분'}</p>
   {#if balance !== null && balance < 0}
     <p class="note warn">음수 잔액이에요. 실제 기록과 확인일을 다시 확인해 주세요.</p>
@@ -127,7 +128,7 @@
       {entry.voided ? '[취소] ' : ''}{entry.day > clock.today ? '[미래 기록] ' : ''}{entry.day} · {labels[
         entry.kind
       ]}
-      · {entry.amount.toLocaleString()}{entry.kind === 'pay' ? '원' : '분'}
+      · {#if entry.kind === 'pay'}<Money value={entry.amount} />{:else}{entry.amount.toLocaleString()}분{/if}
       {entry.note}
     </p>
     {#if !entry.voided}
