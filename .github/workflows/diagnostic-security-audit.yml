@@ -1,0 +1,21 @@
+name: Dependency audit diagnostic
+on:
+  push:
+    branches: ['codex/security-audit-20261204']
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - name: Audit lockfile, all dependencies
+        run: npm audit --json
+        continue-on-error: true
+      - name: Audit production dependencies
+        run: npm audit --omit=dev --json
