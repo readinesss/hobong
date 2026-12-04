@@ -75,8 +75,8 @@ export interface Flight {
   lastLand: Point;
   remaining: number;
 }
-export function takeOff(point: Point): Flight | null {
-  return walkable(point) ? { point, lastLand: point, remaining: 5 } : null;
+export function takeOff(point: Point, free = false): Flight | null {
+  return walkable(point) ? { point, lastLand: point, remaining: free ? Infinity : 5 } : null;
 }
 export function land(flight: Flight): Point {
   return walkable(flight.point) ? flight.point : flight.lastLand;
@@ -101,6 +101,25 @@ export function flyStep(flight: Flight, direction: Direction): Flight {
 }
 export function cameraOffset(coordinate: number, size: number, zoom: number): number {
   return Math.max(100 - 100 * zoom, Math.min(0, 50 - ((coordinate + 0.5) / size) * 100 * zoom));
+}
+/** Choose a safe next step toward a destination, without changing any records. */
+export function walkToward(point: Point, target: Point): Point {
+  if (!walkable(point) || !walkable(target)) return point;
+  const directions: Direction[] = ['right', 'down', 'left', 'up'];
+  const key = (p: Point) => p.x + ':' + p.y;
+  const queue: { point: Point; first: Point }[] = [{ point, first: point }];
+  const seen = new Set([key(point)]);
+  for (let i = 0; i < queue.length; i += 1) {
+    const current = queue[i]!;
+    if (key(current.point) === key(target)) return current.first;
+    for (const direction of directions) {
+      const next = worldMove(current.point, direction);
+      if (seen.has(key(next))) continue;
+      seen.add(key(next));
+      queue.push({ point: next, first: i === 0 ? next : current.first });
+    }
+  }
+  return point;
 }
 export function stroll(point: Point, turn: number): Point {
   const directions: Direction[] = ['right', 'down', 'left', 'up'];
