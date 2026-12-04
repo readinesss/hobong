@@ -41,13 +41,19 @@ export function landscapeBlocks(season: Season, smooth = false): Block[] {
 export function landscapeHeight(x: number, y: number): number {
   const edge = Math.max(0, -x, -y, x - WORLD_WIDTH, y - WORLD_HEIGHT);
   const fade = Math.min(1, edge / 13);
-  return -0.03 + fade * (0.5 + 0.25 * Math.sin(x * 0.24 + y * 0.13) + 0.25 * Math.cos(y * 0.23)) * 2.4;
+  return (
+    -0.03 + fade * (0.5 + 0.25 * Math.sin(x * 0.24 + y * 0.13) + 0.25 * Math.cos(y * 0.23)) * 2.4
+  );
 }
 
 export function landscapeMesh(season: Season): Mesh {
   const out: number[] = [];
-  const meadow = colorOf(season === 'winter' ? '#dce9ec' : season === 'autumn' ? '#c4ad72' : '#91ba77');
-  const hill = colorOf(season === 'winter' ? '#b8d1d6' : season === 'autumn' ? '#a9a06d' : '#83a776');
+  const meadow = colorOf(
+    season === 'winter' ? '#dce9ec' : season === 'autumn' ? '#c4ad72' : '#91ba77',
+  );
+  const hill = colorOf(
+    season === 'winter' ? '#b8d1d6' : season === 'autumn' ? '#a9a06d' : '#83a776',
+  );
   function vertex(x: number, y: number) {
     const h = landscapeHeight(x, y);
     const dx = landscapeHeight(x + 0.1, y) - landscapeHeight(x - 0.1, y);
