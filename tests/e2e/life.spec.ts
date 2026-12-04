@@ -179,6 +179,15 @@ for (const [role, label] of [
     await expect(dialog.getByText(`${label} · 호칭 미정`)).toBeVisible();
     await dialog.getByRole('button', { name: '근무조건 보기' }).click();
     await expect(dialog.getByText('시급: 12,000원', { exact: true })).toBeVisible();
+    if (role === 'worker') {
+      await dialog.getByText('연장·야간·휴일 가산임금 참고 계산', { exact: true }).click();
+      await expect(dialog.getByLabel('확인한 통상시급 (원)')).toHaveCount(0);
+      await dialog.getByLabel('제56조 적용 대상임을 확인했어요.').check();
+      await dialog.getByLabel('확인한 통상시급 (원)').fill('12000');
+      await dialog.getByLabel('휴일 제외 법정 연장근로 (분)').fill('60');
+      await dialog.getByLabel('야간근로 (분, 22시~06시)').fill('60');
+      await expect(dialog.getByText('가산분 참고액: 12,000원')).toBeVisible();
+    }
     expect(await storedData(page)).toBeNull();
   });
 }
