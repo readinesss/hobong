@@ -76,6 +76,11 @@ test.describe('승급과 시간의 흐름', () => {
     await tick(page);
 
     await expect(page.locator('#status')).toContainText('9급 5호봉');
+    await expect(page.locator('#wallet')).not.toContainText('2,226,100원');
+    await page
+      .locator('#wallet .big')
+      .getByRole('button', { name: '금액 가려짐, 클릭하면 금액 보기' })
+      .click();
     await expect(page.locator('#wallet')).toContainText('2,226,100원');
     await expect(page.locator('#growth')).toContainText('2027. 12. 1.');
     expect((await storedData(page))?.profile).toMatchObject({
