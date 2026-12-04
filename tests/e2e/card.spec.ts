@@ -89,7 +89,7 @@ test.describe('캐릭터 카드', () => {
   }) => {
     const tabs = page.getByRole('navigation', { name: '화면 이동' });
     await tabs.getByRole('link', { name: '설정' }).click();
-    await page.getByLabel(/금액 가리기/).check();
+    await page.getByLabel(/금액 보기/).uncheck();
     await tabs.getByRole('link', { name: '카드' }).click();
     await page.getByLabel(/재직기간/).uncheck();
     await page.getByLabel(/월 봉급/).check();
