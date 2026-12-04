@@ -748,10 +748,14 @@
               {/each}
             </select>
           </label>
-          <p class="cap muted">주소에 화면이 지정되지 않은 새 접속에서 적용해요. 기본은 홈이에요.</p>
+          <p class="cap muted">
+            주소에 화면이 지정되지 않은 새 접속에서 적용해요. 기본은 홈이에요.
+          </p>
           {#if prefs.saveState !== 'saved'}
             <p class="note warn">설정을 저장하지 못했어요. 현재 탭에는 남아 있어요.</p>
-            <button type="button" class="btn small" onclick={() => prefs.retrySave()}>설정 다시 저장</button>
+            <button type="button" class="btn small" onclick={() => prefs.retrySave()}>
+              설정 다시 저장
+            </button>
           {/if}
         </div>
         <div class="stack wide">

@@ -11,7 +11,9 @@ test('개인별 보수명세: 실제 항목과 공제 합계, 정정 원문 및 
   await dialog.getByRole('button', { name: '금액 및 명세 입력 보기' }).click();
   await dialog.getByLabel('지급월', { exact: true }).fill('2026-06');
   await dialog.getByText('표 복사해서 붙여넣기', { exact: true }).click();
-  await dialog.getByLabel('명세 표 붙여넣기').fill('지급\t기본급\t1000000\n지급\t가상수당\t100000\n공제\t가상공제\t100000');
+  await dialog
+    .getByLabel('명세 표 붙여넣기')
+    .fill('지급\t기본급\t1000000\n지급\t가상수당\t100000\n공제\t가상공제\t100000');
   await dialog.getByRole('button', { name: '표를 초안에 추가' }).click();
   await dialog.getByLabel('모든 지급·공제 항목을 확인했어요.').check();
   await expect(dialog.getByText('실수령액 합산: 1,000,000원')).toBeVisible();

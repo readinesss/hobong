@@ -83,7 +83,8 @@ export function mergeCompanion(
   incoming: Companion,
 ): Companion | null {
   const other = incoming.life;
-  if (life.payroll.length && other.payroll.length && !same(life.payroll, other.payroll)) return null;
+  if (life.payroll.length && other.payroll.length && !same(life.payroll, other.payroll))
+    return null;
   const pristine = same(life, emptyLife());
   const incomingEmpty = same(other, emptyLife());
   if (

@@ -1,11 +1,23 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import { cite } from '../../lib/app/cite.ts';
+  import { rulesFor } from '../../lib/rules/index.ts';
   import { clock } from '../../lib/app/clock.svelte.ts';
   import { life } from '../../lib/app/life.svelte.ts';
   import { downloadText } from '../../lib/app/files.ts';
   import {
-    appendStatement, emptyStatement, latestStatements, parsePayTsv, PAY_ITEMS, PAY_KINDS,
-    PAY_LABELS, seniorAllowanceCap, statementKey, summarizeStatement, type PaySide,
+    appendStatement,
+    emptyStatement,
+    latestStatements,
+    parsePayTsv,
+    PAY_ITEMS,
+    PAY_KINDS,
+    PAY_LABELS,
+    seniorAllowanceCap,
+    SENIOR_ALLOWANCE_SOURCE,
+    statementKey,
+    summarizeStatement,
+    type PaySide,
     type PayStatement,
   } from '../../lib/store/payroll.ts';
   import Modal from '../../lib/ui/Modal.svelte';
@@ -23,7 +35,7 @@
   const latest = $derived(latestStatements(records));
   const summary = $derived(summarizeStatement(draft));
   const cap = $derived(seniorAllowanceCap(currentPay ?? -1, promotedPay ?? -1));
-  const fmt = (n: number | null) => n === null ? '미확인' : n.toLocaleString('ko-KR') + '원';
+  const fmt = (n: number | null) => (n === null ? '미확인' : n.toLocaleString('ko-KR') + '원');
 
   onMount(() => {
     life.load();
@@ -67,11 +79,16 @@
       message = '다른 탭에서 명세가 바뀌었어요. 초안을 내려받고 다시 열어 주세요.';
       return;
     }
-    const normalized = { ...draft, declaredGross: draft.declaredGross ?? null,
-      declaredDeduction: draft.declaredDeduction ?? null, declaredNet: draft.declaredNet ?? null,
-      rows: draft.rows.map((row) => ({ ...row, amount: row.amount ?? null })) };
+    const normalized = {
+      ...draft,
+      declaredGross: draft.declaredGross ?? null,
+      declaredDeduction: draft.declaredDeduction ?? null,
+      declaredNet: draft.declaredNet ?? null,
+      rows: draft.rows.map((row) => ({ ...row, amount: row.amount ?? null })),
+    };
     if (selected && statementKey(selected) !== statementKey(normalized)) {
-      message = '정정 시 지급월·지급일·구분·명세 이름은 유지해 주세요. 새 명세는 새로 쓰기로 시작해요.';
+      message =
+        '정정 시 지급월·지급일·구분·명세 이름은 유지해 주세요. 새 명세는 새로 쓰기로 시작해요.';
       return;
     }
     if (!selected && latest.some((item) => statementKey(item) === statementKey(normalized))) {
@@ -89,13 +106,19 @@
     }
     editingBase = JSON.stringify(next);
     selected = normalized;
-    message = life.status === 'saved' ? '명세를 저장했어요.' : '이 탭에만 남아 있어요. 다시 저장하거나 초안을 내려받아 주세요.';
+    message =
+      life.status === 'saved'
+        ? '명세를 저장했어요.'
+        : '이 탭에만 남아 있어요. 다시 저장하거나 초안을 내려받아 주세요.';
   }
 </script>
 
 <Modal title="개인별 보수명세" icon="icon-coin" {onclose} wide>
   <div class="stack wide">
-    <p class="cap muted">실제 명세·예상·가상 비교를 구분해요. 기존 봉급표와 급여 원장에 중복 합산하지 않아요. 이 기기에만 저장해요.</p>
+    <p class="cap muted">
+      실제 명세·예상·가상 비교를 구분해요. 기존 봉급표와 급여 원장에 중복 합산하지 않아요. 이
+      기기에만 저장해요.
+    </p>
     <button type="button" class="btn" aria-pressed={visible} onclick={() => (visible = !visible)}>
       {visible ? '금액 가리기' : '금액 및 명세 입력 보기'}
     </button>
@@ -103,20 +126,32 @@
       <div class="btn-row wrap">
         <button type="button" class="btn" onclick={reset}>새 명세 쓰기</button>
         {#each latest as s (statementKey(s))}
-          <button type="button" class="btn" onclick={() => open(s)}>{s.month} · {PAY_LABELS[s.kind]} · {s.label}</button>
+          <button type="button" class="btn" onclick={() => open(s)}>
+            {s.month} · {PAY_LABELS[s.kind]} · {s.label}
+          </button>
         {/each}
       </div>
       {#if selected}
         <details>
           <summary>이 명세의 이전 기록</summary>
           {#each records.filter((s) => statementKey(s) === statementKey(selected as PayStatement)) as s, i (i)}
-            <p>{i + 1}번째 기록 · 지급 {fmt(summarizeStatement(s).gross)} · 공제 {fmt(summarizeStatement(s).deduction)}</p>
+            <p>
+              {i + 1}번째 기록 · 지급 {fmt(summarizeStatement(s).gross)} · 공제 {fmt(
+                summarizeStatement(s).deduction,
+              )}
+            </p>
           {/each}
         </details>
       {/if}
-      <label class="stack">지급월 <input class="input" type="month" bind:value={draft.month} /></label>
-      <label class="stack">지급일 (선택) <input class="input" type="date" bind:value={draft.paidOn} /></label>
-      <label class="stack">명세 이름 <input class="input" maxlength="60" bind:value={draft.label} /></label>
+      <label class="stack">
+        지급월 <input class="input" type="month" bind:value={draft.month} />
+      </label>
+      <label class="stack">
+        지급일 (선택) <input class="input" type="date" bind:value={draft.paidOn} />
+      </label>
+      <label class="stack">
+        명세 이름 <input class="input" maxlength="60" bind:value={draft.label} />
+      </label>
       <label class="stack">
         기록 구분
         <select class="input" aria-label="기록 구분" bind:value={draft.kind}>
@@ -133,10 +168,32 @@
       {#each draft.rows as row, i (i)}
         <fieldset class="stack">
           <legend>{i + 1}. {row.side === 'pay' ? '지급' : '공제'}</legend>
-          <label class="stack">항목명 <input class="input" list="payroll-names" maxlength="80" bind:value={row.name} /></label>
-          <label class="stack">금액 (원) <input class="input" type="number" step="1" min="-1000000000" max="1000000000" bind:value={row.amount} /></label>
-          <label class="stack">산식·기준 메모 (선택) <input class="input" maxlength="200" bind:value={row.basis} /></label>
-          <button type="button" class="btn small" onclick={() => { draft.rows = draft.rows.filter((_, index) => index !== i); draft.complete = false; }}>초안 항목 빼기</button>
+          <label class="stack">
+            항목명 <input class="input" list="payroll-names" maxlength="80" bind:value={row.name} />
+          </label>
+          <label class="stack">
+            금액 (원) <input
+              class="input"
+              type="number"
+              step="1"
+              min="-1000000000"
+              max="1000000000"
+              bind:value={row.amount}
+            />
+          </label>
+          <label class="stack">
+            산식·기준 메모 (선택) <input class="input" maxlength="200" bind:value={row.basis} />
+          </label>
+          <button
+            type="button"
+            class="btn small"
+            onclick={() => {
+              draft.rows = draft.rows.filter((_, index) => index !== i);
+              draft.complete = false;
+            }}
+          >
+            초안 항목 빼기
+          </button>
         </fieldset>
       {/each}
       <div class="btn-row wrap">
@@ -145,14 +202,34 @@
       </div>
       <details class="stack">
         <summary>표 복사해서 붙여넣기</summary>
-        <p class="cap muted">탭으로 구분한 지급/공제, 항목명, 금액, 선택 메모 순서예요. 합계·소계는 빼고 미확인 금액은 '미확인'으로 적어요. 외부 전송은 없어요.</p>
-        <textarea class="input" aria-label="명세 표 붙여넣기" rows="4" bind:value={paste}></textarea>
+        <p class="cap muted">
+          탭으로 구분한 지급/공제, 항목명, 금액, 선택 메모 순서예요. 합계·소계는 빼고 미확인 금액은
+          '미확인'으로 적어요. 외부 전송은 없어요.
+        </p>
+        <textarea class="input" aria-label="명세 표 붙여넣기" rows="4" bind:value={paste}
+        ></textarea>
         <button type="button" class="btn" onclick={importRows}>표를 초안에 추가</button>
       </details>
-      <label class="stack">명세서 지급 합계 (선택) <input class="input" type="number" bind:value={draft.declaredGross} /></label>
-      <label class="stack">명세서 공제 합계 (선택) <input class="input" type="number" bind:value={draft.declaredDeduction} /></label>
-      <label class="stack">명세서 실수령액 (선택) <input class="input" type="number" bind:value={draft.declaredNet} /></label>
-      <label class="row"><input type="checkbox" bind:checked={draft.complete} /> 모든 지급·공제 항목을 확인했어요.</label>
+      <label class="stack">
+        명세서 지급 합계 (선택) <input
+          class="input"
+          type="number"
+          bind:value={draft.declaredGross}
+        />
+      </label>
+      <label class="stack">
+        명세서 공제 합계 (선택) <input
+          class="input"
+          type="number"
+          bind:value={draft.declaredDeduction}
+        />
+      </label>
+      <label class="stack">
+        명세서 실수령액 (선택) <input class="input" type="number" bind:value={draft.declaredNet} />
+      </label>
+      <label class="row">
+        <input type="checkbox" bind:checked={draft.complete} /> 모든 지급·공제 항목을 확인했어요.
+      </label>
       <p>입력 지급액: {fmt(summary.gross)} · 입력 공제액: {fmt(summary.deduction)}</p>
       <p>실수령액 합산: {fmt(summary.net)}</p>
       {#if summary.checks.includes(false)}
@@ -160,25 +237,54 @@
       {/if}
       <div class="btn-row wrap">
         <button type="button" class="btn primary" onclick={save}>명세 저장</button>
-        <button type="button" class="btn" onclick={() => downloadText(JSON.stringify(draft), 'hobong-pay-draft.json')}>초안 내려받기</button>
+        <button
+          type="button"
+          class="btn"
+          onclick={() => downloadText(JSON.stringify(draft), 'hobong-pay-draft.json')}
+        >
+          초안 내려받기
+        </button>
       </div>
       <details class="stack">
         <summary>대우공무원수당 상한 참고</summary>
-        <p class="cap muted">국가공무원 수당규정 제6조의2 제1항 (2026.10.2. 시행). 실제 선발·예산·감액·가산 및 승진 시 봉급 확인이 필요해요. 원 단위 처리 전 값이며 자동 지급으로 저장하지 않아요.</p>
-        <label class="stack">현재 월봉급액 <input class="input" type="number" bind:value={currentPay} /></label>
-        <label class="stack">승진 시 월봉급액 <input class="input" type="number" bind:value={promotedPay} /></label>
+        <p class="cap muted">
+          {cite(rulesFor(2026).laws, SENIOR_ALLOWANCE_SOURCE, true)} (2026.10.2. 시행). 실제 선발·예산·감액·가산 및 승진 시
+          봉급 확인이 필요해요. 원 단위 처리 전 값이며 자동 지급으로 저장하지 않아요.
+        </p>
+        <label class="stack">
+          현재 월봉급액 <input class="input" type="number" bind:value={currentPay} />
+        </label>
+        <label class="stack">
+          승진 시 월봉급액 <input class="input" type="number" bind:value={promotedPay} />
+        </label>
         <p>상한 적용 참고액: {fmt(cap)}</p>
       </details>
     {/if}
     {#if life.status !== 'saved'}
       <p class="note warn">미저장 또는 충돌 상태예요. 닫기 전에 파일로 보관해 주세요.</p>
       <button type="button" class="btn" onclick={() => life.retry()}>다시 저장</button>
-      <button type="button" class="btn" onclick={() => downloadText(JSON.stringify(life.value), 'hobong-life.json')}>생활 기록 내려받기</button>
+      <button
+        type="button"
+        class="btn"
+        onclick={() => downloadText(JSON.stringify(life.value), 'hobong-life.json')}
+      >
+        생활 기록 내려받기
+      </button>
     {/if}
     <p role="status">{message}</p>
   </div>
 </Modal>
+
 <style>
-  fieldset { min-width: 0; border: 1px solid var(--ink-2); padding: 8px; }
-  input, select, textarea { min-width: 0; width: 100%; }
+  fieldset {
+    min-width: 0;
+    border: 1px solid var(--ink-2);
+    padding: 8px;
+  }
+  input,
+  select,
+  textarea {
+    min-width: 0;
+    width: 100%;
+  }
 </style>

@@ -1,15 +1,34 @@
 import { describe, expect, it } from 'vitest';
-import { appendStatement, emptyStatement, latestStatements, parsePayTsv, readStatement, seniorAllowanceCap, summarizeStatement } from '../../src/lib/store/payroll.ts';
+import {
+  appendStatement,
+  emptyStatement,
+  latestStatements,
+  parsePayTsv,
+  readStatement,
+  seniorAllowanceCap,
+  summarizeStatement,
+} from '../../src/lib/store/payroll.ts';
 import { emptyLife, readLife } from '../../src/lib/character/life.ts';
 
 describe('개인별 명세', () => {
-  const rows = parsePayTsv('지급\t기본급\t2,000,000\n지급\t가상수당\t100,000\n공제\t가상공제\t200,000') ?? [];
+  const rows =
+    parsePayTsv('지급\t기본급\t2,000,000\n지급\t가상수당\t100,000\n공제\t가상공제\t200,000') ?? [];
   const statement = { ...emptyStatement('2026-06'), rows, complete: true, declaredNet: 1900000 };
   it('지급·공제 합계와 실수령액, 미확인 및 불완전 상태를 구분한다', () => {
-    expect(summarizeStatement(statement)).toEqual({ gross: 2100000, deduction: 200000, net: 1900000, checks: [null, null, true] });
+    expect(summarizeStatement(statement)).toEqual({
+      gross: 2100000,
+      deduction: 200000,
+      net: 1900000,
+      checks: [null, null, true],
+    });
     expect(summarizeStatement({ ...statement, complete: false }).net).toBeNull();
     expect(summarizeStatement({ ...statement, declaredNet: 1 }).checks).toContain(false);
-    expect(summarizeStatement({ ...statement, rows: [{ side: 'pay', name: '미확인', amount: null, basis: '' }] }).net).toBeNull();
+    expect(
+      summarizeStatement({
+        ...statement,
+        rows: [{ side: 'pay', name: '미확인', amount: null, basis: '' }],
+      }).net,
+    ).toBeNull();
   });
   it('실제와 가상, 이전 정정 원문을 분리한다', () => {
     const a = appendStatement([], statement);

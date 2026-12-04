@@ -329,7 +329,9 @@
       <button type="button" class="btn" onclick={() => care('play', '즐거운 추억이에요!')}>
         놀이
       </button>
-      <button type="button" class="btn" onclick={() => (payrollOpen = true)}>개인별 보수명세</button>
+      <button type="button" class="btn" onclick={() => (payrollOpen = true)}>
+        개인별 보수명세
+      </button>
       <button type="button" class="btn" onclick={() => (nesting = true)}>둥지와 도감</button>
       <button type="button" class="btn" onclick={() => (playing = true)}>미니게임</button>
     </div>

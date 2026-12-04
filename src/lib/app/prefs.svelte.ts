@@ -58,7 +58,10 @@ export function parsePrefs(raw: string | null): Prefs {
     if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
     const dict = value as Record<string, unknown>;
     const out: Prefs = {};
-    if (typeof dict.startTab === 'string' && ['home', 'leave', 'badges', 'card', 'settings'].includes(dict.startTab))
+    if (
+      typeof dict.startTab === 'string' &&
+      ['home', 'leave', 'badges', 'card', 'settings'].includes(dict.startTab)
+    )
       out.startTab = dict.startTab as StartTab;
     if (typeof dict.onboardMode === 'string' && MODES.includes(dict.onboardMode))
       out.onboardMode = dict.onboardMode as OnboardMode;
