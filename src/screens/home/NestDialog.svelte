@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { LEGACY_NEST_PLAY_ENABLED } from '../../lib/character/companion-mode.ts';
   import { prefs } from '../../lib/app/prefs.svelte.ts';
   import { resolveLook, type Look } from '../../lib/character/look.ts';
   import { defaultLook } from '../../lib/store/defaults.ts';
@@ -90,9 +91,9 @@
 
 <Modal title="호봉이의 둥지" icon="icon-feather" {onclose}>
   <div class="stack wide" id="hobong-nest">
-    <div class="nest-stage" data-theme={nest.egg?.theme ?? revealed ?? selected}>
+    <div class="nest-stage" data-theme={LEGACY_NEST_PLAY_ENABLED ? (nest.egg?.theme ?? revealed ?? selected) : 'sun'}>
       <PixelNestBackground />
-      {#if nest.egg}
+      {#if LEGACY_NEST_PLAY_ENABLED && nest.egg}
         {#key nest.egg.stage}
           <div class="shell">
             <Sprite sprite={characterRules.egg} frame={nest.egg.stage} scale={3} animate={false} />
@@ -103,7 +104,7 @@
           <p class="cap">이어받은 성격: {PERSONALITY_NAMES[nest.egg.inherited]}</p>
         {/if}
         <progress max="2" value={nest.egg.stage} aria-label="알 품기 진행률"></progress>
-      {:else if revealed && nest.collection.includes(revealed)}
+      {:else if LEGACY_NEST_PLAY_ENABLED && revealed && nest.collection.includes(revealed)}
         <div class="reveal" data-testid="nest-reveal">
           {#if revealedChild}
             <Sprite
@@ -171,7 +172,7 @@
       <button
         type="button"
         class="btn small"
-        disabled={nest.egg !== null}
+        disabled={LEGACY_NEST_PLAY_ENABLED && nest.egg !== null}
         onclick={() => {
           revealed = null;
           demo += 1;
@@ -183,6 +184,7 @@
       <p class="cap muted">성격은 몸짓만 바꿔요.</p>
       <p class="cap muted">움직임 줄이기에서는 가만히 있어요.</p>
     </fieldset>
+    {#if LEGACY_NEST_PLAY_ENABLED}
     <fieldset class="stack">
       <legend>기념 알</legend>
       {#if nest.egg}
@@ -301,6 +303,10 @@
         </ol>
       </details>
     </fieldset>
+    {:else}
+      <p class="cap muted">이전 놀이 기록은 동반자 패키지에 그대로 보존해요.</p>
+      <p role="status">{message}</p>
+    {/if}
   </div>
 </Modal>
 

@@ -9,7 +9,7 @@
     memoryPersonality,
   } from '../../lib/character/memory-personality.ts';
   import { playIdle, playMoment } from '../../lib/character/play-style.ts';
-  import FamilyHome from './FamilyHome.svelte';
+  import { companionMoment } from '../../lib/character/companion-context.ts';
   import PlayStylePanel from './PlayStylePanel.svelte';
   import { nextIdle, type IdleAction } from '../../lib/character/nest.ts';
   import { env } from '../../lib/fx/core.ts';
@@ -58,6 +58,13 @@
   onMount(() => life.load());
   const hour = $derived(clock.now.getHours());
   const moment = $derived(style ? playMoment(style, hour) : null);
+  const event = $derived(companionMoment({
+    retired: view.retired,
+    raise: view.raisedToday,
+    anniversary: view.anniversaryYears !== null,
+    leave: view.todayLeaveRecords.length > 0 && !view.retired,
+    payday: view.isPayday,
+  }, style));
 
   // 선택형 동작, 타이머 하나. 입력과 숨김 상태에서는 중단하고 재생을 몰아서 하지 않는다.
   $effect(() => {
@@ -207,7 +214,7 @@
   {/snippet}
   <div class="status">
     <div class="stage" bind:this={stageEl}>
-      <p class="bubble" aria-live="polite">{petLine ?? moment?.line ?? view.line}</p>
+      <p class="bubble" aria-live="polite">{petLine ?? event?.line ?? moment?.line ?? view.line}</p>
       <!-- 쓰다듬기(#25): 누르면(탭·Enter·Space) 폴짝 뛰고 하트와 한마디. 마우스를 올리면 웃고 눈이 따라온다.
            press 신호는 내지 않고(data-fx-quiet) 자기 신호 'pet' 을 낸다 -->
       <button
@@ -222,7 +229,7 @@
         <Sprite
           {look}
           {scale}
-          pose={pet ?? (moment ? { smile: moment.smile } : undefined)}
+          pose={pet ?? (event || moment ? { smile: event?.smile ?? moment?.smile } : undefined)}
           label="호봉이. {lookName(characterRules, look)}, {look.moodLabel}"
         />
         {#if seniorPreview && view.senior.applicable && !view.retired}
@@ -239,7 +246,6 @@
     </div>
 
     {#if moment}<p class="cap">{style} · {moment.activity}</p>{/if}
-    <FamilyHome />
     <PlayStylePanel compact />
     {#if nudge}{@render nudge()}{/if}
 

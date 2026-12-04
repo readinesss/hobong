@@ -62,7 +62,7 @@
   import { mainPlayStyle } from '../../lib/character/family-profile.ts';
   import { playIdle, playMoment, playReply } from '../../lib/character/play-style.ts';
   import PlayStylePanel from './PlayStylePanel.svelte';
-  import FamilyHome from './FamilyHome.svelte';
+  import { companionMoment, workCompanionContext } from '../../lib/character/companion-context.ts';
   import { recordedCareer } from '../../lib/character/work-period.ts';
   import RecoveryArchivePanel from './RecoveryArchivePanel.svelte';
   import PayrollDialog from './PayrollDialog.svelte';
@@ -125,6 +125,7 @@
   );
   const hour = $derived(clock.now.getHours());
   const moment = $derived(style ? playMoment(style, hour) : null);
+  const event = $derived(companionMoment(workCompanionContext(data.current, clock.today), style));
   const payUnitNames: Record<WorkRecord['payUnit'], string> = {
     month: '월급',
     hour: '시급',
@@ -415,14 +416,13 @@
           {look}
           scale={3}
           animate={false}
-          pose={{ smile: reaction || moment?.smile }}
+          pose={{ smile: reaction || (event?.smile ?? moment?.smile) }}
           label="나의 호봉이"
         />
       </div>
-      <p class="note">{moment?.line ?? '오늘도 함께해요!'}</p>
+      <p class="note">{event?.line ?? moment?.line ?? '오늘도 함께해요!'}</p>
       {#if moment}<p class="cap">현재 일과: {moment.activity}</p>{/if}
     </div>
-    <FamilyHome />
     <p class="cap muted">직업과 관계없이 같은 생활 성장 기회를 누려요. 실제 인사계산과 별도예요.</p>
     <button type="button" class="btn small" onclick={() => (tutorialOpen = true)}>
       {prefs.value.tutorial ? '사용 안내 다시 보기' : '첫 사용 안내 시작'}
@@ -502,7 +502,7 @@
       <button type="button" class="btn" onclick={() => (payrollOpen = true)}>
         개인별 보수명세
       </button>
-      <button type="button" class="btn" onclick={() => (nesting = true)}>둥지와 도감</button>
+      <button type="button" class="btn" onclick={() => (nesting = true)}>호봉이와 쉬어 가기</button>
       <button type="button" class="btn" onclick={() => (playing = true)}>미니게임</button>
     </div>
     <details>
