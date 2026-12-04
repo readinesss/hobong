@@ -126,13 +126,23 @@
       return;
     }
     if (event.key !== 'Tab') return;
-    const items = [...worldElement.querySelectorAll<HTMLElement>('button:not([disabled]), select:not([disabled]), summary, a[href]')].filter(el => el.offsetParent !== null);
+    const items = [
+      ...worldElement.querySelectorAll<HTMLElement>(
+        'button:not([disabled]), select:not([disabled]), summary, a[href]',
+      ),
+    ].filter((el) => el.offsetParent !== null);
     const first = items[0];
     const last = items[items.length - 1];
-    if (event.shiftKey && (document.activeElement === first || !worldElement.contains(document.activeElement))) {
+    if (
+      event.shiftKey &&
+      (document.activeElement === first || !worldElement.contains(document.activeElement))
+    ) {
       event.preventDefault();
       last?.focus();
-    } else if (!event.shiftKey && (document.activeElement === last || !worldElement.contains(document.activeElement))) {
+    } else if (
+      !event.shiftKey &&
+      (document.activeElement === last || !worldElement.contains(document.activeElement))
+    ) {
       event.preventDefault();
       first?.focus();
     }
@@ -328,7 +338,8 @@
       mounted = false;
       document.removeEventListener('fullscreenchange', fullscreenChanged);
       document.removeEventListener('keydown', fullscreenKeys, true);
-      if (document.fullscreenElement === worldElement) void document.exitFullscreen().catch(() => {});
+      if (document.fullscreenElement === worldElement)
+        void document.exitFullscreen().catch(() => {});
       ambience.dispose();
       window.clearInterval(flightTimer);
       window.clearInterval(residentTimer);
@@ -625,7 +636,12 @@
 </script>
 
 {#snippet content()}
-  <div class="stack wide world" class:full-view={fullView} bind:this={worldElement} data-world-fullscreen={fullView}>
+  <div
+    class="stack wide world"
+    class:full-view={fullView}
+    bind:this={worldElement}
+    data-world-fullscreen={fullView}
+  >
     <div class="world-heading">
       <div>
         <p class="cap muted">HOBONG WORLD · 바람의 마을</p>
@@ -633,7 +649,13 @@
       </div>
       <div class="row world-heading-tools">
         <span class="tag blue">여행 엽서 {postcards?.length ?? 0}/{PLACES.length}</span>
-        <button type="button" class="btn" bind:this={fullButton} aria-pressed={fullView} onclick={toggleFullscreen}>
+        <button
+          type="button"
+          class="btn"
+          bind:this={fullButton}
+          aria-pressed={fullView}
+          onclick={toggleFullscreen}
+        >
           {fullView ? '전체 화면 종료' : '전체 화면'}
         </button>
       </div>
@@ -761,8 +783,17 @@
     </button>
     {#if fullView}
       <div class="row wrap full-quick">
-        <button type="button" class="btn" disabled={indoors} onclick={() => toggleFlight(true)}>{flight ? '착지 (F)' : '비행 (F)'}</button>
-        <button type="button" class="btn" disabled={!voxel || indoors} onclick={() => rotateCamera(1)}>시점 회전 (Q)</button>
+        <button type="button" class="btn" disabled={indoors} onclick={() => toggleFlight(true)}>
+          {flight ? '착지 (F)' : '비행 (F)'}
+        </button>
+        <button
+          type="button"
+          class="btn"
+          disabled={!voxel || indoors}
+          onclick={() => rotateCamera(1)}
+        >
+          시점 회전 (Q)
+        </button>
         <button type="button" class="btn" onclick={resetCamera}>기본 시점</button>
       </div>
     {/if}
@@ -1069,7 +1100,10 @@
   }
   .world.full-view .world-map {
     aspect-ratio: auto;
-    height: max(180px, calc(100dvh - 230px - env(safe-area-inset-top) - env(safe-area-inset-bottom)));
+    height: max(
+      180px,
+      calc(100dvh - 230px - env(safe-area-inset-top) - env(safe-area-inset-bottom))
+    );
     min-height: 0;
     border-radius: 6px;
   }
@@ -1113,7 +1147,10 @@
     .world.full-view .world-map {
       grid-column: 1;
       grid-row: 2 / 4;
-      height: max(170px, calc(100dvh - 95px - env(safe-area-inset-top) - env(safe-area-inset-bottom)));
+      height: max(
+        170px,
+        calc(100dvh - 95px - env(safe-area-inset-top) - env(safe-area-inset-bottom))
+      );
     }
     .world.full-view .full-quick,
     .world.full-view .world-controls {
