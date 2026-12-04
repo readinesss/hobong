@@ -144,21 +144,31 @@
       cameraDistance += (distance - cameraDistance) * t;
       const moving = Math.hypot(goal.x - x, goal.y - y) > 0.015;
       const desired: Clip = inFlight
-        ? height < targetHeight - 0.35 ? 'takeoff' : 'fly'
-        : height > 0.28 ? 'land' : isResting ? 'rest' : moving ? 'walk' : 'idle';
+        ? height < targetHeight - 0.35
+          ? 'takeoff'
+          : 'fly'
+        : height > 0.28
+          ? 'land'
+          : isResting
+            ? 'rest'
+            : moving
+              ? 'walk'
+              : 'idle';
       if (clip !== desired) {
         previousClip = clip;
         clip = desired;
         clipStarted = now;
       }
       const time = reduced ? 0 : now / 1000;
-      engine.companion(skinBird(rig, {
-        clip,
-        time,
-        previous: previousClip,
-        blend: reduced ? 1 : Math.min(1, (now - clipStarted) / 220),
-        blink: !reduced && time % 4.7 > 4.55,
-      }));
+      engine.companion(
+        skinBird(rig, {
+          clip,
+          time,
+          previous: previousClip,
+          blend: reduced ? 1 : Math.min(1, (now - clipStarted) / 220),
+          blink: !reduced && time % 4.7 > 4.55,
+        }),
+      );
       engine.draw(
         {
           x: overview ? WORLD_WIDTH / 2 : x + 0.5,
