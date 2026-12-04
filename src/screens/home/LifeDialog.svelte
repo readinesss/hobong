@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, tick } from 'svelte';
   import { clock } from '../../lib/app/clock.svelte.ts';
   import { prefs } from '../../lib/app/prefs.svelte.ts';
   import { life } from '../../lib/app/life.svelte.ts';
@@ -80,7 +80,9 @@
     onclose,
     careerLook,
     initialRole,
-  }: { onclose: () => void; careerLook?: Look; initialRole?: LifeRole } = $props();
+    standalone = false,
+  }: { onclose: () => void; careerLook?: Look; initialRole?: LifeRole; standalone?: boolean } = $props();
+  let homeHeading = $state<HTMLHeadingElement>();
   let work = $state<WorkRecord>(emptyWork());
   let editing = $state(false);
   let editBase = '';
@@ -143,6 +145,7 @@
 
   onMount(() => {
     life.load();
+    if (standalone) void tick().then(() => homeHeading?.focus());
     if (initialRole && !data.current && life.status === 'saved') {
       begin(false);
       work.role = initialRole;
@@ -415,7 +418,7 @@
   }
 </script>
 
-<Modal title="호봉이와 나의 생활" icon="icon-heart" {onclose} wide>
+{#snippet content()}
   <div class="stack wide life">
     <div class="scene" bind:this={sceneEl}>
       <PixelNestBackground
@@ -983,7 +986,28 @@
       {/if}
     </details>
   </div>
-</Modal>
+{/snippet}
+
+{#if standalone}
+  <main class="life-home" aria-labelledby="life-home-title">
+    <section class="win life-shell">
+      <header class="win-title">
+        <h1 id="life-home-title" tabindex="-1" bind:this={homeHeading}>호봉이와 나의 생활</h1>
+      </header>
+      <div class="win-body stack wide">
+        <div class="row wrap">
+          <button type="button" class="btn small" onclick={onclose}>시작 화면으로</button>
+          <span class="cap">{ROLE_NAMES[data.current?.role ?? initialRole ?? 'other']} 생활 홈</span>
+        </div>
+        {@render content()}
+      </div>
+    </section>
+  </main>
+{:else}
+  <Modal title="호봉이와 나의 생활" icon="icon-heart" {onclose} wide>
+    {@render content()}
+  </Modal>
+{/if}
 {#if tutorialOpen}
   <TutorialDialog living onclose={() => (tutorialOpen = false)} />
 {/if}
@@ -998,6 +1022,15 @@
 {/if}
 
 <style>
+  .life-home {
+    width: min(780px, 100%);
+    margin: 0 auto;
+    padding: calc(12px + var(--safe-t)) calc(12px + var(--safe-r))
+      calc(12px + var(--safe-b)) calc(12px + var(--safe-l));
+  }
+  .life-shell {
+    min-width: 0;
+  }
   .life {
     min-width: 0;
   }

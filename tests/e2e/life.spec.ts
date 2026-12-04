@@ -165,7 +165,10 @@ for (const [role, label] of [
   test(`${label} 직접 시작과 재방문은 공직 프로필을 요구하지 않는다`, async ({ page }) => {
     await openApp(page);
     await page.getByRole('button', { name: `${label}으로 시작` }).click();
-    const dialog = page.getByRole('dialog', { name: '호봉이와 나의 생활' });
+    const dialog = page.getByRole('main', { name: '호봉이와 나의 생활' });
+    await expect(dialog.getByRole('heading', { name: '호봉이와 나의 생활' })).toBeFocused();
+    await expect(page.locator('#welcome-intro')).toHaveCount(0);
+    await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect(dialog.getByLabel('직업', { exact: true })).toHaveValue(role);
     await expect(dialog.locator('#work-meeting-reply')).toContainText(/작은|함께/);
     await dialog.getByRole('button', { name: '다음·건너뛰기' }).click();
@@ -234,6 +237,10 @@ for (const [role, label] of [
       await expect(dialog.getByText('실수령 참고액: 1,775,652원')).toBeVisible();
     }
     expect(await storedData(page)).toBeNull();
+    await dialog.getByRole('button', { name: '시작 화면으로' }).click();
+    await expect(page.getByRole('button', { name: '나의 생활 기록 이어하기' })).toBeFocused();
+    await expect(page.locator('#welcome-intro')).toBeVisible();
+    await expect(dialog).toHaveCount(0);
   });
 }
 

@@ -36,11 +36,28 @@
    * 새로 고친 뒤처럼 깨어나는 중에 이 화면이 새로 뜨는 일은 없다(저장돼 있으면 홈이 뜬다).
    */
   let living = $state(false);
+  let standaloneLife = $state(false);
   let initialRole = $state<LifeRole>();
+  let lifeEntry: HTMLElement | null = null;
 
-  function openLife(role?: LifeRole) {
+  function openLife(role?: LifeRole, resume = false) {
+    lifeEntry = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     initialRole = role;
+    const currentRole = life.value.current?.role;
+    standaloneLife = role === 'worker' || role === 'intern' || (resume && !!currentRole && currentRole !== 'civil');
     living = true;
+  }
+
+  async function closeLife() {
+    const wasStandalone = standaloneLife;
+    living = false;
+    standaloneLife = false;
+    if (!wasStandalone) return;
+    await tick();
+    const target = document.getElementById('life-resume') ?? document.getElementById(initialRole === 'intern' ? 'life-intern' : 'life-worker');
+    if (target instanceof HTMLElement) target.focus();
+    else if (lifeEntry?.isConnected) lifeEntry.focus();
+    else startBtn?.focus();
   }
   let step = $state<'intro' | 'talk' | 'form' | 'hatch'>('intro');
   /** 폼·대화를 한 번 열었으면 계속 그려 둔다('뒤로'를 눌러도 입력한 값·덜 채운 날짜가 남는다) */
@@ -59,7 +76,8 @@
 
   // 화면이 바뀐 것을 제목으로도 알린다(대화·부화 화면은 스스로 정한다)
   $effect(() => {
-    if (step === 'form') document.title = '내 정보 넣기 · 호봉';
+    if (living && standaloneLife) document.title = '호봉이와 나의 생활 · 호봉';
+    else if (step === 'form') document.title = '내 정보 넣기 · 호봉';
     else if (step === 'intro') document.title = '호봉 — 공무원 상태창';
     else if (step === 'hatch') document.title = `${TALK.hatch.title} · 호봉`;
   });
@@ -319,6 +337,9 @@
   }
 </script>
 
+{#if living && standaloneLife}
+  <LifeDialog {initialRole} standalone onclose={closeLife} />
+{:else}
 <main
   class="welcome"
   class:dragging
@@ -440,15 +461,15 @@
             </div>
             <p class="cap muted center">위의 새로 시작은 공무원 인사·호봉 계산용이에요.</p>
             {#if life.value.current}
-              <button type="button" class="btn primary" onclick={() => openLife()}>
+              <button type="button" class="btn primary" id="life-resume" onclick={() => openLife(undefined, true)}>
                 나의 생활 기록 이어하기
               </button>
             {:else}
               <div class="btn-row wrap">
-                <button type="button" class="btn" onclick={() => openLife('worker')}>
+                <button type="button" class="btn" id="life-worker" onclick={() => openLife('worker')}>
                   공무직으로 시작
                 </button>
-                <button type="button" class="btn" onclick={() => openLife('intern')}>
+                <button type="button" class="btn" id="life-intern" onclick={() => openLife('intern')}>
                   인턴으로 시작
                 </button>
               </div>
@@ -587,7 +608,8 @@
 </main>
 
 {#if living}
-  <LifeDialog {initialRole} onclose={() => (living = false)} />
+  <LifeDialog {initialRole} onclose={closeLife} />
+{/if}
 {/if}
 
 {#if importing}
