@@ -87,6 +87,16 @@
   function reportCameraAngle(angle: number) {
     renderedAngle = angle;
     mapButton?.setAttribute('data-camera-angle', String(angle));
+    mapButton?.style.setProperty('--camera-heading', `${(angle * 180) / Math.PI}deg`);
+  }
+  function rotateCamera(delta: number) {
+    yaw = (yaw + delta + 4) % 4;
+    mapButton?.focus({ preventScroll: true });
+  }
+  function resetCamera() {
+    yaw = 0;
+    zoom = 1.5;
+    mapButton?.focus({ preventScroll: true });
   }
   function inputAngle() {
     return voxel ? renderedAngle : 0;
@@ -394,7 +404,7 @@
     }
     if (key === 'q' || key === 'ㅂ') {
       event.preventDefault();
-      if (!event.repeat) yaw = (yaw + 1) % 4;
+      if (!event.repeat && voxel) rotateCamera(1);
       return;
     }
     if (air && (key === 'r' || key === 'v' || key === 'ㄱ' || key === 'ㅍ')) {
@@ -589,6 +599,7 @@
         </span>
       </span>
       <span class="mini-map" aria-hidden="true">
+        <span class="map-compass"><span class="compass-arrow">▲</span> N</span>
         <svg viewBox="0 0 {WORLD_WIDTH} {WORLD_HEIGHT}">
           {#each WORLD_MAP as row, y (y)}
             {#each [...row] as tile, x (x)}
@@ -634,7 +645,7 @@
     </div>
     <p class="cap muted">
       {voxel ? '화면 기준 이동' : '지도 기준 이동'} · WASD·방향키 / F 비행·착지 / E 교감 / Q 또는 마우스
-      드래그 회전
+      드래그 회전 · 터치 화면은 좌우로 밀어 회전
     </p>
     {#if air}
       <p class="cap muted">
@@ -731,9 +742,9 @@
         >
           {zoom > 2 ? '기본 카메라' : '호봉이 가까이 보기'}
         </button>
-        <button type="button" class="btn" onclick={() => (yaw = (yaw + 1) % 4)}>
-          카메라 회전
-        </button>
+        <button type="button" class="btn" onclick={() => rotateCamera(-1)}>왼쪽 회전</button>
+        <button type="button" class="btn" onclick={() => rotateCamera(1)}>카메라 회전</button>
+        <button type="button" class="btn" onclick={resetCamera}>시점 초기화</button>
       {/if}
       <button type="button" class="btn" onclick={() => toggleFlight()}>
         {flight ? '착지' : '활공 시작'}
@@ -930,6 +941,20 @@
     background: #314d42;
     box-shadow: 0 3px 12px #17282966;
     pointer-events: none;
+  }
+  .map-compass {
+    position: absolute;
+    right: 3px;
+    top: 3px;
+    font: 700 10px sans-serif;
+    color: #fff;
+    background: #263c36d9;
+    padding: 2px 4px;
+    border-radius: 3px;
+  }
+  .compass-arrow {
+    display: inline-block;
+    transform: rotate(calc(-1 * var(--camera-heading, 0deg)));
   }
   .mini-map svg {
     display: block;
