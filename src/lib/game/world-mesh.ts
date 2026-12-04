@@ -69,6 +69,7 @@ export function companionBlocks(
   const unit = 1.05 / Math.max(1, maxY - minY + 1);
   const cx = (minX + maxX + 1) / 2;
   const blocks: Block[] = [];
+  const bodyHeight = maxY - minY + 1;
   for (let y = minY; y <= maxY; y += 1) {
     let x = minX;
     while (x <= maxX) {
@@ -78,10 +79,13 @@ export function companionBlocks(
       const color = palette[index];
       if (index !== 255 && color) {
         const middle = (x + end) / 2;
-        const depth = Math.max(0.13, 0.38 - Math.abs(middle - cx) * unit * 0.45);
+        const normalizedX = Math.abs(middle - cx) / Math.max(1, (maxX - minX + 1) / 2);
+        const normalizedY = Math.abs((y - minY + 0.5) / bodyHeight - 0.54) * 2;
+        const roundness = Math.sqrt(Math.max(0, 1 - normalizedX ** 2 - normalizedY ** 2));
+        const depth = 0.12 + roundness * 0.54;
         blocks.push({
           x: (x - cx) * unit,
-          y: -depth / 2,
+          y: -depth * 0.66,
           z: (maxY - y) * unit,
           w: (end - x) * unit,
           d: depth,
