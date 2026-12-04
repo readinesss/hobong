@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { blockFaces, project, VIEW_H, VIEW_W, worldBlocks } from '../../src/lib/game/world-voxel.ts';
+import {
+  blockFaces,
+  project,
+  VIEW_H,
+  VIEW_W,
+  worldBlocks,
+} from '../../src/lib/game/world-voxel.ts';
 import { emptyWorldLife } from '../../src/lib/game/world-life.ts';
 
 describe('호봉월드 복셀 투영', () => {
@@ -23,7 +29,9 @@ describe('호봉월드 복셀 투영', () => {
     for (let yaw = 0; yaw < 4; yaw += 1) {
       const faces = winter.flatMap((b) => blockFaces(b, yaw, 1, { x: 11.5, y: 7.5 }));
       expect(faces.length).toBe(winter.length * 3);
-      expect(faces.every((face) => face.points.every((p) => Number.isFinite(p.x + p.y)))).toBe(true);
+      expect(faces.every((face) => face.points.every((p) => Number.isFinite(p.x + p.y)))).toBe(
+        true,
+      );
     }
   });
 });
