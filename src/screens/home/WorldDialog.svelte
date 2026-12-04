@@ -351,10 +351,12 @@
     <div class="row wrap world-status">
       <strong>{place?.name ?? '강변 산책길'}</strong>
       <span class="tag blue">엽서 {postcards?.length ?? 0}/{PLACES.length}</span>
-      {#if target}<button type="button" class="btn" onclick={() => (target = null)}>길 안내 취소</button>{/if}
+      {#if target}
+        <button type="button" class="btn" onclick={() => (target = null)}>길 안내 취소</button>
+      {/if}
     </div>
     <p class="note" role="status">{message}</p>
-    <p class="cap muted">지도 선택 후 WASD·방향키 이동 / F 비행·착지 / E 상호작용 / Q 카메라 회전</p>
+    <p class="cap muted">WASD·방향키 이동 / F 비행·착지 / E 상호작용 / Q 회전</p>
     <div class="world-controls">
       <div class="directions" aria-label="이동 버튼">
         {#each controls as control (control.direction)}
@@ -381,9 +383,19 @@
     </div>
     <label class="row travel-select">
       목적지 길 안내
-      <select class="input" disabled={flight !== null} value="" onchange={(e) => { travelTo(e.currentTarget.value); e.currentTarget.value = ''; }}>
+      <select
+        class="input"
+        disabled={flight !== null}
+        value=""
+        onchange={(e) => {
+          travelTo(e.currentTarget.value);
+          e.currentTarget.value = '';
+        }}
+      >
         <option value="">어디로 갈까요?</option>
-        {#each PLACES as item (item.id)}<option value={item.id}>{item.name}</option>{/each}
+        {#each PLACES as item (item.id)}
+          <option value={item.id}>{item.name}</option>
+        {/each}
       </select>
     </label>
     <div class="row wrap">
