@@ -282,7 +282,11 @@ export function createBirdRig(look: Look, palette: readonly string[]): BirdRig {
     const before = profile(Math.max(bottom, z - 0.002));
     const after = profile(Math.min(top, z + 0.002));
     const tangent: V = [-p.rx * sa, p.ry * ca, 0];
-    const vertical: V = [(after.rx - before.rx) * ca, after.cy - before.cy + (after.ry - before.ry) * sa, Math.min(top, z + 0.002) - Math.max(bottom, z - 0.002)];
+    const vertical: V = [
+      (after.rx - before.rx) * ca,
+      after.cy - before.cy + (after.ry - before.ry) * sa,
+      Math.min(top, z + 0.002) - Math.max(bottom, z - 0.002),
+    ];
     const n: V = pole ? [0, 0, row === 0 ? -1 : 1] : unit(cross(tangent, vertical));
     return { p: v, n, c: body, a: index('body'), b: index('head'), weight: p.h };
   }
@@ -577,7 +581,8 @@ export function boneTransforms(rig: BirdRig, pose: RigPose): Transform[] {
   const blend = Math.max(0, Math.min(1, pose.blend ?? 1));
   for (const [i, bone] of rig.bones.entries()) {
     const a = angles(JOINTS[i]!, pose.clip, pose.time);
-    if (JOINTS[i] === 'body' && pose.clip === 'fly') a[1] += Math.max(-0.45, Math.min(0.45, pose.bank ?? 0));
+    if (JOINTS[i] === 'body' && pose.clip === 'fly')
+      a[1] += Math.max(-0.45, Math.min(0.45, pose.bank ?? 0));
     if (JOINTS[i] === 'head' && pose.mood === 'tired') a[0] += 0.12;
     if (JOINTS[i] === 'head' && (pose.mood === 'celebrate' || pose.mood === 'vacation')) {
       a[0] -= 0.07;
@@ -629,6 +634,8 @@ export function skinBird(rig: BirdRig, pose: RigPose): Mesh {
   const offsets = transforms.map((t, i) => sub(t.p, apply(t.r, rig.bones[i]!.bind)));
   const eyeL = index('eyeL');
   const eyeR = index('eyeR');
+  const closed = pose.blink || pose.mood === 'sleep';
+  const cheerful = ['celebrate', 'payday', 'off', 'lunch', 'vacation'].includes(pose.mood ?? '');
   for (let i = 0; i < rig.vertices.length; i += 1) {
     const v = rig.vertices[i]!;
     const a = transforms[v.a]!.r;
@@ -654,9 +661,10 @@ export function skinBird(rig: BirdRig, pose: RigPose): Mesh {
       else if (k === 1) lightY = n;
       else lightZ = n;
     }
-    if ((pose.blink || pose.mood === 'sleep' || pose.mood === 'tired' || pose.mood === 'celebrate' || pose.mood === 'payday' || pose.mood === 'off' || pose.mood === 'lunch' || pose.mood === 'vacation') && (v.a === eyeL || v.a === eyeR)) {
+    if ((closed || cheerful || pose.mood === 'tired') && (v.a === eyeL || v.a === eyeR)) {
       const center = transforms[v.a]!.p[2];
-      rig.skinned[at + 2] = center + (rig.skinned[at + 2]! - center) * (pose.blink || pose.mood === 'sleep' ? 0.12 : pose.mood === 'tired' ? 0.55 : 0.36);
+      const open = closed ? 0.12 : pose.mood === 'tired' ? 0.55 : 0.36;
+      rig.skinned[at + 2] = center + (rig.skinned[at + 2]! - center) * open;
     }
     const light =
       0.63 +
