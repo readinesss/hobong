@@ -1,0 +1,30 @@
+name: Diagnostic worker benefits
+on:
+  push:
+    branches: ['codex/diagnostic-worker-benefits-b7d0685']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Actual formatter patch
+        run: |
+          npx prettier --write src/screens/home/WorkOverview.svelte src/screens/home/LaborPremium.svelte src/screens/home/WeeklyHolidayPay.svelte src/screens/home/AnnualLeaveReference.svelte src/lib/calc/weekly-holiday-pay.ts src/lib/calc/annual-leave-reference.ts tests/unit/weekly-holiday-pay.test.ts tests/unit/annual-leave-reference.test.ts tests/e2e/life.spec.ts
+          git diff
+          npm run format:check
+      - run: npm run lint
+      - run: npm run check
+      - run: npx vitest run tests/unit/weekly-holiday-pay.test.ts tests/unit/annual-leave-reference.test.ts tests/unit/labor-premium.test.ts tests/unit/onboarding.test.ts
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: npx playwright test tests/e2e/life.spec.ts
+        env:
+          E2E_BROWSERS: chromium
