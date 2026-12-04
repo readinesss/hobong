@@ -28,7 +28,7 @@
     leaveCredit: '확인된 휴가 증가',
     pay: '실제 지급 급여',
   };
-  const balance = $derived(manualLeaveBalance(work));
+  const balance = $derived(manualLeaveBalance(work, clock.today));
 
   function cancelRecord() {
     if (!pendingVoid || pendingVoid.snapshot !== JSON.stringify(work)) {
@@ -44,6 +44,10 @@
   }
 
   function add() {
+    if (day && day > clock.today) {
+      notice = '실제 기록에는 미래 날짜를 입력할 수 없어요.';
+      return;
+    }
     const next = appendLedger(work, { day: day || clock.today, kind, amount: amount ?? 0, note });
     if (!next || !onapply(work, next)) {
       notice = '날짜·금액·시간·저장 상태를 확인해 주세요.';
@@ -80,8 +84,8 @@
       입력한 일정과 계약단가의 단순 환산이에요. 주휴·가산·세금·보험·실제 지급액은 포함하지 않아요.
     </p>
   </details>
-  <p>기록된 실제 지급액 합계: {recordedPay(work).toLocaleString()}원 (전체 입력 기간)</p>
-  <p>기록 반영 잔액: {balance === null ? '미확인' : balance + '분'}</p>
+  <p>기록된 실제 지급액 합계: {recordedPay(work, clock.today).toLocaleString()}원 (오늘까지)</p>
+  <p>오늘 기준 기록 반영 잔액: {balance === null ? '미확인' : balance + '분'}</p>
   {#if balance !== null && balance < 0}
     <p class="note warn">음수 잔액이에요. 실제 기록과 확인일을 다시 확인해 주세요.</p>
   {/if}
@@ -120,7 +124,7 @@
   <p class="cap muted">최근 입력 20건 · 전체 {work.ledger.length}건은 생활 기록에 보관해요.</p>
   {#each work.ledger.slice(-20).reverse() as entry, i (i)}
     <p>
-      {entry.voided ? '[취소] ' : ''}{entry.day} · {labels[entry.kind]} · {entry.amount.toLocaleString()}{entry.kind ===
+      {entry.voided ? '[취소] ' : ''}{entry.day > clock.today ? '[미래 기록] ' : ''}{entry.day} · {labels[entry.kind]} · {entry.amount.toLocaleString()}{entry.kind ===
       'pay'
         ? '원'
         : '분'}

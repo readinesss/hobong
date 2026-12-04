@@ -12,6 +12,7 @@ import {
   lifeForm,
   readLife,
   recordWork,
+  recordedPay,
   workMinutes,
 } from '../../src/lib/character/life.ts';
 
@@ -135,4 +136,23 @@ it('모든 직군은 동일한 교감 기회를 가지며 전환 후 기존 기�
   }
   expect(state.history.map((work) => work.role)).toEqual(ROLES.slice(0, -1));
   expect(state.current?.role).toBe('other');
+});
+
+it('미래 기록은 보존하되 현재 잔액과 실제 지급 합계에서 제외한다', () => {
+  const work = {
+    ...emptyWork(),
+    leave: 480,
+    leaveAt: '2026-12-01',
+    ledger: [
+      { day: '2026-12-02', kind: 'leave' as const, amount: 60, note: '' },
+      { day: '2026-12-10', kind: 'leave' as const, amount: 120, note: '' },
+      { day: '2026-12-10', kind: 'pay' as const, amount: 10000, note: '' },
+    ],
+  };
+  expect(manualLeaveBalance(work, '2026-12-04')).toBe(420);
+  expect(manualLeaveBalance(work, '2026-11-30')).toBeNull();
+  expect(manualLeaveBalance(work)).toBe(300);
+  expect(recordedPay(work, '2026-12-04')).toBe(0);
+  expect(recordedPay(work, '2026-12-10')).toBe(10000);
+  expect(recordWork(emptyLife(), work)?.current?.ledger).toEqual(work.ledger);
 });

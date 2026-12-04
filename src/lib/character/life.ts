@@ -275,10 +275,12 @@ function readLedgerEntry(value: unknown): LedgerEntry | null {
 }
 
 /** 사용자가 확인한 기준일 종료 잔액 + 이후 기록만. 법정 연차 발생/수당 산정 아님. */
-export function manualLeaveBalance(work: WorkRecord): number | null {
+export function manualLeaveBalance(work: WorkRecord, asOf?: string): number | null {
   if (work.leave === null || !isValidYmd(work.leaveAt)) return null;
+  if (asOf !== undefined && (!isValidYmd(asOf) || asOf < work.leaveAt)) return null;
   return work.ledger.reduce((total, entry) => {
     if (entry.voided || entry.day <= work.leaveAt || entry.kind === 'pay') return total;
+    if (asOf !== undefined && entry.day > asOf) return total;
     return total + (entry.kind === 'leaveCredit' ? entry.amount : -entry.amount);
   }, work.leave);
 }
@@ -300,9 +302,14 @@ export function voidLedger(work: WorkRecord, index: number): WorkRecord | null {
   };
 }
 
-export function recordedPay(work: WorkRecord): number {
+export function recordedPay(work: WorkRecord, asOf?: string): number {
+  if (asOf !== undefined && !isValidYmd(asOf)) return 0;
   return work.ledger.reduce(
-    (sum, entry) => sum + (entry.kind === 'pay' && !entry.voided ? entry.amount : 0),
+    (sum, entry) =>
+      sum +
+      (entry.kind === 'pay' && !entry.voided && (asOf === undefined || entry.day <= asOf)
+        ? entry.amount
+        : 0),
     0,
   );
 }
