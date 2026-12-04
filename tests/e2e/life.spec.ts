@@ -70,3 +70,42 @@ test('공통 생활 장식·추억·외형 파일을 실제로 생성한다', as
   expect(Object.keys(projection).sort()).toEqual(['format', 'height', 'rgba', 'version', 'width']);
   expect(Buffer.from(projection.rgba, 'base64')).toHaveLength(48 * 48 * 4);
 });
+
+test('연구 판본은 명시적으로 열고 실제 기록으로만 선택한다', async ({ page }) => {
+  await openApp(page);
+  await page.getByRole('button', { name: '공무원·공무직·인턴 생활 모드' }).click();
+  const dialog = page.getByRole('dialog', { name: '호봉이와 나의 생활' });
+  await dialog.getByRole('button', { name: '근무조건 설정' }).click();
+  await dialog.getByLabel('직업', { exact: true }).selectOption('civil');
+  await dialog.getByLabel('분류 범위', { exact: true }).selectOption({ label: '군무원' });
+  await dialog.getByText('직렬·직류 참고 목록 검색', { exact: true }).click();
+  await dialog.getByLabel('직렬·직류 검색').fill('행정');
+  await expect(dialog.getByText('검색 결과 0개 (최대 30개 표시)')).toBeVisible();
+  await dialog.getByLabel('현행 효력 미확인 연구 판본도 보기').check();
+  const result = dialog.getByRole('button', { name: /행정.*군무원.*현행 효력 미확인/ }).first();
+  await expect(result).toBeVisible();
+  await result.click();
+  await expect(dialog.getByLabel('직렬·직류·담당 직무 (직접 기록)')).toHaveValue('행정');
+  expect(await storedData(page)).toBeNull();
+});
+
+test('기관별 휴가 원장과 지급 기록을 실제로 보존한다', async ({ page }) => {
+  await openApp(page);
+  await page.getByRole('button', { name: '공무원·공무직·인턴 생활 모드' }).click();
+  const dialog = page.getByRole('dialog', { name: '호봉이와 나의 생활' });
+  await dialog.getByRole('button', { name: '근무조건 설정' }).click();
+  await dialog.getByLabel('직업', { exact: true }).selectOption('worker');
+  await dialog.getByRole('button', { name: '다음·건너뛰기' }).click();
+  await dialog.getByRole('button', { name: '다음·건너뛰기' }).click();
+  await dialog.getByLabel('확인한 휴가 잔액 (분)').fill('600');
+  await dialog.getByLabel('휴가 잔액 확인일 (그날 종료 기준)').fill('2026-12-01');
+  await dialog.getByRole('button', { name: '기록 확인 및 적용' }).click();
+  await dialog.getByRole('button', { name: '근무조건 보기' }).click();
+  await dialog.getByText('실제 급여·휴가 원장', { exact: true }).click();
+  await dialog.getByLabel('기록 날짜 (비우면 오늘)').fill('2026-12-02');
+  await dialog.getByLabel('휴가 시간 (분)').fill('120');
+  await dialog.getByRole('button', { name: '실제 기록 추가' }).click();
+  await expect(dialog.getByText('기록 반영 잔액: 480분')).toBeVisible();
+  const raw = await page.evaluate(() => localStorage.getItem('hobong.life.v1'));
+  expect(JSON.parse(raw ?? '{}').current.ledger[0].amount).toBe(120);
+});
