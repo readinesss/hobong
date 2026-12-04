@@ -29,6 +29,18 @@ test('둥지: 명시적 부화, 중복 없는 도감, 인사정보 불변', asyn
   await dialog.getByRole('button', { name: '닫기' }).click();
   await expect(page.locator('#status').getByRole('region', { name: '함께 사는 가족' })).toBeVisible();
   await expect(page.locator('#status').getByRole('img', { name: '새잎 가족 솜봉이' })).toHaveCount(2);
+  const family = page.locator('#status').getByRole('region', { name: '함께 사는 가족' });
+  await family.getByLabel('홈에서 함께할 가족').selectOption({ index: 1 });
+  await family.getByLabel('가족 이름').fill('솜이');
+  await family.getByLabel('가족 이름').press('Tab');
+  await family.getByLabel('가족의 시작 성향').selectOption('INTJ');
+  await family.getByRole('button', { name: '가족 학습' }).click();
+  await expect(family.getByText('가족 성향: INTJ · 교감 1일')).toBeVisible();
+  await family.getByRole('button', { name: '가족 놀이' }).click();
+  await expect(family.getByText('가족 성향: INTJ · 교감 1일')).toBeVisible();
+  await page.reload();
+  await expect(family.getByLabel('가족 이름')).toHaveValue('솜이');
+  await expect(family.getByText('가족 성향: INTJ · 교감 1일')).toBeVisible();
   await page.getByRole('button', { name: '호봉이의 둥지' }).click();
   await expect(dialog.getByText('새잎 · 모았어요', { exact: true })).toBeVisible();
   expect((await storedData(page))?.profile).toEqual(before);

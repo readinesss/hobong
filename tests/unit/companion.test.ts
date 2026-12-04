@@ -74,6 +74,23 @@ describe('동반자 패키지', () => {
     expect(inspectCompanion(JSON.stringify(pack))).toBeNull();
   });
 
+  it('가족 이름·교감·대표 배치를 복원하며 충돌하는 이름을 거부한다', () => {
+    const id = 'a'.repeat(32);
+    let nest = changeNest(newNest(), { kind: 'lay', theme: 'leaf', inherited: 'calm', id });
+    nest = changeNest(changeNest(nest, { kind: 'warm' }), { kind: 'warm' });
+    nest = changeNest(nest, { kind: 'hatch' });
+    nest = changeNest(nest, { kind: 'familyName', id, name: '솜이' });
+    nest = changeNest(nest, { kind: 'featureChild', id });
+    nest = changeNest(nest, { kind: 'familyCare', id, day: '2026-12-04', action: 'learn' });
+    const incoming = inspectCompanion(exportCompanion(emptyLife(), { nest }));
+    if (!incoming) throw new Error('invalid');
+    const merged = mergeCompanion(emptyLife(), {}, incoming);
+    expect(merged?.prefs.nest?.familyProfiles).toEqual(nest.familyProfiles);
+    expect(merged?.prefs.nest?.featuredChild).toBe(id);
+    const other = changeNest(nest, { kind: 'familyName', id, name: '다른 이름' });
+    expect(mergeCompanion(emptyLife(), { nest: other }, incoming)).toBeNull();
+  });
+
   it('서로 다른 일터 또는 알을 자동 덮어쓰지 않는다', () => {
     const a = recordWork(emptyLife(), { ...emptyWork(), role: 'civil' });
     const b = recordWork(emptyLife(), { ...emptyWork(), role: 'intern' });

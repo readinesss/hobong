@@ -90,7 +90,7 @@
             <button class="btn small" type="button" onclick={() => care('play')}>가족 놀이</button>
           </div>
           {#if reply}<p class="cap" role="status">{reply}</p>{/if}
-          <p class="cap muted">개체마다 하루 한 번의 추억을 기록해요. 최근 30개 기록으로 놀이 성향이 자라며 실제 인사정보와 무관해요.</p>
+          <p class="cap muted">개체마다 하루 한 번, 최대 365일의 추억을 기록해요. 최근 30개 기록으로 놀이 성향이 자라며 실제 인사정보와 무관해요.</p>
           {#if prefs.saveState !== 'saved'}
             <p class="cap muted">기록이 아직 저장되지 않았어요.</p>
           {/if}
