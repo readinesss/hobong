@@ -23,7 +23,8 @@
     zoom: number;
     altitude: number;
   }
-  let { look, point, season, living, night, flying, resting, yaw, zoom, altitude }: Props = $props();
+  let { look, point, season, living, night, flying, resting, yaw, zoom, altitude }: Props =
+    $props();
   let canvas = $state<HTMLCanvasElement>();
   let renderer = $state<WorldRenderer | null>(null);
   let fallback = $state(false);
