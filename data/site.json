@@ -5,7 +5,7 @@
     "contactEmail: 제안·문의를 받을 메일 주소. 비워 두면 화면에 '메일 주소를 준비하고 있어요'만 보이고 메일 버튼은 숨는다. 바꾼 뒤 npm test 가 주소 형식을 검사한다.",
     "dreams: 설정 화면의 '호봉이의 꿈'. status 는 done(이룬 꿈)·growing(자라는 중)·dream(꾸는 꿈). 약속이 아니라 꿈이므로 날짜·기한을 적지 않는다. 문구는 해요체."
   ],
-  "contactEmail": "",
+  "contactEmail": "hobongworld@gmail.com",
   "dreams": [
     {
       "id": "status-window",
