@@ -1,0 +1,295 @@
+<script lang="ts">
+  import { onMount } from 'svelte';
+  import type { Look } from '../../lib/character/look.ts';
+  import Sprite from '../../lib/ui/Sprite.svelte';
+  import Modal from '../../lib/ui/Modal.svelte';
+  import {
+    WORLD_MAP,
+    WORLD_WIDTH,
+    WORLD_HEIGHT,
+    SPAWN,
+    PLACES,
+    WORLD_KEY,
+    worldMove,
+    placeAt,
+    directionForKey,
+    loadPostcards,
+    savePostcard,
+    type Direction,
+  } from '../../lib/game/world.ts';
+
+  let { look, onclose }: { look: Look; onclose: () => void } = $props();
+  let point = $state({ ...SPAWN });
+  let postcards = $state(loadPostcards());
+  let night = $state(false);
+  let resting = $state(false);
+  let message = $state('바람의 둥지에 도착했어요. 함께 산책해요!');
+  const place = $derived(placeAt(point));
+  const controls = [
+    { direction: 'up', label: '위', mark: '▲' },
+    { direction: 'left', label: '왼쪽', mark: '◀' },
+    { direction: 'down', label: '아래', mark: '▼' },
+    { direction: 'right', label: '오른쪽', mark: '▶' },
+  ] as const;
+
+  onMount(() => {
+    function sync(event: StorageEvent) {
+      if (event.key === WORLD_KEY || event.key === null) postcards = loadPostcards();
+    }
+    window.addEventListener('storage', sync);
+    return () => window.removeEventListener('storage', sync);
+  });
+
+  function move(direction: Direction) {
+    resting = false;
+    const next = worldMove(point, direction);
+    if (next === point) {
+      message = '이쪽은 지나갈 수 없어요.';
+      return;
+    }
+    point = next;
+    message = placeAt(next)?.line ?? '호봉이와 강변을 산책하고 있어요.';
+  }
+
+  function interact() {
+    if (!place) {
+      resting = !resting;
+      message = resting ? '바람을 느끼며 잠시 쉬어요.' : '다시 산책해요!';
+      return;
+    }
+    const next = savePostcard(place.id);
+    if (!next) {
+      message = '엽서를 저장하지 못했어요. 기존 기록은 건드리지 않았어요.';
+      return;
+    }
+    postcards = next;
+    message = place.name + ' 엽서를 우리 여행 앨범에 남겼어요!';
+  }
+
+  function keys(event: KeyboardEvent) {
+    if (event.ctrlKey || event.altKey || event.metaKey || event.isComposing) return;
+    const direction = directionForKey(event.key.toLowerCase()) ?? directionForKey(event.key);
+    if (!direction) return;
+    event.preventDefault();
+    move(direction);
+  }
+
+  function home() {
+    point = { ...SPAWN };
+    resting = false;
+    message = '바람의 둥지로 돌아왔어요.';
+  }
+</script>
+
+<Modal title="호봉월드 · 첫 번째 강변" icon="icon-heart" {onclose} wide>
+  <div class="stack wide world">
+    <p class="cap muted">호봉이와 자유롭게 산책하고 네 곳의 여행 엽서를 모아 보세요.</p>
+    <button
+      type="button"
+      class="world-map"
+      class:night
+      data-autofocus
+      data-world-x={point.x}
+      data-world-y={point.y}
+      aria-label="탐험 지도. 위치 {point.x}, {point.y}. 방향키로 이동, Enter로 상호작용"
+      onkeydown={keys}
+      onclick={interact}
+    >
+      <span class="tiles" aria-hidden="true">
+        {#each WORLD_MAP as row, y (y)}
+          {#each [...row] as tile, x (x)}
+            {@const landmark = placeAt({ x, y })}
+            <span
+              class="tile"
+              class:tree={tile === '#'}
+              class:water={tile === '~'}
+              class:path={tile === '='}
+              class:bridge={tile === '+'}
+            >
+              {#if landmark}<span class="landmark">{landmark.mark}</span>{/if}
+            </span>
+          {/each}
+        {/each}
+      </span>
+      <span
+        class="traveler"
+        class:resting
+        style:left={((point.x + 0.5) / WORLD_WIDTH) * 100 + '%'}
+        style:top={((point.y + 0.5) / WORLD_HEIGHT) * 100 + '%'}
+        aria-hidden="true"
+      >
+        <Sprite {look} scale={1} animate={false} pose={{ smile: resting }} />
+      </span>
+    </button>
+    <div class="row wrap world-status">
+      <strong>{place?.name ?? '강변 산책길'}</strong>
+      <span class="tag blue">엽서 {postcards?.length ?? 0}/{PLACES.length}</span>
+    </div>
+    <p class="note" role="status">{message}</p>
+    <div class="world-controls">
+      <div class="directions" aria-label="이동 버튼">
+        {#each controls as control (control.direction)}
+          <button
+            type="button"
+            class="btn"
+            class:up={control.direction === 'up'}
+            aria-label={control.label + ' 이동'}
+            onclick={() => move(control.direction)}
+          >
+            {control.mark}
+          </button>
+        {/each}
+      </div>
+      <div class="stack">
+        <button type="button" class="btn primary" onclick={interact}>
+          {place ? '여행 엽서 남기기' : resting ? '일어나기' : '잠깐 쉬기'}
+        </button>
+        <button type="button" class="btn" onclick={home}>둥지로 돌아가기</button>
+        <button type="button" class="btn" aria-pressed={night} onclick={() => (night = !night)}>
+          {night ? '낮 풍경 보기' : '밤 풍경 보기'}
+        </button>
+      </div>
+    </div>
+    <details class="stack">
+      <summary>여행 앨범 ({postcards?.length ?? 0}/{PLACES.length})</summary>
+      {#if postcards === null}
+        <p class="note">저장된 여행 기록을 읽을 수 없어요. 기존 값은 덮어쓰지 않아요.</p>
+      {/if}
+      <ul class="postcards">
+        {#each PLACES as item (item.id)}
+          <li class:collected={postcards?.includes(item.id)}>
+            <strong>{item.mark} {item.name}</strong>
+            <span class="cap">{postcards?.includes(item.id) ? '발견 완료' : '탐험할 장소'}</span>
+          </li>
+        {/each}
+      </ul>
+    </details>
+    <p class="cap muted">
+      키보드 방향키·WASD 또는 이동 버튼으로 조작해요. 시간 제한과 출석 벌점은 없어요.
+      엽서는 이 기기에만 저장되며 인사정보·보수·연가와는 무관해요.
+    </p>
+  </div>
+</Modal>
+
+<style>
+  .world-map {
+    display: block;
+    position: relative;
+    width: 100%;
+    aspect-ratio: 12 / 8;
+    padding: 0;
+    border: 3px solid var(--shadow);
+    overflow: hidden;
+    background: #92ba73;
+    cursor: pointer;
+  }
+  .tiles {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    grid-template-rows: repeat(8, minmax(0, 1fr));
+  }
+  .tile {
+    position: relative;
+    display: grid;
+    place-items: center;
+    background: #a1c77b;
+    box-shadow: inset 0 0 0 1px #00000008;
+  }
+  .tile:nth-child(3n) {
+    background: #add184;
+  }
+  .tile.tree {
+    background: #658d57;
+  }
+  .tree::before {
+    content: '';
+    width: 70%;
+    height: 75%;
+    background: #315b45;
+    clip-path: polygon(50% 0, 100% 60%, 75% 60%, 100% 90%, 0 90%, 25% 60%, 0 60%);
+  }
+  .tile.water {
+    background: repeating-linear-gradient(0deg, #64a9bf 0 35%, #77bccd 35% 45%, #64a9bf 45% 100%);
+  }
+  .tile.path {
+    background: #dfc99b;
+  }
+  .tile.bridge {
+    background: repeating-linear-gradient(90deg, #b58a59 0 18%, #e2be84 18% 22%);
+  }
+  .landmark {
+    display: grid;
+    place-items: center;
+    width: 76%;
+    height: 76%;
+    background: #fff0b8;
+    color: #624a38;
+    border: 2px solid #907048;
+    font-size: clamp(12px, 3vw, 23px);
+    line-height: 1;
+  }
+  .night .tiles {
+    filter: brightness(0.58) saturate(0.8);
+  }
+  .traveler {
+    position: absolute;
+    display: grid;
+    place-items: center;
+    pointer-events: none;
+    transform: translate(-50%, -72%);
+    transition: left 90ms linear, top 90ms linear;
+  }
+  .traveler.resting {
+    transform: translate(-50%, -65%);
+  }
+  .world-status {
+    justify-content: space-between;
+  }
+  .world-controls {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 9px;
+    align-items: center;
+  }
+  .directions {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 4px;
+  }
+  .directions .up {
+    grid-column: 2 / 3;
+  }
+  .directions button:nth-child(2) {
+    grid-column: 1;
+  }
+  .directions button {
+    min-height: 44px;
+    padding-inline: 2px;
+  }
+  .postcards {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+    padding: 0;
+    list-style: none;
+  }
+  .postcards li {
+    display: grid;
+    gap: 4px;
+    padding: 8px;
+    border: 1px solid var(--shadow);
+  }
+  .postcards .collected {
+    border-color: var(--good);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .traveler {
+      transition: none;
+    }
+  }
+  :global(html[data-motion='reduced']) .traveler {
+    transition: none;
+  }
+</style>
