@@ -229,7 +229,10 @@
         distance,
       };
       const clearDistance = overview || inRoom ? distance : safeCameraDistance(focus);
-      cameraDistance = Math.min(clearDistance, cameraDistance + (clearDistance - cameraDistance) * t);
+      cameraDistance = Math.min(
+        clearDistance,
+        cameraDistance + (clearDistance - cameraDistance) * t,
+      );
       const moving = Math.hypot(goal.x - x, goal.y - y) > 0.015;
       const desired: Clip = inFlight
         ? height < targetHeight - 0.35
