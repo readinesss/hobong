@@ -51,6 +51,7 @@
   import NestDialog from './NestDialog.svelte';
   import GameDialog from './GameDialog.svelte';
   import LifeLedger from './LifeLedger.svelte';
+  import WorkOverview from './WorkOverview.svelte';
   import RecoveryArchivePanel from './RecoveryArchivePanel.svelte';
   import PayrollDialog from './PayrollDialog.svelte';
   import TutorialDialog from '../onboarding/TutorialDialog.svelte';
@@ -376,6 +377,9 @@
       {/if}
     </div>
     <p class="cap">교감한 날마다 한 칸씩 성장해요. 1·7·30·60일에 새로운 모습이 열려요.</p>
+    {#if data.current && !editing && data.current.role !== 'civil'}
+      <WorkOverview work={data.current} today={clock.today} />
+    {/if}
     <div class="btn-row wrap" aria-label="생활 공간 꾸미기">
       {#each ROOMS as room (room)}
         <button

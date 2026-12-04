@@ -446,7 +446,9 @@
             <button type="button" class="btn" onclick={() => openLife()}>
               공무원·공무직·인턴 생활 모드
             </button>
-            <p class="cap muted center">공무원 임용정보 없이도 계약 급여·휴가·교감을 기록할 수 있어요.</p>
+            <p class="cap muted center">
+              공무원 임용정보 없이도 계약 급여·휴가·교감을 기록할 수 있어요.
+            </p>
             <p class="cap muted center">{TALK.package.welcome}</p>
             <p class="cap muted center fine-only">
               임용정보 패키지 파일을 이 화면에 끌어다 놓아도 돼요.

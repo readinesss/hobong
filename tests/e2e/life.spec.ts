@@ -170,6 +170,8 @@ for (const [role, label] of [
     await dialog.getByLabel('실제 계약 급여 (원)').fill('12000');
     await dialog.getByRole('button', { name: '기록 확인 및 적용' }).click();
     await expect(dialog.getByText(`${label} · 호칭 미정`)).toBeVisible();
+    await expect(dialog.getByText('계약 종료 D-36', { exact: true })).toBeVisible();
+    await expect(dialog.getByText('계약 진행률 40%', { exact: true })).toBeVisible();
     await page.reload();
     await page.getByRole('button', { name: '나의 생활 기록 이어하기' }).click();
     await expect(dialog.getByText(`${label} · 호칭 미정`)).toBeVisible();
