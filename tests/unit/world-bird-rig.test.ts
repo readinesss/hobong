@@ -139,8 +139,6 @@ describe('3D 소품 카탈로그', () => {
       characterRules.palette,
     );
     expect(result.length).toBe(sprites.size);
-    expect(result.every((p) => p.blocks.length > 0 && p.blocks.every((b) => b.d > 0))).toBe(
-      true,
-    );
+    expect(result.every((p) => p.blocks.length > 0 && p.blocks.every((b) => b.d > 0))).toBe(true);
   });
 });
