@@ -15,6 +15,7 @@
   import RecapHint from './home/RecapHint.svelte';
   import StatusWindow from './home/StatusWindow.svelte';
   import LifeDialog from './home/LifeDialog.svelte';
+  import HomeCompanionPanel from './home/HomeCompanionPanel.svelte';
   import PayrollDialog from './home/PayrollDialog.svelte';
   import TodayWindow from './home/TodayWindow.svelte';
   import UpcomingWindow from './home/UpcomingWindow.svelte';
@@ -340,6 +341,8 @@
     </div>
   </div>
 </div>
+
+<HomeCompanionPanel />
 
 {#if payrollOpen}
   <PayrollDialog onclose={() => (payrollOpen = false)} />

@@ -778,6 +778,23 @@ textarea.input {
   gap: 12px;
 }
 
+/* Native disclosure controls must remain keyboard-operable and large enough to touch.
+   Explicitly hide collapsed content across engines, including nested disclosure forms. */
+details:not([open]) > :not(summary) {
+  display: none;
+}
+details.stack:not([open]) {
+  display: block;
+}
+summary {
+  min-height: 44px;
+  padding: 10px 0;
+  cursor: pointer;
+}
+label:has(> input[type='checkbox']) {
+  min-height: 44px;
+}
+
 .row {
   display: flex;
   align-items: center;
