@@ -137,7 +137,10 @@
       return;
     if (!floatingPanel) {
       const source = dash?.querySelector<HTMLElement>(`[data-home-slot="${pointer.index}"] .win`);
-      if (!source) { cancelDrag(); return; }
+      if (!source) {
+        cancelDrag();
+        return;
+      }
       const rect = source.getBoundingClientRect();
       dragOffset = { x: pointer.x - rect.left, y: pointer.y - rect.top };
       const clone = source.cloneNode(true) as HTMLElement;
@@ -404,9 +407,18 @@
   onpointerup={directUp}
   onpointercancel={cancelDrag}
   onblur={cancelDrag}
-  onkeydown={(event) => { if (event.key === 'Escape' && direct) cancelDrag(); }}
+  onkeydown={(event) => {
+    if (event.key === 'Escape' && direct) cancelDrag();
+  }}
 />
-<div class="dash" class:entering bind:this={dash} onpointerdown={directDown} role="group" aria-label="홈 패널">
+<div
+  class="dash"
+  class:entering
+  bind:this={dash}
+  onpointerdown={directDown}
+  role="group"
+  aria-label="홈 패널"
+>
   <div class="col c1">
     <div class="col c1a">
       {@render panel(0)}
@@ -477,7 +489,9 @@
     outline: 2px dashed var(--ink-2);
     outline-offset: 2px;
   }
-  .drag-source :global(.win) { visibility: hidden; }
+  .drag-source :global(.win) {
+    visibility: hidden;
+  }
   .drag-target {
     outline: 3px dashed var(--accent);
     outline-offset: 4px;

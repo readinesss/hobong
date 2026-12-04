@@ -44,7 +44,8 @@
 
   onMount(() => {
     app.init();
-    if (app.data && !app.data.settings.hideAmounts) app.updateSettings({ hideAmounts: true }, false);
+    if (app.data && !app.data.settings.hideAmounts)
+      app.updateSettings({ hideAmounts: true }, false);
     clock.start();
     nav.start(prefs.value.startTab ?? 'home');
 

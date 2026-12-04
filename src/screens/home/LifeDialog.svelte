@@ -445,26 +445,31 @@
     </div>
     <div class="well stack">
       <h2 class="cap">오늘 호봉이와 무엇을 할까요?</h2>
-      <p>오늘의 교감 {data.days.includes(clock.today) ? '완료' : '아직 안 했어요'} · 함께한 날 {data.days.length}일</p>
-    <div class="btn-row wrap">
-      <button type="button" class="btn" onclick={() => care('care', '따뜻한 마음을 나눴어요!')}>
-        교감
-      </button>
-      <button type="button" class="btn" onclick={() => care('rest', '함께 쉬어 가요!')}>
-        휴식
-      </button>
-      <button type="button" class="btn" onclick={() => care('learn', '함께 배웠어요!')}>
-        학습
-      </button>
-      <button type="button" class="btn" onclick={() => care('play', '즐거운 추억이에요!')}>
-        놀이
-      </button>
-      <button type="button" class="btn" onclick={() => (payrollOpen = true)}>
-        개인별 보수명세
-      </button>
-      <button type="button" class="btn" onclick={() => (nesting = true)}>호봉이와 쉬어 가기</button>
-      <button type="button" class="btn" onclick={() => (playing = true)}>미니게임</button>
-    </div>
+      <p>
+        오늘의 교감 {data.days.includes(clock.today) ? '완료' : '아직 안 했어요'} · 함께한 날 {data
+          .days.length}일
+      </p>
+      <div class="btn-row wrap">
+        <button type="button" class="btn" onclick={() => care('care', '따뜻한 마음을 나눴어요!')}>
+          교감
+        </button>
+        <button type="button" class="btn" onclick={() => care('rest', '함께 쉬어 가요!')}>
+          휴식
+        </button>
+        <button type="button" class="btn" onclick={() => care('learn', '함께 배웠어요!')}>
+          학습
+        </button>
+        <button type="button" class="btn" onclick={() => care('play', '즐거운 추억이에요!')}>
+          놀이
+        </button>
+        <button type="button" class="btn" onclick={() => (payrollOpen = true)}>
+          개인별 보수명세
+        </button>
+        <button type="button" class="btn" onclick={() => (nesting = true)}>
+          호봉이와 쉬어 가기
+        </button>
+        <button type="button" class="btn" onclick={() => (playing = true)}>미니게임</button>
+      </div>
 
       <p class="cap muted">하루 한 번만 성장해요. 급여·인사 계산에는 영향을 주지 않아요.</p>
     </div>

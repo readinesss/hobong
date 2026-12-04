@@ -128,7 +128,9 @@
       {entry.voided ? '[취소] ' : ''}{entry.day > clock.today ? '[미래 기록] ' : ''}{entry.day} · {labels[
         entry.kind
       ]}
-      · {#if entry.kind === 'pay'}<Money value={entry.amount} />{:else}{entry.amount.toLocaleString()}분{/if}
+      · {#if entry.kind === 'pay'}<Money
+          value={entry.amount}
+        />{:else}{entry.amount.toLocaleString()}분{/if}
       {entry.note}
     </p>
     {#if !entry.voided}
