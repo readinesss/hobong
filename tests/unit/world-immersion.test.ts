@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { rayEntry, safeCameraDistance } from '../../src/lib/game/world-camera.ts';
+import { landscapeHeight, landscapeMesh } from '../../src/lib/game/world-landscape.ts';
 import { roomBlocks } from '../../src/lib/game/world-room.ts';
 import { residentStep, RESIDENT_STOPS } from '../../src/lib/game/world-resident.ts';
 import { walkable } from '../../src/lib/game/world.ts';
@@ -33,5 +34,19 @@ describe('카메라, 실내, 주민', () => {
       index = next.index;
     }
     expect(visited.size).toBe(RESIDENT_STOPS.length);
+  });
+});
+
+describe('외곽 경관', () => {
+  it('플레이 구역의 경계 높이가 일정하고 계절별 삼각형이 유효하다', () => {
+    for (let i = 0; i <= 24; i += 1) {
+      expect(landscapeHeight(i, 0)).toBeCloseTo(-0.03);
+      expect(landscapeHeight(i, 16)).toBeCloseTo(-0.03);
+    }
+    const a = landscapeMesh('summer');
+    const b = landscapeMesh('winter');
+    expect(a.length % 18).toBe(0);
+    expect(a.every(Number.isFinite)).toBe(true);
+    expect(a.some((value, i) => i % 6 >= 3 && value !== b[i])).toBe(true);
   });
 });
