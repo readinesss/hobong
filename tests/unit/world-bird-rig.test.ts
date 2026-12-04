@@ -23,12 +23,14 @@ describe('호봉월드 3D 리깅', () => {
     let previousHeight = 0;
     for (const form of forms) {
       const rig = createBirdRig(look(form), characterRules.palette);
-      expect(rig.bones.length).toBe(20);
+      expect(rig.bones.length).toBe(JOINTS.length);
+      expect(JOINTS.length).toBe(31);
       expect(rig.bones[0]?.parent).toBe(-1);
       expect(rig.bones.slice(1).every((b, i) => b.parent >= 0 && b.parent <= i)).toBe(true);
       expect(rig.vertices.every((v) => v.weight >= 0 && v.weight <= 1)).toBe(true);
       expect(rig.vertices.some((v) => v.a !== v.b && v.weight > 0 && v.weight < 1)).toBe(true);
-      const bind = skinBird(rig, { clip: 'idle', time: 0, bind: true });
+      skinBird(rig, { clip: 'idle', time: 0, bind: true });
+      const bind = rig.skinned;
       const matchesBind = rig.vertices.every((v, i) => {
         return v.p.every((p, k) => Math.abs(p - bind[i * 6 + k]!) < 0.000001);
       });
@@ -38,7 +40,8 @@ describe('호봉월드 3D 리깅', () => {
       previousHeight = height;
       for (const clip of ['idle', 'walk', 'takeoff', 'fly', 'land', 'rest'] as Clip[]) {
         const mesh = skinBird(rig, { clip, time: 1.25, blink: true });
-        expect(mesh.length).toBe(rig.vertices.length * 6);
+        expect(mesh.length).toBe(rig.indices.length * 6);
+        expect(rig.indices.every((n) => n < rig.vertices.length)).toBe(true);
         expect(mesh.every(Number.isFinite)).toBe(true);
         const transforms = boneTransforms(rig, { clip, time: 1.25 });
         for (const [i, b] of rig.bones.entries()) {
@@ -78,5 +81,31 @@ describe('호봉월드 3D 리깅', () => {
     const idle = Array.from(skinBird(sunny, { clip: 'idle', time: 0.3 }));
     const fly = Array.from(skinBird(sunny, { clip: 'fly', time: 0.3 }));
     expect(idle).not.toEqual(fly);
+  });
+});
+
+describe('접지·깃털·메시 토폴로지', () => {
+  it('공유 정점으로 연결된 삼각형을 만들고 날개깃은 독립적으로 변형된다', () => {
+    const rig = createBirdRig(look(forms[4]!), characterRules.palette);
+    expect(rig.indices.length).toBeGreaterThan(rig.vertices.length * 3);
+    for (let i = 0; i < rig.indices.length; i += 3) {
+      const a = rig.indices[i]!;
+      const b = rig.indices[i + 1]!;
+      const c = rig.indices[i + 2]!;
+      if (a === b || b === c || a === c) throw new Error('degenerate index');
+    }
+    const a = boneTransforms(rig, { clip: 'fly', time: 0.1 });
+    const b = boneTransforms(rig, { clip: 'fly', time: 0.3 });
+    expect(a[JOINTS.indexOf('featherL2')]?.r).not.toEqual(b[JOINTS.indexOf('featherL2')]?.r);
+  });
+
+  it('도달 가능한 지면 목표에 양 발을 고정한다', () => {
+    const rig = createBirdRig(look(forms[3]!), characterRules.palette);
+    const l = rig.bones[JOINTS.indexOf('footL')]!.bind;
+    const r = rig.bones[JOINTS.indexOf('footR')]!.bind;
+    const feet: [typeof l, typeof r] = [[l[0], l[1], 0.065], [r[0], r[1], 0.065]];
+    const transforms = boneTransforms(rig, { clip: 'idle', time: 0, feet });
+    expect(transforms[JOINTS.indexOf('footL')]!.p[2]).toBeCloseTo(0.065, 5);
+    expect(transforms[JOINTS.indexOf('footR')]!.p[2]).toBeCloseTo(0.065, 5);
   });
 });
