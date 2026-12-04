@@ -1,0 +1,97 @@
+import type { Look } from '../character/look.ts';
+import { paintPose, poseOf } from '../character/draw.ts';
+import { env } from './core.ts';
+
+/** Short, cancellable transition, using the current customized pixel companion.
+ * Fixed overlay lives outside the clipped profile frame. No persistent state.
+ */
+export function departWorld(source: HTMLCanvasElement | null, look: Look, enter: () => void) {
+  const bounds = source?.getBoundingClientRect();
+  if (
+    !source ||
+    !bounds ||
+    !bounds.width ||
+    bounds.bottom <= 0 ||
+    bounds.top >= window.innerHeight ||
+    document.hidden ||
+    env.reduced ||
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches ||
+    typeof source.animate !== 'function'
+  ) {
+    enter();
+    return () => {};
+  }
+  const flyer = document.createElement('canvas');
+  const scale = Math.max(1, Math.round(bounds.width / 48));
+  flyer.width = 48 * scale;
+  flyer.height = 48 * scale;
+  flyer.className = 'world-departure-sprite';
+  flyer.setAttribute('aria-hidden', 'true');
+  Object.assign(flyer.style, {
+    position: 'fixed',
+    left: bounds.left + 'px',
+    top: bounds.top + 'px',
+    width: bounds.width + 'px',
+    height: bounds.height + 'px',
+    zIndex: '1000',
+    pointerEvents: 'none',
+    imageRendering: 'pixelated',
+    transformOrigin: '50% 55%',
+  });
+  const ctx = flyer.getContext('2d');
+  const pose = poseOf(look, { plain: true, smile: true });
+  if (!ctx || !pose) {
+    enter();
+    return () => {};
+  }
+  // Start from the actual profile pixels. After takeoff use the shadow-free pose.
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(source, 0, 0, flyer.width, flyer.height);
+  document.body.append(flyer);
+  const previousVisibility = source.style.visibility;
+  source.style.visibility = 'hidden';
+  const cx = bounds.left + bounds.width / 2;
+  const cy = bounds.top + bounds.height / 2;
+  const dx = Math.min(window.innerWidth * 0.65, window.innerWidth - cx + bounds.width * 0.35);
+  const dy = -Math.max(cy + bounds.height * 0.6, 220);
+  const animation = flyer.animate(
+    [
+      { transform: 'translate(0,0) scale(1)', offset: 0 },
+      { transform: 'translate(0,9px) scale(1.08,.91)', offset: 0.14 },
+      { transform: 'translate(12px,-26px) rotate(-9deg) scale(.96,1.07)', offset: 0.28 },
+      { transform: `translate(${dx * 0.34}px,${dy * 0.32}px) rotate(14deg) scale(1.06,.89)`, offset: 0.46 },
+      { transform: `translate(${dx * 0.62}px,${dy * 0.65}px) rotate(-7deg) scale(.91,1.04)`, offset: 0.67 },
+      { transform: `translate(${dx}px,${dy}px) rotate(13deg) scale(.75)`, opacity: 0, offset: 1 },
+    ],
+    { duration: 760, easing: 'ease-in-out', fill: 'both' },
+  );
+  let active = true;
+  const lift = window.setTimeout(() => {
+    ctx.clearRect(0, 0, flyer.width, flyer.height);
+    paintPose(ctx, pose, 0, 0, scale);
+  }, 120);
+  let deadline: number;
+  function finish(navigate: boolean) {
+    if (!active) return;
+    active = false;
+    window.clearTimeout(lift);
+    window.clearTimeout(deadline);
+    animation.cancel();
+    flyer.remove();
+    source!.style.visibility = previousVisibility;
+    document.removeEventListener('visibilitychange', visibility);
+    window.removeEventListener('hashchange', cancel);
+    if (navigate) enter();
+  }
+  function visibility() {
+    if (document.hidden) finish(true);
+  }
+  function cancel() {
+    finish(false);
+  }
+  document.addEventListener('visibilitychange', visibility);
+  window.addEventListener('hashchange', cancel);
+  deadline = window.setTimeout(() => finish(true), 850);
+  void animation.finished.then(() => finish(true), cancel);
+  return cancel;
+}
