@@ -107,9 +107,13 @@
     window.addEventListener('storage', sync);
     window.addEventListener('blur', clearInput);
     document.addEventListener('visibilitychange', clearInput);
+    let lastFlightTick = performance.now();
     const flightTimer = window.setInterval(() => {
+      const now = performance.now();
+      const dt = Math.min(0.15, Math.max(0, (now - lastFlightTick) / 1000));
+      lastFlightTick = now;
       if (!air || document.hidden || (!held.length && climb === 0)) return;
-      advanceAir([...held], 0.033, climb);
+      advanceAir([...held], dt, climb);
     }, 33);
     const timer = window.setInterval(() => {
       if ((!automatic && !target) || document.hidden || flight) return;
@@ -154,8 +158,16 @@
   }
   function advanceAir(directions: Direction[], dt: number, rise = 0) {
     if (!air) return;
-    air = airAdvance(air, directions, dt, rise);
-    point = airTile(air);
+    let next = air;
+    let remaining = Math.min(0.15, dt);
+    while (remaining > 0.000001) {
+      const step = Math.min(0.05, remaining);
+      next = airAdvance(next, directions, step, rise);
+      remaining -= step;
+    }
+    air = next;
+    const tile = airTile(next);
+    if (tile.x !== point.x || tile.y !== point.y) point = tile;
   }
   function move(direction: Direction) {
     automatic = false;
