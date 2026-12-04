@@ -6,6 +6,8 @@
     workPeriod,
   } from '../../lib/character/work-period.ts';
 
+  import LaborPremium from './LaborPremium.svelte';
+
   let { work, today }: { work: WorkRecord; today: string } = $props();
   const period = $derived(workPeriod(work, today));
   const balance = $derived(manualLeaveBalance(work, today));
@@ -55,4 +57,7 @@
   <p class="cap muted">
     입력한 계약의 달력 날짜 기준이에요. 법정 근속·실제 출근일·수료 확정·실수령액과는 별도예요.
   </p>
+  {#if work.role === 'worker' || work.role === 'intern' || work.role === 'fixedWorker' || work.role === 'publicEmployee' || work.role === 'employee'}
+    <LaborPremium />
+  {/if}
 </fieldset>
