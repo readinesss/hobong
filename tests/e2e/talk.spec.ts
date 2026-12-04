@@ -278,6 +278,9 @@ test.describe('말을 거는 첫 입력', () => {
     expect((await storedData(page))?.profile.nickname).toBe('김주무관');
     await page.keyboard.press('Escape');
     const result = page.locator('#hatch-result');
+    await expect(page.locator('#hatch-meeting-memory')).toHaveText(
+      '알 속에서 들려준 이야기, 이제 함께 이어 가요.',
+    );
     await expect(result).toContainText('알봉이');
     await expect(result).toContainText('김주무관님');
     // 인사는 포커스가 가는 [바로 시작하기]의 설명으로 한 번만 읽힌다(알림 영역과 겹쳐 읽지 않는다)

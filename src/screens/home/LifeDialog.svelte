@@ -762,7 +762,16 @@
         {/if}
         <div class="btn-row wrap">
           {#if step > 0}
-            <button type="button" class="btn" onclick={() => { step -= 1; meetingLine = ''; }}>이전</button>
+            <button
+              type="button"
+              class="btn"
+              onclick={() => {
+                step -= 1;
+                meetingLine = '';
+              }}
+            >
+              이전
+            </button>
           {/if}
           {#if step < 2}
             <button type="button" class="btn primary" onclick={advanceMeeting}>

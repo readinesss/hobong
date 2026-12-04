@@ -29,10 +29,8 @@ export function workMeeting(
     return { line: '작은 알 속에서 기다렸어요. 우리 이야기를 함께 시작해요!', reaction: 'heart' };
   }
   if (step === 0) {
-    if (role === 'intern')
-      return { line: '새로운 배움의 수첩을 펼쳤어요!', reaction: 'star' };
-    if (role === 'worker')
-      return { line: '일터에 함께 갈 작은 가방을 챙겼어요!', reaction: 'tag' };
+    if (role === 'intern') return { line: '새로운 배움의 수첩을 펼쳤어요!', reaction: 'star' };
+    if (role === 'worker') return { line: '일터에 함께 갈 작은 가방을 챙겼어요!', reaction: 'tag' };
     return { line: '우리만의 이야기를 담을 수첩을 펼쳤어요.', reaction: 'tag' };
   }
   if (hasStart && hasEnd)
