@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Money from '../../lib/ui/Money.svelte';
   import { workerInsuranceReference } from '../../lib/calc/worker-insurance-reference.ts';
 
   let confirmed = $state(false);
@@ -19,8 +20,6 @@
       otherDeductions,
     }),
   );
-  const fmt = (value: number | null) =>
-    value === null ? '미확인' : value.toLocaleString('ko-KR') + '원';
 </script>
 
 <details class="stack">
@@ -56,12 +55,12 @@
         고용보험 확정 산정 보수 (원)
         <input class="input" type="number" min="0" max="1000000000" bind:value={employmentBase} />
       </label>
-      <p>국민연금 (4.75%): {fmt(result.pension)}</p>
-      <p>건강보험 (3.595%): {fmt(result.health)}</p>
-      <p>장기요양 (0.4724%): {fmt(result.care)}</p>
-      <p>고용보험 실업급여 (0.9%): {fmt(result.employment)}</p>
-      <p>산재보험 근로자 부담: {fmt(result.accident)} (사업주 부담)</p>
-      <p>본인부담 보험료 참고 합계: {fmt(result.total)}</p>
+      <p>국민연금 (4.75%): <Money value={result.pension} precision={4} /></p>
+      <p>건강보험 (3.595%): <Money value={result.health} precision={4} /></p>
+      <p>장기요양 (0.4724%): <Money value={result.care} precision={4} /></p>
+      <p>고용보험 실업급여 (0.9%): <Money value={result.employment} precision={4} /></p>
+      <p>산재보험 근로자 부담: <Money value={result.accident} precision={4} /> (사업주 부담)</p>
+      <p>본인부담 보험료 참고 합계: <Money value={result.total} precision={4} /></p>
       <label class="stack">
         월 세전 총지급액 (원)
         <input class="input" type="number" min="0" max="1000000000" bind:value={gross} />
@@ -70,7 +69,7 @@
         확인된 세금·보험 외 기타 공제 합계 (원)
         <input class="input" type="number" min="0" max="1000000000" bind:value={otherDeductions} />
       </label>
-      <p>실수령 참고액: {fmt(result.net)}</p>
+      <p>실수령 참고액: <Money value={result.net} precision={4} /></p>
       {#if result.net !== null && result.net < 0}
         <p class="note warn">총 공제액이 지급액보다 커요. 입력과 정산 여부를 확인해 주세요.</p>
       {/if}

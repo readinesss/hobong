@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Money from '../../lib/ui/Money.svelte';
   import { cite } from '../../lib/app/cite.ts';
   import { rulesFor } from '../../lib/rules/index.ts';
   import {
@@ -17,8 +18,6 @@
   let year = $state(2026);
   const tech = $derived(technologyCeiling(rank ?? 0, eligible, cert));
   const insurance = $derived(insuranceReference(year, pension ?? null, health ?? null));
-  const fmt = (value: number | null) =>
-    value === null ? '미확인' : value.toLocaleString('ko-KR', { maximumFractionDigits: 4 }) + '원';
 </script>
 
 <details class="stack">
@@ -50,8 +49,8 @@
       <option value="industrial">산업기사</option>
     </select>
   </label>
-  <p>기술정보수당 월 상한: {fmt(tech.base)}</p>
-  <p>자격 가산금 월 상한: {fmt(tech.addition)}</p>
+  <p>기술정보수당 월 상한: <Money value={tech.base} precision={4} /></p>
+  <p>자격 가산금 월 상한: <Money value={tech.addition} precision={4} /></p>
   <p class="cap muted">
     여러 자격증을 중복 합산하지 않아요. 기관 지급액, 별도 가산, 감액, 중복 제한은 따로 확인해
     주세요. 실제 명세에 자동 반영하지 않아요.
@@ -75,9 +74,9 @@
     건강보험 직장가입자의 확인된 보수월액 (원)
     <input class="input" type="number" min="1" bind:value={health} />
   </label>
-  <p>일반기여금 (9%): {fmt(insurance.pension)}</p>
-  <p>건강보험 본인부담 (3.595%): {fmt(insurance.health)}</p>
-  <p>장기요양 본인부담 (0.4724%): {fmt(insurance.care)}</p>
+  <p>일반기여금 (9%): <Money value={insurance.pension} precision={4} /></p>
+  <p>건강보험 본인부담 (3.595%): <Money value={insurance.health} precision={4} /></p>
+  <p>장기요양 본인부담 (0.4724%): <Money value={insurance.care} precision={4} /></p>
   <p class="cap muted">
     기준소득월액과 보수월액은 서로 다를 수 있어요. 실제 월 총보수로 대체하지 않아요.
   </p>
