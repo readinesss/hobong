@@ -102,12 +102,13 @@ export const HOBBY_NAMES: Record<CareAction, string> = {
   play: '놀이와 모험',
 };
 export function companionHobby(data: LifeData, today: string) {
-  const memories = data.memories
-    .filter((memory) => isValidYmd(memory.day) && memory.day <= today)
-    .sort((a, b) => a.day.localeCompare(b.day));
   const recordedDays = [
-    ...new Set(data.days.filter((day) => isValidYmd(day) && day <= today)),
+    ...new Set(data.days.filter((day) => isValidYmd(today) && isValidYmd(day) && day <= today)),
   ].sort();
+  const knownDays = new Set(recordedDays);
+  const memories = data.memories
+    .filter((memory) => knownDays.has(memory.day))
+    .sort((a, b) => a.day.localeCompare(b.day));
   const days = recordedDays.length;
   const counts: Record<CareAction, number> = { care: 0, rest: 0, learn: 0, play: 0 };
   const seen = new Set<string>();
@@ -121,6 +122,8 @@ export function companionHobby(data: LifeData, today: string) {
   const top = ranked[0] as CareAction;
   const second = ranked[1] as CareAction;
   const hobby = counts[top] >= 3 && counts[top] > counts[second] ? top : null;
-  const milestones = [1, 7, 30, 60, 100, 365].filter((value) => days >= value);
+  const milestones = [1, 7, 30, 60, 100, 365, 730, 1095, 1825, 3650, 7300].filter(
+    (value) => days >= value,
+  );
   return { days, hobby, counts, milestones, first: recordedDays[0] ?? null };
 }
