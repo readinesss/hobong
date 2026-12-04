@@ -132,7 +132,8 @@
         const ratio = Math.min(window.devicePixelRatio || 1, 1.5, 1600 / w, 1200 / h);
         const width = Math.max(2, Math.round(w * ratio));
         const height = Math.max(2, Math.round(h * ratio));
-        if (surfaceSize.width !== width || surfaceSize.height !== height) surfaceSize = { width, height };
+        if (surfaceSize.width !== width || surfaceSize.height !== height)
+          surfaceSize = { width, height };
       });
       resize.observe(element);
     }
