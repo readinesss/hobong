@@ -1,0 +1,57 @@
+name: Diagnostic accessibility and initial allocations
+on:
+  push:
+    branches: ['codex/diagnostic-accessibility-allocation-eaf4cb9']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Actual formatter patch
+        run: |
+          npx prettier --write src/app.css src/screens/Home.svelte src/screens/home/StatusWindow.svelte src/screens/home/HomeCompanionPanel.svelte src/lib/app/draft.svelte.ts src/lib/app/state.svelte.ts src/screens/Welcome.svelte src/screens/onboarding/LeaveGrantField.svelte src/lib/store/payroll.ts src/screens/home/PayrollDialog.svelte tests/unit/payroll.test.ts tests/e2e/nest.spec.ts tests/e2e/onboarding.spec.ts tests/e2e/payroll.spec.ts
+          git diff
+          npm run format:check
+      - run: npm run lint
+      - run: npm run check
+      - run: npm test
+      - run: npm run rules:check
+      - run: npm run build
+  browser:
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npx prettier --write src/app.css src/screens/Home.svelte src/screens/home/StatusWindow.svelte src/screens/home/HomeCompanionPanel.svelte src/lib/app/draft.svelte.ts src/lib/app/state.svelte.ts src/screens/Welcome.svelte src/screens/onboarding/LeaveGrantField.svelte src/lib/store/payroll.ts src/screens/home/PayrollDialog.svelte tests/unit/payroll.test.ts tests/e2e/nest.spec.ts tests/e2e/onboarding.spec.ts tests/e2e/payroll.spec.ts
+      - run: npm run build
+      - run: npx playwright install --with-deps ${{ matrix.browser }}
+      - name: Release regression
+        run: npx playwright test tests/e2e/responsive.spec.ts tests/e2e/onboarding.spec.ts tests/e2e/nest.spec.ts tests/e2e/life.spec.ts tests/e2e/payroll.spec.ts tests/e2e/offline.spec.ts tests/e2e/minigame.spec.ts
+        env:
+          E2E_BROWSERS: ${{ matrix.browser }}
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: accessibility-regression-${{ matrix.browser }}
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 14
