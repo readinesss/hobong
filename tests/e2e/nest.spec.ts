@@ -181,3 +181,17 @@ test('놀이 성향을 설정하면 홈과 생활 화면의 대사·일과가 �
   await expect(dialog.getByText('현재 일과:', { exact: false })).toHaveCount(0);
   await expect(dialog.getByText('오늘도 함께해요!', { exact: true })).toBeVisible();
 });
+
+test('홈 활동 선택 뒤 앨범 버튼으로 초점이 돌아오고 재방문에도 기록이 남는다', async ({ page }) => {
+  await openApp(page, { seed: fixture('backup-v7.json'), hash: 'home' });
+  const companion = page.getByRole('region', { name: '호봉이와 함께하는 생활' });
+  await companion.getByText('오늘 다른 추억 남기기', { exact: true }).click();
+  await companion.getByRole('button', { name: '함께 배우기' }).press('Enter');
+  const album = companion.getByRole('button', { name: '오늘의 추억 보기' });
+  await expect(album).toBeFocused();
+  await expect(companion.getByText('함께한 교감 1일', { exact: true })).toBeVisible();
+  await expect(companion.getByRole('button', { name: '함께 배우기' })).toHaveCount(0);
+  await page.reload();
+  await expect(album).toBeVisible();
+  await expect(companion.getByText('함께한 교감 1일', { exact: true })).toBeVisible();
+});
