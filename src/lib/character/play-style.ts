@@ -39,6 +39,48 @@ export interface PlayMoment {
   smile: boolean;
 }
 
+const HOBBY_MOMENTS: Record<CareAction, PlayMoment> = {
+  care: {
+    activity: '추억의 책갈피 살펴보기',
+    line: '함께 남긴 추억을 펼쳐 보고 있어요.',
+    motion: 'peek',
+    smile: true,
+  },
+  rest: {
+    activity: '햇볕 아래 쉬기',
+    line: '잠깐 햇볕을 쬐며 쉬고 있어요.',
+    motion: 'sway',
+    smile: false,
+  },
+  learn: {
+    activity: '좋아하는 책 탐구',
+    line: '책에서 새로운 것을 발견하고 있어요.',
+    motion: 'peek',
+    smile: false,
+  },
+  play: {
+    activity: '좋아하는 놀이 연습',
+    line: '좋아하는 놀이를 연습하고 있어요!',
+    motion: 'hop',
+    smile: true,
+  },
+};
+
+/** A hobby can appear without assigning the pet a fictional personality. */
+export function companionRoutine(
+  style: PlayStyle | undefined,
+  hour: number,
+  hobby?: CareAction | null,
+): PlayMoment | null {
+  if (style) return playMoment(style, hour, hobby);
+  return hour >= 12 && hour < 18 && hobby ? HOBBY_MOMENTS[hobby] : null;
+}
+
+export function routineIdle(moment: PlayMoment, previous: IdleAction | null): IdleAction {
+  const first = moment.motion;
+  return first !== previous ? first : first === 'peek' ? 'sway' : 'peek';
+}
+
 /** Fictional pet preferences, not a psychological assessment of its owner. */
 export function playMoment(style: PlayStyle, hour: number, hobby?: CareAction | null): PlayMoment {
   const social = style[0] === 'E';
@@ -58,30 +100,15 @@ export function playMoment(style: PlayStyle, hour: number, hobby?: CareAction | 
       : social
         ? '함께 쉬어 갈 준비'
         : '조용히 둥지 정리';
-  const hobbyActivity: Record<CareAction, string> = {
-    care: '추억의 책갈피 살펴보기',
-    rest: '햇볕 아래 쉬기',
-    learn: '좋아하는 책 탐구',
-    play: '좋아하는 놀이 연습',
-  };
-  const activity = afternoon && hobby ? hobbyActivity[hobby] : ordinaryActivity;
+  if (afternoon && hobby) return HOBBY_MOMENTS[hobby];
   const greeting = social ? '같이 ' : '곁에서 ';
   const line = practical
     ? greeting + (planned ? '오늘의 작은 계획을 세워요.' : '재미있는 방법을 찾아봐요.')
     : greeting + (imaginative ? '우리만의 이야기를 만들어요.' : '따뜻한 추억을 남겨요.');
   return {
-    activity,
+    activity: ordinaryActivity,
     line,
-    motion:
-      afternoon && hobby === 'learn'
-        ? 'peek'
-        : afternoon && hobby === 'rest'
-          ? 'sway'
-          : social
-            ? 'hop'
-            : imaginative
-              ? 'peek'
-              : 'sway',
+    motion: social ? 'hop' : imaginative ? 'peek' : 'sway',
     smile: !practical,
   };
 }
@@ -92,9 +119,7 @@ export function playIdle(
   hour: number,
   hobby?: CareAction | null,
 ): IdleAction {
-  const first = playMoment(style, hour, hobby).motion;
-  if (first !== previous) return first;
-  return first === 'peek' ? 'sway' : 'peek';
+  return routineIdle(playMoment(style, hour, hobby), previous);
 }
 
 export function playReply(style: PlayStyle, action: CareAction): string {

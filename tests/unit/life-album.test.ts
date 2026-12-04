@@ -85,3 +85,19 @@ describe('인생 앨범', () => {
     });
   });
 });
+
+it('미래·고아 행동을 취미에 포함하지 않고 장기 교감 기념일을 보존한다', () => {
+  const data = emptyLife();
+  data.days = Array.from({ length: 730 }, (_, i) =>
+    new Date(Date.UTC(2024, 0, 1 + i)).toISOString().slice(0, 10),
+  );
+  data.memories = ['2026-01-01', '2026-01-02', '2026-01-03'].map((day) => ({
+    day,
+    action: 'play',
+  }));
+  const result = companionHobby(data, '2026-12-04');
+  expect(result.days).toBe(730);
+  expect(result.hobby).toBeNull();
+  expect(result.milestones).toContain(730);
+  expect(companionHobby(data, 'invalid').days).toBe(0);
+});

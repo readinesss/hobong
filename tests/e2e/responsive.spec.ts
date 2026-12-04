@@ -103,6 +103,54 @@ test.describe('반응형과 조작', () => {
     expect(requests).toEqual([]);
   });
 
+  test('설정 항목 바로가기는 선택한 창으로 초점을 옮기고 탭 주소를 유지한다', async ({ page }) => {
+    await openApp(page, { seed: makeSeed(), hash: 'settings' });
+    const skip = page.getByRole('link', { name: '본문으로 건너뛰기' });
+    await skip.focus();
+    await skip.press('Enter');
+    await expect(page.locator('#main')).toBeFocused();
+    const index = page.getByText('설정 항목 바로가기', { exact: true });
+    const menu = page.getByRole('navigation', { name: '설정 항목' });
+    await index.press('Enter');
+    await menu.getByRole('button', { name: '백업·복원' }).press('Enter');
+    const title = page.locator('#set-data-title');
+    await expect(title).toBeFocused();
+    await expect(title).toBeInViewport();
+    await expect(menu).toBeHidden();
+    await expect(page).toHaveURL(/#settings$/);
+    await page.keyboard.press('Tab');
+    expect(
+      await page.locator('#set-data').evaluate((el) => el.contains(document.activeElement)),
+    ).toBe(true);
+  });
+
+  test('첫 화면의 직군 선택을 문의 단추가 가리지 않고 문의를 닫으면 초점이 돌아온다', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 320, height: 640 });
+    await openApp(page);
+    const contact = page.getByRole('button', { name: '개발자에게 문의', exact: true });
+    await contact.press('Enter');
+    await expect(page.getByRole('dialog', { name: '개발자에게 문의' })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(contact).toBeFocused();
+    const intern = page.getByRole('button', { name: '인턴으로 시작' });
+    await intern.scrollIntoViewIfNeeded();
+    expect(
+      await intern.evaluate((el) => {
+        const rect = el.getBoundingClientRect();
+        return el.contains(
+          document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2),
+        );
+      }),
+    ).toBe(true);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
+      true,
+    );
+    await intern.click();
+    await expect(page.getByRole('main', { name: '호봉이와 나의 생활' })).toBeVisible();
+  });
+
   for (const size of WIDTHS) {
     test(`${size.width}px: 가로로 넘치지 않고 창이 겹치지 않는다`, async ({ page }) => {
       await page.setViewportSize(size);

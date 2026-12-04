@@ -273,7 +273,7 @@ test.describe('데이터 내려받기·불러오기', () => {
     await expect.poll(() => page.evaluate(() => localStorage.getItem('hobong.data'))).toBe(newer);
     // storage 이벤트가 오지 않아도(WebKit 은 새로 고친 탭에 다른 탭의 이벤트를 보내지 않는다)
     // 이 탭에서 저장하려는 순간 더 새 데이터를 알아채고 덮어쓰지 않는다.
-    await page.getByRole('button', { name: '금액 가리기' }).click();
+    await page.getByRole('button', { name: '금액 다시 가리기', exact: true }).click();
     await tick(page);
     await expect(page.locator('#notice-stale')).toContainText('새 버전');
     expect(await page.evaluate(() => localStorage.getItem('hobong.data'))).toBe(newer);

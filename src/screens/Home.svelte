@@ -1,9 +1,10 @@
 <script lang="ts">
-  import { onMount, tick } from 'svelte';
+  import { onMount, tick, untrack } from 'svelte';
   import { DEFAULT_HOME_ORDER, loadHomeOrder, swapHomePanels } from '../lib/app/home-layout.ts';
   import type { HomePanel } from '../lib/app/home-layout.ts';
   import { takeHandoff } from '../lib/app/handoff.ts';
   import { app } from '../lib/app/state.svelte.ts';
+  import { prefs } from '../lib/app/prefs.svelte.ts';
   import { view } from '../lib/app/view.svelte.ts';
   import { env } from '../lib/fx/core.ts';
   import { TALK } from '../lib/talk.ts';
@@ -43,6 +44,10 @@
   let order = $state<HomePanel[]>([...DEFAULT_HOME_ORDER]);
   let editing = $state(false);
   let living = $state(false);
+  // Keep the first backup guide above the fold without moving focus after it is dismissed.
+  const guideFirst = untrack(
+    () => prefs.packageGuide === 'pending' && view.data.meta.lastBackupAt === null,
+  );
   let payrollOpen = $state(false);
   let selected = $state<number | null>(null);
   let storageWarning = $state(false);
@@ -305,10 +310,9 @@
   </div>
 {/if}
 <RecapHint />
+{#if !guideFirst}<HomeCompanionPanel onlife={() => (living = true)} />{/if}
 <div class="row wrap layout-controls">
-  <button type="button" class="btn" onclick={() => (living = true)}>나의 생활 성장</button>
   <button type="button" class="btn" onclick={() => (payrollOpen = true)}>개인별 보수명세</button>
-  <span class="cap muted">패널 제목을 마우스로 끌어 배치할 수 있어요.</span>
   <button
     type="button"
     class="btn"
@@ -334,7 +338,10 @@
     >
       기본 배치 복원
     </button>
-    <p class="cap muted">손잡이를 끌거나 두 손잡이를 차례로 눌러요. 방향키도 쓸 수 있어요.</p>
+    <p class="cap muted">
+      패널 제목을 마우스로 끌 수도 있어요. 손잡이를 끌거나 두 손잡이를 차례로 눌러요. 방향키도 쓸 수
+      있어요.
+    </p>
   {/if}
   {#if storageWarning}<p class="cap muted">이 환경에서는 배치를 저장하지 못해요.</p>{/if}
   <p class="sr-only" role="status">{announcement}</p>
@@ -441,7 +448,7 @@
   </div>
 </div>
 
-<HomeCompanionPanel />
+{#if guideFirst}<HomeCompanionPanel onlife={() => (living = true)} />{/if}
 
 {#if payrollOpen}
   <PayrollDialog onclose={() => (payrollOpen = false)} />

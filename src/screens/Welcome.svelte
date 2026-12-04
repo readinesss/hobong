@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount, tick } from 'svelte';
+  import { onMount, tick, type Snippet } from 'svelte';
   import { ProfileDraft } from '../lib/app/draft.svelte.ts';
   import { prefs, type OnboardMode } from '../lib/app/prefs.svelte.ts';
   import { app } from '../lib/app/state.svelte.ts';
@@ -21,6 +21,7 @@
   import type { CharacterLook, Profile } from '../lib/store/schema.ts';
   import { newTalkSeed, TALK } from '../lib/talk.ts';
   import Icon from '../lib/ui/Icon.svelte';
+  import PixelNestBackground from '../lib/ui/PixelNestBackground.svelte';
   import Sprite from '../lib/ui/Sprite.svelte';
   import ImportDialog from './ImportDialog.svelte';
   import LifeDialog from './home/LifeDialog.svelte';
@@ -35,6 +36,19 @@
    * intro 첫 화면 / talk 말을 거는 첫 입력 / form 한 번에 쓰기 / hatch 알이 깨어나는 중(데이터는 이미 저장됨).
    * 새로 고친 뒤처럼 깨어나는 중에 이 화면이 새로 뜨는 일은 없다(저장돼 있으면 홈이 뜬다).
    */
+  let { contact }: { contact: Snippet } = $props();
+  const hasLifeRecord = $derived.by(() => {
+    const { current, history, days, memories, payroll, room, decorations } = life.value;
+    return Boolean(
+      current ||
+      history.length ||
+      days.length ||
+      memories.length ||
+      payroll.length ||
+      decorations.length ||
+      room !== 'office',
+    );
+  });
   let living = $state(false);
   let standaloneLife = $state(false);
   let initialRole = $state<LifeRole>();
@@ -352,7 +366,7 @@
 </script>
 
 {#if living && standaloneLife}
-  <LifeDialog {initialRole} standalone onclose={closeLife} />
+  <LifeDialog {initialRole} standalone {contact} onclose={closeLife} />
 {:else}
   <main
     class="welcome"
@@ -366,31 +380,34 @@
     }}
     ondrop={onDrop}
   >
-    <div class="inner" class:top={step === 'talk' || step === 'hatch'}>
+    <div
+      class="inner"
+      class:intro={step === 'intro'}
+      class:top={step === 'talk' || step === 'hatch'}
+    >
       {#if step === 'intro'}
         <section class="win hero" id="welcome-intro">
           <header class="win-title">
             <Icon name="icon-tiger" />
-            <h1>호봉 — 공무원 상태창</h1>
-            <span class="aside cap">{rules.meta.sectionYear.salary}년 기준</span>
+            <h1>호봉이 키우기</h1>
+            {@render contact()}
           </header>
-          <div class="win-body stack wide">
+          <div class="win-body intro-body">
             <div class="stage">
-              <Sprite
-                sprite={characterRules.egg}
-                frame={0}
-                scale={4}
-                label="아직 깨어나지 않은 호봉이의 알"
-              />
-            </div>
-            <div class="stack">
               <p class="lead">
-                호봉이 오르면 자라는 <span class="nowrap">아기 봉황 "호봉이"</span>
+                {#if hasLifeRecord}다시 만난 <br />호봉이{:else}호봉이와 <br />첫 만남{/if}
               </p>
-              <p class="muted">
-                호봉·월급·승급일·연가·정년을 한 화면에서 볼 수 있어요. 임용일을 넣으면 알에서
-                호봉이가 깨어나요.
-              </p>
+              <div class="egg-room">
+                <PixelNestBackground room="garden" />
+                <Sprite
+                  sprite={characterRules.egg}
+                  frame={0}
+                  scale={3}
+                  animate={false}
+                  crop={{ x: 8, y: 18, w: 32, h: 30 }}
+                  label="아직 깨어나지 않은 호봉이의 알"
+                />
+              </div>
             </div>
 
             {#if app.newerNotice}
@@ -465,59 +482,70 @@
                 </div>
               {/if}
 
-              <div class="choices">
+              {#if hasLifeRecord}
                 <button
                   type="button"
-                  class="btn primary choice"
-                  bind:this={startBtn}
-                  onclick={start}
-                >
-                  <Icon name="icon-egg" scale={2} />
-                  <span>새로 시작</span>
-                </button>
-                <button type="button" class="btn choice" onclick={() => (importing = true)}>
-                  <Icon name="icon-package" scale={2} />
-                  <span>패키지로 이어하기</span>
-                </button>
-              </div>
-              <p class="cap muted center">위의 새로 시작은 공무원 인사·호봉 계산용이에요.</p>
-              {#if life.value.current}
-                <button
-                  type="button"
-                  class="btn primary"
+                  class="btn primary resume"
                   id="life-resume"
                   onclick={() => openLife(undefined, true)}
                 >
-                  나의 생활 기록 이어하기
+                  <Icon name="icon-heart" /> 나의 생활 기록 이어하기
                 </button>
-              {:else}
-                <div class="btn-row wrap">
-                  <button
-                    type="button"
-                    class="btn"
-                    id="life-worker"
-                    onclick={() => openLife('worker')}
-                  >
-                    공무직으로 시작
-                  </button>
-                  <button
-                    type="button"
-                    class="btn"
-                    id="life-intern"
-                    onclick={() => openLife('intern')}
-                  >
-                    인턴으로 시작
-                  </button>
-                </div>
               {/if}
-              <button type="button" class="btn" onclick={() => openLife()}>
-                공무원·공무직·인턴 생활 모드
-              </button>
-              <p class="cap muted center">
-                공무원 임용정보 없이도 계약 급여·휴가·교감을 기록할 수 있어요.
-              </p>
-              <p class="cap muted center">{TALK.package.welcome}</p>
-              <p class="cap muted center fine-only">
+              <div class="entry-paths">
+                <section class="entry-path" aria-labelledby="civil-path">
+                  <h2 id="civil-path">공무원 인사 기록</h2>
+                  <p class="cap muted">
+                    임용 기록으로 호봉·월급·연가를 확인해요. 봉급표는 {rules.meta.sectionYear
+                      .salary}년 기준이에요.
+                  </p>
+                  <div class="choices">
+                    <button
+                      type="button"
+                      class="btn"
+                      class:primary={!hasLifeRecord}
+                      bind:this={startBtn}
+                      onclick={start}
+                    >
+                      <Icon name="icon-egg" /> 새로 시작
+                    </button>
+                    <button type="button" class="btn" onclick={() => (importing = true)}>
+                      <Icon name="icon-package" /> 패키지로 이어하기
+                    </button>
+                  </div>
+                  <p class="cap muted">{TALK.package.welcome}</p>
+                </section>
+                <section class="entry-path" aria-labelledby="life-path">
+                  <h2 id="life-path">일터와 생활 기록</h2>
+                  <p class="cap muted">
+                    임용정보 없이 계약 급여와 휴가를 기록하고 호봉이와 교감해요.
+                  </p>
+                  {#if !life.value.current}
+                    <div class="choices">
+                      <button
+                        type="button"
+                        class="btn"
+                        id="life-worker"
+                        onclick={() => openLife('worker')}
+                      >
+                        공무직으로 시작
+                      </button>
+                      <button
+                        type="button"
+                        class="btn"
+                        id="life-intern"
+                        onclick={() => openLife('intern')}
+                      >
+                        인턴으로 시작
+                      </button>
+                    </div>
+                  {/if}
+                  <button type="button" class="btn ghost other-role" onclick={() => openLife()}>
+                    공통 생활 모드 열기
+                  </button>
+                </section>
+              </div>
+              <p class="cap muted fine-only">
                 임용정보 패키지 파일을 이 화면에 끌어다 놓아도 돼요.
               </p>
             {/if}
@@ -545,6 +573,7 @@
           </div>
         </section>
       {/if}
+      {#if step !== 'intro'}<div class="input-contact">{@render contact()}</div>{/if}
       {#if talkOpened}
         <div hidden={step !== 'talk'}>
           <Talk
@@ -683,36 +712,95 @@
   .inner.top {
     margin: 0;
   }
+  .inner.intro {
+    width: min(760px, 100%);
+  }
+  .intro-body {
+    display: grid;
+    gap: 15px;
+  }
+  .intro-body > * {
+    margin: 0;
+  }
   .stage {
     display: flex;
-    justify-content: center;
+    justify-content: space-between;
     align-items: flex-end;
-    padding: 12px 0 0;
-    background: linear-gradient(
-      var(--stage) 0 calc(100% - 24px),
-      var(--stage-ground) calc(100% - 24px) 100%
-    );
-    box-shadow: var(--frame);
-    margin: var(--u);
+    padding-left: clamp(12px, 4vw, 36px);
+    gap: 12px;
+    background: var(--stage);
+    box-shadow: inset 0 -3px 0 var(--shadow);
+  }
+  .egg-room {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    width: 51%;
+    height: 120px;
+    display: grid;
+    place-items: end center;
+    padding-bottom: 6px;
+  }
+  .egg-room :global(.room) {
+    width: 240px;
+    height: 120px;
   }
   .lead {
+    align-self: center;
+    font-size: 30px;
+    line-height: 1.2;
+    color: var(--ink);
+  }
+  .entry-paths,
+  .entry-path {
+    display: grid;
+    gap: 12px;
+    min-width: 0;
+  }
+  .entry-path {
+    padding: 12px;
+    background: var(--panel-2);
+    align-content: start;
+  }
+  .entry-path h2 {
     font-size: 15px;
   }
   .choices {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 9px;
   }
-  .choice {
-    flex-direction: column;
-    gap: 6px;
-    min-height: 96px;
-    padding-top: 12px;
-    padding-bottom: 15px;
+  .choices .btn {
+    padding-inline: 6px;
+    min-width: 0;
+    word-break: keep-all;
   }
-  .choice:active {
-    padding-top: 15px;
-    padding-bottom: 12px;
+  .other-role {
+    justify-self: start;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  .resume {
+    justify-self: stretch;
+  }
+  .input-contact {
+    display: flex;
+    justify-content: flex-end;
+  }
+  @media (min-width: 640px) {
+    .entry-paths {
+      grid-template-columns: 1fr 1fr;
+    }
+    .egg-room {
+      height: 150px;
+    }
+    .egg-room :global(.room) {
+      width: 100%;
+      height: 100%;
+    }
+    .lead br {
+      display: none;
+    }
   }
   .facts {
     display: grid;

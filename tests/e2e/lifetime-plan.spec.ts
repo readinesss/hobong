@@ -511,13 +511,13 @@ test.describe('쓸 수 없게 된 정한 달', () => {
     // 임용정보 패키지에는 실리므로 지울 길을 둔다(폼을 여는 버튼은 없다)
     const leftover = win.locator('#lifetime-plan-leftover');
     await expect(leftover).toContainText('정해 둔 퇴직 예정 달이 남아 있어요.');
-    await expect(win.getByRole('button')).toHaveText(['정한 달 지우기']);
+    await expect(leftover.getByRole('button')).toHaveText(['정한 달 지우기']);
     expect(await planOf(page)).toBe('2027-03');
     await win.getByRole('button', { name: '정한 달 지우기' }).click();
     await tick(page, 300);
     expect(await planOf(page)).toBeNull();
     await expect(leftover).toHaveCount(0);
-    await expect(win.getByRole('button')).toHaveCount(0);
+    await expect(win.getByRole('button', { name: '정한 달 지우기' })).toHaveCount(0);
     await expect(win.locator('#lifetime-live')).toHaveText('정한 달을 지웠어요.');
   });
 });
@@ -578,7 +578,7 @@ test.describe('정한 달과 금액 가리기', () => {
     await expect(win.getByRole('button', { name: '퇴직 예정 달 고치기' })).toBeFocused();
 
     // 가리기를 끄면 정한 달 기준으로 나온다
-    await page.locator('#today').getByRole('button', { name: /금액/ }).click();
+    await page.locator('#today').getByRole('button', { name: '금액 보기', exact: true }).click();
     await tick(page);
     expect((await storedData(page))?.settings.hideAmounts).toBe(false);
     await expect(win.locator('#lifetime-head')).toContainText('2031년 6월까지 다닌다면');
@@ -588,7 +588,10 @@ test.describe('정한 달과 금액 가리기', () => {
     await setPlan(page, '2032', '3');
     await expect(win.locator('#lifetime-live')).toHaveText('퇴직 예정 달을 2032년 3월로 정했어요.');
     // 다시 켜면 다시 한 줄이고, 방금의 알리는 말(보이지 않는 글)에도 달이 남지 않는다
-    await page.locator('#today').getByRole('button', { name: '금액 가리기' }).click();
+    await page
+      .locator('#today')
+      .getByRole('button', { name: '금액 다시 가리기', exact: true })
+      .click();
     await tick(page);
     await expect(win.locator('#lifetime-masked')).toBeVisible();
     expect(await bodyText(page)).not.toMatch(/\d/);
@@ -615,7 +618,7 @@ test.describe('정한 달과 금액 가리기', () => {
     await tick(page, 300);
     await expect(win.locator('#lifetime-masked')).toHaveCount(0);
     await expect(win.locator('#lifetime-paydays')).toContainText('355번');
-    await expect(win.getByRole('img', { name: '금액 가려짐' })).toHaveCount(3);
+    await expect(win.getByRole('button', { name: /금액 가려짐/ })).toHaveCount(3);
   });
 
   test('폼을 연 채로 금액 가리기를 켜면 폼이 닫힌다(칸에 든 정한 달이 남지 않게)', async ({
@@ -624,7 +627,10 @@ test.describe('정한 달과 금액 가리기', () => {
     const win = await openSeed(page, {}, { retireMonth: '2030-12' });
     await win.locator('#lifetime-plan-open').click();
     await expect(page.getByLabel(`${LABEL} 연도`)).toHaveValue('2030');
-    await page.locator('#today').getByRole('button', { name: '금액 가리기' }).click();
+    await page
+      .locator('#today')
+      .getByRole('button', { name: '금액 다시 가리기', exact: true })
+      .click();
     await tick(page);
     await expect(win.locator('#lifetime-masked')).toBeVisible();
     await expect(win.locator('#lifetime-plan-form')).toHaveCount(0);
@@ -654,7 +660,7 @@ test.describe('정한 달과 금액 가리기', () => {
     await expect(win.locator('#lifetime-plan-issue')).toHaveCount(0);
 
     // 가리기를 끄면 까닭과 정년 기준 값이 나온다
-    await page.locator('#today').getByRole('button', { name: /금액/ }).click();
+    await page.locator('#today').getByRole('button', { name: '금액 보기', exact: true }).click();
     await tick(page);
     await expect(win.locator('#lifetime-plan-issue')).toContainText(
       '정해 둔 퇴직 예정 달(2026년 10월)이 지났어요.',

@@ -60,6 +60,28 @@
   /** '직급'·'계급'·'직무등급'(사다리가 없으면 '직급') */
   const noun = $derived(view.careerRules.ladder?.noun ?? '직급');
 
+  const sections = [
+    ['profile', '내 정보'],
+    ['look', '호봉이 꾸미기'],
+    ['data', '백업·복원'],
+    ['work', '근무와 월급날'],
+    ['display', '화면'],
+    ['sound', '소리'],
+    ['about', '호봉에 대하여'],
+    ['contact', '제안·문의'],
+    ['dreams', '호봉이의 꿈'],
+    ['sources', '근거 법령'],
+  ] as const;
+  let contents: HTMLDetailsElement;
+  async function jumpToSection(id: string) {
+    contents.open = false;
+    await tick();
+    const heading = document.getElementById(`set-${id}-title`);
+    if (!heading) return;
+    heading.tabIndex = -1;
+    heading.focus({ preventScroll: true });
+    heading.scrollIntoView({ block: 'start' });
+  }
   let tutorialOpen = $state(false);
   let editing = $state(false);
   /** 내 정보 고치기를 연 때의 app.dataGeneration(그 사이 다른 탭의 값을 따라갔으면 폼의 옛 값으로 덮지 않는다) */
@@ -370,6 +392,14 @@
   }
 </script>
 
+<details class="section-index" bind:this={contents}>
+  <summary>설정 항목 바로가기</summary>
+  <nav aria-label="설정 항목">
+    {#each sections as [id, label] (id)}
+      <button class="btn" type="button" onclick={() => jumpToSection(id)}>{label}</button>
+    {/each}
+  </nav>
+</details>
 <div class="page">
   <!-- 좁은 폭에서는 .col 이 사라져(display: contents) 위에서 아래로 한 줄이 되고, 넓은 폭에서는
        열 묶음이 된다. 어느 폭에서나 DOM 순서 = 보이는 순서 = Tab 순서다. -->
@@ -1180,6 +1210,18 @@
 {/if}
 
 <style>
+  .section-index {
+    padding: 0 12px;
+    margin-bottom: 12px;
+    background: var(--panel);
+    box-shadow: var(--frame);
+  }
+  .section-index nav {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(128px, 100%), 1fr));
+    gap: 9px;
+    padding: 6px 0 12px;
+  }
   .volume {
     display: grid;
     grid-template-columns: minmax(96px, auto) minmax(0, 1fr) 3ch;

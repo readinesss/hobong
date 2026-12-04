@@ -1,6 +1,6 @@
 <script lang="ts">
   import Money from '../../lib/ui/Money.svelte';
-  import { onMount, tick } from 'svelte';
+  import { onMount, tick, type Snippet } from 'svelte';
   import { clock } from '../../lib/app/clock.svelte.ts';
   import { prefs } from '../../lib/app/prefs.svelte.ts';
   import { life } from '../../lib/app/life.svelte.ts';
@@ -61,7 +61,7 @@
   import LifeLedger from './LifeLedger.svelte';
   import WorkOverview from './WorkOverview.svelte';
   import { mainPlayStyle } from '../../lib/character/family-profile.ts';
-  import { playIdle, playMoment, playReply } from '../../lib/character/play-style.ts';
+  import { companionRoutine, routineIdle, playReply } from '../../lib/character/play-style.ts';
   import PlayStylePanel from './PlayStylePanel.svelte';
   import LifeAlbumPanel from './LifeAlbumPanel.svelte';
   import { view } from '../../lib/app/view.svelte.ts';
@@ -82,11 +82,13 @@
     careerLook,
     initialRole,
     standalone = false,
+    contact,
   }: {
     onclose: () => void;
     careerLook?: Look;
     initialRole?: LifeRole;
     standalone?: boolean;
+    contact?: Snippet;
   } = $props();
   let homeHeading = $state<HTMLHeadingElement>();
   let work = $state<WorkRecord>(emptyWork());
@@ -140,7 +142,7 @@
   );
   const hour = $derived(clock.now.getHours());
   const hobby = $derived(companionHobby(data, clock.today).hobby);
-  const moment = $derived(style ? playMoment(style, hour, hobby) : null);
+  const moment = $derived(companionRoutine(style, hour, hobby));
   const event = $derived(companionMoment(workCompanionContext(data.current, clock.today), style));
   const payUnitNames: Record<WorkRecord['payUnit'], string> = {
     month: '월급',
@@ -186,8 +188,8 @@
       }
       idle = event
         ? companionEventIdle(event.event, previous)
-        : style
-          ? playIdle(style, previous, hour, hobby)
+        : moment
+          ? routineIdle(moment, previous)
           : nextIdle(personality, previous);
       previous = idle;
       timer = setTimeout(quiet, 2000);
@@ -442,7 +444,7 @@
         />
       </div>
       <p class="note">{event?.line ?? moment?.line ?? '오늘도 함께해요!'}</p>
-      {#if moment}<p class="cap">현재 일과: {moment.activity}</p>{/if}
+      {#if moment && !event}<p class="cap">현재 일과: {moment.activity}</p>{/if}
     </div>
     <div class="well stack">
       <h2 class="cap">오늘 호봉이와 무엇을 할까요?</h2>
@@ -1007,6 +1009,7 @@
     <section class="win life-shell">
       <header class="win-title">
         <h1 id="life-home-title" tabindex="-1" bind:this={homeHeading}>호봉이와 나의 생활</h1>
+        {@render contact?.()}
       </header>
       <div class="win-body stack wide">
         <div class="row wrap">

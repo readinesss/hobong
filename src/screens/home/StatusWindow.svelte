@@ -8,7 +8,7 @@
     effectivePersonality,
     memoryPersonality,
   } from '../../lib/character/memory-personality.ts';
-  import { playIdle, playMoment } from '../../lib/character/play-style.ts';
+  import { companionRoutine, routineIdle } from '../../lib/character/play-style.ts';
   import { companionMoment, companionEventIdle } from '../../lib/character/companion-context.ts';
   import { companionHobby } from '../../lib/character/life-album.ts';
   import { nextIdle, type IdleAction } from '../../lib/character/nest.ts';
@@ -59,7 +59,7 @@
 
   const hour = $derived(clock.now.getHours());
   const hobby = $derived(companionHobby(life.value, clock.today).hobby);
-  const moment = $derived(style ? playMoment(style, hour, hobby) : null);
+  const moment = $derived(companionRoutine(style, hour, hobby));
   const event = $derived(
     companionMoment(
       {
@@ -106,8 +106,8 @@
       }
       idleAction = event
         ? companionEventIdle(event.event, previous)
-        : style
-          ? playIdle(style, previous, hour, hobby)
+        : moment
+          ? routineIdle(moment, previous)
           : nextIdle(personality, previous);
       previous = idleAction;
       timer = setTimeout(quiet, 2000);
@@ -245,7 +245,7 @@
         <Sprite
           {look}
           {scale}
-          pose={pet ?? (event || moment ? { smile: event?.smile ?? moment?.smile } : undefined)}
+          pose={{ ...pet, smile: pet?.smile || (event?.smile ?? moment?.smile) }}
           label="호봉이. {lookName(characterRules, look)}, {look.moodLabel}"
         />
         {#if seniorPreview && view.senior.applicable && !view.retired}
@@ -261,7 +261,9 @@
       </button>
     </div>
 
-    {#if moment}<p class="cap">{style} · {moment.activity}</p>{/if}
+    {#if moment && !event}
+      <p class="cap">{style ? style + ' · ' : ''}{moment.activity}</p>
+    {/if}
     {#if nudge}{@render nudge()}{/if}
 
     <div class="stack wide info">

@@ -368,6 +368,8 @@ test.describe('지방 일반직: 말을 거는 첫 입력(#31)', () => {
     await page.getByRole('button', { name: '나중에' }).click();
     await expect(bubble(page)).toContainText('골라 주세요');
     await next(page).click();
+    await expect(bubble(page)).toContainText('임용 전에 군 복무를 한 적이 있어요?');
+    await page.getByRole('button', { name: '건너뛰기' }).click();
     await page.getByLabel('현재 호봉', { exact: true }).fill('6');
     await next(page).click();
     await fillDate(page, '다음 승급일', '2027-03-01');

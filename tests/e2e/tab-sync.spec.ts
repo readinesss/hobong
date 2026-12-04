@@ -99,7 +99,7 @@ test.describe('다른 탭이 바꾼 저장본', () => {
   }) => {
     await open(page);
     await writeBehind(page, makeSeedV6({ nickname: '새 저장본' }, { payday: 10 }));
-    await page.getByRole('button', { name: '금액 가리기' }).click();
+    await page.getByRole('button', { name: '금액 다시 가리기', exact: true }).click();
     await tick(page, 300);
     // 다른 탭의 값이 그대로다(따라간 뒤 자동 기록 — 본 모습·업적 — 은 그 위에 더해질 수 있다)
     const kept = await storedData(page);
@@ -111,7 +111,7 @@ test.describe('다른 탭이 바꾼 저장본', () => {
     await expect(page.locator('#status .nick')).toHaveText('새 저장본');
     // 저장하지 못했다는 띠(저장 공간 부족 등)는 뜨지 않는다 — 이 탭의 메모리와 저장소가 같다
     await expect(page.getByText('방금 바꾼 내용을 저장하지 못했어요')).toHaveCount(0);
-    await page.getByRole('button', { name: '금액 가리기' }).click();
+    await page.getByRole('button', { name: '금액 다시 가리기', exact: true }).click();
     await tick(page, 300);
     const stored = await storedData(page);
     expect(stored?.settings.hideAmounts).toBe(true);
@@ -160,7 +160,7 @@ test.describe('다른 탭이 바꾼 저장본', () => {
   test('다른 탭이 데이터를 지웠으면 첫 화면으로 가고 지웠다고 알린다', async ({ page }) => {
     await open(page);
     await writeBehind(page, null);
-    await page.getByRole('button', { name: '금액 가리기' }).click();
+    await page.getByRole('button', { name: '금액 다시 가리기', exact: true }).click();
     await tick(page, 300);
     expect(await rawOf(page)).toBeNull();
     await expect(page.getByRole('button', { name: '새로 시작' })).toBeVisible();
@@ -171,7 +171,7 @@ test.describe('다른 탭이 바꾼 저장본', () => {
     await open(page);
     const broken = '{"app":"hobong","schemaVersion":6,';
     await writeBehind(page, broken);
-    await page.getByRole('button', { name: '금액 가리기' }).click();
+    await page.getByRole('button', { name: '금액 다시 가리기', exact: true }).click();
     await tick(page, 300);
     expect(await rawOf(page)).toBe(broken);
     await expect(page.locator('#notice-stale')).toContainText('읽지 못했어요');
@@ -189,19 +189,19 @@ test.describe('다른 탭이 바꾼 저장본', () => {
     await open(page);
     await page.goto(`${page.url().split('#')[0]}#settings`);
     await tick(page, 600);
-    const hide = page.getByRole('checkbox', { name: /금액 가리기/ });
-    await expect(hide).not.toBeChecked();
+    const hide = page.getByRole('checkbox', { name: /금액 보기/ });
+    await expect(hide).toBeChecked();
     await writeBehind(page, makeSeedV6({ nickname: '새 저장본' }, { payday: 10 }));
     await hide.click({ force: true });
     await tick(page, 300);
     expect((await storedData(page))?.settings.hideAmounts).toBe(false);
     await expect(page.locator('.toasts')).toContainText(DISCARDED);
-    // 스위치가 켜진 채로 남아 금액이 보이는 일이 없다
-    await expect(hide).not.toBeChecked();
+    // 실패한 변경은 되돌리고 실제 저장 상태와 스위치를 일치시킨다
+    await expect(hide).toBeChecked();
     await hide.click({ force: true });
     await tick(page, 300);
     expect((await storedData(page))?.settings.hideAmounts).toBe(true);
-    await expect(hide).toBeChecked();
+    await expect(hide).not.toBeChecked();
     // 다시 해서 저장됐으면 '저장하지 않았어요'는 닫힌다
     await expect(page.locator('.toasts')).not.toContainText(DISCARDED);
 
