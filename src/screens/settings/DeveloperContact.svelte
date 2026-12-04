@@ -116,6 +116,7 @@
   type="button"
   class="btn primary contact-float no-print"
   id="developer-contact"
+  class:contact-open={open}
   onclick={() => (open = true)}
 >
   개발자에게 문의
@@ -199,8 +200,12 @@
       bottom: calc(80px + var(--safe-b));
     }
   }
+  :global(:root[data-modal]) .contact-float,
   :global(:root[data-typing]) .contact-float {
     bottom: calc(12px + var(--safe-b));
+  }
+  .contact-open {
+    visibility: hidden;
   }
   :global(:root[data-contact-capture]) .contact-float,
   :global(:root[data-contact-capture] .backdrop:has(.contact-capture)) {

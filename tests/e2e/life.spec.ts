@@ -192,7 +192,9 @@ for (const [role, label] of [
     await page.getByRole('button', { name: '나의 생활 기록 이어하기' }).click();
     await expect(dialog.getByText(`${label} · 호칭 미정`)).toBeVisible();
     await dialog.getByRole('button', { name: '근무조건 보기' }).click();
-    await expect(dialog.getByText('시급: 12,000원', { exact: true })).toBeVisible();
+    const hourly = dialog.locator('p').filter({ hasText: /^시급:/ });
+    await hourly.getByRole('button', { name: '금액 가려짐, 클릭하면 금액 보기' }).click();
+    await expect(hourly).toContainText('12,000원');
     if (role === 'worker') {
       await dialog.getByText('연장·야간·휴일 가산임금 참고 계산', { exact: true }).click();
       await expect(dialog.getByLabel('확인한 통상시급 (원)')).toHaveCount(0);
@@ -234,7 +236,9 @@ for (const [role, label] of [
       await dialog.getByLabel('월 세전 총지급액 (원)').fill('2000000');
       await expect(dialog.getByText('실수령 참고액: 미확인')).toBeVisible();
       await dialog.getByLabel('확인된 세금·보험 외 기타 공제 합계 (원)').fill('30000');
-      await expect(dialog.getByText('실수령 참고액: 1,775,652원')).toBeVisible();
+      const net = dialog.locator('p').filter({ hasText: /^실수령 참고액:/ });
+      await net.getByRole('button', { name: '금액 가려짐, 클릭하면 금액 보기' }).click();
+      await expect(net).toContainText('1,775,652원');
     }
     expect(await storedData(page)).toBeNull();
     await dialog.getByRole('button', { name: '시작 화면으로' }).click();
@@ -266,6 +270,7 @@ test('추억 성격 연동은 선택 사항이며 직접 설정하면 해제된�
   await page.reload();
   await page.getByRole('button', { name: '공무원·공무직·인턴 생활 모드' }).click();
   const dialog = page.getByRole('dialog', { name: '호봉이와 나의 생활' });
+  await dialog.getByText('추억으로 자라는 성격', { exact: true }).click();
   await expect(dialog.getByText('현재 성격: 차분해요')).toBeVisible();
   await expect(dialog.getByText('함께한 추억에서 발견한 성향: 호기심이 많아요')).toBeVisible();
   const follow = dialog.getByLabel('추억에 맞춰 성격과 자율 행동 바꾸기');
@@ -273,6 +278,7 @@ test('추억 성격 연동은 선택 사항이며 직접 설정하면 해제된�
   await expect(dialog.getByText('현재 성격: 호기심이 많아요')).toBeVisible();
   await page.reload();
   await page.getByRole('button', { name: '공무원·공무직·인턴 생활 모드' }).click();
+  await dialog.getByText('추억으로 자라는 성격', { exact: true }).click();
   await expect(follow).toBeChecked();
   await dialog.getByRole('button', { name: '호봉이와 쉬어 가기' }).click();
   const nest = page.getByRole('dialog', { name: '호봉이의 둥지' });

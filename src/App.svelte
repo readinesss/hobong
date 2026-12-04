@@ -44,8 +44,20 @@
 
   onMount(() => {
     app.init();
-    if (app.data && !app.data.settings.hideAmounts)
-      app.updateSettings({ hideAmounts: true }, false);
+    // Migrate the default once, then retain an explicit user choice.
+    try {
+      const key = 'hobong.amount-privacy.v1';
+      if (!localStorage.getItem(key)) {
+        if (
+          !app.data ||
+          app.data.settings.hideAmounts ||
+          app.updateSettings({ hideAmounts: true }, false)
+        )
+          localStorage.setItem(key, '1');
+      }
+    } catch {
+      // Storage restrictions must not prevent startup.
+    }
     clock.start();
     nav.start(prefs.value.startTab ?? 'home');
 
