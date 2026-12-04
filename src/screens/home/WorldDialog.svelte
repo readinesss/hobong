@@ -166,8 +166,8 @@
     </details>
     <p class="cap muted">
       키보드 방향키·WASD 또는 이동 버튼으로 조작해요. 시간 제한과 출석 벌점은 없어요.
-      엽서는 이 기기에만 저장되며 인사정보·보수·연가와는 무관해요.
     </p>
+    <p class="cap muted">엽서는 이 기기에만 저장되며 인사정보·보수·연가와는 무관해요.</p>
   </div>
 </Modal>
 
@@ -211,7 +211,12 @@
     clip-path: polygon(50% 0, 100% 60%, 75% 60%, 100% 90%, 0 90%, 25% 60%, 0 60%);
   }
   .tile.water {
-    background: repeating-linear-gradient(0deg, #64a9bf 0 35%, #77bccd 35% 45%, #64a9bf 45% 100%);
+    background: repeating-linear-gradient(
+      0deg,
+      #64a9bf 0 35%,
+      #77bccd 35% 45%,
+      #64a9bf 45% 100%
+    );
   }
   .tile.path {
     background: #dfc99b;
