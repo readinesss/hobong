@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   PLAY_STYLES,
+  companionRoutine,
+  routineIdle,
   isPlayStyle,
   playMoment,
   playIdle,
@@ -20,6 +22,18 @@ describe('호봉이 놀이 성향', () => {
     expect(playMoment('ENTP', 14).smile).toBe(false);
     expect(playIdle('ENFP', 'hop', 14)).not.toBe('hop');
     expect(playReply('INTJ', 'care')).not.toBe(playReply('ISFJ', 'care'));
+  });
+
+  it('취미 활동과 표정·동작을 일치시키며 성향 선택을 강제하지 않는다', () => {
+    expect(companionRoutine(undefined, 14, null)).toBeNull();
+    expect(companionRoutine(undefined, 9, 'play')).toBeNull();
+    const play = companionRoutine(undefined, 14, 'play');
+    expect(play).toMatchObject({ motion: 'hop', smile: true });
+    expect(play?.line).toContain('놀이');
+    expect(playMoment('INTJ', 14, 'rest')).toMatchObject({ motion: 'sway', smile: false });
+    expect(playMoment('ENFP', 14, 'learn')).toMatchObject({ motion: 'peek', smile: false });
+    expect(routineIdle(play!, 'hop')).not.toBe('hop');
+    expect(playMoment('INTJ', 14, 'care').line).toContain('추억');
   });
 
   it('기존 설정을 보존하고 선택·해제 및 잘못된 입력을 처리한다', () => {
