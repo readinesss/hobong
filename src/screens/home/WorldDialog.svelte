@@ -9,6 +9,7 @@
   import Modal from '../../lib/ui/Modal.svelte';
   import WorldThreeScene from './WorldThreeScene.svelte';
   import WorldFishing from './WorldFishing.svelte';
+  import { SCENERY_KEY, SCENERY_IDS, SCENERY_LINES, loadScenery, saveScenery } from '../../lib/game/world-scenery.ts';
   import {
     airAdvance,
     airCruise,
@@ -57,6 +58,9 @@
   }: { look: Look; onclose: () => void; standalone?: boolean } = $props();
   let point = $state({ ...SPAWN });
   let postcards = $state(loadPostcards());
+  let scenery = $state(loadScenery());
+  let affection = $state(0);
+  let affectionTimer: ReturnType<typeof setTimeout> | undefined;
   let night = $state(false);
   let resting = $state(false);
   let flight = $state<Flight | null>(null);
@@ -118,6 +122,7 @@
     if (standalone) mapButton?.focus({ preventScroll: true });
     function sync(event: StorageEvent) {
       if (event.key === WORLD_KEY || event.key === null) postcards = loadPostcards();
+      if (event.key === SCENERY_KEY || event.key === null) scenery = loadScenery();
       if (event.key === WORLD_LIFE_KEY || event.key === null) living = loadWorldLife();
     }
     window.addEventListener('storage', sync);
@@ -166,6 +171,7 @@
       window.clearInterval(flightTimer);
       window.clearInterval(residentTimer);
       window.clearInterval(timer);
+      clearTimeout(affectionTimer);
     };
   });
 
@@ -364,6 +370,29 @@
     mapButton?.focus({ preventScroll: true });
   }
 
+  function pet() {
+    if (flight) return;
+    automatic = false;
+    target = null;
+    affection += 1;
+    clearTimeout(affectionTimer);
+    affectionTimer = setTimeout(() => (affection = 0), 1500);
+    message = '호봉이가 기분 좋게 날개를 흔들어요.';
+  }
+  function observe() {
+    if (!place || flight) return;
+    automatic = false;
+    target = null;
+    resting = true;
+    const next = saveScenery(place.id, season);
+    if (!next) {
+      message = '풍경 기록을 저장하지 못했어요. 기존 기록은 유지했어요.';
+      return;
+    }
+    scenery = next;
+    message = SCENERY_LINES[place.id];
+  }
+
   function rememberTravel() {
     automatic = false;
     target = null;
@@ -433,6 +462,7 @@
           point={air ?? point}
           altitude={air?.altitude ?? 1.7}
           {residentPoint}
+          {affection}
           {season}
           {living}
           {night}
@@ -525,8 +555,14 @@
       {/if}
     </div>
     <p class="note" role="status">{message}</p>
+    <div class="row wrap world-quiet">
+      <button type="button" class="btn" disabled={flight !== null} onclick={pet}>호봉이 쓰다듬기</button>
+      <button type="button" class="btn" disabled={!place || flight !== null || scenery === null} onclick={observe}>함께 풍경 감상</button>
+      <span class="cap muted">계절 풍경 {scenery?.length ?? 0}/{SCENERY_IDS.length}</span>
+    </div>
     <p class="cap muted">WASD·방향키 이동 / F 비행·착지 / E 교감 / Q 또는 마우스 드래그 회전</p>
     {#if air}
+      <p class="cap muted">고도 2.8m 이상이면 마을 안의 나무 위를 날 수 있어요. 경계 밖으로는 나갈 수 없어요.</p>
       <div class="row wrap">
         <strong>고도 {air.altitude.toFixed(1)}m</strong>
         <button type="button" class="btn" onclick={() => advanceAir([], 0.05, 5)}>상승 (R)</button>
@@ -685,6 +721,23 @@
       {#if living === null}<p class="note">생활 기록을 읽지 못했어요. 덮어쓰지 않아요.</p>{/if}
     </details>
     <details class="stack">
+      <summary>계절 풍경 수첩 ({scenery?.length ?? 0}/{SCENERY_IDS.length})</summary>
+      {#if scenery === null}
+        <p class="note">풍경 기록을 읽지 못했어요. 기존 값은 덮어쓰지 않아요.</p>
+      {/if}
+      {#each PLACES as destination (destination.id)}
+        <div class="row wrap">
+          <strong>{destination.name}</strong>
+          {#each SEASONS as item (item)}
+            <span class="tag" class:seen={scenery?.includes(`${destination.id}:${item}`)}>
+              {seasonNames[item]} {scenery?.includes(`${destination.id}:${item}`) ? '✓' : '·'}
+            </span>
+          {/each}
+        </div>
+      {/each}
+      <p class="cap muted">언제든 원하는 계절을 골라 산책하세요. 보상이나 출석 의무는 없어요.</p>
+    </details>
+    <details class="stack">
       <summary>여행 앨범 ({postcards?.length ?? 0}/{PLACES.length})</summary>
       {#if postcards === null}
         <p class="note">저장된 여행 기록을 읽을 수 없어요. 기존 값은 덮어쓰지 않아요.</p>
@@ -725,6 +778,8 @@
     justify-content: space-between;
     gap: 8px;
   }
+  .world-quiet { gap: 8px; }
+  .seen { background: #d3e9d0; color: #285c35; }
   .travel-select {
     flex-wrap: wrap;
   }
