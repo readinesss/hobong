@@ -3,7 +3,11 @@ import { newPlant, solveLeg, stepPlant, minus } from '../../src/lib/game/world-l
 
 describe('두 관절 IK와 월드 공간 접지', () => {
   it('도달 가능한 목표 및 도달 불가능한 목표에서 뼈 길이를 보존한다', () => {
-    for (const target of [[0, 0, 0], [0, 0, 8], [0, 0, 0.4]] as const) {
+    for (const target of [
+      [0, 0, 0],
+      [0, 0, 8],
+      [0, 0, 0.4],
+    ] as const) {
       const hip: [number, number, number] = [0, 0, 0.4];
       const result = solveLeg(hip, [...target], 0.25, 0.23, [0, -1, 0]);
       expect(Math.hypot(...minus(result.knee, hip))).toBeCloseTo(0.25, 6);
