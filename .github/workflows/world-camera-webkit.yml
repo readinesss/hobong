@@ -1,0 +1,28 @@
+name: Camera WebKit diagnostic
+on:
+  push:
+    branches:
+      - codex/diagnostic-world-camera-webkit-ba4c375
+permissions:
+  contents: read
+jobs:
+  camera:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      - run: npm run build
+      - run: npx playwright install --with-deps webkit
+      - name: WebKit world regression
+        run: E2E_BROWSERS=webkit npx playwright test tests/e2e/world.spec.ts --project=webkit --workers=1
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: webkit-world-failures
+          path: test-results
