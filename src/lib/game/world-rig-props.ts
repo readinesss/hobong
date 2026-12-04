@@ -16,7 +16,8 @@ export interface PropGeometry {
 export function rigProps(look: Look, palette: readonly string[]): PropGeometry[] {
   const result: PropGeometry[] = [];
   for (const part of look.parts ?? []) {
-    if (part.animated || part.sprite.startsWith('shadow-') || part.sprite === look.form.shadow) continue;
+    if (part.animated || part.sprite.startsWith('shadow-') || part.sprite === look.form.shadow)
+      continue;
     const original = getSprite(part.sprite);
     if (!original) continue;
     const sprite = skinSprite(original, look.paint.body);
