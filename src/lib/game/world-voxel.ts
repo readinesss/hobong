@@ -35,23 +35,53 @@ export function worldBlocks(season: Season, life: WorldLife | null): Block[] {
     for (let x = 0; x < WORLD_WIDTH; x += 1) {
       const tile = WORLD_MAP[y]?.[x];
       const water = tile === '~';
-      const color = water ? '#72abc5' : tile === '=' ? '#e0c699' : grass;
-      const variation = (x * 19 + y * 31) % 7;
+      const variation = (x * 19 + y * 31 + x * y * 7) % 13;
+      const shades = {
+        spring: ['#accb83', '#b9d28e', '#a2c27b'],
+        summer: ['#78b86a', '#83be74', '#70ad62'],
+        autumn: ['#d2af68', '#c9a56b', '#dfbd79'],
+        winter: ['#deebeb', '#d5e4e8', '#e8f1f0'],
+      };
+      const color = water
+        ? '#72abc5'
+        : tile === '='
+          ? '#e0c699'
+          : (shades[season][variation % 3] ?? grass);
       box(x, y, -0.28, 1, 1, water ? 0.15 : 0.28, color);
       if (tile === '#') {
         if (y === 0 && (x === 1 || x === 2)) continue;
-        box(x + 0.4, y + 0.4, 0, 0.2, 0.2, 0.8, '#835d42');
-        box(x + 0.12, y + 0.12, 0.5, 0.76, 0.76, 0.65, leaves);
-        box(x + 0.29, y + 0.29, 1.15, 0.42, 0.42, 0.36 + variation * 0.04, leaves);
+        const h = 0.75 + variation * 0.06;
+        const crown = season === 'spring' && variation % 5 === 0 ? '#dfacb5' : leaves;
+        box(x + 0.22, y + 0.22, 0.008, 0.63, 0.63, 0.014, '#819b68');
+        box(x + 0.41, y + 0.41, 0, 0.18, 0.18, h, '#835d42');
+        if (variation % 3 === 0) {
+          box(x + 0.07, y + 0.07, h * 0.55, 0.86, 0.86, 0.48, crown);
+          box(x + 0.19, y + 0.18, h * 0.55 + 0.48, 0.64, 0.64, 0.4, crown);
+          box(x + 0.34, y + 0.33, h * 0.55 + 0.88, 0.34, 0.34, 0.32, crown);
+        } else {
+          box(x + 0.13, y + 0.17, h * 0.65, 0.74, 0.68, 0.45, crown);
+          box(x + 0.03, y + 0.24, h * 0.65 + 0.25, 0.48, 0.51, 0.42, crown);
+          box(x + 0.45, y + 0.12, h * 0.65 + 0.22, 0.48, 0.53, 0.42, crown);
+          box(x + 0.24, y + 0.24, h * 0.65 + 0.57, 0.51, 0.53, 0.35, crown);
+        }
       } else if (tile === '+') {
         box(x, y, 0, 1, 1, 0.16, '#ba9360');
         box(x, y + 0.03, 0.16, 1, 0.08, 0.24, '#795b42');
         box(x, y + 0.89, 0.16, 1, 0.08, 0.24, '#795b42');
-      } else if (water && variation < 3) {
-        box(x + 0.2, y + 0.35, -0.11, 0.48, 0.055, 0.015, '#acd7df');
-      } else if (tile === '.' && variation < 3) {
-        box(x + 0.15, y + 0.78, 0, 0.08, 0.08, 0.13, '#688d59');
-        box(x + 0.1, y + 0.73, 0.13, 0.18, 0.18, 0.06, '#f6d9a5');
+      } else if (water) {
+        box(x + 0.12, y + 0.21, -0.122, 0.38 + variation * 0.018, 0.035, 0.012, '#acd7df');
+        box(x + 0.46, y + 0.73, -0.122, 0.31, 0.028, 0.012, '#8ec4d6');
+      } else if (tile === '.' && variation < 6 && season !== 'winter') {
+        const flower = ['#f6d9a5', '#f3b8c5', '#f4edce', '#c7b9e3'][variation % 4]!;
+        for (let i = 0; i < 2; i += 1) {
+          const px = x + 0.14 + i * 0.17;
+          const py = y + 0.71 - i * 0.12;
+          box(px, py, 0, 0.04, 0.04, 0.13 + i * 0.04, '#688d59');
+          box(px - 0.045, py - 0.045, 0.13 + i * 0.04, 0.13, 0.13, 0.045, flower);
+        }
+      } else if (tile === '=' && variation < 5) {
+        box(x + 0.17, y + 0.23, 0.006, 0.12, 0.055, 0.012, '#c9af83');
+        box(x + 0.63, y + 0.68, 0.006, 0.09, 0.07, 0.012, '#e9d2a7');
       }
     }
   }
