@@ -27,6 +27,8 @@ test('둥지: 명시적 부화, 중복 없는 도감, 인사정보 불변', asyn
   }
   await expect(dialog.getByText('개체별 계보 (2/100)')).toBeVisible();
   await dialog.getByRole('button', { name: '닫기' }).click();
+  await expect(page.locator('#status').getByRole('region', { name: '함께 사는 가족' })).toBeVisible();
+  await expect(page.locator('#status').getByRole('img', { name: '새잎 가족 솜봉이' })).toHaveCount(2);
   await page.getByRole('button', { name: '호봉이의 둥지' }).click();
   await expect(dialog.getByText('새잎 · 모았어요', { exact: true })).toBeVisible();
   expect((await storedData(page))?.profile).toEqual(before);
@@ -139,4 +141,27 @@ test('둥지: 정적 픽셀 배경은 알을 품어도 바뀌지 않는다', asy
   await dialog.getByRole('button', { name: '알 품기' }).click();
   expect(await pixels()).toEqual(before);
   expect(errors).toEqual([]);
+});
+
+test('놀이 성향을 설정하면 홈과 생활 화면의 대사·일과가 달라지고 재방문에도 남는다', async ({
+  page,
+}) => {
+  await openApp(page, { seed: fixture('backup-v7.json'), hash: 'home', time: '2026-12-04T09:00:00+09:00' });
+  const status = page.locator('#status');
+  await status.getByText('호봉이의 놀이 성향', { exact: true }).click();
+  await status.getByLabel('호봉이의 놀이 유형').selectOption('INTJ');
+  await expect(status.getByText('INTJ · 작은 일정표 정리')).toBeVisible();
+  await expect(status.locator('.bubble')).toHaveText('곁에서 오늘의 작은 계획을 세워요.');
+  await status.getByLabel('호봉이의 놀이 유형').selectOption('ENFP');
+  await expect(status.getByText('ENFP · 새로운 놀이 찾기')).toBeVisible();
+  await expect(status.locator('.bubble')).toHaveText('같이 우리만의 이야기를 만들어요.');
+  await page.reload();
+  await expect(status.getByText('ENFP · 새로운 놀이 찾기')).toBeVisible();
+  await page.getByRole('button', { name: '나의 생활 성장' }).click();
+  const dialog = page.getByRole('dialog', { name: '호봉이와 나의 생활' });
+  await expect(dialog.getByText('현재 일과: 새로운 놀이 찾기')).toBeVisible();
+  await dialog.getByText('호봉이의 놀이 성향 · ENFP', { exact: true }).click();
+  await dialog.getByLabel('호봉이의 놀이 유형').selectOption('');
+  await expect(dialog.getByText('현재 일과:', { exact: false })).toHaveCount(0);
+  await expect(dialog.getByText('오늘도 함께해요!', { exact: true })).toBeVisible();
 });
