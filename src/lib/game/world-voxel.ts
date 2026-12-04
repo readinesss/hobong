@@ -134,11 +134,13 @@ export function worldBlocks(
     }
   }
   const { x: rx, y: ry } = resident;
+  if (!sculpted) {
   box(rx + 0.1, ry + 0.03, 0, 0.35, 0.32, 0.43, '#d6b16e');
   box(rx + 0.04, ry + 0.02, 0.43, 0.46, 0.43, 0.34, '#d8c896');
   box(rx + 0.09, ry + 0.04, 0.77, 0.36, 0.34, 0.12, '#7eae76');
   box(rx + 0.12, ry + 0.44, 0.55, 0.07, 0.03, 0.08, '#654936');
   box(rx + 0.34, ry + 0.44, 0.55, 0.07, 0.03, 0.08, '#654936');
+  }
   box(10.28, 6.28, 0, 0.44, 0.44, 0.65, '#9d8dc1');
   box(10.35, 6.35, 0.65, 0.3, 0.3, 0.2, '#ffdb76');
   // Scenic destinations: distinct silhouettes, visible without map labels.
