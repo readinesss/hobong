@@ -272,9 +272,9 @@ test.describe('승급과 시간의 흐름', () => {
     await expect(hide).toHaveAttribute('aria-pressed', 'true');
     await hide.click();
     await expect(reveal).toHaveAttribute('aria-pressed', 'false');
-    await expect(
-      page.locator('#wallet').getByRole('button', { name: '금액 가려짐, 클릭하면 금액 보기' }).first(),
-    ).toBeVisible();
+    const wallet = page.locator('#wallet');
+    const masks = wallet.getByRole('button', { name: '금액 가려짐, 클릭하면 금액 보기' });
+    await expect(masks.first()).toBeVisible();
     await expect(page.locator('#today')).not.toContainText('2,226,100');
     await expect(page.locator('#wallet')).not.toContainText('2,226,100원');
     await expect(page.locator('#wallet')).toContainText('●●●,●●●원');
