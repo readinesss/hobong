@@ -1,0 +1,25 @@
+name: Payroll reference retest
+on:
+  push:
+    branches: ['codex/payroll-reference-diagnostic-20261204-2']
+permissions:
+  contents: read
+jobs:
+  diagnose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      - run: npx vitest run tests/unit/payroll.test.ts tests/unit/payroll-reference.test.ts
+      - run: npm run build
+      - run: npm audit --json
+      - run: npx playwright install --with-deps chromium
+      - run: npx playwright test payroll.spec.ts --project=desktop --grep '개인별 보수명세|명세 텍스트 파일'
+        env:
+          E2E_BROWSERS: chromium
