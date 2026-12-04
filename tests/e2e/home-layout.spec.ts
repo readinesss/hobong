@@ -49,7 +49,11 @@ test('편집 모드 없이 제목 표시줄을 마우스로 끌어 배치를 저
   await page.mouse.move(a.x + 16, a.y + a.height / 2);
   await page.mouse.down();
   await page.mouse.move(b.x + 16, b.y + b.height / 2, { steps: 12 });
+  await expect(page.locator('.floating-home-panel')).toBeVisible();
+  await expect(next).toHaveClass(/drag-target/);
+  await expect(first.locator('.win')).toBeHidden();
   await page.mouse.up();
+  await expect(page.locator('.floating-home-panel')).toHaveCount(0);
   await expect(first).toHaveAttribute('data-home-panel', 'today');
   await page.reload();
   await expect(first).toHaveAttribute('data-home-panel', 'today');

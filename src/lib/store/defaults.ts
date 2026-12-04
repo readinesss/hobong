@@ -36,7 +36,7 @@ export function defaultSettings(rules: Pick<Rules, 'payday' | 'workHours'>): Set
     },
     theme: 'auto',
     reduceMotion: false,
-    hideAmounts: false,
+    hideAmounts: true,
     tabTitle: 'default',
     card: {
       ratio: 'square',

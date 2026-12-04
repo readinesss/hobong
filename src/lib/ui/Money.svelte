@@ -13,19 +13,26 @@
   }
 
   let { value, short = false, sign = '', approx = false }: Props = $props();
-  const hidden = $derived(app.data?.settings.hideAmounts ?? false);
+  let revealed = $state(false);
+  const hidden = $derived((app.data?.settings.hideAmounts ?? true) && !revealed);
+  $effect(() => { void value; void app.data?.settings.hideAmounts; revealed = false; });
   const text = $derived(
     `${approx ? '약 ' : ''}${sign}${short ? formatWonShort(value) : formatWon(value)}`,
   );
 </script>
 
 {#if hidden}
-  <span class="num masked" role="img" aria-label="금액 가려짐">{MASKED_WON}</span>
+  <button type="button" class="num masked money-mask" aria-label="금액 가려짐, 클릭하면 금액 보기" title="클릭하면 금액이 보여요" data-tip="클릭하면 금액이 보여요" onclick={() => (revealed = true)}>{MASKED_WON}</button>
 {:else}
-  <span class="num">{text}</span>
+  {#if revealed && (app.data?.settings.hideAmounts ?? true)}
+    <button type="button" class="num money-mask" title="클릭하면 다시 가려요" onclick={() => (revealed = false)}>{text}</button>
+  {:else}
+    <span class="num">{text}</span>
+  {/if}
 {/if}
 
 <style>
+  .money-mask { font: inherit; color: inherit; background: transparent; border: 0; padding: 0; min-height: 44px; cursor: pointer; text-decoration: underline dotted; text-underline-offset: 4px; }
   .masked {
     color: var(--ink-2);
     letter-spacing: 0;

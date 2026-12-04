@@ -86,6 +86,8 @@
   let pointer: { index: number; x: number; y: number; id: number } | null = null;
   let suppressClick = false;
   let direct = false;
+  let floatingPanel: HTMLElement | null = null;
+  let dragOffset = { x: 0, y: 0 };
   let dragFrom = $state<number | null>(null);
   let dragOver = $state<number | null>(null);
   function down(event: PointerEvent, index: number) {
@@ -133,6 +135,29 @@
       return;
     if (Math.hypot(event.clientX - pointer.x, event.clientY - pointer.y) < 8 && dragFrom === null)
       return;
+    if (!floatingPanel) {
+      const source = dash?.querySelector<HTMLElement>(`[data-home-slot="${pointer.index}"] .win`);
+      if (!source) { cancelDrag(); return; }
+      const rect = source.getBoundingClientRect();
+      dragOffset = { x: pointer.x - rect.left, y: pointer.y - rect.top };
+      const clone = source.cloneNode(true) as HTMLElement;
+      clone.removeAttribute('id');
+      clone.querySelectorAll('[id]').forEach((el) => el.removeAttribute('id'));
+      clone.setAttribute('aria-hidden', 'true');
+      clone.inert = true;
+      clone.classList.add('floating-home-panel');
+      clone.style.width = `${rect.width}px`;
+      clone.style.margin = '0';
+      const originals = source.querySelectorAll('canvas');
+      clone.querySelectorAll('canvas').forEach((canvas, i) => {
+        const original = originals[i];
+        if (original) canvas.getContext('2d')?.drawImage(original, 0, 0);
+      });
+      document.body.append(clone);
+      floatingPanel = clone;
+    }
+    floatingPanel.style.left = `${event.clientX - dragOffset.x}px`;
+    floatingPanel.style.top = `${event.clientY - dragOffset.y}px`;
     dragFrom = pointer.index;
     const target = document
       .elementFromPoint(event.clientX, event.clientY)
@@ -144,15 +169,17 @@
     if (!direct || !pointer || pointer.id !== event.pointerId || event.pointerType !== 'mouse')
       return;
     if (dragFrom !== null && dragOver !== null) exchange(dragFrom, dragOver);
-    pointer = null;
-    direct = false;
-    dragFrom = dragOver = null;
+    cancelDrag();
   }
   function cancelDrag() {
+    floatingPanel?.remove();
+    floatingPanel = null;
     direct = false;
     pointer = null;
     dragFrom = dragOver = null;
   }
+
+  onMount(() => cancelDrag);
 
   function moveByKey(event: KeyboardEvent, index: number) {
     if (event.key === 'Escape') {
@@ -377,6 +404,7 @@
   onpointerup={directUp}
   onpointercancel={cancelDrag}
   onblur={cancelDrag}
+  onkeydown={(event) => { if (event.key === 'Escape' && direct) cancelDrag(); }}
 />
 <div class="dash" class:entering bind:this={dash} onpointerdown={directDown} role="group" aria-label="홈 패널">
   <div class="col c1">
@@ -446,11 +474,22 @@
     user-select: none;
   }
   .drag-source {
-    opacity: 0.65;
+    outline: 2px dashed var(--ink-2);
+    outline-offset: 2px;
   }
+  .drag-source :global(.win) { visibility: hidden; }
   .drag-target {
-    outline: 3px dashed var(--focus);
-    outline-offset: 3px;
+    outline: 3px dashed var(--accent);
+    outline-offset: 4px;
+    background: var(--panel-2);
+  }
+  :global(.floating-home-panel) {
+    position: fixed !important;
+    z-index: 95;
+    pointer-events: none;
+    box-shadow: 0 10px 28px #0006;
+    opacity: 0.94;
+    cursor: grabbing;
   }
   .move-panel {
     min-height: 44px;

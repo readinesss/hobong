@@ -776,16 +776,16 @@
           <label class="switch">
             <input
               type="checkbox"
-              checked={settings.hideAmounts}
+              checked={!settings.hideAmounts}
               onchange={(e) =>
                 toggle(
                   e.currentTarget,
-                  { hideAmounts: e.currentTarget.checked },
-                  (s) => s.hideAmounts,
+                  { hideAmounts: !e.currentTarget.checked },
+                  (s) => !s.hideAmounts,
                 )}
             />
             <span class="box" aria-hidden="true"></span>
-            <span>금액 가리기 <span class="cap muted">사무실에서 띄워 둘 때</span></span>
+            <span>금액 보기 <span class="cap muted">기본은 가림 상태예요</span></span>
           </label>
           <label class="switch">
             <input
