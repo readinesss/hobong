@@ -38,7 +38,11 @@
     indoors = false,
   }: Props = $props();
   let canvas = $state<HTMLCanvasElement>();
-  const blocks = $derived(indoors ? roomBlocks(living?.decoration ?? 'plain') : worldBlocks(season, living, residentPoint));
+  const blocks = $derived(
+    indoors
+      ? roomBlocks(living?.decoration ?? 'plain')
+      : worldBlocks(season, living, residentPoint),
+  );
 
   let displayed: Point | undefined;
   let height = 0;
