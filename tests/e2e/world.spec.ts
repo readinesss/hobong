@@ -185,3 +185,44 @@ test('카메라를 회전하면 같은 오른쪽 키가 화면 오른쪽으로 �
   await expect(map).toHaveAttribute('data-world-x', '5');
   await expect(map).toHaveAttribute('data-world-y', '1');
 });
+
+test('길게 누르면 걷고 키를 놓거나 포커스를 잃으면 멈춘다', async ({ page }) => {
+  await openApp(page, { seed: fixture('backup-v7.json'), hash: 'world' });
+  const map = page.getByRole('button', { name: /^탐험 지도/ });
+  await page.getByRole('button', { name: '2D 지도 보기' }).click();
+  await map.focus();
+  await page.keyboard.down('ArrowRight');
+  await tick(page, 850);
+  await page.keyboard.up('ArrowRight');
+  const stopped = Number(await map.getAttribute('data-world-x'));
+  expect(stopped).toBeGreaterThanOrEqual(4);
+  await tick(page, 800);
+  await expect(map).toHaveAttribute('data-world-x', String(stopped));
+  await page.keyboard.down('ArrowLeft');
+  await page.getByLabel('계절').focus();
+  const blurred = await map.getAttribute('data-world-x');
+  await tick(page, 800);
+  await page.keyboard.up('ArrowLeft');
+  await expect(map).toHaveAttribute('data-world-x', blurred!);
+});
+
+test('화면 방향 버튼 길게 누르기와 카메라 초기화', async ({ page }) => {
+  await openApp(page, { seed: fixture('backup-v7.json'), hash: 'world' });
+  const map = page.getByRole('button', { name: /^탐험 지도/ });
+  await page.getByRole('button', { name: '2D 지도 보기' }).click();
+  const right = page.getByRole('button', { name: '오른쪽 이동' });
+  await right.scrollIntoViewIfNeeded();
+  const b = (await right.boundingBox())!;
+  await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+  await page.mouse.down();
+  await tick(page, 850);
+  await page.mouse.up();
+  const x = Number(await map.getAttribute('data-world-x'));
+  expect(x).toBeGreaterThanOrEqual(4);
+  await tick(page, 700);
+  await expect(map).toHaveAttribute('data-world-x', String(x));
+  await page.getByRole('button', { name: '입체 월드 보기' }).click();
+  await page.getByRole('button', { name: '카메라 회전', exact: true }).click();
+  await page.getByRole('button', { name: '시점 초기화' }).click();
+  await expect.poll(async () => Number(await map.getAttribute('data-camera-angle'))).toBeCloseTo(Math.PI / 4, 2);
+});
