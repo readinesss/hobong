@@ -177,6 +177,7 @@ for (const [role, label] of [
     await expect(dialog.getByText('계약 종료 D-36', { exact: true })).toBeVisible();
     await expect(dialog.getByText('계약 진행률 40%', { exact: true })).toBeVisible();
     await expect(dialog.getByText('정기 급여일 D-day · 2026-11-25')).toBeVisible();
+    await expect(dialog.getByText('달력에 월급날 표시가 있어요! 함께 작은 기쁨을 나눠요.')).toBeVisible();
     await page.reload();
     await page.getByRole('button', { name: '나의 생활 기록 이어하기' }).click();
     await expect(dialog.getByText(`${label} · 호칭 미정`)).toBeVisible();
@@ -248,7 +249,7 @@ test('추억 성격 연동은 선택 사항이며 직접 설정하면 해제된�
   await page.reload();
   await page.getByRole('button', { name: '공무원·공무직·인턴 생활 모드' }).click();
   await expect(follow).toBeChecked();
-  await dialog.getByRole('button', { name: '둥지와 도감' }).click();
+  await dialog.getByRole('button', { name: '호봉이와 쉬어 가기' }).click();
   const nest = page.getByRole('dialog', { name: '호봉이의 둥지' });
   await nest.getByRole('button', { name: '활발해요', exact: true }).click();
   expect(

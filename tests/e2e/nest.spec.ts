@@ -1,57 +1,38 @@
 import { expect, test } from '@playwright/test';
 import { collectErrors, fixture, openApp, storedData } from './helpers.ts';
 
-test('둥지: 명시적 부화, 중복 없는 도감, 인사정보 불변', async ({ page }) => {
+test('단일 동반자 모드: 이전 알과 가족은 숨기고 저장 정보는 보존한다', async ({ page }) => {
   const errors = collectErrors(page);
   await openApp(page, { seed: fixture('backup-v7.json'), hash: 'home' });
   const before = (await storedData(page))?.profile;
+  const id = 'a'.repeat(32);
+  const legacy = {
+    personality: 'curious',
+    autonomous: false,
+    egg: { theme: 'star', stage: 1 },
+    collection: ['leaf'],
+    traits: ['leaf:calm'],
+    lineage: [{ id, parent: null, generation: 1, theme: 'leaf', bodyTheme: 'leaf', inherited: 'calm' }],
+    familyProfiles: { [id]: { name: '솜이', style: 'INTJ', memories: [{ day: '2026-11-01', action: 'learn' }] } },
+    featuredChild: id,
+  };
+  await page.evaluate((nest) => localStorage.setItem('hobong.prefs', JSON.stringify({ nest })), legacy);
+  await page.reload();
+  await expect(page.getByRole('region', { name: '함께 사는 가족' })).toHaveCount(0);
   await page.getByRole('button', { name: '호봉이의 둥지' }).click();
   const dialog = page.getByRole('dialog', { name: '호봉이의 둥지' });
+  await expect(dialog.getByRole('img', { name: '둥지의 호봉이' })).toBeVisible();
+  await expect(dialog.getByRole('button', { name: '알 낳기' })).toHaveCount(0);
+  await expect(dialog.getByRole('button', { name: '알 품기' })).toHaveCount(0);
+  await expect(dialog.getByText('기념 도감', { exact: false })).toHaveCount(0);
   await dialog.getByRole('button', { name: '활발해요' }).click();
-  await expect(dialog.getByRole('button', { name: '활발해요' })).toHaveAttribute(
-    'aria-pressed',
-    'true',
-  );
-  for (let i = 0; i < 2; i += 1) {
-    await dialog.getByRole('button', { name: '새잎', exact: true }).click();
-    await dialog.getByRole('button', { name: '알 낳기' }).click();
-    await dialog.getByRole('button', { name: '알 품기' }).click();
-    await dialog.getByRole('button', { name: '알 품기' }).click();
-    await dialog.getByRole('button', { name: '부화시키기' }).click();
-    await expect(dialog.getByText('기념 도감 (1/3)', { exact: true })).toBeVisible();
-    await expect(dialog.getByTestId('nest-reveal')).toBeVisible();
-    await expect(dialog.getByText('이어받은 성격: 활발해요')).toBeVisible();
-    await expect(dialog.getByText('성격 계승 도감 (1/9)')).toBeVisible();
-    await expect(dialog.getByRole('img', { name: '새로 태어난 솜봉이' })).toBeVisible();
-    await dialog.getByRole('button', { name: '둥지로' }).click();
-  }
-  await expect(dialog.getByText('개체별 계보 (2/100)')).toBeVisible();
-  await dialog.getByRole('button', { name: '닫기' }).click();
-  await expect(
-    page.locator('#status').getByRole('region', { name: '함께 사는 가족' }),
-  ).toBeVisible();
-  await expect(page.locator('#status').getByRole('img', { name: '새잎 가족 솜봉이' })).toHaveCount(
-    2,
-  );
-  const family = page.locator('#status').getByRole('region', { name: '함께 사는 가족' });
-  await family.getByLabel('홈에서 함께할 가족').selectOption({ index: 1 });
-  await family.getByLabel('가족 이름').fill('솜이');
-  await family.getByLabel('가족 이름').press('Tab');
-  await family.getByLabel('가족의 시작 성향').selectOption('INTJ');
-  await family.getByRole('button', { name: '가족 학습' }).click();
-  await expect(family.getByText('가족 성향: INTJ · 교감 1일')).toBeVisible();
-  await family.getByRole('button', { name: '가족 놀이' }).click();
-  await expect(family.getByText('가족 성향: INTJ · 교감 1일')).toBeVisible();
-  await page.reload();
-  await expect(family.getByLabel('가족 이름')).toHaveValue('솜이');
-  await expect(family.getByText('가족 성향: INTJ · 교감 1일')).toBeVisible();
-  await page.getByRole('button', { name: '호봉이의 둥지' }).click();
-  await expect(dialog.getByText('새잎 · 모았어요', { exact: true })).toBeVisible();
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('hobong.prefs') ?? '{}'));
+  expect(saved.nest).toEqual({ ...legacy, personality: 'lively' });
   expect((await storedData(page))?.profile).toEqual(before);
   expect(errors).toEqual([]);
 });
 
-test('둥지: 쓰기 실패 뒤에도 알과 도감을 유지하고 다시 저장', async ({ page }) => {
+test('둥지: 쓰기 실패 뒤에도 성격 설정을 유지하고 다시 저장', async ({ page }) => {
   const errors = collectErrors(page);
   await openApp(page, { seed: fixture('backup-v7.json'), hash: 'home' });
   const before = (await storedData(page))?.profile;
@@ -73,13 +54,8 @@ test('둥지: 쓰기 실패 뒤에도 알과 도감을 유지하고 다시 저�
   });
   await page.getByRole('button', { name: '호봉이의 둥지' }).click();
   const dialog = page.getByRole('dialog', { name: '호봉이의 둥지' });
-  await dialog.getByRole('button', { name: '새잎', exact: true }).click();
-  await dialog.getByRole('button', { name: '알 낳기' }).click();
+  await dialog.getByRole('button', { name: '활발해요' }).click();
   await expect(dialog.getByRole('button', { name: '다시 저장' })).toBeVisible();
-  await dialog.getByRole('button', { name: '알 품기' }).click();
-  await dialog.getByRole('button', { name: '알 품기' }).click();
-  await dialog.getByRole('button', { name: '부화시키기' }).click();
-  await expect(dialog.getByText('기념 도감 (1/3)', { exact: true })).toBeVisible();
   await page.evaluate(() => {
     window.dispatchEvent(new Event('hobong-test-unblock'));
   });
@@ -87,10 +63,10 @@ test('둥지: 쓰기 실패 뒤에도 알과 도감을 유지하고 다시 저�
   await expect(dialog.getByRole('button', { name: '다시 저장' })).toHaveCount(0);
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('hobong.prefs') ?? '{}'));
   expect(saved.gameBest).toBe(77);
-  expect(saved.nest.collection).toEqual(['leaf']);
+  expect(saved.nest.personality).toBe('lively');
   await page.reload();
   await page.getByRole('button', { name: '호봉이의 둥지' }).click();
-  await expect(dialog.getByText('새잎 · 모았어요', { exact: true })).toBeVisible();
+  await expect(dialog.getByRole('button', { name: '활발해요' })).toHaveAttribute('aria-pressed', 'true');
   expect((await storedData(page))?.profile).toEqual(before);
   expect(errors).toEqual([]);
 });
@@ -126,18 +102,17 @@ test('둥지: 같은 항목의 외부 변경을 덮지 않는다', async ({ page
   });
   await page.getByRole('button', { name: '호봉이의 둥지' }).click();
   const dialog = page.getByRole('dialog', { name: '호봉이의 둥지' });
-  await dialog.getByRole('button', { name: '새잎', exact: true }).click();
-  await dialog.getByRole('button', { name: '알 낳기' }).click();
+  await dialog.getByRole('button', { name: '활발해요' }).click();
   await page.evaluate(() => window.dispatchEvent(new Event('hobong-test-unblock')));
   await dialog.getByRole('button', { name: '다시 저장' }).click();
-  await expect(dialog.getByText('새잎의 알 · 0/2', { exact: true })).toBeVisible();
+  await expect(dialog.getByRole('button', { name: '활발해요' })).toHaveAttribute('aria-pressed', 'true');
   await expect(dialog.getByText('다른 탭의 기록과 달라요.', { exact: false })).toBeVisible();
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('hobong.prefs') ?? '{}'));
   expect(saved.nest.egg).toEqual({ theme: 'star', stage: 1 });
   expect(saved.nest.collection).toEqual(['star']);
 });
 
-test('둥지: 정적 픽셀 배경은 알을 품어도 바뀌지 않는다', async ({ page }) => {
+test('둥지: 정적 픽셀 배경은 교감해도 바뀌지 않는다', async ({ page }) => {
   const errors = collectErrors(page);
   await openApp(page, { seed: fixture('backup-v7.json'), hash: 'home' });
   await page.getByRole('button', { name: '호봉이의 둥지' }).click();
@@ -153,8 +128,7 @@ test('둥지: 정적 픽셀 배경은 알을 품어도 바뀌지 않는다', asy
     });
   const before = await pixels();
   expect(new Set(before).size).toBeGreaterThan(8);
-  await dialog.getByRole('button', { name: '알 낳기' }).click();
-  await dialog.getByRole('button', { name: '알 품기' }).click();
+  await dialog.getByRole('button', { name: '호봉이와 놀기' }).click();
   expect(await pixels()).toEqual(before);
   expect(errors).toEqual([]);
 });
@@ -165,7 +139,7 @@ test('놀이 성향을 설정하면 홈과 생활 화면의 대사·일과가 �
   await openApp(page, {
     seed: fixture('backup-v7.json'),
     hash: 'home',
-    time: '2026-12-04T09:00:00+09:00',
+    time: '2026-11-26T09:00:00+09:00',
   });
   const status = page.locator('#status');
   await status.getByText('호봉이의 놀이 성향', { exact: true }).click();

@@ -60,7 +60,9 @@
   const moment = $derived(style ? playMoment(style, hour) : null);
   const event = $derived(companionMoment({
     retired: view.retired,
-    raise: view.raisedToday,
+    raise: view.raisedToday && !view.retired,
+    promotion: !view.retired && view.profile.rankDate === view.today && view.profile.hireDate !== view.today,
+    firstDay: !view.retired && view.profile.hireDate === view.today,
     anniversary: view.anniversaryYears !== null,
     leave: view.todayLeaveRecords.length > 0 && !view.retired,
     payday: view.isPayday,
