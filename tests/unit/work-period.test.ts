@@ -3,6 +3,7 @@ import {
   monthlyRecordedPay,
   nextRegularPayday,
   workPeriod,
+  recordedCareer,
 } from '../../src/lib/character/work-period.ts';
 
 import { emptyWork } from '../../src/lib/character/life.ts';
@@ -48,4 +49,23 @@ it('이번 달 지급 원장은 미래와 취소 기록을 제외한다', () => 
     { day: '2026-12-05', kind: 'pay', amount: 400, note: '' },
   ];
   expect(monthlyRecordedPay(work, '2026-12-04')).toBe(200);
+});
+
+it('경력 달력 구간은 중복 기록과 미래 날짜를 제외하고 미확인을 구별한다', () => {
+  const work = { ...emptyWork(), role: 'worker' as const };
+  const first = { ...work, start: '2026-11-01', end: '2026-11-20' };
+  const current = { ...work, start: '2026-11-15', end: '2026-12-31' };
+  expect(recordedCareer([first, first], current, '2026-11-25')).toEqual({
+    days: 25,
+    unknown: 0,
+  });
+  expect(recordedCareer([{ ...first, end: '' }], null, '2026-11-25')).toEqual({
+    days: null,
+    unknown: 1,
+  });
+  expect(recordedCareer([], { ...current, start: '2026-12-01' }, '2026-11-25')).toEqual({
+    days: 0,
+    unknown: 0,
+  });
+  expect(recordedCareer([{ ...first, role: 'rest' }], current, '2026-11-25').days).toBe(11);
 });

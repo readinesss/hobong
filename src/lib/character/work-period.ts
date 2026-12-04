@@ -55,3 +55,41 @@ export function monthlyRecordedPay(work: WorkRecord, today: string): number | nu
   );
   return entries.length ? entries.reduce((sum, entry) => sum + entry.amount, 0) : null;
 }
+
+/** 확인된 달력상 근무 구간 합집합. 이전 기록은 종료일 없으면 추정하지 않는다. */
+export function recordedCareer(
+  history: readonly WorkRecord[],
+  current: WorkRecord | null,
+  today: string,
+): { days: number | null; unknown: number } {
+  if (!isValidYmd(today)) return { days: null, unknown: 0 };
+  let unknown = 0;
+  const intervals: { start: string; end: string }[] = [];
+  for (const [work, active] of [
+    ...history.map((work) => [work, false] as const),
+    ...(current ? [[current, true] as const] : []),
+  ]) {
+    if (work.role === 'rest') continue;
+    if (!isValidYmd(work.start) || (!active && !isValidYmd(work.end))) {
+      unknown += 1;
+      continue;
+    }
+    if (work.end && (!isValidYmd(work.end) || work.end < work.start)) {
+      unknown += 1;
+      continue;
+    }
+    const end = work.end && work.end < today ? work.end : today;
+    if (work.start <= end) intervals.push({ start: work.start, end });
+  }
+  intervals.sort((a, b) => a.start.localeCompare(b.start));
+  let days = 0;
+  let lastEnd = '';
+  for (const interval of intervals) {
+    if (interval.end <= lastEnd) continue;
+    days += interval.start > lastEnd
+      ? diffDays(interval.start, interval.end) + 1
+      : diffDays(lastEnd, interval.end);
+    lastEnd = interval.end;
+  }
+  return { days: intervals.length || !unknown ? days : null, unknown };
+}

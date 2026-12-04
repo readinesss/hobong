@@ -59,6 +59,7 @@
   import GameDialog from './GameDialog.svelte';
   import LifeLedger from './LifeLedger.svelte';
   import WorkOverview from './WorkOverview.svelte';
+  import { recordedCareer } from '../../lib/character/work-period.ts';
   import RecoveryArchivePanel from './RecoveryArchivePanel.svelte';
   import PayrollDialog from './PayrollDialog.svelte';
   import TutorialDialog from '../onboarding/TutorialDialog.svelte';
@@ -107,6 +108,7 @@
   const look = $derived(showCareer && careerLook ? careerLook : commonLook);
   const minutes = $derived(workMinutes({ ...work, rest: work.rest ?? null }));
   const todayDone = $derived(data.days.includes(clock.today));
+  const career = $derived(recordedCareer(data.history, data.current, clock.today));
   const discovered = $derived(memoryPersonality(data.memories));
   const personality = $derived(effectivePersonality(prefs.value.nest, discovered));
   const payUnitNames: Record<WorkRecord['payUnit'], string> = {
@@ -433,6 +435,17 @@
     </fieldset>
     {#if data.current && !editing && data.current.role !== 'civil'}
       <WorkOverview work={data.current} today={clock.today} />
+      <fieldset class="stack">
+        <legend>나의 경력 기록</legend>
+        <p>확인된 근무기간 합계: {career.days === null ? '미확인' : career.days + '일'}</p>
+        {#if career.unknown}
+          <p>기간 미확인 기록: {career.unknown}건</p>
+        {/if}
+        <p class="cap muted">
+          중복되는 날짜는 한 번만 세고 미래 날짜와 휴식 기록은 제외해요. 이전 일터의 종료일이
+          없으면 추정하지 않아요. 법정 계속근로기간이나 인정 경력은 아니에요.
+        </p>
+      </fieldset>
     {/if}
     <div class="btn-row wrap" aria-label="생활 공간 꾸미기">
       {#each ROOMS as room (room)}
