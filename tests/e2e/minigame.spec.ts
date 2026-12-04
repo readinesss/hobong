@@ -139,7 +139,9 @@ test.describe('쉬어 가기 미니게임', () => {
     await expect(over.getByText('오늘 함께 놀았던 추억을 인생 앨범에 남겼어요!')).toBeVisible();
     await over.getByRole('button', { name: '오늘의 놀이 추억 남기기' }).click();
     await expect(over.getByText(/오늘의 교감은 이미 기록했어요/)).toBeVisible();
-    const memories = await page.evaluate(() => JSON.parse(localStorage.getItem('hobong.life.v1') ?? '{}').memories);
+    const memories = await page.evaluate(
+      () => JSON.parse(localStorage.getItem('hobong.life.v1') ?? '{}').memories,
+    );
     expect(memories).toHaveLength(1);
     expect(memories[0].action).toBe('play');
     await page.locator('#game-retry').focus();

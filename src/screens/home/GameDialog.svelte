@@ -482,7 +482,9 @@
           {#if hobby}
             <p class="cap">호봉이가 요즘 좋아하는 것: {HOBBY_NAMES[hobby]}</p>
           {/if}
-          <button type="button" class="btn small" onclick={rememberPlay}>오늘의 놀이 추억 남기기</button>
+          <button type="button" class="btn small" onclick={rememberPlay}>
+            오늘의 놀이 추억 남기기
+          </button>
           {#if memoryNotice}<p class="cap" role="status">{memoryNotice}</p>{/if}
           <p class="cap muted">점수나 승패와 무관해요. 하루 한 번의 교감만 기록해요.</p>
           <div class="btn-row">

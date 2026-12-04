@@ -44,7 +44,10 @@
     lifeEntry = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     initialRole = role;
     const currentRole = life.value.current?.role;
-    standaloneLife = role === 'worker' || role === 'intern' || (resume && !!currentRole && currentRole !== 'civil');
+    standaloneLife =
+      role === 'worker' ||
+      role === 'intern' ||
+      (resume && !!currentRole && currentRole !== 'civil');
     living = true;
   }
 
@@ -54,7 +57,9 @@
     standaloneLife = false;
     if (!wasStandalone) return;
     await tick();
-    const target = document.getElementById('life-resume') ?? document.getElementById(initialRole === 'intern' ? 'life-intern' : 'life-worker');
+    const target =
+      document.getElementById('life-resume') ??
+      document.getElementById(initialRole === 'intern' ? 'life-intern' : 'life-worker');
     if (target instanceof HTMLElement) target.focus();
     else if (lifeEntry?.isConnected) lifeEntry.focus();
     else startBtn?.focus();
@@ -340,276 +345,298 @@
 {#if living && standaloneLife}
   <LifeDialog {initialRole} standalone onclose={closeLife} />
 {:else}
-<main
-  class="welcome"
-  class:dragging
-  ondragover={(e) => {
-    e.preventDefault();
-    dragging = true;
-  }}
-  ondragleave={(e) => {
-    if (e.target === e.currentTarget) dragging = false;
-  }}
-  ondrop={onDrop}
->
-  <div class="inner" class:top={step === 'talk' || step === 'hatch'}>
-    {#if step === 'intro'}
-      <section class="win hero" id="welcome-intro">
-        <header class="win-title">
-          <Icon name="icon-tiger" />
-          <h1>호봉 — 공무원 상태창</h1>
-          <span class="aside cap">{rules.meta.sectionYear.salary}년 기준</span>
-        </header>
-        <div class="win-body stack wide">
-          <div class="stage">
-            <Sprite
-              sprite={characterRules.egg}
-              frame={0}
-              scale={4}
-              label="아직 깨어나지 않은 호봉이의 알"
-            />
-          </div>
-          <div class="stack">
-            <p class="lead">호봉이 오르면 자라는 <span class="nowrap">아기 봉황 "호봉이"</span></p>
-            <p class="muted">
-              호봉·월급·승급일·연가·정년을 한 화면에서 볼 수 있어요. 임용일을 넣으면 알에서 호봉이가
-              깨어나요.
-            </p>
-          </div>
-
-          {#if app.newerNotice}
-            <div class="note warn stack" role="alert" id="welcome-newer">
-              <p>
-                이 브라우저에는 더 새 버전의 호봉에서 저장한 데이터가 있어요. 지금 연 호봉(또는
-                hobong.html 파일)은 예전 버전이라, 데이터를 건드리지 않도록 아무것도 하지 않아요.
-              </p>
-              <p>새 버전의 호봉으로 열어 주세요. 데이터는 그대로 남아 있어요.</p>
+  <main
+    class="welcome"
+    class:dragging
+    ondragover={(e) => {
+      e.preventDefault();
+      dragging = true;
+    }}
+    ondragleave={(e) => {
+      if (e.target === e.currentTarget) dragging = false;
+    }}
+    ondrop={onDrop}
+  >
+    <div class="inner" class:top={step === 'talk' || step === 'hatch'}>
+      {#if step === 'intro'}
+        <section class="win hero" id="welcome-intro">
+          <header class="win-title">
+            <Icon name="icon-tiger" />
+            <h1>호봉 — 공무원 상태창</h1>
+            <span class="aside cap">{rules.meta.sectionYear.salary}년 기준</span>
+          </header>
+          <div class="win-body stack wide">
+            <div class="stage">
+              <Sprite
+                sprite={characterRules.egg}
+                frame={0}
+                scale={4}
+                label="아직 깨어나지 않은 호봉이의 알"
+              />
             </div>
-          {:else}
-            {#if app.corruptKept}
-              <div class="note warn stack" role="alert" id="welcome-corrupt">
+            <div class="stack">
+              <p class="lead">
+                호봉이 오르면 자라는 <span class="nowrap">아기 봉황 "호봉이"</span>
+              </p>
+              <p class="muted">
+                호봉·월급·승급일·연가·정년을 한 화면에서 볼 수 있어요. 임용일을 넣으면 알에서
+                호봉이가 깨어나요.
+              </p>
+            </div>
+
+            {#if app.newerNotice}
+              <div class="note warn stack" role="alert" id="welcome-newer">
                 <p>
-                  이 브라우저에 저장돼 있던 데이터를 읽지 못해 따로 옮겨 두었어요. 지우지 않았으니
-                  내려받아 보관해 두세요.
+                  이 브라우저에는 더 새 버전의 호봉에서 저장한 데이터가 있어요. 지금 연 호봉(또는
+                  hobong.html 파일)은 예전 버전이라, 데이터를 건드리지 않도록 아무것도 하지 않아요.
                 </p>
-                {#if app.corruptNotice}<p class="cap muted">
-                    읽지 못한 까닭: {app.corruptNotice}
-                  </p>{/if}
-                <div class="btn-row">
-                  <button type="button" class="btn small" onclick={downloadCorrupt}>
-                    <Icon name="icon-download" /> 읽지 못한 데이터 내려받기
-                  </button>
-                  <button
-                    type="button"
-                    class="btn small ghost"
-                    onclick={() => (showCorruptText = !showCorruptText)}
-                    aria-expanded={showCorruptText}
-                  >
-                    글자로 보기
-                  </button>
-                  {#if corruptDownloaded}
+                <p>새 버전의 호봉으로 열어 주세요. 데이터는 그대로 남아 있어요.</p>
+              </div>
+            {:else}
+              {#if app.corruptKept}
+                <div class="note warn stack" role="alert" id="welcome-corrupt">
+                  <p>
+                    이 브라우저에 저장돼 있던 데이터를 읽지 못해 따로 옮겨 두었어요. 지우지 않았으니
+                    내려받아 보관해 두세요.
+                  </p>
+                  {#if app.corruptNotice}<p class="cap muted">
+                      읽지 못한 까닭: {app.corruptNotice}
+                    </p>{/if}
+                  <div class="btn-row">
+                    <button type="button" class="btn small" onclick={downloadCorrupt}>
+                      <Icon name="icon-download" /> 읽지 못한 데이터 내려받기
+                    </button>
                     <button
                       type="button"
                       class="btn small ghost"
-                      onclick={() => app.discardCorruptCopies()}
+                      onclick={() => (showCorruptText = !showCorruptText)}
+                      aria-expanded={showCorruptText}
                     >
-                      따로 둔 데이터 지우기
+                      글자로 보기
                     </button>
+                    {#if corruptDownloaded}
+                      <button
+                        type="button"
+                        class="btn small ghost"
+                        onclick={() => app.discardCorruptCopies()}
+                      >
+                        따로 둔 데이터 지우기
+                      </button>
+                    {/if}
+                  </div>
+                  {#if showCorruptText}
+                    {#each corruptCopies as raw, i (i)}
+                      <textarea
+                        class="input mono"
+                        readonly
+                        rows="6"
+                        aria-label="읽지 못한 데이터 {i + 1}">{raw}</textarea
+                      >
+                    {/each}
                   {/if}
+                  <p class="cap muted">
+                    받아 둔 임용정보 패키지(백업 파일)가 있다면 "패키지로 이어하기"로 이어서 쓸 수
+                    있어요.
+                  </p>
                 </div>
-                {#if showCorruptText}
-                  {#each corruptCopies as raw, i (i)}
-                    <textarea
-                      class="input mono"
-                      readonly
-                      rows="6"
-                      aria-label="읽지 못한 데이터 {i + 1}">{raw}</textarea
-                    >
-                  {/each}
-                {/if}
-                <p class="cap muted">
-                  받아 둔 임용정보 패키지(백업 파일)가 있다면 "패키지로 이어하기"로 이어서 쓸 수
-                  있어요.
-                </p>
-              </div>
-            {/if}
+              {/if}
 
-            {#if app.undoSavedAt}
-              <div class="note stack" id="welcome-undo">
-                <p>
-                  불러오기 직전 상태가 보관돼 있어요. <span class="cap muted nowrap">
-                    ({formatInstant(app.undoSavedAt)})
-                  </span>
-                </p>
-                <div class="btn-row">
-                  <button type="button" class="btn small" onclick={undoImport}>
-                    <Icon name="icon-undo" /> 불러오기 전으로 되돌리기
+              {#if app.undoSavedAt}
+                <div class="note stack" id="welcome-undo">
+                  <p>
+                    불러오기 직전 상태가 보관돼 있어요. <span class="cap muted nowrap">
+                      ({formatInstant(app.undoSavedAt)})
+                    </span>
+                  </p>
+                  <div class="btn-row">
+                    <button type="button" class="btn small" onclick={undoImport}>
+                      <Icon name="icon-undo" /> 불러오기 전으로 되돌리기
+                    </button>
+                  </div>
+                </div>
+              {/if}
+
+              <div class="choices">
+                <button
+                  type="button"
+                  class="btn primary choice"
+                  bind:this={startBtn}
+                  onclick={start}
+                >
+                  <Icon name="icon-egg" scale={2} />
+                  <span>새로 시작</span>
+                </button>
+                <button type="button" class="btn choice" onclick={() => (importing = true)}>
+                  <Icon name="icon-package" scale={2} />
+                  <span>패키지로 이어하기</span>
+                </button>
+              </div>
+              <p class="cap muted center">위의 새로 시작은 공무원 인사·호봉 계산용이에요.</p>
+              {#if life.value.current}
+                <button
+                  type="button"
+                  class="btn primary"
+                  id="life-resume"
+                  onclick={() => openLife(undefined, true)}
+                >
+                  나의 생활 기록 이어하기
+                </button>
+              {:else}
+                <div class="btn-row wrap">
+                  <button
+                    type="button"
+                    class="btn"
+                    id="life-worker"
+                    onclick={() => openLife('worker')}
+                  >
+                    공무직으로 시작
+                  </button>
+                  <button
+                    type="button"
+                    class="btn"
+                    id="life-intern"
+                    onclick={() => openLife('intern')}
+                  >
+                    인턴으로 시작
                   </button>
                 </div>
-              </div>
+              {/if}
+              <button type="button" class="btn" onclick={() => openLife()}>
+                공무원·공무직·인턴 생활 모드
+              </button>
+              <p class="cap muted center">
+                공무원 임용정보 없이도 계약 급여·휴가·교감을 기록할 수 있어요.
+              </p>
+              <p class="cap muted center">{TALK.package.welcome}</p>
+              <p class="cap muted center fine-only">
+                임용정보 패키지 파일을 이 화면에 끌어다 놓아도 돼요.
+              </p>
             {/if}
 
-            <div class="choices">
-              <button type="button" class="btn primary choice" bind:this={startBtn} onclick={start}>
-                <Icon name="icon-egg" scale={2} />
-                <span>새로 시작</span>
-              </button>
-              <button type="button" class="btn choice" onclick={() => (importing = true)}>
-                <Icon name="icon-package" scale={2} />
-                <span>패키지로 이어하기</span>
-              </button>
-            </div>
-            <p class="cap muted center">위의 새로 시작은 공무원 인사·호봉 계산용이에요.</p>
-            {#if life.value.current}
-              <button type="button" class="btn primary" id="life-resume" onclick={() => openLife(undefined, true)}>
-                나의 생활 기록 이어하기
-              </button>
-            {:else}
-              <div class="btn-row wrap">
-                <button type="button" class="btn" id="life-worker" onclick={() => openLife('worker')}>
-                  공무직으로 시작
-                </button>
-                <button type="button" class="btn" id="life-intern" onclick={() => openLife('intern')}>
-                  인턴으로 시작
-                </button>
-              </div>
+            <ul class="facts cap">
+              <li>
+                <Icon name="icon-shield" /> 서버가 없어요. 입력한 내용은 이 브라우저에만 저장돼요.
+              </li>
+              <li>
+                <Icon name="icon-lock" /> 외부로 나가는 통신이 없어요. 인터넷이 막힌 업무망에서도 그대로
+                동작해요.
+              </li>
+              <li>
+                <Icon name="icon-user" /> 실명·소속은 묻지 않아요. 이름 대신 닉네임을 쓰고, 직종·계급은
+                계산 규정을 고르는 데만 써요. 홈 화면의 계급 이름은 설정 '내 정보'에서 숨길 수 있어요.
+              </li>
+              <li><Icon name="icon-book" /> 금액은 봉급표 기준 추정치이며 실수령액과 달라요.</li>
+            </ul>
+            {#if !app.persistent}
+              <p class="note warn">
+                이 브라우저는 저장소를 쓸 수 없는 상태예요(사생활 보호 창이거나 정책으로 막힘). 창을
+                닫으면 내용이 사라지니 임용정보 패키지를 내려받아 보관해 주세요.
+              </p>
             {/if}
-            <button type="button" class="btn" onclick={() => openLife()}>
-              공무원·공무직·인턴 생활 모드
-            </button>
-            <p class="cap muted center">
-              공무원 임용정보 없이도 계약 급여·휴가·교감을 기록할 수 있어요.
-            </p>
-            <p class="cap muted center">{TALK.package.welcome}</p>
-            <p class="cap muted center fine-only">
-              임용정보 패키지 파일을 이 화면에 끌어다 놓아도 돼요.
-            </p>
-          {/if}
-
-          <ul class="facts cap">
-            <li>
-              <Icon name="icon-shield" /> 서버가 없어요. 입력한 내용은 이 브라우저에만 저장돼요.
-            </li>
-            <li>
-              <Icon name="icon-lock" /> 외부로 나가는 통신이 없어요. 인터넷이 막힌 업무망에서도 그대로
-              동작해요.
-            </li>
-            <li>
-              <Icon name="icon-user" /> 실명·소속은 묻지 않아요. 이름 대신 닉네임을 쓰고, 직종·계급은
-              계산 규정을 고르는 데만 써요. 홈 화면의 계급 이름은 설정 '내 정보'에서 숨길 수 있어요.
-            </li>
-            <li><Icon name="icon-book" /> 금액은 봉급표 기준 추정치이며 실수령액과 달라요.</li>
-          </ul>
-          {#if !app.persistent}
-            <p class="note warn">
-              이 브라우저는 저장소를 쓸 수 없는 상태예요(사생활 보호 창이거나 정책으로 막힘). 창을
-              닫으면 내용이 사라지니 임용정보 패키지를 내려받아 보관해 주세요.
-            </p>
-          {/if}
-        </div>
-      </section>
-    {/if}
-    {#if talkOpened}
-      <div hidden={step !== 'talk'}>
-        <Talk
-          bind:this={talk}
-          {draft}
-          bind:look
-          bind:showIdentity
-          bind:haptics
-          active={step === 'talk'}
-          onform={goForm}
-          onhatch={() => create(draft.toProfile(), draft.payday)}
-          onexit={() => goIntro({ viaHistory: !guarded })}
-          onpoke={(n) => {
-            talkPokes = n;
-            countPokes();
-          }}
-        />
-      </div>
-    {/if}
-    {#if formOpened}
-      <div hidden={step !== 'form'}>
-        <section class="win" id="welcome-form" aria-labelledby="welcome-form-title">
-          <header class="win-title">
-            <button type="button" class="btn ghost small back" onclick={() => goIntro()}>
-              <Icon name="icon-chevron-left" /> <span class="back-text">뒤로</span>
-            </button>
-            <h1 id="welcome-form-title" tabindex="-1" bind:this={formHeading}>내 정보 넣기</h1>
-            <button
-              type="button"
-              class="btn ghost small mode"
-              onclick={goTalk}
-              title={TALK.modes.talkHint}
-            >
-              <Icon name="icon-chat" />
-              {TALK.modes.talk}
-            </button>
-            <!-- 칸을 떠날 때 알이 반응하며 울리므로 이 화면에도 진동 단추를 둔다(대화 화면과 같은 단추·같은 값) -->
-            <HapticsToggle bind:haptics />
-          </header>
-          <!-- 폼을 내려도 위에 붙어 있는 알(누르면 반응한다. 붙어 있기는 단추가 맡는다) -->
-          <EggPoke
-            egg={formEgg}
-            stage={formStage}
-            sticky
-            onpoke={(n) => {
-              formPokes = n;
-              countPokes();
-            }}
-          >
-            <span class="mini-stage" aria-hidden="true">
-              <EggStage
-                bind:this={formEgg}
-                pokeable
-                stage={formStage}
-                ready={formFilled === FORM_KEYS.length}
-                scale={2}
-                rows={30}
-              />
-            </span>
-          </EggPoke>
-          {#if formGreeting}
-            <p class="cap note center" id="form-meeting-reply" role="status">{formGreeting}</p>
-          {/if}
-          <div class="win-body" onfocusout={onFormFocusOut}>
-            <ProfileForm
-              {draft}
-              askPayday
-              askLeaveGrant
-              submitLabel="알 깨우기"
-              ready={{
-                icon: 'icon-egg',
-                line: TALK.modes.formReady,
-                pending: TALK.modes.formPending,
-              }}
-              onsubmit={(profile, payday) => create(profile, payday)}
-            />
           </div>
         </section>
-        <p class="cap muted center foot">
-          적용 대상: {rules.target.label} — 일반직(공안·우정 포함)·경찰·소방·국공립 교원. 지방공무원 일반직(시·도
-          교육청·학교 포함)·해양경찰·외무는 일부, 군무원과 그 밖의 특정직은 준비 중이에요. 입력한 값은
-          설정에서 언제든 고칠 수 있어요.
-        </p>
-      </div>
-    {/if}
-    {#if step === 'hatch' && hatchedLook}
-      <Hatch
-        look={hatchedLook}
-        nickname={view.profile.nickname}
-        {seed}
-        {poked}
-        meetingMode={prefs.value.onboardMode}
-        onend={() => app.finishHatch()}
-      />
-    {/if}
-  </div>
-</main>
+      {/if}
+      {#if talkOpened}
+        <div hidden={step !== 'talk'}>
+          <Talk
+            bind:this={talk}
+            {draft}
+            bind:look
+            bind:showIdentity
+            bind:haptics
+            active={step === 'talk'}
+            onform={goForm}
+            onhatch={() => create(draft.toProfile(), draft.payday)}
+            onexit={() => goIntro({ viaHistory: !guarded })}
+            onpoke={(n) => {
+              talkPokes = n;
+              countPokes();
+            }}
+          />
+        </div>
+      {/if}
+      {#if formOpened}
+        <div hidden={step !== 'form'}>
+          <section class="win" id="welcome-form" aria-labelledby="welcome-form-title">
+            <header class="win-title">
+              <button type="button" class="btn ghost small back" onclick={() => goIntro()}>
+                <Icon name="icon-chevron-left" /> <span class="back-text">뒤로</span>
+              </button>
+              <h1 id="welcome-form-title" tabindex="-1" bind:this={formHeading}>내 정보 넣기</h1>
+              <button
+                type="button"
+                class="btn ghost small mode"
+                onclick={goTalk}
+                title={TALK.modes.talkHint}
+              >
+                <Icon name="icon-chat" />
+                {TALK.modes.talk}
+              </button>
+              <!-- 칸을 떠날 때 알이 반응하며 울리므로 이 화면에도 진동 단추를 둔다(대화 화면과 같은 단추·같은 값) -->
+              <HapticsToggle bind:haptics />
+            </header>
+            <!-- 폼을 내려도 위에 붙어 있는 알(누르면 반응한다. 붙어 있기는 단추가 맡는다) -->
+            <EggPoke
+              egg={formEgg}
+              stage={formStage}
+              sticky
+              onpoke={(n) => {
+                formPokes = n;
+                countPokes();
+              }}
+            >
+              <span class="mini-stage" aria-hidden="true">
+                <EggStage
+                  bind:this={formEgg}
+                  pokeable
+                  stage={formStage}
+                  ready={formFilled === FORM_KEYS.length}
+                  scale={2}
+                  rows={30}
+                />
+              </span>
+            </EggPoke>
+            {#if formGreeting}
+              <p class="cap note center" id="form-meeting-reply" role="status">{formGreeting}</p>
+            {/if}
+            <div class="win-body" onfocusout={onFormFocusOut}>
+              <ProfileForm
+                {draft}
+                askPayday
+                askLeaveGrant
+                submitLabel="알 깨우기"
+                ready={{
+                  icon: 'icon-egg',
+                  line: TALK.modes.formReady,
+                  pending: TALK.modes.formPending,
+                }}
+                onsubmit={(profile, payday) => create(profile, payday)}
+              />
+            </div>
+          </section>
+          <p class="cap muted center foot">
+            적용 대상: {rules.target.label} — 일반직(공안·우정 포함)·경찰·소방·국공립 교원. 지방공무원
+            일반직(시·도 교육청·학교 포함)·해양경찰·외무는 일부, 군무원과 그 밖의 특정직은 준비 중이에요.
+            입력한 값은 설정에서 언제든 고칠 수 있어요.
+          </p>
+        </div>
+      {/if}
+      {#if step === 'hatch' && hatchedLook}
+        <Hatch
+          look={hatchedLook}
+          nickname={view.profile.nickname}
+          {seed}
+          {poked}
+          meetingMode={prefs.value.onboardMode}
+          onend={() => app.finishHatch()}
+        />
+      {/if}
+    </div>
+  </main>
 
-{#if living}
-  <LifeDialog {initialRole} onclose={closeLife} />
-{/if}
+  {#if living}
+    <LifeDialog {initialRole} onclose={closeLife} />
+  {/if}
 {/if}
 
 {#if importing}

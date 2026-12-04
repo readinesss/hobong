@@ -81,7 +81,12 @@
     careerLook,
     initialRole,
     standalone = false,
-  }: { onclose: () => void; careerLook?: Look; initialRole?: LifeRole; standalone?: boolean } = $props();
+  }: {
+    onclose: () => void;
+    careerLook?: Look;
+    initialRole?: LifeRole;
+    standalone?: boolean;
+  } = $props();
   let homeHeading = $state<HTMLHeadingElement>();
   let work = $state<WorkRecord>(emptyWork());
   let editing = $state(false);
@@ -997,7 +1002,9 @@
       <div class="win-body stack wide">
         <div class="row wrap">
           <button type="button" class="btn small" onclick={onclose}>시작 화면으로</button>
-          <span class="cap">{ROLE_NAMES[data.current?.role ?? initialRole ?? 'other']} 생활 홈</span>
+          <span class="cap">
+            {ROLE_NAMES[data.current?.role ?? initialRole ?? 'other']} 생활 홈
+          </span>
         </div>
         {@render content()}
       </div>
@@ -1025,8 +1032,8 @@
   .life-home {
     width: min(780px, 100%);
     margin: 0 auto;
-    padding: calc(12px + var(--safe-t)) calc(12px + var(--safe-r))
-      calc(12px + var(--safe-b)) calc(12px + var(--safe-l));
+    padding: calc(12px + var(--safe-t)) calc(12px + var(--safe-r)) calc(12px + var(--safe-b))
+      calc(12px + var(--safe-l));
   }
   .life-shell {
     min-width: 0;
