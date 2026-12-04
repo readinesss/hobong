@@ -29,6 +29,9 @@ test('개인별 보수명세: 실제 항목과 공제 합계, 정정 원문 및 
   await expect(dialog.getByText('월 실수령 합계: 미확인')).toBeVisible();
   await dialog.getByLabel('각 명세가 서로 다른 지급분이며 중복 합산이 아님을 확인했어요.').check();
   await expect(dialog.getByText('월 실수령 합계: 1,100,000원')).toBeVisible();
+  await dialog.getByText('월별 지급·공제 항목별 합계', { exact: true }).click();
+  await expect(dialog.getByText('지급 · 가상수당 (1행)', { exact: true })).toBeVisible();
+  await expect(dialog.getByText('공제 · 가상공제 (1행)', { exact: true })).toBeVisible();
   expect((await storedData(page))?.profile).toEqual(before);
   expect(errors).toEqual([]);
 });

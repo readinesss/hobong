@@ -11,6 +11,7 @@
     emptyStatement,
     latestStatements,
     monthlyActual,
+    monthlyActualItems,
     parsePayTsv,
     PAY_ITEMS,
     PAY_KINDS,
@@ -41,6 +42,7 @@
   const records = $derived(life.value.payroll);
   const actuals = $derived(latestStatements(records).filter((item) => item.kind === 'actual'));
   const monthSummary = $derived(monthlyActual(records, monthlyMonth, confirmedSeparate));
+  const monthItems = $derived(monthlyActualItems(records, monthlyMonth, confirmedSeparate));
   const actualMonths = $derived([...new Set(actuals.map((item) => item.month))].sort().reverse());
   $effect(() => {
     void records;
@@ -320,6 +322,18 @@
           <p>월 지급 합계: {fmt(monthSummary.totals?.gross ?? null)}</p>
           <p>월 공제 합계: {fmt(monthSummary.totals?.deduction ?? null)}</p>
           <p>월 실수령 합계: {fmt(monthSummary.totals?.net ?? null)}</p>
+          {#if monthItems}
+            <details class="stack">
+              <summary>월별 지급·공제 항목별 합계</summary>
+              <p class="cap muted">명세의 원래 명칭과 지급·공제 구분을 유지하며, 명칭이 같은 항목만 합산해요.</p>
+              {#each monthItems as item (JSON.stringify([item.side, item.name]))}
+                <div class="kv">
+                  <span class="cap">{item.side === 'pay' ? '지급' : '공제'} · {item.name} ({item.rows}행)</span>
+                  <span>{fmt(item.amount)}</span>
+                </div>
+              {/each}
+            </details>
+          {/if}
         {/if}
         <p class="cap muted">
           지급월 기준 최신 실제 명세만 합산해요. 예상·가상·근무 원장은 제외하고 정정 전 명세는

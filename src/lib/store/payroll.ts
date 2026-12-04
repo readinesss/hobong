@@ -323,3 +323,23 @@ export function monthlyActual(records: PayStatement[], month: string, confirmedS
     : null;
   return { count: actuals.length, incomplete: actuals.length - complete.length, totals };
 }
+
+/** Keep original item labels and distinguish payments from deductions, even if their names match. */
+export function monthlyActualItems(records: PayStatement[], month: string, confirmedSeparate: boolean) {
+  if (!monthlyActual(records, month, confirmedSeparate).totals) return null;
+  const entries = new Map<string, { side: PaySide; name: string; amount: number; rows: number }>();
+  for (const statement of latestStatements(records)) {
+    if (statement.kind !== 'actual' || statement.month !== month) continue;
+    for (const row of statement.rows) {
+      const key = JSON.stringify([row.side, row.name]);
+      const previous = entries.get(key);
+      entries.set(key, {
+        side: row.side,
+        name: row.name,
+        amount: (previous?.amount ?? 0) + (row.amount ?? 0),
+        rows: (previous?.rows ?? 0) + 1,
+      });
+    }
+  }
+  return [...entries.values()].sort((a, b) => (a.side === b.side ? a.name.localeCompare(b.name, 'ko') : a.side === 'pay' ? -1 : 1));
+}
