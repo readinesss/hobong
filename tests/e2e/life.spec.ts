@@ -177,7 +177,9 @@ for (const [role, label] of [
     await expect(dialog.getByText('계약 종료 D-36', { exact: true })).toBeVisible();
     await expect(dialog.getByText('계약 진행률 40%', { exact: true })).toBeVisible();
     await expect(dialog.getByText('정기 급여일 D-day · 2026-11-25')).toBeVisible();
-    await expect(dialog.getByText('달력에 월급날 표시가 있어요! 함께 작은 기쁨을 나눠요.')).toBeVisible();
+    await expect(
+      dialog.getByText('달력에 월급날 표시가 있어요! 함께 작은 기쁨을 나눠요.'),
+    ).toBeVisible();
     await page.reload();
     await page.getByRole('button', { name: '나의 생활 기록 이어하기' }).click();
     await expect(dialog.getByText(`${label} · 호칭 미정`)).toBeVisible();

@@ -81,15 +81,23 @@
   }
   const hour = $derived(clock.now.getHours());
   const moment = $derived(style ? playMoment(style, hour) : null);
-  const event = $derived(companionMoment({
-    retired: view.retired,
-    raise: view.raisedToday && !view.retired,
-    promotion: !view.retired && view.profile.rankDate === view.today && view.profile.hireDate !== view.today,
-    firstDay: !view.retired && view.profile.hireDate === view.today,
-    anniversary: view.anniversaryYears !== null,
-    leave: view.todayLeaveRecords.length > 0 && !view.retired,
-    payday: view.isPayday,
-  }, style));
+  const event = $derived(
+    companionMoment(
+      {
+        retired: view.retired,
+        raise: view.raisedToday && !view.retired,
+        promotion:
+          !view.retired &&
+          view.profile.rankDate === view.today &&
+          view.profile.hireDate !== view.today,
+        firstDay: !view.retired && view.profile.hireDate === view.today,
+        anniversary: view.anniversaryYears !== null,
+        leave: view.todayLeaveRecords.length > 0 && !view.retired,
+        payday: view.isPayday,
+      },
+      style,
+    ),
+  );
 
   // 선택형 동작, 타이머 하나. 입력과 숨김 상태에서는 중단하고 재생을 몰아서 하지 않는다.
   $effect(() => {

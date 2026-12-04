@@ -15,7 +15,10 @@ export type FamilyProfiles = Record<string, FamilyProfile>;
 export function cleanName(value: unknown): string | null {
   if (typeof value !== 'string') return null;
   const name = value.trim();
-  return name.length <= 24 && ![...name].some((c) => c.charCodeAt(0) < 32 || c.charCodeAt(0) === 127) ? name : null;
+  return name.length <= 24 &&
+    ![...name].some((c) => c.charCodeAt(0) < 32 || c.charCodeAt(0) === 127)
+    ? name
+    : null;
 }
 
 export function readFamilyProfiles(
@@ -92,7 +95,7 @@ export function familyAxes(profile: FamilyProfile, today: string) {
   const base = profile.style;
   const left = 'ESTJ';
   const right = 'INFP';
-  const scores = Array.from({ length: 4 }, (_, i) => (!base ? 0 : base[i] === left[i] ? 3 : -3));
+  const scores: number[] = Array.from({ length: 4 }, (_, i) => (!base ? 0 : base[i] === left[i] ? 3 : -3));
   const memories = profile.memories.filter((item) => item.day <= today).slice(-30);
   const weights: Record<CareAction, number[]> = {
     care: [1, 0, -2, 0],

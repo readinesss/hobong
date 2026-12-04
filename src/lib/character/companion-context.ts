@@ -3,7 +3,17 @@ import type { WorkRecord } from './life.ts';
 import type { PlayStyle } from './play-style.ts';
 import { nextRegularPayday } from './work-period.ts';
 
-export type CompanionEvent = 'retired' | 'contractEnd' | 'raise' | 'promotion' | 'anniversary' | 'firstDay' | 'leave' | 'payday' | 'recordedPay' | 'contractSoon';
+export type CompanionEvent =
+  | 'retired'
+  | 'contractEnd'
+  | 'raise'
+  | 'promotion'
+  | 'anniversary'
+  | 'firstDay'
+  | 'leave'
+  | 'payday'
+  | 'recordedPay'
+  | 'contractSoon';
 export interface CompanionContext {
   retired?: boolean;
   contractEnd?: boolean;
@@ -18,23 +28,60 @@ export interface CompanionContext {
 }
 
 const LINES: Record<CompanionEvent, [string, string]> = {
-  retired: ['새로운 일상의 계획을 함께 찾아요.', '오랫동안 함께 걸었어요. 이제도 우리 이야기는 계속돼요.'],
-  contractEnd: ['일터의 한 장을 정리할 날이에요. 다음 이야기도 함께 준비해요.', '함께한 일터의 마지막 장이에요. 수고 많았어요.'],
-  raise: ['오늘의 승급 기록을 작은 책갈피로 남겨요!', '우와, 오늘도 한 걸음 자랐어요! 함께 축하해요.'],
+  retired: [
+    '새로운 일상의 계획을 함께 찾아요.',
+    '오랫동안 함께 걸었어요. 이제도 우리 이야기는 계속돼요.',
+  ],
+  contractEnd: [
+    '일터의 한 장을 정리할 날이에요. 다음 이야기도 함께 준비해요.',
+    '함께한 일터의 마지막 장이에요. 수고 많았어요.',
+  ],
+  raise: [
+    '오늘의 승급 기록을 작은 책갈피로 남겨요!',
+    '우와, 오늘도 한 걸음 자랐어요! 함께 축하해요.',
+  ],
   promotion: ['새로운 역할의 기록을 함께 펼쳐요.', '새 역할의 기록도 우리 이야기의 한 장이에요!'],
-  anniversary: ['함께 걸어온 일터의 기록을 돌아봐요.', '오늘은 일터에서 함께 걸어온 날을 기억해요.'],
-  firstDay: ['새 일터의 첫 장이에요. 차근차근 알아봐요.', '새 일터에서도 곁에 있을게요. 함께 출발해요!'],
-  leave: ['오늘 기록한 연가에 맞춰 여유를 챙겨요.', '오늘은 기록해 둔 연가도 있네요. 잠깐 쉬어 가요!'],
-  payday: ['오늘은 예정된 급여일이에요. 실제 명세도 확인해요.', '달력에 월급날 표시가 있어요! 함께 작은 기쁨을 나눠요.'],
+  anniversary: [
+    '함께 걸어온 일터의 기록을 돌아봐요.',
+    '오늘은 일터에서 함께 걸어온 날을 기억해요.',
+  ],
+  firstDay: [
+    '새 일터의 첫 장이에요. 차근차근 알아봐요.',
+    '새 일터에서도 곁에 있을게요. 함께 출발해요!',
+  ],
+  leave: [
+    '오늘 기록한 연가에 맞춰 여유를 챙겨요.',
+    '오늘은 기록해 둔 연가도 있네요. 잠깐 쉬어 가요!',
+  ],
+  payday: [
+    '오늘은 예정된 급여일이에요. 실제 명세도 확인해요.',
+    '달력에 월급날 표시가 있어요! 함께 작은 기쁨을 나눠요.',
+  ],
   recordedPay: ['오늘의 지급 기록을 확인했어요.', '오늘의 급여 기록도 우리 추억의 한 장이에요.'],
-  contractSoon: ['계약 종료 예정일이 가까워요. 다음 일정을 살펴봐요.', '일터의 한 장이 마무리될 때가 다가와요. 함께 준비해요.'],
+  contractSoon: [
+    '계약 종료 예정일이 가까워요. 다음 일정을 살펴봐요.',
+    '일터의 한 장이 마무리될 때가 다가와요. 함께 준비해요.',
+  ],
 };
 
 export function companionMoment(context: CompanionContext, style?: PlayStyle) {
-  const order: CompanionEvent[] = ['retired','contractEnd','promotion','raise','anniversary','firstDay','leave','recordedPay','payday','contractSoon'];
+  const order: CompanionEvent[] = [
+    'retired',
+    'contractEnd',
+    'promotion',
+    'raise',
+    'anniversary',
+    'firstDay',
+    'leave',
+    'recordedPay',
+    'payday',
+    'contractSoon',
+  ];
   const event = order.find((key) => context[key]);
   if (!event) return null;
-  const smile = ['raise','promotion','anniversary','firstDay','payday','recordedPay'].includes(event);
+  const smile = ['raise', 'promotion', 'anniversary', 'firstDay', 'payday', 'recordedPay'].includes(
+    event,
+  );
   return { event, line: LINES[event][style?.[2] === 'T' ? 0 : 1], smile };
 }
 
@@ -50,8 +97,15 @@ export function workCompanionContext(work: WorkRecord | null, today: string): Co
     firstDay: validStart && work.start === today,
     contractEnd: active && remaining === 0,
     contractSoon: active && remaining !== null && remaining > 0 && remaining <= 7,
-    leave: active && work.ledger.some((entry) => entry.day === today && entry.kind === 'leave' && !entry.voided && entry.amount > 0),
-    recordedPay: work.ledger.some((entry) => entry.day === today && entry.kind === 'pay' && !entry.voided && entry.amount > 0),
+    leave:
+      active &&
+      work.ledger.some(
+        (entry) =>
+          entry.day === today && entry.kind === 'leave' && !entry.voided && entry.amount > 0,
+      ),
+    recordedPay: work.ledger.some(
+      (entry) => entry.day === today && entry.kind === 'pay' && !entry.voided && entry.amount > 0,
+    ),
     payday: active && nextRegularPayday(work, today)?.date === today,
   };
 }

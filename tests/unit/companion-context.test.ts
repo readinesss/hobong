@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { companionMoment, workCompanionContext } from '../../src/lib/character/companion-context.ts';
+import {
+  companionMoment,
+  workCompanionContext,
+} from '../../src/lib/character/companion-context.ts';
 import { emptyWork } from '../../src/lib/character/life.ts';
 
 describe('평생 동반자의 생활 맥락', () => {
@@ -9,11 +12,19 @@ describe('평생 동반자의 생활 맥락', () => {
   it('우선순위와 놀이 성향별 대사를 구분한다', () => {
     expect(companionMoment({ retired: true, payday: true }, 'ENFP')?.event).toBe('retired');
     expect(companionMoment({ raise: true, payday: true }, 'INTJ')?.event).toBe('raise');
-    expect(companionMoment({ leave: true }, 'INTJ')?.line).not.toBe(companionMoment({ leave: true }, 'ENFP')?.line);
+    expect(companionMoment({ leave: true }, 'INTJ')?.line).not.toBe(
+      companionMoment({ leave: true }, 'ENFP')?.line,
+    );
     expect(companionMoment({ payday: true }, 'INTJ')?.line).toContain('예정');
   });
   it('공무직 계약 시작·종료·급여일은 입력된 날짜로만 반응한다', () => {
-    const work = { ...emptyWork(), role: 'worker' as const, start: '2026-12-01', end: '2026-12-31', payday: 25 };
+    const work = {
+      ...emptyWork(),
+      role: 'worker' as const,
+      start: '2026-12-01',
+      end: '2026-12-31',
+      payday: 25,
+    };
     expect(workCompanionContext(work, '2026-12-01').firstDay).toBe(true);
     expect(workCompanionContext(work, '2026-12-25').payday).toBe(true);
     expect(workCompanionContext(work, '2026-12-25').recordedPay).toBe(false);

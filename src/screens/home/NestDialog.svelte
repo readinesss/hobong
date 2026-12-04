@@ -91,7 +91,10 @@
 
 <Modal title="호봉이의 둥지" icon="icon-feather" {onclose}>
   <div class="stack wide" id="hobong-nest">
-    <div class="nest-stage" data-theme={LEGACY_NEST_PLAY_ENABLED ? (nest.egg?.theme ?? revealed ?? selected) : 'sun'}>
+    <div
+      class="nest-stage"
+      data-theme={LEGACY_NEST_PLAY_ENABLED ? (nest.egg?.theme ?? revealed ?? selected) : 'sun'}
+    >
       <PixelNestBackground />
       {#if LEGACY_NEST_PLAY_ENABLED && nest.egg}
         {#key nest.egg.stage}
@@ -185,124 +188,124 @@
       <p class="cap muted">움직임 줄이기에서는 가만히 있어요.</p>
     </fieldset>
     {#if LEGACY_NEST_PLAY_ENABLED}
-    <fieldset class="stack">
-      <legend>기념 알</legend>
-      {#if nest.egg}
-        <p class="cap">시간 제한도, 돌보지 않을 때의 불이익도 없어요.</p>
-        <div class="btn-row wrap">
-          {#if nest.egg.stage < 2}
-            <button type="button" class="btn primary" onclick={warm}>알 품기</button>
-          {:else}
-            <button type="button" class="btn primary" onclick={hatch}>부화시키기</button>
+      <fieldset class="stack">
+        <legend>기념 알</legend>
+        {#if nest.egg}
+          <p class="cap">시간 제한도, 돌보지 않을 때의 불이익도 없어요.</p>
+          <div class="btn-row wrap">
+            {#if nest.egg.stage < 2}
+              <button type="button" class="btn primary" onclick={warm}>알 품기</button>
+            {:else}
+              <button type="button" class="btn primary" onclick={hatch}>부화시키기</button>
+            {/if}
+            <button type="button" class="btn" onclick={cancel}>알 내려놓기</button>
+          </div>
+        {:else}
+          <div class="btn-row wrap">
+            {#each THEMES as theme (theme)}
+              <button
+                type="button"
+                class="btn"
+                aria-pressed={selected === theme}
+                onclick={() => (selected = theme)}
+              >
+                {NAMES[theme]}
+              </button>
+            {/each}
+          </div>
+          <p class="cap">{THEME_STORIES[selected]}</p>
+          <label class="stack">
+            계승할 부모 솜봉이
+            <select class="input" bind:value={parent}>
+              <option value="">현재 호봉이 · 새 계보</option>
+              {#each history as child, index (child.id)}
+                <option value={child.id}>
+                  {index + 1}번 · {NAMES[child.theme]} · {child.generation}세대
+                </option>
+              {/each}
+            </select>
+          </label>
+          {#if ancestor}
+            <p class="cap">부모의 몸 색과 성격을 이어받아요. 새 알의 테마는 직접 선택해요.</p>
           {/if}
-          <button type="button" class="btn" onclick={cancel}>알 내려놓기</button>
-        </div>
-      {:else}
-        <div class="btn-row wrap">
-          {#each THEMES as theme (theme)}
-            <button
-              type="button"
-              class="btn"
-              aria-pressed={selected === theme}
-              onclick={() => (selected = theme)}
-            >
-              {NAMES[theme]}
-            </button>
-          {/each}
-        </div>
-        <p class="cap">{THEME_STORIES[selected]}</p>
-        <label class="stack">
-          계승할 부모 솜봉이
-          <select class="input" bind:value={parent}>
-            <option value="">현재 호봉이 · 새 계보</option>
-            {#each history as child, index (child.id)}
-              <option value={child.id}>
-                {index + 1}번 · {NAMES[child.theme]} · {child.generation}세대
-              </option>
-            {/each}
-          </select>
-        </label>
-        {#if ancestor}
-          <p class="cap">부모의 몸 색과 성격을 이어받아요. 새 알의 테마는 직접 선택해요.</p>
+          <button
+            type="button"
+            class="btn primary"
+            disabled={history.length >= LINEAGE_LIMIT}
+            onclick={lay}
+          >
+            알 낳기
+          </button>
+          {#if history.length >= LINEAGE_LIMIT}<p>
+              개체 기록 한도에 도달했어요. 기존 개체는 보존해요.
+            </p>{/if}
         {/if}
-        <button
-          type="button"
-          class="btn primary"
-          disabled={history.length >= LINEAGE_LIMIT}
-          onclick={lay}
-        >
-          알 낳기
-        </button>
-        {#if history.length >= LINEAGE_LIMIT}<p>
-            개체 기록 한도에 도달했어요. 기존 개체는 보존해요.
-          </p>{/if}
-      {/if}
-      <p role="status">{message}</p>
-    </fieldset>
-    <fieldset class="stack">
-      <legend>기념 도감 ({nest.collection.length}/{THEMES.length})</legend>
-      <ul class="collection">
-        {#each THEMES as theme (theme)}
-          <li data-theme={theme} class:collected={nest.collection.includes(theme)}>
-            <div class="keepsake" aria-hidden="true">
-              <Sprite
-                sprite={characterRules.egg}
-                frame={nest.collection.includes(theme) ? 3 : 0}
-                scale={1}
-                animate={false}
-              />
-            </div>
-            <p>{NAMES[theme]} · {nest.collection.includes(theme) ? '모았어요' : '아직'}</p>
-          </li>
-        {/each}
-      </ul>
-      <p class="cap muted">같은 알은 기본 도감 한 칸만 채워요.</p>
-      <p>성격 계승 도감 ({nest.traits?.length ?? 0}/{KEEPSAKE_TRAITS.length})</p>
-      <ul class="collection">
-        {#each THEMES as theme (theme)}
-          <li data-theme={theme}>
-            <p>{NAMES[theme]}</p>
-            {#each PERSONALITIES as trait (trait)}
-              <p class="cap">
-                {PERSONALITY_NAMES[trait]} · {nest.traits?.includes(`${theme}:${trait}`)
-                  ? '모았어요'
-                  : '아직'}
-              </p>
-            {/each}
-          </li>
-        {/each}
-      </ul>
-      <p class="cap muted">
-        새 알은 선택한 부모 또는 현재 호봉이의 성격을 이어받아요. 기존 알과 도감은 그대로예요.
-      </p>
-      <details>
-        <summary>개체별 계보 ({history.length}/{LINEAGE_LIMIT})</summary>
-        <p class="cap muted">
-          한 부모의 색과 성격을 이어받는 놀이용 계승이에요. 기존 도감에는 개체를 임의로 추가하지
-          않아요.
-        </p>
-        <ol class="lineage">
-          {#each history as child, index (child.id)}
-            <li class="row">
-              <Sprite
-                look={childLook(child)}
-                scale={1}
-                animate={false}
-                pose={{ smile: child.inherited === 'lively' }}
-              />
-              <div class="stack">
-                <p>{index + 1}번 · {NAMES[child.theme]} · {child.generation}세대</p>
-                <p class="cap">
-                  {PERSONALITY_NAMES[child.inherited]} · {child.parent
-                    ? '부모 ' + (history.findIndex((item) => item.id === child.parent) + 1) + '번'
-                    : '새 계보'}
-                </p>
+        <p role="status">{message}</p>
+      </fieldset>
+      <fieldset class="stack">
+        <legend>기념 도감 ({nest.collection.length}/{THEMES.length})</legend>
+        <ul class="collection">
+          {#each THEMES as theme (theme)}
+            <li data-theme={theme} class:collected={nest.collection.includes(theme)}>
+              <div class="keepsake" aria-hidden="true">
+                <Sprite
+                  sprite={characterRules.egg}
+                  frame={nest.collection.includes(theme) ? 3 : 0}
+                  scale={1}
+                  animate={false}
+                />
               </div>
+              <p>{NAMES[theme]} · {nest.collection.includes(theme) ? '모았어요' : '아직'}</p>
             </li>
           {/each}
-        </ol>
-      </details>
-    </fieldset>
+        </ul>
+        <p class="cap muted">같은 알은 기본 도감 한 칸만 채워요.</p>
+        <p>성격 계승 도감 ({nest.traits?.length ?? 0}/{KEEPSAKE_TRAITS.length})</p>
+        <ul class="collection">
+          {#each THEMES as theme (theme)}
+            <li data-theme={theme}>
+              <p>{NAMES[theme]}</p>
+              {#each PERSONALITIES as trait (trait)}
+                <p class="cap">
+                  {PERSONALITY_NAMES[trait]} · {nest.traits?.includes(`${theme}:${trait}`)
+                    ? '모았어요'
+                    : '아직'}
+                </p>
+              {/each}
+            </li>
+          {/each}
+        </ul>
+        <p class="cap muted">
+          새 알은 선택한 부모 또는 현재 호봉이의 성격을 이어받아요. 기존 알과 도감은 그대로예요.
+        </p>
+        <details>
+          <summary>개체별 계보 ({history.length}/{LINEAGE_LIMIT})</summary>
+          <p class="cap muted">
+            한 부모의 색과 성격을 이어받는 놀이용 계승이에요. 기존 도감에는 개체를 임의로 추가하지
+            않아요.
+          </p>
+          <ol class="lineage">
+            {#each history as child, index (child.id)}
+              <li class="row">
+                <Sprite
+                  look={childLook(child)}
+                  scale={1}
+                  animate={false}
+                  pose={{ smile: child.inherited === 'lively' }}
+                />
+                <div class="stack">
+                  <p>{index + 1}번 · {NAMES[child.theme]} · {child.generation}세대</p>
+                  <p class="cap">
+                    {PERSONALITY_NAMES[child.inherited]} · {child.parent
+                      ? '부모 ' + (history.findIndex((item) => item.id === child.parent) + 1) + '번'
+                      : '새 계보'}
+                  </p>
+                </div>
+              </li>
+            {/each}
+          </ol>
+        </details>
+      </fieldset>
     {:else}
       <p class="cap muted">이전 놀이 기록은 동반자 패키지에 그대로 보존해요.</p>
       <p role="status">{message}</p>

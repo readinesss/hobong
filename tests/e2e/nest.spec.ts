@@ -12,11 +12,18 @@ test('단일 동반자 모드: 이전 알과 가족은 숨기고 저장 정보�
     egg: { theme: 'star', stage: 1 },
     collection: ['leaf'],
     traits: ['leaf:calm'],
-    lineage: [{ id, parent: null, generation: 1, theme: 'leaf', bodyTheme: 'leaf', inherited: 'calm' }],
-    familyProfiles: { [id]: { name: '솜이', style: 'INTJ', memories: [{ day: '2026-11-01', action: 'learn' }] } },
+    lineage: [
+      { id, parent: null, generation: 1, theme: 'leaf', bodyTheme: 'leaf', inherited: 'calm' },
+    ],
+    familyProfiles: {
+      [id]: { name: '솜이', style: 'INTJ', memories: [{ day: '2026-11-01', action: 'learn' }] },
+    },
     featuredChild: id,
   };
-  await page.evaluate((nest) => localStorage.setItem('hobong.prefs', JSON.stringify({ nest })), legacy);
+  await page.evaluate(
+    (nest) => localStorage.setItem('hobong.prefs', JSON.stringify({ nest })),
+    legacy,
+  );
   await page.reload();
   await expect(page.getByRole('region', { name: '함께 사는 가족' })).toHaveCount(0);
   await page.getByRole('button', { name: '호봉이의 둥지' }).click();
@@ -66,7 +73,10 @@ test('둥지: 쓰기 실패 뒤에도 성격 설정을 유지하고 다시 저�
   expect(saved.nest.personality).toBe('lively');
   await page.reload();
   await page.getByRole('button', { name: '호봉이의 둥지' }).click();
-  await expect(dialog.getByRole('button', { name: '활발해요' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(dialog.getByRole('button', { name: '활발해요' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
   expect((await storedData(page))?.profile).toEqual(before);
   expect(errors).toEqual([]);
 });
@@ -105,7 +115,10 @@ test('둥지: 같은 항목의 외부 변경을 덮지 않는다', async ({ page
   await dialog.getByRole('button', { name: '활발해요' }).click();
   await page.evaluate(() => window.dispatchEvent(new Event('hobong-test-unblock')));
   await dialog.getByRole('button', { name: '다시 저장' }).click();
-  await expect(dialog.getByRole('button', { name: '활발해요' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(dialog.getByRole('button', { name: '활발해요' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
   await expect(dialog.getByText('다른 탭의 기록과 달라요.', { exact: false })).toBeVisible();
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('hobong.prefs') ?? '{}'));
   expect(saved.nest.egg).toEqual({ theme: 'star', stage: 1 });
