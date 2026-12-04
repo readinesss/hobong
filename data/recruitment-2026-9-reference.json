@@ -1,0 +1,241 @@
+{
+  "year": 2026,
+  "grade": 9,
+  "notice": "인사혁신처 공고 제2026-1호 (2026.1.2.)",
+  "official": "https://gongmuwon.gosi.kr/oprut/RpaRpTestPbancDtl.do?pstId=4836",
+  "copy": "https://kcue.or.kr/_upload/notice/2026/01/26/application_97351c6694e0983cde77f5026b1e874f.pdf",
+  "status": "당초 공고, 정정·최종 선발 미확인",
+  "rows": [
+    {
+      "page": 16,
+      "series": "공업직",
+      "jikryu": "일반기계",
+      "total": 32,
+      "unit": "공고 직류 모집"
+    },
+    {
+      "page": 16,
+      "series": "공업직",
+      "jikryu": "전기",
+      "total": 26,
+      "unit": "공고 직류 모집"
+    },
+    {
+      "page": 16,
+      "series": "공업직",
+      "jikryu": "화공",
+      "total": 11,
+      "unit": "공고 직류 모집"
+    },
+    {
+      "page": 16,
+      "series": "농업직",
+      "jikryu": "일반농업",
+      "total": 60,
+      "unit": "공고 직류 모집"
+    },
+    {
+      "page": 16,
+      "series": "임업직",
+      "jikryu": "산림자원",
+      "total": 35,
+      "unit": "공고 직류 모집"
+    },
+    {
+      "page": 16,
+      "series": "환경직",
+      "jikryu": "일반환경",
+      "total": 24,
+      "unit": "공고 직류 모집"
+    },
+    {
+      "page": 17,
+      "series": "시설직",
+      "jikryu": "일반토목",
+      "total": 52,
+      "unit": "공고 직류 모집"
+    },
+    {
+      "page": 17,
+      "series": "시설직",
+      "jikryu": "건축",
+      "total": 27,
+      "unit": "공고 직류 모집"
+    },
+    {
+      "page": 17,
+      "series": "시설직",
+      "jikryu": "시설조경",
+      "total": 1,
+      "unit": "공고 직류 모집"
+    },
+    {
+      "page": 17,
+      "series": "방재안전직",
+      "jikryu": "방재안전",
+      "total": 6,
+      "unit": "공고 직류 모집"
+    },
+    {
+      "page": 17,
+      "series": "전산직",
+      "jikryu": "전산개발",
+      "total": 86,
+      "unit": "공고 직류 모집"
+    },
+    {
+      "page": 17,
+      "series": "전산직",
+      "jikryu": "데이터",
+      "total": 13,
+      "unit": "공고 직류 모집"
+    },
+    {
+      "page": 17,
+      "series": "전산직",
+      "jikryu": "정보보호",
+      "total": 17,
+      "unit": "공고 직류 모집"
+    },
+    {
+      "page": 17,
+      "series": "방송통신직",
+      "jikryu": "전송기술",
+      "total": 42,
+      "unit": "공고 직류 모집"
+    },
+    {
+      "page": 17,
+      "series": "행정직",
+      "jikryu": "일반행정",
+      "total": 311,
+      "unit": "전국"
+    },
+    {
+      "page": 17,
+      "series": "행정직",
+      "jikryu": "일반행정",
+      "total": 109,
+      "unit": "지역구분"
+    },
+    {
+      "page": 17,
+      "series": "행정직",
+      "jikryu": "일반행정",
+      "total": 3,
+      "unit": "우정사업본부 전국"
+    },
+    {
+      "page": 17,
+      "series": "행정직",
+      "jikryu": "일반행정",
+      "total": 102,
+      "unit": "우정사업본부 지역"
+    },
+    {
+      "page": 17,
+      "series": "행정직",
+      "jikryu": "일반행정",
+      "total": 80,
+      "unit": "경찰청 전국"
+    },
+    {
+      "page": 17,
+      "series": "행정직",
+      "jikryu": "고용노동",
+      "total": 620,
+      "unit": "공고 직류 모집"
+    },
+    {
+      "page": 17,
+      "series": "행정직",
+      "jikryu": "교육행정",
+      "total": 25,
+      "unit": "공고 직류 모집"
+    },
+    {
+      "page": 18,
+      "series": "행정직",
+      "jikryu": "선거행정",
+      "total": 32,
+      "unit": "공고 직류 모집"
+    },
+    {
+      "page": 18,
+      "series": "직업상담직",
+      "jikryu": "직업상담",
+      "total": 60,
+      "unit": "공고 직류 모집"
+    },
+    {
+      "page": 18,
+      "series": "세무직",
+      "jikryu": "세무",
+      "total": 1188,
+      "unit": "전국"
+    },
+    {
+      "page": 18,
+      "series": "세무직",
+      "jikryu": "세무",
+      "total": 21,
+      "unit": "지역구분"
+    },
+    {
+      "page": 18,
+      "series": "관세직",
+      "jikryu": "관세",
+      "total": 201,
+      "unit": "공고 직류 모집"
+    },
+    {
+      "page": 18,
+      "series": "통계직",
+      "jikryu": "통계",
+      "total": 100,
+      "unit": "공고 직류 모집"
+    },
+    {
+      "page": 18,
+      "series": "교정직",
+      "jikryu": "교정",
+      "total": 248,
+      "unit": "공고 직류 모집"
+    },
+    {
+      "page": 18,
+      "series": "보호직",
+      "jikryu": "보호",
+      "total": 90,
+      "unit": "공고 직류 모집"
+    },
+    {
+      "page": 18,
+      "series": "검찰직",
+      "jikryu": "검찰",
+      "total": 123,
+      "unit": "공고 직류 모집"
+    },
+    {
+      "page": 18,
+      "series": "마약수사직",
+      "jikryu": "마약수사",
+      "total": 16,
+      "unit": "공고 직류 모집"
+    },
+    {
+      "page": 18,
+      "series": "출입국관리직",
+      "jikryu": "출입국관리",
+      "total": 30,
+      "unit": "공고 직류 모집"
+    },
+    {
+      "page": 18,
+      "series": "철도경찰직",
+      "jikryu": "철도경찰",
+      "total": 11,
+      "unit": "공고 직류 모집"
+    }
+  ]
+}

@@ -42,6 +42,7 @@
   import { env } from '../../lib/fx/core.ts';
   import Modal from '../../lib/ui/Modal.svelte';
   import LifeCatalogPicker from '../../lib/ui/LifeCatalogPicker.svelte';
+  import RecruitmentPicker from '../../lib/ui/RecruitmentPicker.svelte';
   import PixelNestBackground from '../../lib/ui/PixelNestBackground.svelte';
   import Sprite from '../../lib/ui/Sprite.svelte';
   import NestDialog from './NestDialog.svelte';
@@ -451,6 +452,11 @@
             />
           </label>
           {#if work.role === 'civil'}
+            <RecruitmentPicker onchoose={(label, police) => {
+              work.recruitment = label;
+              if (police) work.route = 'policeGeneral';
+              else if (work.route === 'policeGeneral') work.route = 'unknown';
+            }} />
             <LifeCatalogPicker
               scope={work.scope}
               onchoose={(field, note) => {
