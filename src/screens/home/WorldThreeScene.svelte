@@ -134,7 +134,13 @@
 {#if fallback}
   <WorldVoxelScene {look} {point} {season} {living} {night} {flying} {resting} {yaw} {zoom} />
 {:else}
-  <canvas bind:this={canvas} width="960" height="576" data-webgl-world aria-hidden="true"></canvas>
+  <canvas
+    bind:this={canvas}
+    width="960"
+    height="576"
+    data-renderer={renderer ? 'webgl' : 'loading'}
+    aria-hidden="true"
+  ></canvas>
 {/if}
 
 <style>
