@@ -28,3 +28,36 @@ test('호봉월드 이동·엽서·재입장과 인사 데이터 분리', async 
   await expect(dialog.getByText('엽서 2/4', { exact: true })).toBeVisible();
   expect((await storedData(page))?.profile).toEqual(before);
 });
+
+test('호봉월드 활공과 생활 도감은 재입장 후에도 보존된다', async ({ page }) => {
+  await openApp(page, { seed: fixture('backup-v7.json'), hash: 'home' });
+  const enter = page.getByRole('button', { name: '호봉월드 입장' });
+  await enter.click();
+  const dialog = page.getByRole('dialog', { name: '호봉월드 · 첫 번째 강변' });
+  const map = dialog.getByRole('button', { name: /^탐험 지도/ });
+  await dialog.getByLabel('집 꾸미기').selectOption('lantern');
+  await dialog.getByLabel('계절').selectOption('winter');
+  await expect(map).toHaveAttribute('data-season', 'winter');
+  for (let i = 0; i < 4; i += 1) await map.press('ArrowRight');
+  await map.press('ArrowDown');
+  await dialog.getByRole('button', { name: '씨앗 심기' }).click();
+  await dialog.getByRole('button', { name: '물 주기' }).click();
+  await dialog.getByRole('button', { name: '물 주기' }).click();
+  await expect(dialog.getByText('정원 · 꽃이 활짝')).toBeVisible();
+  await map.press('ArrowRight');
+  await dialog.getByRole('button', { name: '활공 시작' }).click();
+  await map.press('ArrowRight');
+  await expect(map).toHaveAttribute('data-world-x', '7');
+  await expect(map).toHaveAttribute('data-flight', 'true');
+  await dialog.getByRole('button', { name: '착지', exact: true }).click();
+  await expect(map).toHaveAttribute('data-world-x', '6');
+  await expect(map).toHaveAttribute('data-flight', 'false');
+  await dialog.getByRole('button', { name: '둥지로 돌아가기' }).click();
+  await expect(dialog.getByLabel('집 꾸미기')).toHaveValue('lantern');
+  await dialog.getByRole('button', { name: '닫기', exact: true }).click();
+  await page.reload();
+  await enter.click();
+  await expect(dialog.getByLabel('집 꾸미기')).toHaveValue('lantern');
+  await dialog.getByText('생활 도감', { exact: true }).click();
+  await expect(dialog.getByText('정원: 꽃이 활짝')).toBeVisible();
+});
