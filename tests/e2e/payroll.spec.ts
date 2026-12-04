@@ -78,3 +78,34 @@ test('개발자 요청은 직접 작성한 내용만 메일 앱으로 전달한�
       encodeURIComponent('테스트 내용'),
   );
 });
+
+test('명세 텍스트 파일을 기기 내부에서 읽고 확인된 상한만 표시한다', async ({ page }) => {
+  const errors = collectErrors(page);
+  await openApp(page, { seed: fixture('backup-v7.json'), hash: 'home' });
+  await page.getByRole('button', { name: '개인별 보수명세', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: '개인별 보수명세' });
+  await dialog.getByRole('button', { name: '금액 및 명세 입력 보기' }).click();
+  await dialog.getByText('표 복사해서 붙여넣기', { exact: true }).click();
+  await dialog.getByLabel('명세 텍스트 파일 선택').setInputFiles({
+    name: 'synthetic.tsv',
+    mimeType: 'text/tab-separated-values',
+    buffer: Buffer.from('지급\t가상급여\t1500000\n공제\t가상공제\t100000'),
+  });
+  await expect(dialog.getByText('기기 안에서 읽었어요.', { exact: false })).toBeVisible();
+  await expect(dialog.getByText('실수령액 합산: 미확인')).toBeVisible();
+  await dialog.getByLabel('모든 지급·공제 항목을 확인했어요.').check();
+  await expect(dialog.getByText('실수령액 합산: 1,400,000원')).toBeVisible();
+  await dialog.getByText('기술정보수당 상한 참고', { exact: true }).click();
+  await dialog.getByLabel('일반직 계급 (숫자)').fill('9');
+  await dialog.getByLabel('기관이 확인한 가산 대상 자격 종류').selectOption('engineer');
+  await expect(dialog.getByText('자격 가산금 월 상한: 미확인')).toBeVisible();
+  await dialog.getByLabel('기관 확인 지급 대상').selectOption('yes');
+  await expect(dialog.getByText('자격 가산금 월 상한: 30,000원')).toBeVisible();
+  await expect(dialog.getByText('기술정보수당 월 상한: 20,000원')).toBeVisible();
+  await dialog.getByText('연금·건강보험 산식 참고', { exact: true }).click();
+  await dialog.getByLabel('공무원연금 가입자의 확인된 기준소득월액 (원)').fill('2000000');
+  await dialog.getByLabel('건강보험 직장가입자의 확인된 보수월액 (원)').fill('3000000');
+  await expect(dialog.getByText('일반기여금 (9%): 180,000원')).toBeVisible();
+  await expect(dialog.getByText('건강보험 본인부담 (3.595%): 107,850원')).toBeVisible();
+  expect(errors).toEqual([]);
+});
