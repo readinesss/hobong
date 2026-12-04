@@ -8,12 +8,7 @@ describe('WebGL 지형과 캐릭터 메시', () => {
     const mesh = meshBlocks(blocks);
     expect(mesh.length).toBe(blocks.length * 36 * 6);
     expect(mesh.every(Number.isFinite)).toBe(true);
-    for (let i = 0; i < mesh.length; i += 6) {
-      for (let j = 3; j < 6; j += 1) {
-        expect(mesh[i + j]).toBeGreaterThanOrEqual(0);
-        expect(mesh[i + j]).toBeLessThanOrEqual(1);
-      }
-    }
+    expect(mesh.every((value, i) => i % 6 < 3 || (value >= 0 && value <= 1))).toBe(true);
   });
   it('캐릭터 픽셀 색과 빈 영역을 보존하고 실제 깊이를 가진다', () => {
     const pose = { w: 3, h: 2, pixels: Uint8Array.from([0, 0, 255, 255, 1, 255]) };
