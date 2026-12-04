@@ -40,6 +40,11 @@ test.describe('직종별 첫 입력 → 홈', () => {
     });
     await expect(page.locator('#status')).toContainText('경정 10호봉');
     await expect(page.locator('#wallet')).toContainText('별표 10');
+    await expect(page.locator('#wallet')).not.toContainText('4,296,500원');
+    await page
+      .locator('#wallet .big')
+      .getByRole('button', { name: '금액 가려짐, 클릭하면 금액 보기' })
+      .click();
     await expect(page.locator('#wallet')).toContainText('4,296,500원');
     // 계급정년(2034-01-01 → 6월 30일)이 연령정년(2035-06-30)보다 먼저
     await expect(page.locator('#career')).toContainText('계급정년(경정 14년) 기준');
