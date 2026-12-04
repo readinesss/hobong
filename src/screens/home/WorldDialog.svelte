@@ -21,6 +21,7 @@
     loadPostcards,
     savePostcard,
     type Direction,
+    type Point,
   } from '../../lib/game/world.ts';
 
   import {
@@ -52,7 +53,9 @@
   let flight = $state<Flight | null>(null);
   let living = $state(loadWorldLife());
   let season = $state<Season>('spring');
-  let zoom = $state(1);
+  let zoom = $state(1.5);
+  let mapButton = $state<HTMLButtonElement>();
+  let target = $state<Point | null>(null);
   let voxel = $state(true);
   let yaw = $state(0);
   let automatic = $state(false);
@@ -91,19 +94,27 @@
     }
     window.addEventListener('storage', sync);
     const timer = window.setInterval(() => {
-      if (!automatic || document.hidden || env.reduced || flight) return;
+      if ((!automatic && !target) || document.hidden || flight) return;
+      if (automatic && env.reduced) return;
       if (document.activeElement?.matches('input, select, textarea')) return;
-      const target = PLACES[destination % PLACES.length]!;
-      if (point.x === target.x && point.y === target.y) {
+      const goal = target ?? PLACES[destination % PLACES.length]!;
+      if (point.x === goal.x && point.y === goal.y) {
         resting = true;
-        destination += 1;
-        message = target.name + '에서 잠시 쉬어 가요.';
+        if (target) target = null;
+        else destination += 1;
+        message = (placeAt(goal)?.name ?? '목적지') + '에 도착했어요!';
         return;
       }
-      point = walkToward(point, target);
+      const next = walkToward(point, goal);
+      if (next.x === point.x && next.y === point.y) {
+        target = null;
+        automatic = false;
+        message = '길을 찾지 못했어요. 직접 조작해 주세요.';
+        return;
+      }
+      point = next;
       resting = false;
-      message = target.name + ' 쪽으로 천천히 산책하고 있어요.';
-    }, 2400);
+    }, 420);
     return () => {
       window.removeEventListener('storage', sync);
       window.clearInterval(timer);
@@ -112,6 +123,7 @@
 
   function move(direction: Direction) {
     automatic = false;
+    target = null;
     resting = false;
     if (flight) {
       const next = flyStep(flight, direction);
@@ -155,6 +167,7 @@
   }
   function activity(action: WorldActivity, line: string) {
     automatic = false;
+    target = null;
     if (flight) return;
     const next = saveWorldActivity(action);
     if (!next) {
@@ -190,14 +203,40 @@
 
   function keys(event: KeyboardEvent) {
     if (event.ctrlKey || event.altKey || event.metaKey || event.isComposing) return;
-    const direction = directionForKey(event.key.toLowerCase()) ?? directionForKey(event.key);
+    const key = event.key.toLowerCase();
+    if (key === 'f' || key === 'ㄹ') {
+      event.preventDefault();
+      if (!event.repeat) toggleFlight(true);
+      return;
+    }
+    if (key === 'e' || key === 'ㄷ') {
+      event.preventDefault();
+      if (!event.repeat) interact();
+      return;
+    }
+    if (key === 'q' || key === 'ㅂ') {
+      event.preventDefault();
+      if (!event.repeat) yaw = (yaw + 1) % 4;
+      return;
+    }
+    const direction = directionForKey(key) ?? directionForKey(event.key);
     if (!direction) return;
     event.preventDefault();
     move(direction);
   }
 
+  function travelTo(value: string) {
+    const goal = PLACES.find((item) => item.id === value);
+    if (!goal || flight) return;
+    automatic = false;
+    target = { x: goal.x, y: goal.y };
+    message = goal.name + '까지 길을 따라 이동해요. 직접 조작하면 취소돼요.';
+    mapButton?.focus({ preventScroll: true });
+  }
+
   function rememberTravel() {
     automatic = false;
+    target = null;
     life.load();
     if (life.status !== 'saved') {
       message = '생활 기록의 저장 상태를 먼저 확인해 주세요.';
@@ -216,6 +255,7 @@
   }
 
   function home() {
+    target = null;
     point = { ...SPAWN };
     flight = null;
     automatic = false;
@@ -226,10 +266,17 @@
 
 {#snippet content()}
   <div class="stack wide world">
-    <p class="cap muted">호봉이와 자유롭게 산책하고 네 곳의 여행 엽서를 모아 보세요.</p>
+    <div class="world-heading">
+      <div>
+        <p class="cap muted">HOBONG WORLD · 바람의 마을</p>
+        <strong>{place?.name ?? '탐험 중'} · {flight ? '비행' : resting ? '휴식' : '산책'}</strong>
+      </div>
+      <span class="tag blue">여행 엽서 {postcards?.length ?? 0}/{PLACES.length}</span>
+    </div>
     <button
       type="button"
       class="world-map"
+      bind:this={mapButton}
       class:night
       data-autofocus
       data-world-x={point.x}
@@ -260,7 +307,11 @@
           style:transform={`translate(${cameraX}%, ${cameraY}%) scale(${zoom})`}
           aria-hidden="true"
         >
-          <span class="tiles">
+          <span
+            class="tiles"
+            style:grid-template-columns={'repeat(' + WORLD_WIDTH + ', minmax(0, 1fr))'}
+            style:grid-template-rows={'repeat(' + WORLD_HEIGHT + ', minmax(0, 1fr))'}
+          >
             {#each WORLD_MAP as row, y (y)}
               {#each [...row] as tile, x (x)}
                 {@const landmark = placeAt({ x, y })}
@@ -300,8 +351,10 @@
     <div class="row wrap world-status">
       <strong>{place?.name ?? '강변 산책길'}</strong>
       <span class="tag blue">엽서 {postcards?.length ?? 0}/{PLACES.length}</span>
+      {#if target}<button type="button" class="btn" onclick={() => (target = null)}>길 안내 취소</button>{/if}
     </div>
     <p class="note" role="status">{message}</p>
+    <p class="cap muted">지도 선택 후 WASD·방향키 이동 / F 비행·착지 / E 상호작용 / Q 카메라 회전</p>
     <div class="world-controls">
       <div class="directions" aria-label="이동 버튼">
         {#each controls as control (control.direction)}
@@ -326,6 +379,13 @@
         </button>
       </div>
     </div>
+    <label class="row travel-select">
+      목적지 길 안내
+      <select class="input" disabled={flight !== null} value="" onchange={(e) => { travelTo(e.currentTarget.value); e.currentTarget.value = ''; }}>
+        <option value="">어디로 갈까요?</option>
+        {#each PLACES as item (item.id)}<option value={item.id}>{item.name}</option>{/each}
+      </select>
+    </label>
     <div class="row wrap">
       <button type="button" class="btn" aria-pressed={voxel} onclick={() => (voxel = !voxel)}>
         {voxel ? '2D 지도 보기' : '입체 월드 보기'}
@@ -354,7 +414,10 @@
         class="btn"
         aria-pressed={automatic}
         disabled={flight !== null}
-        onclick={() => (automatic = !automatic)}
+        onclick={() => {
+          target = null;
+          automatic = !automatic;
+        }}
       >
         {automatic ? '직접 조작' : '자동 산책'}
       </button>
@@ -451,14 +514,23 @@
 
 <style>
   .world-page {
-    max-width: 900px;
+    max-width: 1240px;
     margin-inline: auto;
+  }
+  .world-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .travel-select {
+    flex-wrap: wrap;
   }
   .world-map {
     display: block;
     position: relative;
     width: 100%;
-    aspect-ratio: 12 / 8;
+    aspect-ratio: 5 / 3;
     padding: 0;
     border: 3px solid var(--shadow);
     overflow: hidden;
@@ -506,8 +578,7 @@
     position: absolute;
     inset: 0;
     display: grid;
-    grid-template-columns: repeat(12, minmax(0, 1fr));
-    grid-template-rows: repeat(8, minmax(0, 1fr));
+
   }
   .tile {
     position: relative;
