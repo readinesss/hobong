@@ -99,6 +99,7 @@
 
   onMount(() => {
     life.load();
+    if (standalone) mapButton?.focus({ preventScroll: true });
     function sync(event: StorageEvent) {
       if (event.key === WORLD_KEY || event.key === null) postcards = loadPostcards();
       if (event.key === WORLD_LIFE_KEY || event.key === null) living = loadWorldLife();
@@ -414,6 +415,45 @@
           </span>
         </span>
       {/if}
+      <span class="scene-hud" aria-hidden="true">
+        <span class="scene-location">{place?.name ?? '바람의 마을'}</span>
+        <span class="scene-mode">
+          {flight ? '비행 중' : resting ? '휴식 중' : '탐험 중'}
+          {#if air} · {air.altitude.toFixed(1)}m{/if}
+        </span>
+      </span>
+      <span class="mini-map" aria-hidden="true">
+        <svg viewBox="0 0 {WORLD_WIDTH} {WORLD_HEIGHT}">
+          {#each WORLD_MAP as row, y (y)}
+            {#each [...row] as tile, x (x)}
+              <rect
+                {x}
+                {y}
+                width="1"
+                height="1"
+                fill={tile === '~'
+                  ? '#71bed5'
+                  : tile === '#'
+                    ? '#3c6e50'
+                    : tile === '=' || tile === '+'
+                      ? '#d5be8c'
+                      : '#a4c885'}
+              />
+            {/each}
+          {/each}
+          {#each PLACES as item (item.id)}
+            <circle cx={item.x + 0.5} cy={item.y + 0.5} r="0.32" fill="#fff1bc" />
+          {/each}
+          <circle
+            cx={(air?.x ?? point.x) + 0.5}
+            cy={(air?.y ?? point.y) + 0.5}
+            r="0.56"
+            fill="#fff"
+            stroke="#503b31"
+            stroke-width="0.22"
+          />
+        </svg>
+      </span>
     </button>
     <div class="row wrap world-status">
       <strong>{place?.name ?? '강변 산책길'}</strong>
@@ -628,6 +668,42 @@
     overflow: hidden;
     background: #92ba73;
     cursor: pointer;
+  }
+  .scene-hud {
+    position: absolute;
+    top: 12px;
+    left: 12px;
+    display: grid;
+    gap: 3px;
+    padding: 8px 12px;
+    background: #203a3be0;
+    color: #fff4d6;
+    text-align: left;
+    border: 1px solid #fff4d655;
+    pointer-events: none;
+  }
+  .scene-location {
+    font-size: clamp(12px, 2vw, 17px);
+    font-weight: 700;
+  }
+  .scene-mode {
+    font-size: 11px;
+  }
+  .mini-map {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    display: block;
+    width: clamp(66px, 18%, 154px);
+    border: 2px solid #fff4d6;
+    background: #314d42;
+    box-shadow: 0 3px 12px #17282966;
+    pointer-events: none;
+  }
+  .mini-map svg {
+    display: block;
+    width: 100%;
+    shape-rendering: crispEdges;
   }
   .scene {
     position: absolute;
