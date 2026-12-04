@@ -224,5 +224,7 @@ test('화면 방향 버튼 길게 누르기와 카메라 초기화', async ({ pa
   await page.getByRole('button', { name: '입체 월드 보기' }).click();
   await page.getByRole('button', { name: '카메라 회전', exact: true }).click();
   await page.getByRole('button', { name: '시점 초기화' }).click();
-  await expect.poll(async () => Number(await map.getAttribute('data-camera-angle'))).toBeCloseTo(Math.PI / 4, 2);
+  await expect
+    .poll(async () => Number(await map.getAttribute('data-camera-angle')))
+    .toBeCloseTo(Math.PI / 4, 2);
 });
