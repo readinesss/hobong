@@ -1,0 +1,30 @@
+import { expect, test } from '@playwright/test';
+import { fixture, openApp, storedData } from './helpers.ts';
+
+test('호봉월드 이동·엽서·재입장과 인사 데이터 분리', async ({ page }) => {
+  await openApp(page, { seed: fixture('backup-v7.json'), hash: 'home' });
+  const before = (await storedData(page))?.profile;
+  const enter = page.getByRole('button', { name: '호봉월드 입장' });
+  await enter.click();
+  const dialog = page.getByRole('dialog', { name: '호봉월드 · 첫 번째 강변' });
+  const map = dialog.getByRole('button', { name: /^탐험 지도/ });
+  await expect(map).toBeFocused();
+  await map.press('ArrowUp');
+  await expect(map).toHaveAttribute('data-world-y', '1');
+  await map.press('Enter');
+  await expect(dialog.getByText('엽서 1/4', { exact: true })).toBeVisible();
+  for (let i = 0; i < 4; i += 1) await map.press('ArrowRight');
+  await dialog.getByRole('button', { name: '아래 이동' }).click();
+  await expect(map).toHaveAttribute('data-world-x', '5');
+  await expect(map).toHaveAttribute('data-world-y', '2');
+  await dialog.getByRole('button', { name: '여행 엽서 남기기' }).click();
+  await expect(dialog.getByText('엽서 2/4', { exact: true })).toBeVisible();
+  await dialog.getByRole('button', { name: '밤 풍경 보기' }).click();
+  await expect(dialog.getByRole('button', { name: '낮 풍경 보기' })).toBeVisible();
+  await dialog.getByRole('button', { name: '닫기', exact: true }).click();
+  await expect(enter).toBeFocused();
+  await page.reload();
+  await enter.click();
+  await expect(dialog.getByText('엽서 2/4', { exact: true })).toBeVisible();
+  expect((await storedData(page))?.profile).toEqual(before);
+});
