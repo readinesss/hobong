@@ -207,13 +207,14 @@ function angles(name: Joint, clip: Clip, t: number): V {
   const side = name.endsWith('L') ? -1 : 1;
   const wave = Math.sin(t * 9);
   const flap = Math.sin(t * 8);
-  if (name === 'body') return [clip === 'fly' ? -0.2 : clip === 'rest' ? 0.12 : 0, 0, 0];
+  if (name === 'body') return [clip === 'fly' ? -0.2 : clip === 'takeoff' ? -0.12 : clip === 'land' ? 0.17 : clip === 'rest' ? 0.12 : 0, 0, 0];
   if (name === 'head') return [clip === 'fly' ? 0.12 : clip === 'rest' ? 0.2 : 0.035 * Math.sin(t * 2), 0, clip === 'idle' ? 0.08 * Math.sin(t * 1.5) : 0];
+  if (name === 'beak') return [clip === 'rest' ? 0.05 * Math.sin(t * 2) : 0, 0, 0];
   if (name === 'tail') return [clip === 'fly' ? 0.15 + flap * 0.12 : 0.08 * Math.sin(t * 3), 0, 0];
   if (name.startsWith('shoulder')) return [0, side * (clip === 'fly' || clip === 'takeoff' ? flap * 0.85 : clip === 'land' ? -0.38 : 0.9 + (clip === 'walk' ? wave * 0.08 : 0.05)), 0];
   if (name.startsWith('elbow')) return [0, side * (clip === 'fly' ? 0.18 + flap * 0.32 : 0.25), side * 0.12];
   if (name.startsWith('wrist')) return [0, side * (clip === 'fly' ? flap * 0.24 : 0.16), 0];
-  if (name.startsWith('hip')) return [clip === 'walk' ? side * wave * 0.45 : clip === 'fly' ? -0.55 : clip === 'rest' ? 0.25 : 0, 0, 0];
+  if (name.startsWith('hip')) return [clip === 'walk' ? side * wave * 0.45 : clip === 'fly' ? -0.55 : clip === 'takeoff' ? -0.3 : clip === 'land' ? 0.18 : clip === 'rest' ? 0.25 : 0, 0, 0];
   if (name.startsWith('knee')) return [clip === 'walk' ? Math.max(0, side * wave) * 0.55 : clip === 'fly' ? 0.7 : 0, 0, 0];
   if (name.startsWith('foot')) return [clip === 'walk' ? -side * wave * 0.2 : clip === 'fly' ? -0.15 : 0, 0, 0];
   if (name === 'crest') return [0.08 * Math.sin(t * 3), 0, 0];
@@ -221,12 +222,21 @@ function angles(name: Joint, clip: Clip, t: number): V {
 }
 export function boneTransforms(rig: BirdRig, pose: RigPose): Transform[] {
   const transforms: Transform[] = [];
+  const rootHeight = (clip: Clip) => {
+    if (clip === 'walk') return Math.abs(Math.sin(pose.time * 9)) * 0.035;
+    if (clip === 'fly' || clip === 'takeoff') return Math.sin(pose.time * 8) * 0.025;
+    if (clip === 'rest') return -0.045;
+    if (clip === 'land') return -0.025;
+    return Math.sin(pose.time * 2.5) * 0.007;
+  };
+  const blend = Math.max(0, Math.min(1, pose.blend ?? 1));
   for (const [i, bone] of rig.bones.entries()) {
     const a = angles(JOINTS[i]!, pose.clip, pose.time);
-    const r = rotation(...(pose.previous ? mix(angles(JOINTS[i]!, pose.previous, pose.time), a, pose.blend ?? 1) : a));
+    const r = rotation(...(pose.previous ? mix(angles(JOINTS[i]!, pose.previous, pose.time), a, blend) : a));
     if (bone.parent < 0) {
-      const bob = pose.clip === 'walk' ? Math.abs(Math.sin(pose.time * 9)) * 0.035 : pose.clip === 'fly' ? Math.sin(pose.time * 8) * 0.025 : 0;
-      transforms.push({ r, p: [0, 0, bob - (pose.clip === 'rest' ? 0.06 : 0)] });
+      const target = rootHeight(pose.clip);
+      const before = rootHeight(pose.previous ?? pose.clip);
+      transforms.push({ r, p: [0, 0, before + (target - before) * blend] });
     } else {
       const parent = transforms[bone.parent]!;
       transforms.push({ r: mul(parent.r, r), p: add(parent.p, apply(parent.r, sub(bone.bind, rig.bones[bone.parent]!.bind))) });
