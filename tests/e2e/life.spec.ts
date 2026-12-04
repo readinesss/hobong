@@ -4,7 +4,7 @@ import { collectErrors, fixture, openApp, storedData } from './helpers.ts';
 test('인사정보 없이 생활 성장, 직종 전환과 교감 보존', async ({ page }) => {
   const errors = collectErrors(page);
   await openApp(page);
-  await page.getByRole('button', { name: '공무원·공무직·인턴 생활 모드' }).click();
+  await page.getByRole('button', { name: '모든 직군 보기' }).click();
   const dialog = page.getByRole('dialog', { name: '호봉이와 나의 생활' });
   await dialog.getByRole('button', { name: '교감', exact: true }).click();
   await expect(dialog.getByText('생활의 깃 · 1일')).toBeVisible();
@@ -24,7 +24,7 @@ test('인사정보 없이 생활 성장, 직종 전환과 교감 보존', async 
   await expect(dialog.getByText('생활의 깃 · 1일')).toBeVisible();
   expect(await storedData(page)).toBeNull();
   await page.reload();
-  await page.getByRole('button', { name: '공무원·공무직·인턴 생활 모드' }).click();
+  await page.getByRole('button', { name: '모든 직군 보기' }).click();
   await expect(dialog.getByText('생활의 깃 · 1일')).toBeVisible();
   expect(errors).toEqual([]);
 });
@@ -42,7 +42,7 @@ test('기존 공무원 인사 프로필과 생활 성장 분리', async ({ page 
 
 test('공통 생활 장식·추억·외형 파일을 실제로 생성한다', async ({ page }) => {
   await openApp(page);
-  await page.getByRole('button', { name: '공무원·공무직·인턴 생활 모드' }).click();
+  await page.getByRole('button', { name: '모든 직군 보기' }).click();
   const dialog = page.getByRole('dialog', { name: '호봉이와 나의 생활' });
   await dialog.getByRole('button', { name: '학습', exact: true }).click();
   await dialog.getByRole('button', { name: '놀이', exact: true }).click();
@@ -82,7 +82,7 @@ test('공통 생활 장식·추억·외형 파일을 실제로 생성한다', as
 
 test('연구 판본은 명시적으로 열고 실제 기록으로만 선택한다', async ({ page }) => {
   await openApp(page);
-  await page.getByRole('button', { name: '공무원·공무직·인턴 생활 모드' }).click();
+  await page.getByRole('button', { name: '모든 직군 보기' }).click();
   const dialog = page.getByRole('dialog', { name: '호봉이와 나의 생활' });
   await dialog.getByRole('button', { name: '근무조건 설정' }).click();
   await dialog.getByLabel('직업', { exact: true }).selectOption('civil');
@@ -100,7 +100,7 @@ test('연구 판본은 명시적으로 열고 실제 기록으로만 선택한�
 
 test('기관별 휴가 원장과 지급 기록을 실제로 보존한다', async ({ page }) => {
   await openApp(page, { time: '2026-12-04T10:30:00+09:00' });
-  await page.getByRole('button', { name: '공무원·공무직·인턴 생활 모드' }).click();
+  await page.getByRole('button', { name: '모든 직군 보기' }).click();
   const dialog = page.getByRole('dialog', { name: '호봉이와 나의 생활' });
   await dialog.getByRole('button', { name: '근무조건 설정' }).click();
   await dialog.getByLabel('직업', { exact: true }).selectOption('worker');
@@ -121,7 +121,7 @@ test('기관별 휴가 원장과 지급 기록을 실제로 보존한다', async
 
 test('2026 공고에서 경찰청 전국 모집을 실제 경력 기록으로 선택한다', async ({ page }) => {
   await openApp(page);
-  await page.getByRole('button', { name: '공무원·공무직·인턴 생활 모드' }).click();
+  await page.getByRole('button', { name: '모든 직군 보기' }).click();
   const dialog = page.getByRole('dialog', { name: '호봉이와 나의 생활' });
   await dialog.getByRole('button', { name: '근무조건 설정' }).click();
   await dialog.getByLabel('직업', { exact: true }).selectOption('civil');
@@ -133,7 +133,7 @@ test('2026 공고에서 경찰청 전국 모집을 실제 경력 기록으로 �
 
 test('인턴 초기 휴가와 계약 일정은 공직 프로필 없이 기록할 수 있다', async ({ page }) => {
   await openApp(page, { time: '2026-12-04T10:30:00+09:00' });
-  await page.getByRole('button', { name: '공무원·공무직·인턴 생활 모드' }).click();
+  await page.getByRole('button', { name: '모든 직군 보기' }).click();
   const dialog = page.getByRole('dialog', { name: '호봉이와 나의 생활' });
   await dialog.getByRole('button', { name: '근무조건 설정' }).click();
   await dialog.getByLabel('직업', { exact: true }).selectOption('intern');
@@ -268,7 +268,7 @@ test('추억 성격 연동은 선택 사항이며 직접 설정하면 해제된�
     );
   });
   await page.reload();
-  await page.getByRole('button', { name: '공무원·공무직·인턴 생활 모드' }).click();
+  await page.getByRole('button', { name: '모든 직군 보기' }).click();
   const dialog = page.getByRole('dialog', { name: '호봉이와 나의 생활' });
   await dialog.getByText('추억으로 자라는 성격', { exact: true }).click();
   await expect(dialog.getByText('현재 성격: 차분해요')).toBeVisible();
@@ -277,7 +277,7 @@ test('추억 성격 연동은 선택 사항이며 직접 설정하면 해제된�
   await follow.check();
   await expect(dialog.getByText('현재 성격: 호기심이 많아요')).toBeVisible();
   await page.reload();
-  await page.getByRole('button', { name: '공무원·공무직·인턴 생활 모드' }).click();
+  await page.getByRole('button', { name: '모든 직군 보기' }).click();
   await dialog.getByText('추억으로 자라는 성격', { exact: true }).click();
   await expect(follow).toBeChecked();
   await dialog.getByRole('button', { name: '호봉이와 쉬어 가기' }).click();

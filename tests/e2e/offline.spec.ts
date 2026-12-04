@@ -188,12 +188,14 @@ test.describe('서버 없음 · 외부 요청 0건', () => {
     const storage = await page.evaluate(() => ({
       keys: Object.keys(window.localStorage).sort(),
       prefs: window.localStorage.getItem('hobong.prefs'),
+      amountMigration: window.localStorage.getItem('hobong.amount-privacy.v1'),
       cookies: document.cookie,
       session: Object.keys(window.sessionStorage),
     }));
     // 입력값은 hobong.data 한곳에만 있다. hobong.prefs 는 이 기기의 편의 값(고른 입력 방식·패키지 안내 상태)뿐이고
     // 입력값은 하나도 들어가지 않는다(정해진 세 상태값만 — 닉네임·날짜·직종 같은 글자가 없다)
-    expect(storage.keys).toEqual(['hobong.data', 'hobong.prefs']);
+    expect(storage.keys).toEqual(['hobong.amount-privacy.v1', 'hobong.data', 'hobong.prefs']);
+    expect(storage.amountMigration).toBe('1');
     expect(JSON.parse(storage.prefs ?? '{}')).toEqual({
       onboardMode: 'form',
       packageGuide: 'pending',

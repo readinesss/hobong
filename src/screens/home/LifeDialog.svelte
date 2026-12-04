@@ -1,6 +1,6 @@
 <script lang="ts">
   import Money from '../../lib/ui/Money.svelte';
-  import { onMount, tick } from 'svelte';
+  import { onMount, tick, type Snippet } from 'svelte';
   import { clock } from '../../lib/app/clock.svelte.ts';
   import { prefs } from '../../lib/app/prefs.svelte.ts';
   import { life } from '../../lib/app/life.svelte.ts';
@@ -82,11 +82,13 @@
     careerLook,
     initialRole,
     standalone = false,
+    contact,
   }: {
     onclose: () => void;
     careerLook?: Look;
     initialRole?: LifeRole;
     standalone?: boolean;
+    contact?: Snippet;
   } = $props();
   let homeHeading = $state<HTMLHeadingElement>();
   let work = $state<WorkRecord>(emptyWork());
@@ -1007,6 +1009,7 @@
     <section class="win life-shell">
       <header class="win-title">
         <h1 id="life-home-title" tabindex="-1" bind:this={homeHeading}>호봉이와 나의 생활</h1>
+        {@render contact?.()}
       </header>
       <div class="win-body stack wide">
         <div class="row wrap">

@@ -305,10 +305,9 @@
   </div>
 {/if}
 <RecapHint />
+<HomeCompanionPanel onlife={() => (living = true)} />
 <div class="row wrap layout-controls">
-  <button type="button" class="btn" onclick={() => (living = true)}>나의 생활 성장</button>
   <button type="button" class="btn" onclick={() => (payrollOpen = true)}>개인별 보수명세</button>
-  <span class="cap muted">패널 제목을 마우스로 끌어 배치할 수 있어요.</span>
   <button
     type="button"
     class="btn"
@@ -334,7 +333,10 @@
     >
       기본 배치 복원
     </button>
-    <p class="cap muted">손잡이를 끌거나 두 손잡이를 차례로 눌러요. 방향키도 쓸 수 있어요.</p>
+    <p class="cap muted">
+      패널 제목을 마우스로 끌 수도 있어요. 손잡이를 끌거나 두 손잡이를 차례로 눌러요. 방향키도 쓸 수
+      있어요.
+    </p>
   {/if}
   {#if storageWarning}<p class="cap muted">이 환경에서는 배치를 저장하지 못해요.</p>{/if}
   <p class="sr-only" role="status">{announcement}</p>
@@ -440,8 +442,6 @@
     </div>
   </div>
 </div>
-
-<HomeCompanionPanel />
 
 {#if payrollOpen}
   <PayrollDialog onclose={() => (payrollOpen = false)} />

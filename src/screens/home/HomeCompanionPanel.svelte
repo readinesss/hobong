@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from '../../lib/ui/Icon.svelte';
   import { clock } from '../../lib/app/clock.svelte.ts';
   import { life } from '../../lib/app/life.svelte.ts';
   import { prefs } from '../../lib/app/prefs.svelte.ts';
@@ -9,6 +10,9 @@
   import PlayStylePanel from './PlayStylePanel.svelte';
   import LifeAlbumPanel from './LifeAlbumPanel.svelte';
 
+  let { onlife }: { onlife: () => void } = $props();
+  let album = $state<ReturnType<typeof LifeAlbumPanel>>();
+  const savedToday = $derived(life.status === 'saved' && life.value.days.includes(clock.today));
   let careReply = $state('');
   const style = $derived(
     mainPlayStyle(
@@ -40,33 +44,73 @@
   }
 </script>
 
-<section class="stack wide companion-tools" aria-label="호봉이와 함께하는 생활">
-  <h2>호봉이와 함께하는 생활</h2>
-  <div class="row wrap">
-    <button type="button" class="btn small" onclick={recordCare}>오늘의 교감 남기기</button>
-    <span class="cap">함께한 교감 {life.value.days.length}일</span>
+<section class="companion-tools" aria-labelledby="home-companion-title">
+  <div class="companion-head">
+    <div class="stack">
+      <h2 id="home-companion-title"><Icon name="icon-heart" /> 호봉이와 함께하는 생활</h2>
+      <p class="cap muted">
+        <span>함께한 교감 {life.value.days.length}일</span>{#if savedToday}
+          · 오늘 기록 완료{/if}
+      </p>
+    </div>
+    <div class="care-actions">
+      <button
+        type="button"
+        class="btn primary"
+        onclick={() => (savedToday ? album?.showCare() : recordCare())}
+      >
+        {savedToday ? '오늘의 추억 보기' : '오늘의 교감 남기기'}
+      </button>
+      <button type="button" class="btn" onclick={onlife}>나의 생활 성장</button>
+    </div>
   </div>
-  {#if careReply}<p class="cap" role="status">{careReply}</p>{/if}
-  <PlayStylePanel compact />
-  <LifeAlbumPanel
-    civil={{
-      hireDate: view.profile.hireDate,
-      rankDate: view.profile.rankDate,
-      retirementDate: view.retireDate,
-      leaves: view.data.leave.records,
-    }}
-  />
+  {#if careReply}<p class="cap reply" role="status">{careReply}</p>{/if}
+  <div class="companion-details">
+    <PlayStylePanel compact />
+    <LifeAlbumPanel
+      bind:this={album}
+      civil={{
+        hireDate: view.profile.hireDate,
+        rankDate: view.profile.rankDate,
+        retirementDate: view.retireDate,
+        leaves: view.data.leave.records,
+      }}
+    />
+  </div>
 </section>
 
 <style>
   .companion-tools {
-    margin-top: 12px;
+    margin: 0 0 12px;
     padding: 12px;
-    background: var(--input);
+    background: var(--panel);
     box-shadow: var(--frame);
   }
+  .companion-head,
+  .care-actions,
   h2 {
-    font-size: inherit;
-    margin: 0;
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    flex-wrap: wrap;
+  }
+  .companion-head {
+    justify-content: space-between;
+  }
+  .companion-details {
+    display: grid;
+    gap: 0 15px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    border-top: 2px solid var(--shadow);
+    margin-top: 12px;
+    font-family: var(--font-cap);
+    font-size: 12px;
+  }
+  .companion-details :global(details[open]) {
+    grid-column: 1 / -1;
+  }
+  .reply {
+    margin-top: 9px;
+    color: var(--good);
   }
 </style>

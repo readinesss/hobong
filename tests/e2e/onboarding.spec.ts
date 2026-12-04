@@ -242,11 +242,21 @@ test.describe('첫 화면과 입력 폼', () => {
 
     // 9급 3호봉 봉급(2026년 봉급표)
     await expect(page.locator('#status')).toContainText('9급 3호봉');
+    await expect(page.locator('#wallet')).not.toContainText('2,168,000원');
+    await page
+      .locator('#wallet .big')
+      .getByRole('button', { name: '금액 가려짐, 클릭하면 금액 보기' })
+      .click();
     await expect(page.locator('#wallet')).toContainText('2,168,000원');
     await expect(page.locator('#wallet')).toContainText('2026년 봉급표');
     // 다음 승급: 2027-03-01 → D-96, 4호봉(+26,000원)
     await expect(page.locator('#growth')).toContainText('D-96');
     await expect(page.locator('#growth')).toContainText('3호봉 → 4호봉');
+    await page
+      .locator('#growth li')
+      .filter({ hasText: '다음 정기승급' })
+      .getByRole('button', { name: '금액 가려짐, 클릭하면 금액 보기' })
+      .click();
     await expect(page.locator('#growth')).toContainText('+26,000원');
     // 정년: 1996-04-12생 → 2056-06-30
     await expect(page.locator('#career')).toContainText('2056. 6. 30.');

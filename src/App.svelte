@@ -38,6 +38,8 @@
   import WelcomeBack from './screens/WelcomeBack.svelte';
   import DeveloperContact from './screens/settings/DeveloperContact.svelte';
 
+  let contactOpen = $state(false);
+  let contactTrigger: HTMLButtonElement;
   let tutorialOpen = $state(false);
   let systemDark = $state(false);
   let systemReduced = $state(false);
@@ -330,14 +332,40 @@
   }
 </script>
 
+{#snippet contact()}
+  <button
+    type="button"
+    class="btn contact-launch no-print"
+    id="developer-contact"
+    aria-label="개발자에게 문의"
+    title="개발자에게 문의"
+    onclick={(event) => {
+      contactTrigger = event.currentTarget;
+      contactOpen = true;
+    }}
+  >
+    <Icon name="icon-mail" /><span><span class="contact-prefix">개발자에게 </span>문의</span>
+  </button>
+{/snippet}
+
 {#if !app.ready}
   <div class="boot" aria-hidden="true"></div>
 {:else if !app.data || app.hatching}
   <!-- 알이 깨어나는 동안에는(데이터는 이미 저장됐다) 첫 입력 화면을 그대로 둔다 -->
-  <Welcome />
+  <Welcome {contact} />
   <Toasts />
 {:else}
-  <a class="skip btn primary" href="#main">본문으로 건너뛰기</a>
+  <a
+    class="skip btn primary"
+    href="#main"
+    onclick={(event) => {
+      event.preventDefault();
+      mainEl?.focus();
+      mainEl?.scrollIntoView({ block: 'start' });
+    }}
+  >
+    본문으로 건너뛰기
+  </a>
   <div class="shell" class:entering={app.entrance !== null && !reduced}>
     <header class="top no-print">
       <div class="brand">
@@ -348,6 +376,7 @@
         </div>
       </div>
       <div class="top-end">
+        {@render contact()}
         <span class="tag gold basis" title="규정 데이터 기준 연도">
           {view.salary?.tableYear ?? view.rules.year}년 기준
         </span>
@@ -438,9 +467,39 @@
     <WelcomeBack info={app.welcomeBack} />
   {/if}
 {/if}
-{#if app.ready}<DeveloperContact />{/if}
+{#if contactOpen}
+  <DeveloperContact
+    onclose={() => {
+      contactOpen = false;
+      requestAnimationFrame(() => contactTrigger?.focus({ preventScroll: true }));
+    }}
+  />
+{/if}
 
 <style>
+  .contact-launch {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  :global(:root[data-modal]) .contact-launch {
+    visibility: hidden;
+  }
+  @media (max-width: 719px) {
+    .contact-launch {
+      padding-inline: 6px;
+    }
+    .contact-prefix {
+      display: none;
+    }
+  }
+  @media (min-width: 720px) {
+    .contact-launch {
+      position: fixed;
+      right: calc(12px + var(--safe-r));
+      bottom: calc(12px + var(--safe-b));
+      z-index: 40;
+    }
+  }
   .boot {
     min-height: 100vh;
   }

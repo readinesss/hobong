@@ -11,6 +11,15 @@
   let { civil }: { civil?: CivilAlbumDates } = $props();
   const hobby = $derived(companionHobby(life.value, clock.today));
   const entries = $derived(lifeAlbum(life.value, clock.today, civil));
+  let disclosure: HTMLDetailsElement;
+  let heading: HTMLElement;
+  export function showCare() {
+    filter = 'care';
+    limit = 12;
+    disclosure.open = true;
+    heading.focus();
+    heading.scrollIntoView({ block: 'nearest' });
+  }
   let filter = $state('all');
   let limit = $state(12);
   const filtered = $derived(
@@ -24,8 +33,8 @@
   );
 </script>
 
-<details class="stack">
-  <summary>호봉이와 나의 인생 앨범</summary>
+<details class="stack" bind:this={disclosure}>
+  <summary bind:this={heading}>호봉이와 나의 인생 앨범</summary>
   <p>
     함께한 교감 {hobby.days}일 · {hobby.first ? '첫 교감 ' + hobby.first : '첫 추억을 기다려요'}
   </p>
