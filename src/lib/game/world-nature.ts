@@ -10,13 +10,10 @@ export function natureMesh(season: Season): Mesh {
   function triangle(a: V, b: V, c: V, rgb: V) {
     const u = b.map((v, i) => v - a[i]!) as V;
     const v = c.map((v, i) => v - a[i]!) as V;
-    const n: V = [
-      u[1] * v[2] - u[2] * v[1],
-      u[2] * v[0] - u[0] * v[2],
-      u[0] * v[1] - u[1] * v[0],
-    ];
+    const n: V = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
     const light =
-      0.68 + 0.32 * Math.max(0, (-n[0] * 0.4 + n[1] * 0.32 + n[2] * 0.85) / (Math.hypot(...n) || 1));
+      0.68 +
+      0.32 * Math.max(0, (-n[0] * 0.4 + n[1] * 0.32 + n[2] * 0.85) / (Math.hypot(...n) || 1));
     for (const p of [a, b, c]) out.push(...p, ...rgb.map((v) => v * light));
   }
   function rings(cx: number, cy: number, z: number, profile: readonly V[], hex: string, sides = 7) {
@@ -51,17 +48,55 @@ export function natureMesh(season: Season): Mesh {
       const h = 0.68 + seed * 0.045;
       const cx = x + 0.5;
       const cy = y + 0.5;
-      rings(cx, cy, 0, [[0, 0, 0], [0.13, 0.13, 0.01], [0.075, 0.075, h], [0, 0, h + 0.02]], '#846347');
+      rings(
+        cx,
+        cy,
+        0,
+        [
+          [0, 0, 0],
+          [0.13, 0.13, 0.01],
+          [0.075, 0.075, h],
+          [0, 0, h + 0.02],
+        ],
+        '#846347',
+      );
       const crown = leaves[seed % 3]!;
       if (seed % 3 === 0) {
         for (let tier = 0; tier < 3; tier += 1) {
-          const radius = 0.49 - tier * 0.10;
-          rings(cx, cy, h * 0.55 + tier * 0.28, [[0, 0, 0], [radius, radius, 0.055], [radius * 0.7, radius * 0.7, 0.22], [0, 0, 0.58]], crown);
+          const radius = 0.49 - tier * 0.1;
+          rings(
+            cx,
+            cy,
+            h * 0.55 + tier * 0.28,
+            [
+              [0, 0, 0],
+              [radius, radius, 0.055],
+              [radius * 0.7, radius * 0.7, 0.22],
+              [0, 0, 0.58],
+            ],
+            crown,
+          );
         }
       } else {
-        for (const [dx, dy, s] of [[0, 0, 1], [-0.18, 0.1, 0.67], [0.15, -0.12, 0.72]]) {
+        for (const [dx, dy, s] of [
+          [0, 0, 1],
+          [-0.18, 0.1, 0.67],
+          [0.15, -0.12, 0.72],
+        ]) {
           const radius = 0.36 * s!;
-          rings(cx + dx!, cy + dy!, h * 0.55, [[0, 0, 0], [radius * 0.8, radius * 0.8, 0.11], [radius, radius, 0.36], [radius * 0.7, radius * 0.7, 0.62], [0, 0, 0.78]], crown);
+          rings(
+            cx + dx!,
+            cy + dy!,
+            h * 0.55,
+            [
+              [0, 0, 0],
+              [radius * 0.8, radius * 0.8, 0.11],
+              [radius, radius, 0.36],
+              [radius * 0.7, radius * 0.7, 0.62],
+              [0, 0, 0.78],
+            ],
+            crown,
+          );
         }
       }
     }
