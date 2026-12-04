@@ -28,6 +28,10 @@ describe('호봉월드 3D 리깅', () => {
       expect(rig.bones.slice(1).every((b, i) => b.parent >= 0 && b.parent <= i)).toBe(true);
       expect(rig.vertices.every((v) => v.weight >= 0 && v.weight <= 1)).toBe(true);
       expect(rig.vertices.some((v) => v.a !== v.b && v.weight > 0 && v.weight < 1)).toBe(true);
+      const bind = skinBird(rig, { clip: 'idle', time: 0, bind: true });
+      expect(
+        rig.vertices.every((v, i) => v.p.every((p, k) => Math.abs(p - bind[i * 6 + k]!) < 0.000001)),
+      ).toBe(true);
       const height = rig.vertices.reduce((max, v) => Math.max(max, v.p[2]), 0);
       expect(height).toBeGreaterThan(previousHeight);
       previousHeight = height;
@@ -35,6 +39,16 @@ describe('호봉월드 3D 리깅', () => {
         const mesh = skinBird(rig, { clip, time: 1.25, blink: true });
         expect(mesh.length).toBe(rig.vertices.length * 6);
         expect(mesh.every(Number.isFinite)).toBe(true);
+        const transforms = boneTransforms(rig, { clip, time: 1.25 });
+        for (const [i, b] of rig.bones.entries()) {
+          if (b.parent < 0) continue;
+          const parent = rig.bones[b.parent]!;
+          const len = Math.hypot(...b.bind.map((v, k) => v - parent.bind[k]!));
+          const pos = transforms[i]!.p;
+          const pp = transforms[b.parent]!.p;
+          const animated = Math.hypot(...pos.map((v, k) => v - pp[k]!));
+          expect(animated).toBeCloseTo(len, 6);
+        }
       }
     }
   });
