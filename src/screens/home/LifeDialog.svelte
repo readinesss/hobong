@@ -23,6 +23,7 @@
   import { resolveLook, type Look } from '../../lib/character/look.ts';
   import { characterRules } from '../../lib/character/rules.ts';
   import Modal from '../../lib/ui/Modal.svelte';
+  import LifeCatalogPicker from '../../lib/ui/LifeCatalogPicker.svelte';
   import PixelNestBackground from '../../lib/ui/PixelNestBackground.svelte';
   import Sprite from '../../lib/ui/Sprite.svelte';
   import NestDialog from './NestDialog.svelte';
@@ -190,7 +191,7 @@
           {#if work.role === 'civil'}
             <label class="stack">
               분류 범위 (사용자 기록)
-              <select class="input" bind:value={work.scope} aria-label="분류 범위">
+              <select class="input" bind:value={work.scope} aria-label="분류 범위" onchange={() => (work.catalogNote = '')}>
                 {#each SCOPES as scope (scope)}
                   <option value={scope}>{scope}</option>
                 {/each}
@@ -211,8 +212,23 @@
           </label>
           <label class="stack">
             직렬·직류·담당 직무 (직접 기록)
-            <input class="input" bind:value={work.field} maxlength="80" />
+            <input
+              class="input"
+              bind:value={work.field}
+              maxlength="80"
+              oninput={() => (work.catalogNote = '')}
+            />
           </label>
+          {#if work.role === 'civil'}
+            <LifeCatalogPicker
+              scope={work.scope}
+              onchoose={(field, note) => {
+                work.field = field;
+                work.catalogNote = note;
+              }}
+            />
+            {#if work.catalogNote}<p class="cap muted">{work.catalogNote}</p>{/if}
+          {/if}
         {:else if step === 1}
           <label class="stack">
             시작일 <input class="input" type="date" bind:value={work.start} />
@@ -313,6 +329,7 @@
         {#if data.current}
           <p>{ROLE_NAMES[data.current.role]} · {data.current.title || '호칭 미정'}</p>
           <p>{data.current.field || '직무 미확인'}</p>
+          {#if data.current.catalogNote}<p class="cap muted">{data.current.catalogNote}</p>{/if}
           {#if data.current.role === 'civil'}
             <p>{ROUTE_NAMES[data.current.route]}</p>
           {/if}

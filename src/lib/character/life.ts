@@ -50,6 +50,7 @@ export interface WorkRecord {
   route: EntryRoute;
   title: string;
   field: string;
+  catalogNote: string;
   scope: WorkScope;
   agency: string;
   recruitment: string;
@@ -85,6 +86,7 @@ export const emptyWork = (): WorkRecord => ({
   route: 'unknown',
   title: '',
   field: '',
+  catalogNote: '',
   scope: '직접 기록',
   agency: '',
   recruitment: '',
@@ -141,6 +143,7 @@ export function readWork(value: unknown): WorkRecord | null {
     return null;
   }
   const scope = v.scope ?? '직접 기록';
+  const catalogNote = v.catalogNote ?? '';
   const agency = v.agency ?? '';
   const recruitment = v.recruitment ?? '';
   const arrangement = v.arrangement ?? '';
@@ -148,6 +151,7 @@ export function readWork(value: unknown): WorkRecord | null {
   const rawConditions = v.conditions ?? [];
   if (
     !SCOPES.some((x) => x === scope) ||
+    !text(catalogNote, 200) ||
     !text(agency, 80) ||
     !text(recruitment, 100) ||
     !text(arrangement, 80) ||
@@ -170,6 +174,7 @@ export function readWork(value: unknown): WorkRecord | null {
     route: v.role === 'civil' ? (v.route as EntryRoute) : 'unknown',
     title: v.title,
     field: v.field,
+    catalogNote,
     scope: scope as WorkScope,
     agency,
     recruitment,
