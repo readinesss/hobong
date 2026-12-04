@@ -205,6 +205,12 @@ for (const [role, label] of [
       await dialog.getByLabel('나의 평균 주 소정근로시간 (분)').fill('1200');
       await dialog.getByLabel('비교 통상근로자의 주 소정근로시간 (분)').fill('2400');
       await expect(dialog.getByText('시간 환산 참고: 64시간')).toBeVisible();
+      await dialog.getByText('퇴직금 참고 계산', { exact: true }).click();
+      await dialog.getByLabel('퇴직금제도 적용, 계속근로 1년 이상 및 주 15시간 요건을 확인했어요.').check();
+      await dialog.getByLabel('확인된 퇴직금 산정용 계속근로일수').fill('730');
+      await dialog.getByLabel('확인된 1일 평균임금 (원)').fill('100000');
+      await dialog.getByLabel('확인된 1일 통상임금 (원)').fill('120000');
+      await expect(dialog.getByText('퇴직금 세전 참고액: 7,200,000원')).toBeVisible();
     }
     expect(await storedData(page)).toBeNull();
   });
