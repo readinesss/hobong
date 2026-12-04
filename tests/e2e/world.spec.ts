@@ -271,7 +271,9 @@ test('홈 호봉이가 프레임을 벗어나 비행하고 월드 창이 열린�
   const source = page.locator('#status .pet canvas');
   await source.scrollIntoViewIfNeeded();
   // Call the real entry button while the profile canvas is visible.
-  await page.getByRole('button', { name: '호봉월드 입장' }).evaluate((el: HTMLButtonElement) => el.click());
+  await page
+    .getByRole('button', { name: '호봉월드 입장' })
+    .evaluate((el: HTMLButtonElement) => el.click());
   await expect(page.locator('body > .world-departure-sprite')).toHaveCount(1);
   await expect(source).toHaveCSS('visibility', 'hidden');
   await tick(page, 900);
