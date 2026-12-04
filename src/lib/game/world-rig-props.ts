@@ -16,12 +16,12 @@ export interface PropGeometry {
 export function rigProps(look: Look, palette: readonly string[]): PropGeometry[] {
   const result: PropGeometry[] = [];
   for (const part of look.parts ?? []) {
-    if (part.animated || part.sprite.startsWith('shadow-')) continue;
+    if (part.animated || part.sprite.startsWith('shadow-') || part.sprite === look.form.shadow) continue;
     const original = getSprite(part.sprite);
     if (!original) continue;
     const sprite = skinSprite(original, look.paint.body);
     const pixels = sprite.frames[0]!;
-    const unit = 0.029;
+    const unit = sprite.attach?.startsWith('hand') ? 0.021 : 0.024;
     const depth = sprite.attach?.startsWith('hand') ? 0.095 : 0.045;
     const blocks: Block[] = [];
     for (let y = 0; y < sprite.h; y += 1) {
