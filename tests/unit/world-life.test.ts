@@ -9,6 +9,7 @@ import {
   stroll,
   takeOff,
   worldActivity,
+  walkToward,
 } from '../../src/lib/game/world-life.ts';
 
 describe('호봉월드 생활과 활공', () => {
@@ -36,6 +37,22 @@ describe('호봉월드 생활과 활공', () => {
     expect(cameraOffset(0, 12, 1.5)).toBe(0);
     expect(cameraOffset(11, 12, 1.5)).toBe(-50);
     expect(cameraOffset(5, 12, 1)).toBe(0);
+  });
+
+  it('자유 비행은 횟수 제한이 없고 목적지 산책은 강을 안전하게 건넌다', () => {
+    let flight = takeOff({ x: 6, y: 2 }, true)!;
+    for (let i = 0; i < 20; i += 1) {
+      flight = flyStep(flight, i % 2 === 0 ? 'right' : 'left');
+    }
+    expect(flight.remaining).toBe(Infinity);
+    expect(land(flight)).toEqual({ x: 6, y: 2 });
+    let point = SPAWN;
+    const target = { x: 10, y: 6 };
+    for (let i = 0; i < 30; i += 1) {
+      point = walkToward(point, target);
+      expect(walkable(point)).toBe(true);
+    }
+    expect(point).toEqual(target);
   });
 
   it('정원, 낚시, 장식은 제한된 생활 기록에만 반영된다', () => {
