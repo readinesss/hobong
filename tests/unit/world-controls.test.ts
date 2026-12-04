@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cameraAngle, relativeTileStep, screenVector } from '../../src/lib/game/world-controls.ts';
+import { cameraAngle, relativeHeldStep, relativeTileStep, screenVector } from '../../src/lib/game/world-controls.ts';
 import { airAdvance, airCruise, airStart } from '../../src/lib/game/world-flight.ts';
 import { flyTo, takeOff } from '../../src/lib/game/world-life.ts';
 import { walkable, type Direction, type Point } from '../../src/lib/game/world.ts';
@@ -61,5 +61,15 @@ describe('카메라 기준 이동', () => {
     expect(next.point).toEqual({ x: 5, y: 2 });
     expect(flyTo(f, { x: 8, y: 3 })).toBe(f);
     expect(flyTo(takeOff({ x: 1, y: 1 })!, { x: 2, y: 0 }).point).toEqual({ x: 1, y: 1 });
+  });
+});
+
+describe('동시 방향 입력', () => {
+  it('카메라 각도에 맞춰 합성하고 상반된 방향은 정지한다', () => {
+    const p = { x: 4, y: 3 };
+    const open = () => true;
+    expect(relativeHeldStep(p, ['up', 'right'], Math.PI / 4, open)).toEqual({ x: 4, y: 2 });
+    expect(relativeHeldStep(p, ['up', 'down'], Math.PI / 4, open)).toBe(p);
+    expect(relativeHeldStep(p, ['left', 'right'], 1.3, open)).toBe(p);
   });
 });
