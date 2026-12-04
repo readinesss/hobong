@@ -6,6 +6,7 @@ export interface Camera3D {
   z: number;
   yaw: number;
   distance: number;
+  pitch: number;
 }
 export interface Actor3D {
   x: number;
@@ -13,6 +14,8 @@ export interface Actor3D {
   z: number;
   flying: boolean;
   phase: number;
+  heading: number;
+  moving: boolean;
 }
 const VERTEX = `
 attribute vec3 aPosition;
@@ -20,6 +23,9 @@ attribute vec3 aColor;
 uniform vec3 uFocus;
 uniform vec3 uOffset;
 uniform vec2 uAngle;
+uniform vec2 uPitch;
+uniform vec2 uHeading;
+uniform float uMoving;
 uniform float uDistance;
 uniform float uAspect;
 uniform float uActor;
@@ -30,14 +36,15 @@ varying float vDepth;
 void main() {
   vec3 p = aPosition;
   if (uActor > 0.5) {
-    p.z += uFlight * sin(uPhase * 7.0) * max(0.0, abs(p.x) - 0.13) * 0.65;
-    p.xy = vec2(p.x * uAngle.x + p.y * uAngle.y, -p.x * uAngle.y + p.y * uAngle.x);
+    p.z += uFlight * sin(uPhase * 7.0) * max(0.0, abs(p.x) - 0.13) * 0.8;
+    p.z += (1.0-uFlight)*uMoving*abs(sin(uPhase*9.0))*0.065;
+    p.xy = vec2(p.x * uHeading.x + p.y * uHeading.y, -p.x * uHeading.y + p.y * uHeading.x);
   }
   vec3 delta = p + uOffset - uFocus;
   float right = delta.x * uAngle.x - delta.y * uAngle.y;
   float forward = delta.x * uAngle.y + delta.y * uAngle.x;
-  float up = delta.z * 0.819152 - forward * 0.573576;
-  float depth = uDistance - forward * 0.819152 - delta.z * 0.573576;
+  float up = delta.z * uPitch.x - forward * uPitch.y;
+  float depth = uDistance - forward * uPitch.x - delta.z * uPitch.y;
   float nearPlane = 0.1;
   float farPlane = 100.0;
   gl_Position = vec4(right * 1.8 / uAspect, up * 1.8,
@@ -55,8 +62,9 @@ varying vec3 vColor;
 varying float vDepth;
 void main() {
   vec3 light = mix(vec3(1.0, 0.98, 0.94), vec3(0.51, 0.63, 0.89), uNight);
-  float fog = smoothstep(12.0, 42.0, vDepth);
-  gl_FragColor = vec4(mix(vColor * light, uSky, fog * 0.65), 1.0);
+  float fog = smoothstep(11.0, 44.0, vDepth);
+  vec3 warm = mix(vColor * light, vec3(1.0,0.87,0.64)*vColor, (1.0-uNight)*0.10);
+  gl_FragColor = vec4(mix(warm, uSky, fog * 0.86), 1.0);
 }
 `;
 function shader(gl: WebGLRenderingContext, type: number, source: string): WebGLShader {
@@ -119,6 +127,9 @@ export function createWorldRenderer(canvas: HTMLCanvasElement): WorldRenderer | 
   const offset = uniform('uOffset');
   const angle = uniform('uAngle');
   const distance = uniform('uDistance');
+  const pitch = uniform('uPitch');
+  const heading = uniform('uHeading');
+  const moving = uniform('uMoving');
   const aspect = uniform('uAspect');
   const actorMode = uniform('uActor');
   const flight = uniform('uFlight');
@@ -163,6 +174,7 @@ export function createWorldRenderer(canvas: HTMLCanvasElement): WorldRenderer | 
       gl.uniform3f(focus, camera.x, camera.y, camera.z);
       gl.uniform2f(angle, Math.cos(camera.yaw), Math.sin(camera.yaw));
       gl.uniform1f(distance, camera.distance);
+      gl.uniform2f(pitch, Math.cos(camera.pitch), Math.sin(camera.pitch));
       gl.uniform1f(aspect, canvas.width / canvas.height);
       gl.uniform1f(actorMode, 0);
       gl.uniform3f(offset, 0, 0, 0);
@@ -170,6 +182,8 @@ export function createWorldRenderer(canvas: HTMLCanvasElement): WorldRenderer | 
       gl.uniform1f(actorMode, 1);
       gl.uniform3f(offset, actor.x, actor.y, actor.z);
       gl.uniform1f(flight, actor.flying ? 1 : 0);
+      gl.uniform2f(heading, Math.cos(actor.heading), Math.sin(actor.heading));
+      gl.uniform1f(moving, actor.moving ? 1 : 0);
       gl.uniform1f(phase, actor.phase);
       batch(actorBuffer, actorCount);
     },
