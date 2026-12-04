@@ -9,6 +9,7 @@
   let attachment = $state<Blob | null>(null);
   let preview = $state('');
   let message = $state('');
+  let reviewed = $state(false);
   let stream: MediaStream | null = null;
   let generation = 0;
 
@@ -16,6 +17,7 @@
     if (preview) URL.revokeObjectURL(preview);
     attachment = null;
     preview = '';
+    reviewed = false;
   }
   function setImage(blob: Blob) {
     clear();
@@ -103,7 +105,7 @@
     setImage(file);
   }
   function download() {
-    if (!attachment) return;
+    if (!attachment || !reviewed) return;
     const ext =
       attachment.type === 'image/jpeg' ? 'jpg' : attachment.type === 'image/webp' ? 'webp' : 'png';
     message = downloadBlob(attachment, 'hobong-screen.' + ext)
@@ -149,13 +151,20 @@
         </label>
         {#if preview}
           <img src={preview} alt="첨부 예정 화면 미리보기" />
+          <label class="row">
+            <input type="checkbox" bind:checked={reviewed} />
+            이름·소속·금액 등 민감정보가 없는지 확인했어요.
+          </label>
+          <button type="button" class="btn" disabled={!reviewed} onclick={download}>
+            이미지 내려받기
+          </button>
           <div class="btn-row wrap">
-            <button type="button" class="btn" onclick={download}>이미지 내려받기</button>
             <button
               type="button"
               class="btn"
+              disabled={!reviewed}
               onclick={async () => {
-                if (attachment)
+                if (attachment && reviewed)
                   message = (await copyImage(attachment))
                     ? '이미지를 복사했어요. 메일에 붙여넣어 주세요.'
                     : '복사를 지원하지 않아요. 내려받기를 이용해 주세요.';
