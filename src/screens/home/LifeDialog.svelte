@@ -47,6 +47,7 @@
   import NestDialog from './NestDialog.svelte';
   import GameDialog from './GameDialog.svelte';
   import LifeLedger from './LifeLedger.svelte';
+  import RecoveryArchivePanel from './RecoveryArchivePanel.svelte';
 
   let { onclose, careerLook }: { onclose: () => void; careerLook?: Look } = $props();
   let work = $state<WorkRecord>(emptyWork());
@@ -617,6 +618,7 @@
     <p role="status">{message}</p>
     <details>
       <summary>생활 기록 백업·관리</summary>
+      <RecoveryArchivePanel />
       <button type="button" class="btn" onclick={exportWidget}>위젯용 외형 파일 내보내기</button>
       <p class="cap muted">
         Windows 외형 위젯 시제품용이에요. 연결·자동 동기화는 아직 지원하지 않아요.
