@@ -20,6 +20,7 @@
   import Icon from '../lib/ui/Icon.svelte';
   import Sprite from '../lib/ui/Sprite.svelte';
   import ImportDialog from './ImportDialog.svelte';
+  import LifeDialog from './home/LifeDialog.svelte';
   import ProfileForm from './ProfileForm.svelte';
   import EggPoke from './onboarding/EggPoke.svelte';
   import EggStage from './onboarding/EggStage.svelte';
@@ -31,6 +32,7 @@
    * intro 첫 화면 / talk 말을 거는 첫 입력 / form 한 번에 쓰기 / hatch 알이 깨어나는 중(데이터는 이미 저장됨).
    * 새로 고친 뒤처럼 깨어나는 중에 이 화면이 새로 뜨는 일은 없다(저장돼 있으면 홈이 뜬다).
    */
+  let living = $state(false);
   let step = $state<'intro' | 'talk' | 'form' | 'hatch'>('intro');
   /** 폼·대화를 한 번 열었으면 계속 그려 둔다('뒤로'를 눌러도 입력한 값·덜 채운 날짜가 남는다) */
   let formOpened = $state(false);
@@ -417,6 +419,9 @@
                 <span>패키지로 이어하기</span>
               </button>
             </div>
+            <button type="button" class="btn" onclick={() => (living = true)}>
+              공무원·공무직·인턴 생활 모드
+            </button>
             <p class="cap muted center">{TALK.package.welcome}</p>
             <p class="cap muted center fine-only">
               임용정보 패키지 파일을 이 화면에 끌어다 놓아도 돼요.
@@ -539,6 +544,10 @@
     {/if}
   </div>
 </main>
+
+{#if living}
+  <LifeDialog onclose={() => (living = false)} />
+{/if}
 
 {#if importing}
   <ImportDialog

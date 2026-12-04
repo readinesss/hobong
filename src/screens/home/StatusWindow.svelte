@@ -4,6 +4,7 @@
   import { nextIdle, type IdleAction } from '../../lib/character/nest.ts';
   import { env } from '../../lib/fx/core.ts';
   import NestDialog from './NestDialog.svelte';
+  import LifeDialog from './LifeDialog.svelte';
   import { LINES } from '../../lib/lines.ts';
   import { attachParallax } from '../../lib/fx/parallax.ts';
   import { attachPetting, type PetPose } from '../../lib/fx/petting.ts';
@@ -36,6 +37,7 @@
   let playing = $state(false);
   let seniorPreview = $state(false);
   let nesting = $state(false);
+  let living = $state(false);
   let idleAction = $state<IdleAction | null>(null);
 
   // 선택형 동작, 타이머 하나. 입력과 숨김 상태에서는 중단하고 재생을 몰아서 하지 않는다.
@@ -217,6 +219,7 @@
       </button>
     </div>
 
+    <button type="button" class="btn" onclick={() => (living = true)}>나의 생활 성장</button>
     {#if nudge}{@render nudge()}{/if}
 
     <div class="stack wide info">
@@ -345,6 +348,10 @@
     </div>
   </div>
 </Win>
+
+{#if living}
+  <LifeDialog careerLook={look} onclose={() => (living = false)} />
+{/if}
 
 {#if nesting}
   <NestDialog {look} onclose={() => (nesting = false)} />
