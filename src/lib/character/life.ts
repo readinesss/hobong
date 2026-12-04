@@ -66,6 +66,7 @@ export interface WorkRecord {
   recruitment: string;
   arrangement: string;
   schedule: string;
+  weeklyDays: number | null;
   conditions: CustomCondition[];
   start: string;
   end: string;
@@ -76,6 +77,9 @@ export interface WorkRecord {
   payUnit: 'month' | 'hour' | 'day' | 'year';
   leave: number | null;
   leaveAt: string;
+  initialGrant: number | null;
+  initialUsed: number | null;
+  initialDayMinutes: number | null;
   ledger: LedgerEntry[];
   payday: number | null;
 }
@@ -157,6 +161,7 @@ export const emptyWork = (): WorkRecord => ({
   recruitment: '',
   arrangement: '',
   schedule: '',
+  weeklyDays: null,
   conditions: [],
   start: '',
   end: '',
@@ -167,6 +172,9 @@ export const emptyWork = (): WorkRecord => ({
   payUnit: 'month',
   leave: null,
   leaveAt: '',
+  initialGrant: null,
+  initialUsed: null,
+  initialDayMinutes: null,
   ledger: [],
   payday: null,
 });
@@ -186,6 +194,37 @@ export function workMinutes(record: WorkRecord): number | null {
   if (a === null || b === null || a === b || record.rest === null) return null;
   const duration = (b - a + 1440) % 1440;
   return record.rest <= duration ? duration - record.rest : null;
+}
+
+/** 계약에 기재된 일정만 환산한다. 법정 소정근로·주휴·가산수당 산정이 아니다. */
+export function weeklyWorkMinutes(work: WorkRecord): number | null {
+  const minutes = workMinutes(work);
+  if (minutes === null || work.weeklyDays === null) return null;
+  return minutes * work.weeklyDays;
+}
+
+/** 입력한 기간의 단순 계약급여 참고값. 실제 지급·세금·가산수당과 별개. */
+export function contractPayEstimate(work: WorkRecord, days: number | null): number | null {
+  if (work.pay === null) return null;
+  if (work.payUnit === 'month') return work.pay;
+  if (work.payUnit === 'year') return Math.round(work.pay / 12);
+  if (days === null || !Number.isInteger(days) || days < 0 || days > 31) return null;
+  if (work.payUnit === 'day') return work.pay * days;
+  const minutes = workMinutes(work);
+  return minutes === null ? null : Math.round((work.pay * minutes * days) / 60);
+}
+
+/** 확인된 부여·사용량에서만 기준 잔액을 만든다. 사용일을 생성하지 않는다. */
+export function initialLeave(
+  work: WorkRecord,
+  grant: number | null,
+  used: number | null,
+  dayMinutes: number | null,
+): WorkRecord | null {
+  if (!integer(grant, 10_000_000) || !integer(used, 10_000_000) ||
+    !integer(dayMinutes, 1440, 1) || grant === null || used === null || !isValidYmd(work.leaveAt))
+    return null;
+  return { ...work, initialGrant: grant, initialUsed: used, initialDayMinutes: dayMinutes, leave: grant - used };
 }
 
 function readLedgerEntry(value: unknown): LedgerEntry | null {
@@ -259,7 +298,7 @@ export function readWork(value: unknown): WorkRecord | null {
     !integer(v.rest, 1440) ||
     !integer(v.pay, 1_000_000_000) ||
     !['month', 'hour', 'day', 'year'].some((x) => x === v.payUnit) ||
-    !integer(v.leave, 10_000_000) ||
+    !integer(v.leave, 10_000_000, -10_000_000) ||
     !integer(v.payday, 31, 1)
   ) {
     return null;
@@ -273,6 +312,10 @@ export function readWork(value: unknown): WorkRecord | null {
   const rawConditions = v.conditions ?? [];
   const leaveAt = v.leaveAt ?? '';
   const rawLedger = v.ledger ?? [];
+  const weeklyDays = v.weeklyDays ?? null;
+  const initialGrant = v.initialGrant ?? null;
+  const initialUsed = v.initialUsed ?? null;
+  const initialDayMinutes = v.initialDayMinutes ?? null;
   if (
     !SCOPES.some((x) => x === scope) ||
     !text(catalogNote, 200) ||
@@ -281,6 +324,13 @@ export function readWork(value: unknown): WorkRecord | null {
     !text(arrangement, 80) ||
     !text(schedule, 100) ||
     !date(leaveAt) ||
+    !integer(weeklyDays, 7) ||
+    !integer(initialGrant, 10_000_000) ||
+    !integer(initialUsed, 10_000_000) ||
+    !integer(initialDayMinutes, 1440, 1) ||
+    ((initialGrant === null) !== (initialUsed === null)) ||
+    (initialGrant !== null && (!isValidYmd(leaveAt) || v.leave !== initialGrant - (initialUsed ?? 0))) ||
+    (initialGrant === null && initialDayMinutes !== null) ||
     !Array.isArray(rawLedger) ||
     rawLedger.length > 2000 ||
     !Array.isArray(rawConditions) ||
@@ -313,6 +363,7 @@ export function readWork(value: unknown): WorkRecord | null {
     recruitment,
     arrangement,
     schedule,
+    weeklyDays,
     conditions,
     start: v.start,
     end: v.end,
@@ -323,6 +374,9 @@ export function readWork(value: unknown): WorkRecord | null {
     payUnit: v.payUnit as WorkRecord['payUnit'],
     leave: v.leave,
     leaveAt,
+    initialGrant,
+    initialUsed,
+    initialDayMinutes,
     ledger,
     payday: v.payday,
   };

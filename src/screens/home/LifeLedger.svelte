@@ -2,6 +2,8 @@
   import { clock } from '../../lib/app/clock.svelte.ts';
   import {
     appendLedger,
+    contractPayEstimate,
+    weeklyWorkMinutes,
     manualLeaveBalance,
     recordedPay,
     voidLedger,
@@ -14,6 +16,8 @@
     onapply,
   }: { work: WorkRecord; onapply: (expected: WorkRecord, next: WorkRecord) => boolean } = $props();
   let kind = $state<LedgerKind>('leave');
+  let plannedDays = $state<number | undefined>();
+  const estimate = $derived(contractPayEstimate(work, plannedDays ?? null));
   let day = $state('');
   let amount = $state<number | undefined>();
   let note = $state('');
@@ -55,6 +59,20 @@
   <summary>실제 급여·휴가 원장</summary>
   <p>확인한 휴가 잔액: {work.leave === null ? '미확인' : work.leave + '분'}</p>
   <p>확인일: {work.leaveAt || '미확인'}</p>
+  {#if work.initialGrant !== null && work.initialUsed !== null}
+    <p>초기 부여 {work.initialGrant}분 · 초기 사용 {work.initialUsed}분</p>
+  {/if}
+  <details class="stack">
+    <summary>계약 급여 참고 계산</summary>
+    <p>주 근무계획: {weeklyWorkMinutes(work) ?? '미확인'}{weeklyWorkMinutes(work) === null ? '' : '분'}</p>
+    {#if work.payUnit === 'hour' || work.payUnit === 'day'}
+      <label class="stack">이번 달 가정 근무일수
+        <input class="input" type="number" min="0" max="31" bind:value={plannedDays} />
+      </label>
+    {/if}
+    <p>계약 급여 참고액: {estimate === null ? '미확인' : estimate.toLocaleString() + '원'}</p>
+    <p class="cap muted">입력한 일정과 계약단가의 단순 환산이에요. 주휴·가산·세금·보험·실제 지급액은 포함하지 않아요.</p>
+  </details>
   <p>기록된 실제 지급액 합계: {recordedPay(work).toLocaleString()}원 (전체 입력 기간)</p>
   <p>기록 반영 잔액: {balance === null ? '미확인' : balance + '분'}</p>
   {#if balance !== null && balance < 0}

@@ -125,3 +125,30 @@ test('2026 공고에서 경찰청 전국 모집을 실제 경력 기록으로 �
   await dialog.getByRole('button', { name: '행정직(일반행정) · 경찰청 전국' }).click();
   await expect(dialog.getByLabel('입직 경로')).toHaveValue('policeGeneral');
 });
+
+test('인턴 초기 휴가와 계약 일정은 공직 프로필 없이 기록할 수 있다', async ({ page }) => {
+  await openApp(page);
+  await page.getByRole('button', { name: '공무원·공무직·인턴 생활 모드' }).click();
+  const dialog = page.getByRole('dialog', { name: '호봉이와 나의 생활' });
+  await dialog.getByRole('button', { name: '근무조건 설정' }).click();
+  await dialog.getByLabel('직업', { exact: true }).selectOption('intern');
+  await dialog.getByRole('button', { name: '다음·건너뛰기' }).click();
+  await dialog.getByLabel('출근', { exact: true }).fill('09:00');
+  await dialog.getByLabel('퇴근', { exact: true }).fill('16:00');
+  await dialog.getByLabel('휴게시간 (분)').fill('60');
+  await dialog.getByLabel('동일 일정의 주 근무일수 (선택)').fill('3');
+  await dialog.getByRole('button', { name: '다음·건너뛰기' }).click();
+  await dialog.getByLabel('초기 휴가 입력 방식').selectOption('initial');
+  await dialog.getByLabel('하루 휴가 기준 (분)').fill('360');
+  await dialog.getByLabel('총 부여 휴가 (일)').fill('4');
+  await dialog.getByLabel('이미 사용한 휴가 (일)').fill('1');
+  await dialog.getByLabel('추가 사용 시간 (분)').fill('60');
+  await dialog.getByLabel('휴가 잔액 확인일 (그날 종료 기준)').fill('2026-12-01');
+  await dialog.getByRole('button', { name: '기록 확인 및 적용' }).click();
+  await dialog.getByRole('button', { name: '근무조건 보기' }).click();
+  await dialog.getByText('실제 급여·휴가 원장', { exact: true }).click();
+  await expect(dialog.getByText('기록 반영 잔액: 1020분')).toBeVisible();
+  const raw = await page.evaluate(() => localStorage.getItem('hobong.life.v1'));
+  expect(JSON.parse(raw ?? '{}').current.initialUsed).toBe(420);
+  expect(await storedData(page)).toBeNull();
+});
