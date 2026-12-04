@@ -1,0 +1,33 @@
+name: Integrated ledger and regression diagnostics
+on:
+  push:
+    branches: ['codex/integrated-ledger-diagnostic-20261204']
+permissions:
+  contents: read
+jobs:
+  diagnose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: |
+          npx prettier --write src/lib/character/life.ts src/screens/home/LifeDialog.svelte src/screens/home/LifeLedger.svelte tests/unit/life.test.ts tests/e2e/life.spec.ts
+          git diff -- src/lib/character/life.ts src/screens/home/LifeDialog.svelte src/screens/home/LifeLedger.svelte tests/unit/life.test.ts tests/e2e/life.spec.ts
+      - run: npm run lint
+      - run: npm run check
+      - run: npm test
+      - run: node scripts/rules-check.mjs --summary
+      - run: npm run build
+      - run: npm audit --json
+      - run: npx playwright install --with-deps chromium
+      - run: npx playwright test life.spec.ts nest.spec.ts offline.spec.ts --project=desktop
+        env:
+          E2E_BROWSERS: chromium
+      - run: npx playwright test responsive.spec.ts --grep '720px 두 열'
+        env:
+          E2E_BROWSERS: chromium
