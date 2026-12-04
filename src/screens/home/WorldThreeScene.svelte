@@ -72,14 +72,28 @@
     indoors
       ? meshBlocks(roomBlocks(living?.decoration ?? 'plain'))
       : combineMeshes(
-          meshBlocks([...landscapeBlocks(season, true), ...worldBlocks(season, living, undefined, true)]),
+          meshBlocks([
+            ...landscapeBlocks(season, true),
+            ...worldBlocks(season, living, undefined, true),
+          ]),
           landscapeMesh(season),
           cabinMesh(season),
         ),
   );
   const nature = $derived(indoors ? new Float32Array(0) : natureMesh(season));
   const companion = $derived(createBirdRig(look, characterRules.palette));
-  const residentRig = $derived(createBirdRig({ ...look, form: characterRules.forms[2]!, mood: 'off', parts: [], paint: { ...PLAIN_PAINT, body: { 4: 5, 3: 6 }, crest: { 2: 6 }, plume: { 12: 5, 10: 6 } } }, characterRules.palette));
+  const residentRig = $derived(
+    createBirdRig(
+      {
+        ...look,
+        form: characterRules.forms[2]!,
+        mood: 'off',
+        parts: [],
+        paint: { ...PLAIN_PAINT, body: { 4: 5, 3: 6 }, crest: { 2: 6 }, plume: { 12: 5, 10: 6 } },
+      },
+      characterRules.palette,
+    ),
+  );
 
   let displayed: Point | undefined;
   let height = 0;
@@ -228,7 +242,8 @@
       const x = displayed.x + dx * step;
       const y = displayed.y + dy * step;
       if (!inFlight && !inRoom && length < 2.5) {
-        stridePhase = (stridePhase + Math.hypot(x - displayed.x, y - displayed.y) * 16) % (2 * Math.PI);
+        stridePhase =
+          (stridePhase + Math.hypot(x - displayed.x, y - displayed.y) * 16) % (2 * Math.PI);
       }
       displayed = { x, y };
       height += (targetHeight - height) * t;
@@ -310,13 +325,27 @@
         };
         const leftWasSwinging = plants[0].swingTo !== null;
         const rightWasSwinging = plants[1].swingTo !== null;
-        const left = stepPlant(plants[0], desired[0], dt, 0.08, nextFoot === 0 && !rightWasSwinging);
-        const right = stepPlant(plants[1], desired[1], dt, 0.08, nextFoot === 1 && !leftWasSwinging);
+        const left = stepPlant(
+          plants[0],
+          desired[0],
+          dt,
+          0.08,
+          nextFoot === 0 && !rightWasSwinging,
+        );
+        const right = stepPlant(
+          plants[1],
+          desired[1],
+          dt,
+          0.08,
+          nextFoot === 1 && !leftWasSwinging,
+        );
         if (leftWasSwinging && !plants[0].swingTo) nextFoot = 1;
         else if (rightWasSwinging && !plants[1].swingTo) nextFoot = 0;
         else if (!plants[0].swingTo && !plants[1].swingTo) {
-          const lag = (i: 0 | 1) => Math.hypot(desired[i][0] - plants![i].anchor[0], desired[i][1] - plants![i].anchor[1]);
-          if (lag(nextFoot === 0 ? 1 : 0) > 0.085 && lag(nextFoot === 0 ? 0 : 1) <= 0.085) nextFoot = 1 - nextFoot;
+          const lag = (i: 0 | 1) =>
+            Math.hypot(desired[i][0] - plants![i].anchor[0], desired[i][1] - plants![i].anchor[1]);
+          if (lag(nextFoot === 0 ? 1 : 0) > 0.085 && lag(nextFoot === 0 ? 0 : 1) <= 0.085)
+            nextFoot = 1 - nextFoot;
         }
         feet = [local(left), local(right)];
       }
@@ -339,14 +368,28 @@
         const rx = npcGoal.x - residentDisplayed.x;
         const ry = npcGoal.y - residentDisplayed.y;
         const movingNPC = Math.hypot(rx, ry) > 0.015;
-        const move = reduced ? 1 : Math.min(1, dt * 1.8 / (Math.hypot(rx, ry) || 1));
-        residentDisplayed = { x: residentDisplayed.x + rx * move, y: residentDisplayed.y + ry * move };
+        const move = reduced ? 1 : Math.min(1, (dt * 1.8) / (Math.hypot(rx, ry) || 1));
+        residentDisplayed = {
+          x: residentDisplayed.x + rx * move,
+          y: residentDisplayed.y + ry * move,
+        };
         if (movingNPC) {
           residentHeading = angleStep(residentHeading, Math.atan2(rx, ry), t);
           residentStride += Math.hypot(rx, ry) * move * 16;
         }
-        engine.resident(skinBird(npcRig, { clip: movingNPC ? 'walk' : 'idle', time, stridePhase: residentStride }));
-        npc = { x: residentDisplayed.x + 0.5, y: residentDisplayed.y + 0.5, z: 0.02, heading: residentHeading };
+        engine.resident(
+          skinBird(npcRig, {
+            clip: movingNPC ? 'walk' : 'idle',
+            time,
+            stridePhase: residentStride,
+          }),
+        );
+        npc = {
+          x: residentDisplayed.x + 0.5,
+          y: residentDisplayed.y + 0.5,
+          z: 0.02,
+          heading: residentHeading,
+        };
       }
       engine.draw(
         { ...focus, distance: cameraDistance },
