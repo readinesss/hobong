@@ -1107,6 +1107,13 @@
     min-height: 0;
     border-radius: 6px;
   }
+  .world.full-view .world-heading {
+    position: sticky;
+    top: 0;
+    z-index: 3;
+    background: var(--panel);
+    padding-block: 3px;
+  }
   .world.full-view .world-heading-tools {
     gap: 6px;
     flex-wrap: wrap;
