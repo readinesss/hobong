@@ -2,12 +2,24 @@
 import { isValidYmd, parseHm } from '../calc/date.ts';
 import { readPayroll, type PayStatement } from '../store/payroll.ts';
 
-export const ROLES = ['civil', 'worker', 'intern', 'rest', 'other'] as const;
+export const ROLES = [
+  'civil',
+  'worker',
+  'intern',
+  'fixedWorker',
+  'publicEmployee',
+  'employee',
+  'rest',
+  'other',
+] as const;
 export type LifeRole = (typeof ROLES)[number];
 export const ROLE_NAMES: Record<LifeRole, string> = {
   civil: '공무원',
   worker: '공무직',
   intern: '인턴',
+  fixedWorker: '기간제근로자',
+  publicEmployee: '공공기관 직원',
+  employee: '민간 근로자',
   rest: '휴식 중',
   other: '기타·미정',
 };

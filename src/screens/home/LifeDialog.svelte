@@ -476,6 +476,10 @@
               {/each}
             </select>
           </label>
+          <p class="cap muted">
+            직업은 나를 소개하는 기록이에요. 임기제 공무원은 공무원으로, 기간제 근로계약은
+            기간제근로자로 선택할 수 있어요. 실제 계약과 지급 조건은 별도로 넣어요.
+          </p>
           {#if work.role === 'civil'}
             <label class="stack">
               입직 경로

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   appendLedger,
+  ROLES,
   initialLeave,
   weeklyWorkMinutes,
   contractPayEstimate,
@@ -121,4 +122,17 @@ describe('직군 공통 초기 휴가와 계약 급여 참고', () => {
     expect(contractPayEstimate({ ...work, payUnit: 'month' }, null)).toBe(10000);
     expect(contractPayEstimate({ ...work, payUnit: 'year', pay: 24000000 }, null)).toBe(2000000);
   });
+});
+
+it('모든 직군은 동일한 교감 기회를 가지며 전환 후 기존 기록을 보존한다', () => {
+  let state = emptyLife();
+  for (const role of ROLES) {
+    const next = recordWork(state, { ...emptyWork(), role, title: role });
+    if (!next) throw new Error('role');
+    state = bond(next, '2026-12-04');
+    expect(state.days).toEqual(['2026-12-04']);
+    expect(readLife(JSON.stringify(state))).toEqual(state);
+  }
+  expect(state.history.map((work) => work.role)).toEqual(ROLES.slice(0, -1));
+  expect(state.current?.role).toBe('other');
 });
