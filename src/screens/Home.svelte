@@ -85,6 +85,9 @@
 
   let pointer: { index: number; x: number; y: number; id: number } | null = null;
   let suppressClick = false;
+  let direct = false;
+  let dragFrom = $state<number | null>(null);
+  let dragOver = $state<number | null>(null);
   function down(event: PointerEvent, index: number) {
     if (event.button !== 0 || !event.isPrimary) return;
     pointer = { index, x: event.clientX, y: event.clientY, id: event.pointerId };
@@ -102,6 +105,38 @@
     if (!slot) return;
     const to = Number(slot.getAttribute('data-home-slot'));
     exchange(start.index, to);
+  }
+
+  // Mouse users can grab the actual title bar without entering edit mode.
+  function directDown(event: PointerEvent) {
+    if (event.pointerType !== 'mouse' || event.button !== 0 || !event.isPrimary) return;
+    const target = event.target;
+    if (!(target instanceof Element) || target.closest('button, a, input, select, textarea, summary')) return;
+    const title = target.closest('.win-title');
+    const slot = title?.closest('[data-home-slot]');
+    if (!slot || !dash?.contains(slot)) return;
+    direct = true;
+    pointer = { index: Number(slot.getAttribute('data-home-slot')), x: event.clientX, y: event.clientY, id: event.pointerId };
+    event.preventDefault();
+  }
+  function directMove(event: PointerEvent) {
+    if (!direct || !pointer || pointer.id !== event.pointerId || event.pointerType !== 'mouse') return;
+    if (Math.hypot(event.clientX - pointer.x, event.clientY - pointer.y) < 8 && dragFrom === null) return;
+    dragFrom = pointer.index;
+    const target = document.elementFromPoint(event.clientX, event.clientY)?.closest('[data-home-slot]');
+    dragOver = target && dash?.contains(target) ? Number(target.getAttribute('data-home-slot')) : null;
+  }
+  function directUp(event: PointerEvent) {
+    if (!direct || !pointer || pointer.id !== event.pointerId || event.pointerType !== 'mouse') return;
+    if (dragFrom !== null && dragOver !== null) exchange(dragFrom, dragOver);
+    pointer = null;
+    direct = false;
+    dragFrom = dragOver = null;
+  }
+  function cancelDrag() {
+    direct = false;
+    pointer = null;
+    dragFrom = dragOver = null;
   }
 
   function moveByKey(event: KeyboardEvent, index: number) {
@@ -228,6 +263,7 @@
 <div class="row wrap layout-controls">
   <button type="button" class="btn" onclick={() => (living = true)}>나의 생활 성장</button>
   <button type="button" class="btn" onclick={() => (payrollOpen = true)}>개인별 보수명세</button>
+  <span class="cap muted">패널 제목을 마우스로 끌어 배치할 수 있어요.</span>
   <button
     type="button"
     class="btn"
@@ -264,6 +300,8 @@
   <div
     class="panel-slot"
     class:picked={selected === index}
+    class:drag-source={dragFrom === index}
+    class:drag-target={dragOver === index && dragFrom !== index}
     style:grid-area={DEFAULT_HOME_ORDER[index]}
     data-home-slot={index}
     data-home-panel={id}
@@ -319,7 +357,8 @@
   </div>
 {/snippet}
 
-<div class="dash" class:entering bind:this={dash}>
+<svelte:window onpointermove={directMove} onpointerup={directUp} onpointercancel={cancelDrag} onblur={cancelDrag} />
+<div class="dash" class:entering bind:this={dash} onpointerdown={directDown}>
   <div class="col c1">
     <div class="col c1a">
       {@render panel(0)}
@@ -382,6 +421,12 @@
   .panel-slot :global(.win) {
     grid-area: auto !important;
   }
+  .panel-slot :global(.win-title) {
+    cursor: grab;
+    user-select: none;
+  }
+  .drag-source { opacity: 0.65; }
+  .drag-target { outline: 3px dashed var(--focus); outline-offset: 3px; }
   .move-panel {
     min-height: 44px;
     cursor: grab;
