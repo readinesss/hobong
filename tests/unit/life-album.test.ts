@@ -50,6 +50,11 @@ describe('인생 앨범', () => {
     };
     expect(lifeAlbum(data, '2026-12-04').filter((e) => e.kind === 'leave')).toHaveLength(1);
   });
+  it('옛 교감 날짜에 세부 행동 기록이 없더라도 기념일을 보존한다', () => {
+    const data = emptyLife();
+    data.days = ['2026-11-01', '2026-11-02', '2026-11-03', '2026-11-04', '2026-11-05', '2026-11-06', '2026-11-07', '2027-01-01'];
+    expect(companionHobby(data, '2026-12-04')).toMatchObject({ days: 7, milestones: [1, 7], hobby: null, first: null });
+  });
   it('취미는 실제 기록에서만 발견하며 쉬어도 기존 기념일을 유지한다', () => {
     let data = emptyLife();
     for (const day of ['2026-11-01', '2026-11-02', '2026-11-03']) data = bond(data, day, 'learn');

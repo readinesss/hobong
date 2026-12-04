@@ -12,6 +12,10 @@
    */
   import { onMount, tick } from 'svelte';
   import { prefs } from '../../lib/app/prefs.svelte.ts';
+  import { clock } from '../../lib/app/clock.svelte.ts';
+  import { life } from '../../lib/app/life.svelte.ts';
+  import { bond } from '../../lib/character/life.ts';
+  import { companionHobby, HOBBY_NAMES } from '../../lib/character/life-album.ts';
   import { theme } from '../../lib/app/theme.svelte.ts';
   import type { Look } from '../../lib/character/look.ts';
   import { env, sleep, wake, type Job } from '../../lib/fx/core.ts';
@@ -70,6 +74,8 @@
   let result = $state<(EndSummary & { line: string }) | null>(null);
   let best = $state(prefs.gameBest);
   let say = $state('');
+  let memoryNotice = $state('');
+  const hobby = $derived(companionHobby(life.value, clock.today).hobby);
 
   let canvas = $state<HTMLCanvasElement>();
   let stageEl = $state<HTMLDivElement>();
@@ -200,6 +206,7 @@
     game = newGame(Date.now() % 2147483647);
     fx = newFx();
     result = null;
+    memoryNotice = '';
     releaseAll();
     syncHud();
     phase = 'play';
@@ -223,6 +230,26 @@
     say = SAY.resumed;
     wake(job);
     void focusSoon('.stage');
+  }
+
+  function rememberPlay(): void {
+    if (phase !== 'over') return;
+    life.load();
+    if (life.status !== 'saved') {
+      memoryNotice = '생활 기록의 저장 상태를 먼저 확인해 주세요.';
+      return;
+    }
+    const before = life.value;
+    if (before.days.includes(clock.today)) {
+      memoryNotice = '오늘의 교감은 이미 기록했어요. 점수와 상관없이 함께 놀아 즐거웠어요!';
+      return;
+    }
+    const next = bond(before, clock.today, 'play');
+    if (next === before || !life.set(next) || life.status !== 'saved') {
+      memoryNotice = '추억을 저장하지 못했어요. 생활 기록에서 저장 상태를 확인해 주세요.';
+      return;
+    }
+    memoryNotice = '오늘 함께 놀았던 추억을 인생 앨범에 남겼어요!';
   }
 
   function finish(): void {
@@ -330,6 +357,7 @@
   }
 
   onMount(() => {
+    life.load();
     field = makeField();
     const ctl = new AbortController();
     const { signal } = ctl;
@@ -451,6 +479,12 @@
             </li>
           </ul>
           <p class="bubble" id="game-line">{result.line}</p>
+          {#if hobby}
+            <p class="cap">호봉이가 요즘 좋아하는 것: {HOBBY_NAMES[hobby]}</p>
+          {/if}
+          <button type="button" class="btn small" onclick={rememberPlay}>오늘의 놀이 추억 남기기</button>
+          {#if memoryNotice}<p class="cap" role="status">{memoryNotice}</p>{/if}
+          <p class="cap muted">점수나 승패와 무관해요. 하루 한 번의 교감만 기록해요.</p>
           <div class="btn-row">
             <button type="button" class="btn primary" id="game-retry" onclick={start}>
               다시 하기
