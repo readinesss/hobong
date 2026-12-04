@@ -246,3 +246,46 @@ test('집 안에서 교감하고 나오면 기존 월드 위치와 데이터가 
   await expect(map).toHaveAttribute('data-world-y', '1');
   expect((await storedData(page))?.profile).toEqual(before);
 });
+
+test('전체 화면으로 전환하고 종료해도 월드 상태를 유지한다', async ({ page }) => {
+  await openApp(page, { seed: fixture('backup-v7.json'), hash: 'world' });
+  const map = page.getByRole('button', { name: /^탐험 지도/ });
+  await page.getByRole('button', { name: '2D 지도 보기' }).click();
+  await map.press('ArrowRight');
+  await page.getByRole('button', { name: '전체 화면', exact: true }).click();
+  const world = page.locator('[data-world-fullscreen]');
+  await expect(world).toHaveAttribute('data-world-fullscreen', 'true');
+  await expect(map).toHaveAttribute('data-world-x', '2');
+  await map.press('ArrowRight');
+  await expect(map).toHaveAttribute('data-world-x', '3');
+  await page.getByRole('button', { name: '전체 화면 종료' }).click();
+  await expect(world).toHaveAttribute('data-world-fullscreen', 'false');
+  await expect(map).toHaveAttribute('data-world-x', '3');
+});
+
+test('홈 호봉이가 프레임을 벗어나 비행하고 월드 창이 열린다', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  const seed = JSON.parse(fixture('backup-v7.json'));
+  seed.data.settings.reduceMotion = false;
+  await openApp(page, { seed: JSON.stringify(seed), hash: 'home' });
+  const source = page.locator('#status .pet canvas');
+  await source.scrollIntoViewIfNeeded();
+  // Call the real entry button while the profile canvas is visible.
+  await page.getByRole('button', { name: '호봉월드 입장' }).evaluate((el: HTMLButtonElement) => el.click());
+  await expect(page.locator('body > .world-departure-sprite')).toHaveCount(1);
+  await expect(source).toHaveCSS('visibility', 'hidden');
+  await tick(page, 900);
+  await expect(page.locator('.world-departure-sprite')).toHaveCount(0);
+  await expect(page.getByRole('dialog', { name: '호봉월드 · 첫 번째 강변' })).toBeVisible();
+  await expect(source).not.toHaveCSS('visibility', 'hidden');
+  await page.getByRole('button', { name: '닫기', exact: true }).click();
+  await expect(page.getByRole('button', { name: '호봉월드 입장' })).toBeFocused();
+});
+
+test('움직임 줄이기 설정은 입장 애니메이션을 건너뛴다', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await openApp(page, { seed: fixture('backup-v7.json'), hash: 'home' });
+  await page.getByRole('button', { name: '호봉월드 입장' }).click();
+  await expect(page.getByRole('dialog', { name: '호봉월드 · 첫 번째 강변' })).toBeVisible();
+  await expect(page.locator('.world-departure-sprite')).toHaveCount(0);
+});
