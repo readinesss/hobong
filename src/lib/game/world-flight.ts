@@ -7,14 +7,10 @@ import {
   type Direction,
 } from './world.ts';
 
+import { screenVector } from './world-controls.ts';
+
 export type AirState = Point & { altitude: number; lastLand: Point; vx?: number; vy?: number };
 export const AIR_SPEED = 3.6;
-const VECTORS: Record<Direction, Point> = {
-  up: { x: 0, y: -1 },
-  down: { x: 0, y: 1 },
-  left: { x: -1, y: 0 },
-  right: { x: 1, y: 0 },
-};
 export function airStart(point: Point): AirState {
   return { ...point, altitude: 1.7, lastLand: point };
 }
@@ -27,14 +23,10 @@ export function airAdvance(
   directions: readonly Direction[],
   dt: number,
   rise = 0,
+  angle = 0,
 ): AirState {
   const seconds = Number.isFinite(dt) ? Math.max(0, Math.min(0.05, dt)) : 0;
-  let dx = 0;
-  let dy = 0;
-  for (const direction of new Set(directions)) {
-    dx += VECTORS[direction].x;
-    dy += VECTORS[direction].y;
-  }
+  const { x: dx, y: dy } = screenVector(directions, angle);
   const length = Math.hypot(dx, dy) || 1;
   const scale = (seconds * AIR_SPEED) / length;
   const tileBefore = airTile(state);
@@ -73,14 +65,10 @@ export function airCruise(
   directions: readonly Direction[],
   dt: number,
   rise = 0,
+  angle = 0,
 ): AirState {
   const seconds = Number.isFinite(dt) ? Math.max(0, Math.min(0.05, dt)) : 0;
-  let dx = 0;
-  let dy = 0;
-  for (const direction of new Set(directions)) {
-    dx += VECTORS[direction].x;
-    dy += VECTORS[direction].y;
-  }
+  const { x: dx, y: dy } = screenVector(directions, angle);
   const length = Math.hypot(dx, dy) || 1;
   const ease = 1 - Math.exp(-seconds * (dx || dy ? 12 : 19));
   let vx = (state.vx ?? 0) + ((dx / length) * AIR_SPEED - (state.vx ?? 0)) * ease;
