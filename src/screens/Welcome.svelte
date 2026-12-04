@@ -37,6 +37,18 @@
    * 새로 고친 뒤처럼 깨어나는 중에 이 화면이 새로 뜨는 일은 없다(저장돼 있으면 홈이 뜬다).
    */
   let { contact }: { contact: Snippet } = $props();
+  const hasLifeRecord = $derived.by(() => {
+    const { current, history, days, memories, payroll, room, decorations } = life.value;
+    return Boolean(
+      current ||
+      history.length ||
+      days.length ||
+      memories.length ||
+      payroll.length ||
+      decorations.length ||
+      room !== 'office',
+    );
+  });
   let living = $state(false);
   let standaloneLife = $state(false);
   let initialRole = $state<LifeRole>();
@@ -383,7 +395,7 @@
           <div class="win-body intro-body">
             <div class="stage">
               <p class="lead">
-                {#if life.value.current}다시 만난 <br />호봉이{:else}호봉이와 <br />첫 만남{/if}
+                {#if hasLifeRecord}다시 만난 <br />호봉이{:else}호봉이와 <br />첫 만남{/if}
               </p>
               <div class="egg-room">
                 <PixelNestBackground room="garden" />
@@ -470,7 +482,7 @@
                 </div>
               {/if}
 
-              {#if life.value.current}
+              {#if hasLifeRecord}
                 <button
                   type="button"
                   class="btn primary resume"
@@ -491,7 +503,7 @@
                     <button
                       type="button"
                       class="btn"
-                      class:primary={!life.value.current}
+                      class:primary={!hasLifeRecord}
                       bind:this={startBtn}
                       onclick={start}
                     >
@@ -529,7 +541,7 @@
                     </div>
                   {/if}
                   <button type="button" class="btn ghost other-role" onclick={() => openLife()}>
-                    모든 직군 보기
+                    공통 생활 모드 열기
                   </button>
                 </section>
               </div>
