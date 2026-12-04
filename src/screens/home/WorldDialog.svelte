@@ -88,7 +88,8 @@
   let residentIndex = 0;
   let residentPoint = $state({ ...residentRoute[0]! });
   const resident = $derived(
-    Math.abs(point.x - residentPoint.x) + Math.abs(point.y - residentPoint.y) <= 1 && !placeAt(point),
+    Math.abs(point.x - residentPoint.x) + Math.abs(point.y - residentPoint.y) <= 1 &&
+      !placeAt(point),
   );
   let message = $state('바람의 둥지에 도착했어요. 함께 산책해요!');
   const place = $derived(placeAt(point));
@@ -185,7 +186,9 @@
     let remaining = Math.min(0.15, dt);
     while (remaining > 0.000001) {
       const step = Math.min(0.05, remaining);
-      next = smooth ? airCruise(next, directions, step, rise) : airAdvance(next, directions, step, rise);
+      next = smooth
+        ? airCruise(next, directions, step, rise)
+        : airAdvance(next, directions, step, rise);
       remaining -= step;
     }
     air = next;
@@ -294,7 +297,7 @@
     if (!drag || event.pointerId !== drag.pointer) return;
     const delta = event.clientX - drag.x;
     if (Math.abs(delta) > 5) skipClick = true;
-    if (skipClick) yaw = ((drag.yaw - delta / 110) % 4 + 4) % 4;
+    if (skipClick) yaw = (((drag.yaw - delta / 110) % 4) + 4) % 4;
   }
   function endOrbit() {
     drag = null;
