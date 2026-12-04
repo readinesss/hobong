@@ -24,6 +24,21 @@ describe('공통 생활 성장과 근무 기록', () => {
     expect(lifeForm(60)).toBe('phoenix');
   });
 
+  it('공간과 기관별 조건을 보존하고 비공무원의 입직 경로를 분리한다', () => {
+    const data = recordWork(
+      { ...emptyLife(), room: 'garden' },
+      {
+        ...emptyWork(),
+        role: 'worker',
+        route: 'policeGeneral',
+        conditions: [{ name: '특별휴가', value: '120분' }],
+      },
+    );
+    expect(data?.current?.route).toBe('unknown');
+    expect(data?.current?.conditions).toEqual([{ name: '특별휴가', value: '120분' }]);
+    expect(readLife(JSON.stringify(data))?.room).toBe('garden');
+  });
+
   it('잘못된 값과 미래 버전을 받아들이지 않는다', () => {
     expect(readLife('{"version":2}')).toBeNull();
     expect(recordWork(emptyLife(), { ...emptyWork(), pay: -1 })).toBeNull();

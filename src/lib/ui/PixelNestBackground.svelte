@@ -1,18 +1,22 @@
 <script lang="ts">
   import { theme } from '../app/theme.svelte.ts';
+  import type { Room } from '../character/life.ts';
+
+  let { room = 'office' }: { room?: Room } = $props();
 
   let canvas = $state<HTMLCanvasElement>();
 
   $effect(() => {
     const ctx = canvas?.getContext('2d');
-    const dark = theme.dark;
+    const dark = theme.dark || room === 'night';
+    const garden = room === 'garden';
     if (!ctx) return;
     const rect = (x: number, y: number, w: number, h: number, color: string) => {
       ctx.fillStyle = color;
       ctx.fillRect(x, y, w, h);
     };
     // 논리 픽셀 160×80. 배경은 밝기 변경 때만 그린다.
-    rect(0, 0, 160, 80, dark ? '#374256' : '#e5d7bd');
+    rect(0, 0, 160, 80, dark ? '#374256' : garden ? '#c4d2ae' : '#e5d7bd');
     for (let y = 0; y < 56; y += 16) {
       rect(0, y, 160, 1, dark ? '#30384c' : '#ccb79a');
       for (let x = 0; x < 160; x += 16) {
@@ -51,6 +55,19 @@
     rect(132, 36, 8, 7, '#9b7f60');
     rect(130, 33, 12, 3, '#38b764');
     rect(134, 29, 4, 7, '#38b764');
+    if (garden) {
+      for (const x of [9, 25, 140]) {
+        rect(x, 67, 10, 8, '#765d49');
+        rect(x + 4, 59, 2, 10, '#257179');
+        rect(x + 1, 61, 5, 3, '#38b764');
+        rect(x + 5, 57, 4, 3, '#a7f070');
+      }
+    }
+    if (dark) {
+      for (const [x, y] of [[16, 14], [23, 19], [44, 18]]) {
+        rect(x ?? 0, y ?? 0, 1, 1, '#f4f4f4');
+      }
+    }
   });
 </script>
 

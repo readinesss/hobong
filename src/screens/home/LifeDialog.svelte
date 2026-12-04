@@ -14,6 +14,9 @@
     ROLES,
     ROUTE_NAMES,
     ROUTES,
+    SCOPES,
+    ROOMS,
+    ROOM_NAMES,
     workMinutes,
     type WorkRecord,
   } from '../../lib/character/life.ts';
@@ -33,6 +36,8 @@
   let nesting = $state(false);
   let playing = $state(false);
   let showCareer = $state(true);
+  let showDetails = $state(false);
+  let reaction = $state(false);
   let replacement = $state<string | null>(null);
   let erase = $state(false);
   const data = $derived(life.value);
@@ -43,8 +48,13 @@
 
   onMount(() => life.load());
 
+  function structuredWork(): WorkRecord {
+    const current = data.current ?? emptyWork();
+    return { ...current, conditions: current.conditions.map((item) => ({ ...item })) };
+  }
+
   function begin(newRecord: boolean) {
-    work = newRecord ? emptyWork() : { ...(data.current ?? emptyWork()) };
+    work = newRecord ? emptyWork() : structuredWork();
     editing = true;
     step = 0;
     message = '편한 만큼만 알려 주세요. 빈칸은 미확인으로 남아요.';
@@ -67,6 +77,7 @@
   }
 
   function care(action: string) {
+    reaction = !reaction;
     const already = todayDone;
     const next = bond(data, clock.today);
     if (next !== data && !life.set(next)) {
@@ -100,8 +111,8 @@
 <Modal title="호봉이와 나의 생활" icon="icon-heart" {onclose} wide>
   <div class="stack wide life">
     <div class="scene">
-      <PixelNestBackground />
-      <Sprite {look} scale={3} animate={false} label="나의 호봉이" />
+      <PixelNestBackground room={data.room} />
+      <Sprite {look} scale={3} animate={false} pose={{ smile: reaction }} label="나의 호봉이" />
       <p class="note">오늘도 함께해요!</p>
     </div>
     <p class="cap muted">직업과 관계없이 같은 생활 성장 기회를 누려요. 실제 인사계산과 별도예요.</p>
@@ -115,6 +126,18 @@
       {/if}
     </div>
     <p class="cap">교감한 날마다 한 칸씩 성장해요. 1·7·30·60일에 새로운 모습이 열려요.</p>
+    <div class="btn-row wrap" aria-label="생활 공간 꾸미기">
+      {#each ROOMS as room (room)}
+        <button
+          type="button"
+          class="btn small"
+          aria-pressed={data.room === room}
+          onclick={() => life.set({ ...data, room })}
+        >
+          {ROOM_NAMES[room]}
+        </button>
+      {/each}
+    </div>
     <div class="btn-row wrap">
       <button type="button" class="btn" onclick={() => care('따뜻한 마음을 나눴어요!')}>
         교감
@@ -164,6 +187,28 @@
           <label class="stack">
             호칭 <input class="input" bind:value={work.title} maxlength="40" />
           </label>
+          {#if work.role === 'civil'}
+            <label class="stack">
+              분류 범위 (사용자 기록)
+              <select class="input" bind:value={work.scope}>
+                {#each SCOPES as scope (scope)}
+                  <option value={scope}>{scope}</option>
+                {/each}
+              </select>
+            </label>
+            <label class="stack">
+              채용연도·시험·모집단위 (직접 기록)
+              <input class="input" bind:value={work.recruitment} maxlength="100" />
+            </label>
+          {/if}
+          <label class="stack">
+            기관 유형·일터 별명 (선택)
+            <input class="input" bind:value={work.agency} maxlength="80" />
+          </label>
+          <label class="stack">
+            임용·계약 형태 (직접 기록)
+            <input class="input" bind:value={work.arrangement} maxlength="80" />
+          </label>
           <label class="stack">
             직렬·직류·담당 직무 (직접 기록)
             <input class="input" bind:value={work.field} maxlength="80" />
@@ -184,6 +229,10 @@
           <label class="stack">
             휴게시간 (분)
             <input class="input" type="number" min="0" max="1440" bind:value={work.rest} />
+          </label>
+          <label class="stack">
+            근무요일·교대 주기 (직접 기록)
+            <input class="input" bind:value={work.schedule} maxlength="100" />
           </label>
           <p>순 근무시간: {minutes === null ? '미확인' : `${minutes}분`}</p>
           <p class="cap muted">
@@ -211,6 +260,34 @@
             실제 남은 휴가 (분)
             <input class="input" type="number" min="0" max="10000000" bind:value={work.leave} />
           </label>
+          <fieldset class="stack">
+            <legend>기관별 추가 조건</legend>
+            {#each work.conditions as condition, i (i)}
+              <label class="stack">
+                조건명
+                <input class="input" bind:value={condition.name} maxlength="40" />
+              </label>
+              <label class="stack">
+                값·단위·적용 기준
+                <input class="input" bind:value={condition.value} maxlength="100" />
+              </label>
+              <button
+                type="button"
+                class="btn small"
+                onclick={() => (work.conditions = work.conditions.filter((_, index) => index !== i))}
+              >
+                이 조건 빼기
+              </button>
+            {/each}
+            <button
+              type="button"
+              class="btn"
+              disabled={work.conditions.length >= 20}
+              onclick={() => (work.conditions = [...work.conditions, { name: '', value: '' }])}
+            >
+              수당·병가·특별휴가 등 조건 추가
+            </button>
+          </fieldset>
           <p class="cap muted">
             사용자 기록이에요. 법정 권리 또는 기존 공무원 연가를 변경하지 않아요.
           </p>
@@ -239,10 +316,26 @@
             <p>{ROUTE_NAMES[data.current.route]}</p>
           {/if}
           <p>{data.current.start || '시작일 미확인'} ~ {data.current.end || '종료일 미확인'}</p>
-          <p>
-            급여: {data.current.pay === null ? '미확인' : data.current.pay.toLocaleString() + '원'}
-          </p>
-          <p>휴가: {data.current.leave === null ? '미확인' : data.current.leave + '분'}</p>
+          <button
+            type="button"
+            class="btn small"
+            aria-pressed={showDetails}
+            onclick={() => (showDetails = !showDetails)}
+          >
+            {showDetails ? '근무조건 가리기' : '근무조건 보기'}
+          </button>
+          {#if showDetails}
+            <p>{data.current.agency || '일터 미정'} · {data.current.arrangement || '형태 미확인'}</p>
+            <p>{data.current.scope} · {data.current.recruitment || '모집 기록 미확인'}</p>
+            <p>{data.current.schedule || '근무 주기 미확인'}</p>
+            <p>
+              급여: {data.current.pay === null ? '미확인' : data.current.pay.toLocaleString() + '원'}
+            </p>
+            <p>휴가: {data.current.leave === null ? '미확인' : data.current.leave + '분'}</p>
+            {#each data.current.conditions as condition, i (i)}
+              <p>{condition.name}: {condition.value}</p>
+            {/each}
+          {/if}
         {:else}
           <p>아직 정하지 않았어요. 먼저 놀아도 좋아요.</p>
         {/if}

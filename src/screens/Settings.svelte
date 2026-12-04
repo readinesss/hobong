@@ -1104,6 +1104,9 @@
         되돌릴 수 없어요.
       </p>
       <p class="note">먼저 임용정보 패키지를 내려받아 두면 나중에 다시 불러올 수 있어요.</p>
+      <p class="cap muted">
+        별도의 생활 기록은 유지돼요. 생활 모드의 백업·관리에서 따로 지울 수 있어요.
+      </p>
       {#if lock && canLock}
         <p class="cap muted" id="reset-plain-note">
           여기서는 암호 없이 내려받아요. 암호를 걸려면 닫고 패키지 내려받기를 눌러 주세요.

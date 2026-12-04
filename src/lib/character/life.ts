@@ -18,11 +18,44 @@ export const ROUTE_NAMES: Record<EntryRoute, string> = {
   generalThenPolice: '일반행정 일반모집 후 경찰청 근무',
   other: '그 밖의 입직 경로',
 };
+export const SCOPES = [
+  '직접 기록',
+  '국가 일반직·우정직',
+  '지방 일반직',
+  '국가 연구직·지도직',
+  '지방 연구직·지도직',
+  '군무원',
+  '국회',
+  '법원',
+  '헌법재판소',
+  '선거관리위원회',
+  '전문경력관·임기제',
+  '경찰·소방·해양경찰',
+  '교원·외무·그 밖의 특정직',
+] as const;
+export type WorkScope = (typeof SCOPES)[number];
+export const ROOMS = ['office', 'garden', 'night'] as const;
+export type Room = (typeof ROOMS)[number];
+export const ROOM_NAMES: Record<Room, string> = {
+  office: '따뜻한 일터',
+  garden: '초록빛 휴식처',
+  night: '별빛 일터',
+};
+export interface CustomCondition {
+  name: string;
+  value: string;
+}
 export interface WorkRecord {
   role: LifeRole;
   route: EntryRoute;
   title: string;
   field: string;
+  scope: WorkScope;
+  agency: string;
+  recruitment: string;
+  arrangement: string;
+  schedule: string;
+  conditions: CustomCondition[];
   start: string;
   end: string;
   workStart: string;
@@ -38,13 +71,26 @@ export interface LifeData {
   current: WorkRecord | null;
   history: WorkRecord[];
   days: string[];
+  room: Room;
 }
-export const emptyLife = (): LifeData => ({ version: 1, current: null, history: [], days: [] });
+export const emptyLife = (): LifeData => ({
+  version: 1,
+  current: null,
+  history: [],
+  days: [],
+  room: 'office',
+});
 export const emptyWork = (): WorkRecord => ({
   role: 'other',
   route: 'unknown',
   title: '',
   field: '',
+  scope: '직접 기록',
+  agency: '',
+  recruitment: '',
+  arrangement: '',
+  schedule: '',
+  conditions: [],
   start: '',
   end: '',
   workStart: '',
@@ -94,11 +140,42 @@ export function readWork(value: unknown): WorkRecord | null {
   ) {
     return null;
   }
+  const scope = v.scope ?? '직접 기록';
+  const agency = v.agency ?? '';
+  const recruitment = v.recruitment ?? '';
+  const arrangement = v.arrangement ?? '';
+  const schedule = v.schedule ?? '';
+  const rawConditions = v.conditions ?? [];
+  if (
+    !SCOPES.some((x) => x === scope) ||
+    !text(agency, 80) ||
+    !text(recruitment, 100) ||
+    !text(arrangement, 80) ||
+    !text(schedule, 100) ||
+    !Array.isArray(rawConditions) ||
+    rawConditions.length > 20
+  ) {
+    return null;
+  }
+  const conditions: CustomCondition[] = [];
+  for (const item of rawConditions) {
+    const entry = object(item);
+    if (!entry || !text(entry.name, 40) || !text(entry.value, 100)) return null;
+    if (entry.name.trim() || entry.value.trim()) {
+      conditions.push({ name: entry.name, value: entry.value });
+    }
+  }
   return {
     role: v.role as LifeRole,
-    route: v.route as EntryRoute,
+    route: v.role === 'civil' ? (v.route as EntryRoute) : 'unknown',
     title: v.title,
     field: v.field,
+    scope: scope as WorkScope,
+    agency,
+    recruitment,
+    arrangement,
+    schedule,
+    conditions,
     start: v.start,
     end: v.end,
     workStart: v.workStart,
@@ -121,11 +198,14 @@ export function readLife(raw: string): LifeData | null {
     const history = v.history.map(readWork);
     if ((v.current !== null && !current) || history.some((x) => x === null)) return null;
     if (!v.days.every(isValidYmd)) return null;
+    const room = v.room ?? 'office';
+    if (!ROOMS.some((x) => x === room)) return null;
     return {
       version: 1,
       current,
       history: history as WorkRecord[],
       days: [...new Set<string>(v.days)].sort(),
+      room: room as Room,
     };
   } catch {
     return null;
