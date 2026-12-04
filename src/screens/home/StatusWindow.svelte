@@ -51,8 +51,12 @@
       if (!document.hidden) timer = setTimeout(act, 90_000 + Math.random() * 150_000);
     };
     function act() {
+      const box = stageEl?.getBoundingClientRect();
       if (
         document.hidden ||
+        !box ||
+        box.bottom <= 0 ||
+        box.top >= window.innerHeight ||
         env.reduced ||
         document.documentElement.hasAttribute('data-modal') ||
         document.activeElement?.matches('input, textarea, select, [contenteditable]')

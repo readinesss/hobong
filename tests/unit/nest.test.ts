@@ -39,6 +39,16 @@ describe('둥지', () => {
     expect(changeNest(state, { kind: 'cancel' })).toEqual(newNest());
   });
 
+  it('다른 탭의 알에 옛 품기·부화 명령을 적용하지 않는다', () => {
+    const old = changeNest(newNest(), { kind: 'lay', theme: 'sun' });
+    let fresh = changeNest(newNest(), { kind: 'lay', theme: 'star' });
+    fresh = changeNest(fresh, { kind: 'warm' });
+    fresh = changeNest(fresh, { kind: 'warm' });
+    expect(changeNest(fresh, { kind: 'hatch' }, old.egg)).toBe(fresh);
+    expect(changeNest(fresh, { kind: 'cancel' }, old.egg)).toBe(fresh);
+    expect(changeNest(fresh, { kind: 'hatch' }, fresh.egg).collection).toEqual(['star']);
+  });
+
   it('성격별 몸짓과 연속 반복 방지', () => {
     for (const personality of PERSONALITIES) {
       for (const previous of ['sway', 'hop', 'peek'] as const) {

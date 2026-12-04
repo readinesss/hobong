@@ -10,6 +10,18 @@ export const NAMES: Record<EggTheme, string> = {
   leaf: '새잎',
   star: '별빛',
 };
+export const THEME_STORIES: Record<EggTheme, string> = {
+  sun: '새로운 시작을 기억하는 작은 햇살.',
+  leaf: '천천히 자라는 일상의 초록빛.',
+  star: '조용한 밤에도 남아 있는 반짝임.',
+};
+
+export const PERSONALITY_STORIES: Record<Personality, string> = {
+  calm: '느긋하게 몸을 흔들며 쉬는 걸 좋아해요.',
+  lively: '신나면 폴짝폴짝 뛰어올라요.',
+  curious: '주변을 살피며 새로운 것을 발견해요.',
+};
+
 export const PERSONALITY_NAMES: Record<Personality, string> = {
   calm: '차분해요',
   lively: '활발해요',
@@ -67,7 +79,18 @@ export type NestAction =
   | { kind: 'reset' };
 
 /** 명시적인 입력으로만 진행한다. 반복 부화 보상이나 시간 벌칙은 없다. */
-export function changeNest(state: NestState, action: NestAction): NestState {
+export function changeNest(
+  state: NestState,
+  action: NestAction,
+  expectedEgg?: NestState['egg'],
+): NestState {
+  // 다른 탭에서 달라진 알에 화면의 옛 버튼을 적용하지 않는다.
+  if (
+    expectedEgg !== undefined &&
+    (expectedEgg?.theme !== state.egg?.theme || expectedEgg?.stage !== state.egg?.stage)
+  ) {
+    return state;
+  }
   switch (action.kind) {
     case 'personality':
       return { ...state, personality: action.value };

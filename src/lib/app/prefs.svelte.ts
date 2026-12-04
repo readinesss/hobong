@@ -159,12 +159,17 @@ class PrefsStore {
     return true;
   }
 
-  changeNest(action: NestAction): NestState {
+  changeNest(
+    action: NestAction,
+    expectedEgg?: NestState['egg'],
+  ): { nest: NestState; applied: boolean } {
     const fresh = this.#fresh();
-    const nest = changeNest(fresh.nest ?? newNest(), action);
+    const before = fresh.nest ?? newNest();
+    const nest = changeNest(before, action, expectedEgg);
+    const applied = nest !== before;
     this.value = { ...fresh, nest };
-    this.#save();
-    return nest;
+    if (applied) this.#save();
+    return { nest, applied };
   }
 
   set(patch: Prefs): void {
