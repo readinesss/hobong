@@ -12,6 +12,7 @@
   import { bond } from '../../lib/character/life.ts';
   import { companionMoment } from '../../lib/character/companion-context.ts';
   import PlayStylePanel from './PlayStylePanel.svelte';
+  import LifeAlbumPanel from './LifeAlbumPanel.svelte';
   import { nextIdle, type IdleAction } from '../../lib/character/nest.ts';
   import { env } from '../../lib/fx/core.ts';
   import NestDialog from './NestDialog.svelte';
@@ -285,6 +286,7 @@
     </div>
     {#if careReply}<p class="cap" role="status">{careReply}</p>{/if}
     <PlayStylePanel compact />
+    <LifeAlbumPanel civil={{ hireDate: view.profile.hireDate, rankDate: view.profile.rankDate, retirementDate: view.retireDate, leaves: view.data.leave.records }} />
     {#if nudge}{@render nudge()}{/if}
 
     <div class="stack wide info">

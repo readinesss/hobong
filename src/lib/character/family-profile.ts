@@ -95,7 +95,9 @@ export function familyAxes(profile: FamilyProfile, today: string) {
   const base = profile.style;
   const left = 'ESTJ';
   const right = 'INFP';
-  const scores: number[] = Array.from({ length: 4 }, (_, i) => (!base ? 0 : base[i] === left[i] ? 3 : -3));
+  const scores: number[] = Array.from({ length: 4 }, (_, i) =>
+    !base ? 0 : base[i] === left[i] ? 3 : -3,
+  );
   const memories = profile.memories.filter((item) => item.day <= today).slice(-30);
   const weights: Record<CareAction, number[]> = {
     care: [1, 0, -2, 0],
