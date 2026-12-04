@@ -1,4 +1,11 @@
-import { WORLD_MAP, WORLD_WIDTH, WORLD_HEIGHT, walkable, type Point, type Direction } from './world.ts';
+import {
+  WORLD_MAP,
+  WORLD_WIDTH,
+  WORLD_HEIGHT,
+  walkable,
+  type Point,
+  type Direction,
+} from './world.ts';
 
 export type AirState = Point & { altitude: number; lastLand: Point; vx?: number; vy?: number };
 export const AIR_SPEED = 3.6;
@@ -32,9 +39,10 @@ export function airAdvance(
   const scale = (seconds * AIR_SPEED) / length;
   const tileBefore = airTile(state);
   const requested = Math.max(1.2, Math.min(5, state.altitude + rise * seconds * 2));
-  const altitude = WORLD_MAP[tileBefore.y]?.[tileBefore.x] === '#'
-    ? Math.max(CANOPY_CLEARANCE, requested)
-    : requested;
+  const altitude =
+    WORLD_MAP[tileBefore.y]?.[tileBefore.x] === '#'
+      ? Math.max(CANOPY_CLEARANCE, requested)
+      : requested;
   let x = state.x;
   let y = state.y;
   if (airPassable({ x: x + dx * scale, y }, altitude)) x += dx * scale;
@@ -81,9 +89,10 @@ export function airCruise(
   if (Math.abs(vy) < 0.035) vy = 0;
   const requestedAltitude = Math.max(1.2, Math.min(5, state.altitude + rise * seconds * 2));
   const current = airTile(state);
-  const altitude = WORLD_MAP[current.y]?.[current.x] === '#'
-    ? Math.max(CANOPY_CLEARANCE, requestedAltitude)
-    : requestedAltitude;
+  const altitude =
+    WORLD_MAP[current.y]?.[current.x] === '#'
+      ? Math.max(CANOPY_CLEARANCE, requestedAltitude)
+      : requestedAltitude;
   let x = state.x;
   let y = state.y;
   if (airPassable({ x: x + vx * seconds, y }, altitude)) x += vx * seconds;
