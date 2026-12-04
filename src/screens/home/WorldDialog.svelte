@@ -588,6 +588,14 @@
         {voxel ? '2D 지도 보기' : '입체 월드 보기'}
       </button>
       {#if voxel}
+        <button
+          type="button"
+          class="btn"
+          aria-pressed={zoom > 2}
+          onclick={() => (zoom = zoom > 2 ? 1.5 : 2.5)}
+        >
+          {zoom > 2 ? '기본 카메라' : '호봉이 가까이 보기'}
+        </button>
         <button type="button" class="btn" onclick={() => (yaw = (yaw + 1) % 4)}>
           카메라 회전
         </button>
