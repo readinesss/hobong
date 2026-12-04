@@ -222,7 +222,9 @@ for (const [role, label] of [
       await dialog.getByLabel('확인된 1일 통상임금 (원)').fill('120000');
       await expect(dialog.getByText('퇴직금 세전 참고액: 7,200,000원')).toBeVisible();
       await dialog.getByText('근로자 4대 보험·실수령 참고 계산', { exact: true }).click();
-      await dialog.getByLabel('일반 근로자이며 각 보험의 적용 여부와 산정기준을 확인했어요.').check();
+      await dialog
+        .getByLabel('일반 근로자이며 각 보험의 적용 여부와 산정기준을 확인했어요.')
+        .check();
       await dialog.getByLabel('국민연금 확정 기준소득월액 (원)').fill('2000000');
       await dialog.getByLabel('건강보험 확정 보수월액 (원)').fill('2000000');
       await dialog.getByLabel('고용보험 확정 산정 보수 (원)').fill('2000000');

@@ -64,7 +64,11 @@
   import PlayStylePanel from './PlayStylePanel.svelte';
   import LifeAlbumPanel from './LifeAlbumPanel.svelte';
   import { view } from '../../lib/app/view.svelte.ts';
-  import { companionMoment, companionEventIdle, workCompanionContext } from '../../lib/character/companion-context.ts';
+  import {
+    companionMoment,
+    companionEventIdle,
+    workCompanionContext,
+  } from '../../lib/character/companion-context.ts';
   import { companionHobby } from '../../lib/character/life-album.ts';
   import { recordedCareer } from '../../lib/character/work-period.ts';
   import RecoveryArchivePanel from './RecoveryArchivePanel.svelte';
@@ -171,7 +175,11 @@
         quiet();
         return;
       }
-      idle = event ? companionEventIdle(event.event, previous) : style ? playIdle(style, previous, hour, hobby) : nextIdle(personality, previous);
+      idle = event
+        ? companionEventIdle(event.event, previous)
+        : style
+          ? playIdle(style, previous, hour, hobby)
+          : nextIdle(personality, previous);
       previous = idle;
       timer = setTimeout(quiet, 2000);
     }
@@ -442,7 +450,16 @@
     </div>
     <p class="cap">교감한 날마다 한 칸씩 성장해요. 1·7·30·60일에 새로운 모습이 열려요.</p>
     <PlayStylePanel />
-    <LifeAlbumPanel civil={careerLook ? { hireDate: view.profile.hireDate, rankDate: view.profile.rankDate, retirementDate: view.retireDate, leaves: view.data.leave.records } : undefined} />
+    <LifeAlbumPanel
+      civil={careerLook
+        ? {
+            hireDate: view.profile.hireDate,
+            rankDate: view.profile.rankDate,
+            retirementDate: view.retireDate,
+            leaves: view.data.leave.records,
+          }
+        : undefined}
+    />
     <fieldset class="stack">
       <legend>추억으로 자라는 성격</legend>
       <p>현재 성격: {PERSONALITY_NAMES[personality]}</p>

@@ -27,9 +27,13 @@ export function workerInsuranceReference(input: WorkerInsuranceInput) {
   const care = rate(input.healthBase, 0.004724);
   const employment = rate(input.employmentBase, 0.009);
   const accident = supported ? 0 : null;
-  const total = pension !== null && health !== null && care !== null && employment !== null && accident !== null
-    ? pension + health + care + employment + accident : null;
-  const net = total !== null && amount(input.gross) && amount(input.otherDeductions)
-    ? input.gross - total - input.otherDeductions : null;
+  const total =
+    pension !== null && health !== null && care !== null && employment !== null && accident !== null
+      ? pension + health + care + employment + accident
+      : null;
+  const net =
+    total !== null && amount(input.gross) && amount(input.otherDeductions)
+      ? input.gross - total - input.otherDeductions
+      : null;
   return { pension, health, care, employment, accident, total, net };
 }

@@ -128,7 +128,11 @@
         quiet();
         return;
       }
-      idleAction = event ? companionEventIdle(event.event, previous) : style ? playIdle(style, previous, hour, hobby) : nextIdle(personality, previous);
+      idleAction = event
+        ? companionEventIdle(event.event, previous)
+        : style
+          ? playIdle(style, previous, hour, hobby)
+          : nextIdle(personality, previous);
       previous = idleAction;
       timer = setTimeout(quiet, 2000);
     }
@@ -288,7 +292,14 @@
     </div>
     {#if careReply}<p class="cap" role="status">{careReply}</p>{/if}
     <PlayStylePanel compact />
-    <LifeAlbumPanel civil={{ hireDate: view.profile.hireDate, rankDate: view.profile.rankDate, retirementDate: view.retireDate, leaves: view.data.leave.records }} />
+    <LifeAlbumPanel
+      civil={{
+        hireDate: view.profile.hireDate,
+        rankDate: view.profile.rankDate,
+        retirementDate: view.retireDate,
+        leaves: view.data.leave.records,
+      }}
+    />
     {#if nudge}{@render nudge()}{/if}
 
     <div class="stack wide info">

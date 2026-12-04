@@ -58,7 +58,12 @@ export function playMoment(style: PlayStyle, hour: number, hobby?: CareAction | 
       : social
         ? '함께 쉬어 갈 준비'
         : '조용히 둥지 정리';
-  const hobbyActivity: Record<CareAction, string> = { care: '추억의 책갈피 살펴보기', rest: '햇볕 아래 쉬기', learn: '좋아하는 책 탐구', play: '좋아하는 놀이 연습' };
+  const hobbyActivity: Record<CareAction, string> = {
+    care: '추억의 책갈피 살펴보기',
+    rest: '햇볕 아래 쉬기',
+    learn: '좋아하는 책 탐구',
+    play: '좋아하는 놀이 연습',
+  };
   const activity = afternoon && hobby ? hobbyActivity[hobby] : ordinaryActivity;
   const greeting = social ? '같이 ' : '곁에서 ';
   const line = practical
@@ -67,12 +72,26 @@ export function playMoment(style: PlayStyle, hour: number, hobby?: CareAction | 
   return {
     activity,
     line,
-    motion: afternoon && hobby === 'learn' ? 'peek' : afternoon && hobby === 'rest' ? 'sway' : social ? 'hop' : imaginative ? 'peek' : 'sway',
+    motion:
+      afternoon && hobby === 'learn'
+        ? 'peek'
+        : afternoon && hobby === 'rest'
+          ? 'sway'
+          : social
+            ? 'hop'
+            : imaginative
+              ? 'peek'
+              : 'sway',
     smile: !practical,
   };
 }
 
-export function playIdle(style: PlayStyle, previous: IdleAction | null, hour: number, hobby?: CareAction | null): IdleAction {
+export function playIdle(
+  style: PlayStyle,
+  previous: IdleAction | null,
+  hour: number,
+  hobby?: CareAction | null,
+): IdleAction {
   const first = playMoment(style, hour, hobby).motion;
   if (first !== previous) return first;
   return first === 'peek' ? 'sway' : 'peek';

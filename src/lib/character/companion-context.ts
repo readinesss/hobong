@@ -113,6 +113,11 @@ export function workCompanionContext(work: WorkRecord | null, today: string): Co
 
 /** Context only changes optional idle motion; the caller retains reduced-motion and visibility guards. */
 export function companionEventIdle(event: CompanionEvent, previous: IdleAction | null): IdleAction {
-  const action: IdleAction = event === 'raise' || event === 'promotion' || event === 'anniversary' || event === 'firstDay' ? 'hop' : event === 'payday' || event === 'recordedPay' ? 'peek' : 'sway';
+  const action: IdleAction =
+    event === 'raise' || event === 'promotion' || event === 'anniversary' || event === 'firstDay'
+      ? 'hop'
+      : event === 'payday' || event === 'recordedPay'
+        ? 'peek'
+        : 'sway';
   return action === previous ? (action === 'peek' ? 'sway' : 'peek') : action;
 }

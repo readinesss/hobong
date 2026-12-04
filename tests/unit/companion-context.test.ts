@@ -8,9 +8,9 @@ import { emptyWork } from '../../src/lib/character/life.ts';
 
 describe('평생 동반자의 생활 맥락', () => {
   it('생활 맥락에 맞는 몸짓과 연속 반복 방지를 적용한다', () => {
-    expect(companionEventIdle('raise',null)).toBe('hop');
-    expect(companionEventIdle('leave',null)).toBe('sway');
-    expect(companionEventIdle('raise','hop')).not.toBe('hop');
+    expect(companionEventIdle('raise', null)).toBe('hop');
+    expect(companionEventIdle('leave', null)).toBe('sway');
+    expect(companionEventIdle('raise', 'hop')).not.toBe('hop');
   });
   it('맥락이 없으면 기존 일과 대사를 유지한다', () => {
     expect(companionMoment({}, 'INTJ')).toBeNull();

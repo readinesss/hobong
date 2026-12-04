@@ -7,36 +7,58 @@ import { playMoment } from '../../src/lib/character/play-style.ts';
 describe('인생 앨범', () => {
   it('과거 입력일과 실제 교감 날짜를 구분하고 미래·예정 급여일은 제외한다', () => {
     const data = bond(emptyLife(), '2026-12-02', 'learn');
-    data.current = { ...emptyWork(), role: 'intern', start: '2026-11-01', end: '2027-01-31', payday: 2 };
-    const album = lifeAlbum(data, '2026-12-04', { hireDate:'2022-01-01', rankDate:'2024-01-01', retirementDate:'2050-01-01', leaves: [] });
+    data.current = {
+      ...emptyWork(),
+      role: 'intern',
+      start: '2026-11-01',
+      end: '2027-01-31',
+      payday: 2,
+    };
+    const album = lifeAlbum(data, '2026-12-04', {
+      hireDate: '2022-01-01',
+      rankDate: '2024-01-01',
+      retirementDate: '2050-01-01',
+      leaves: [],
+    });
     expect(album.map((entry) => entry.kind)).toEqual(['firstCare', 'workStart', 'rank', 'hire']);
     expect(album.some((entry) => entry.kind === 'pay')).toBe(false);
   });
   it('수정 원장·중복 명세·예상 명세를 정확히 구분한다', () => {
     const data = emptyLife();
     const entry = { day: '2026-12-01', kind: 'leave' as const, amount: 60, note: '' };
-    const work = { ...emptyWork(), role:'worker' as const, start:'2026-11-01', ledger:[entry] };
+    const work = { ...emptyWork(), role: 'worker' as const, start: '2026-11-01', ledger: [entry] };
     data.history = [work];
     data.current = { ...work, ledger: [{ ...entry, voided: true }] };
     data.payroll = [
-      { ...emptyStatement('2026-12'), paidOn:'2026-12-02' },
-      { ...emptyStatement('2026-12'), paidOn:'2026-12-02', label:'추가' },
-      { ...emptyStatement('2026-12'), paidOn:'2026-12-03', kind:'estimate' },
+      { ...emptyStatement('2026-12'), paidOn: '2026-12-02' },
+      { ...emptyStatement('2026-12'), paidOn: '2026-12-02', label: '추가' },
+      { ...emptyStatement('2026-12'), paidOn: '2026-12-03', kind: 'estimate' },
     ];
-    expect(lifeAlbum(data,'2026-12-04').map(e=>[e.day,e.kind])).toEqual([['2026-12-02','pay'],['2026-11-01','workStart']]);
+    expect(lifeAlbum(data, '2026-12-04').map((e) => [e.day, e.kind])).toEqual([
+      ['2026-12-02', 'pay'],
+      ['2026-11-01', 'workStart'],
+    ]);
   });
   it('같은 날 동일한 원장 항목 중 하나만 취소했다면 남은 기록은 표시한다', () => {
     const data = emptyLife();
-    const entry = { day:'2026-12-01', kind:'leave' as const, amount:60, note:'' };
-    data.current = { ...emptyWork(), role:'worker', start:'2026-11-01', ledger:[entry,{...entry,voided:true}] };
-    expect(lifeAlbum(data,'2026-12-04').filter(e=>e.kind==='leave')).toHaveLength(1);
+    const entry = { day: '2026-12-01', kind: 'leave' as const, amount: 60, note: '' };
+    data.current = {
+      ...emptyWork(),
+      role: 'worker',
+      start: '2026-11-01',
+      ledger: [entry, { ...entry, voided: true }],
+    };
+    expect(lifeAlbum(data, '2026-12-04').filter((e) => e.kind === 'leave')).toHaveLength(1);
   });
   it('취미는 실제 기록에서만 발견하며 쉬어도 기존 기념일을 유지한다', () => {
     let data = emptyLife();
-    for (const day of ['2026-11-01','2026-11-02','2026-11-03']) data = bond(data,day,'learn');
-    expect(companionHobby(data,'2026-11-02').hobby).toBeNull();
-    const result = companionHobby(data,'2026-12-04');
-    expect(result).toMatchObject({ days:3, hobby:'learn', milestones:[1], first:'2026-11-01' });
-    expect(playMoment('ENFP',14,result.hobby)).toMatchObject({ activity:'좋아하는 책 탐구', motion:'peek' });
+    for (const day of ['2026-11-01', '2026-11-02', '2026-11-03']) data = bond(data, day, 'learn');
+    expect(companionHobby(data, '2026-11-02').hobby).toBeNull();
+    const result = companionHobby(data, '2026-12-04');
+    expect(result).toMatchObject({ days: 3, hobby: 'learn', milestones: [1], first: '2026-11-01' });
+    expect(playMoment('ENFP', 14, result.hobby)).toMatchObject({
+      activity: '좋아하는 책 탐구',
+      motion: 'peek',
+    });
   });
 });

@@ -8,8 +8,19 @@
   let employmentBase = $state<number | undefined>();
   let gross = $state<number | undefined>();
   let otherDeductions = $state<number | undefined>();
-  const result = $derived(workerInsuranceReference({ confirmed, year, pensionBase, healthBase, employmentBase, gross, otherDeductions }));
-  const fmt = (value: number | null) => value === null ? '미확인' : value.toLocaleString('ko-KR') + '원';
+  const result = $derived(
+    workerInsuranceReference({
+      confirmed,
+      year,
+      pensionBase,
+      healthBase,
+      employmentBase,
+      gross,
+      otherDeductions,
+    }),
+  );
+  const fmt = (value: number | null) =>
+    value === null ? '미확인' : value.toLocaleString('ko-KR') + '원';
 </script>
 
 <details class="stack">
@@ -30,7 +41,9 @@
     {#if year !== 2026}
       <p class="note warn">2026년 보험료율만 지원해요.</p>
     {:else}
-      <p class="cap muted">가입하지 않는 것이 확인된 보험만 0을 입력해요. 모르는 값은 비워 두어요.</p>
+      <p class="cap muted">
+        가입하지 않는 것이 확인된 보험만 0을 입력해요. 모르는 값은 비워 두어요.
+      </p>
       <label class="stack">
         국민연금 확정 기준소득월액 (원)
         <input class="input" type="number" min="0" max="1000000000" bind:value={pensionBase} />
@@ -67,5 +80,8 @@
     국민연금·건강보험·고용보험은 서로 다른 확인된 산정기준을 사용해요. 상하한을 적용한 공단 기준,
     절사·감면·정산은 별도 확인하며 세금은 자동 계산하지 않아요. 실제 원장에 반영하지 않아요.
   </p>
-  <p class="cap muted">근거: 국민연금공단 2026 보험료율, 건강보험공단 2026년도 인상 안내, 고용노동부 고용보험 안내, 고용산재보험료징수법 제13조.</p>
+  <p class="cap muted">
+    근거: 국민연금공단 2026 보험료율, 건강보험공단 2026년도 인상 안내, 고용노동부 고용보험 안내,
+    고용산재보험료징수법 제13조.
+  </p>
 </details>

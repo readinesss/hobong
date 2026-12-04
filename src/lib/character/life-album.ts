@@ -7,7 +7,8 @@ export interface CivilAlbumDates {
   retirementDate: string | null;
   leaves: readonly { date: string; hours: number }[];
 }
-export type AlbumKind = 'firstCare' | 'care' | 'hire' | 'rank' | 'retirement' | 'workStart' | 'workEnd' | 'leave' | 'pay';
+export type AlbumKind =
+  'firstCare' | 'care' | 'hire' | 'rank' | 'retirement' | 'workStart' | 'workEnd' | 'leave' | 'pay';
 export interface AlbumEntry {
   key: string;
   day: string;
@@ -41,9 +42,15 @@ export function lifeAlbum(data: LifeData, today: string, civil?: CivilAlbumDates
     const key = day + ':' + kind;
     if (!entries.has(key)) entries.set(key, { key, day, kind, title });
   }
-  const memories = data.memories.filter((memory) => isValidYmd(memory.day) && memory.day <= today).sort((a,b) => a.day.localeCompare(b.day));
+  const memories = data.memories
+    .filter((memory) => isValidYmd(memory.day) && memory.day <= today)
+    .sort((a, b) => a.day.localeCompare(b.day));
   for (const [index, memory] of memories.entries()) {
-    add(memory.day, index === 0 ? 'firstCare' : 'care', index === 0 ? '우리의 첫 교감' : ACTION_LABEL[memory.action]);
+    add(
+      memory.day,
+      index === 0 ? 'firstCare' : 'care',
+      index === 0 ? '우리의 첫 교감' : ACTION_LABEL[memory.action],
+    );
   }
   if (civil) {
     add(civil.hireDate, 'hire');
@@ -62,7 +69,16 @@ export function lifeAlbum(data: LifeData, today: string, civil?: CivilAlbumDates
   const ledger = new Map<string, { day: string; kind: string; amount: number; voided?: true }>();
   for (const work of [...data.history, ...(data.current ? [data.current] : [])]) {
     for (const [index, entry] of work.ledger.entries()) {
-      const key = JSON.stringify([work.role, work.agency, work.start, index, entry.day, entry.kind, entry.amount, entry.note]);
+      const key = JSON.stringify([
+        work.role,
+        work.agency,
+        work.start,
+        index,
+        entry.day,
+        entry.kind,
+        entry.amount,
+        entry.note,
+      ]);
       ledger.set(key, entry);
     }
   }
@@ -74,7 +90,9 @@ export function lifeAlbum(data: LifeData, today: string, civil?: CivilAlbumDates
   for (const statement of data.payroll) {
     if (statement.kind === 'actual') add(statement.paidOn, 'pay');
   }
-  return [...entries.values()].sort((a,b) => b.day.localeCompare(a.day) || a.kind.localeCompare(b.kind));
+  return [...entries.values()].sort(
+    (a, b) => b.day.localeCompare(a.day) || a.kind.localeCompare(b.kind),
+  );
 }
 
 export const HOBBY_NAMES: Record<CareAction, string> = {
@@ -84,7 +102,9 @@ export const HOBBY_NAMES: Record<CareAction, string> = {
   play: '놀이와 모험',
 };
 export function companionHobby(data: LifeData, today: string) {
-  const memories = data.memories.filter((memory) => isValidYmd(memory.day) && memory.day <= today).sort((a,b) => a.day.localeCompare(b.day));
+  const memories = data.memories
+    .filter((memory) => isValidYmd(memory.day) && memory.day <= today)
+    .sort((a, b) => a.day.localeCompare(b.day));
   const days = new Set(memories.map((memory) => memory.day)).size;
   const counts: Record<CareAction, number> = { care: 0, rest: 0, learn: 0, play: 0 };
   const seen = new Set<string>();
@@ -94,10 +114,10 @@ export function companionHobby(data: LifeData, today: string) {
     counts[memory.action] += 1;
     if (seen.size >= 30) break;
   }
-  const ranked = (Object.keys(counts) as CareAction[]).sort((a,b) => counts[b] - counts[a]);
+  const ranked = (Object.keys(counts) as CareAction[]).sort((a, b) => counts[b] - counts[a]);
   const top = ranked[0] as CareAction;
   const second = ranked[1] as CareAction;
   const hobby = counts[top] >= 3 && counts[top] > counts[second] ? top : null;
-  const milestones = [1,7,30,60,100,365].filter((value) => days >= value);
+  const milestones = [1, 7, 30, 60, 100, 365].filter((value) => days >= value);
   return { days, hobby, counts, milestones, first: memories[0]?.day ?? null };
 }
