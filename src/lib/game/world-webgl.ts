@@ -22,6 +22,8 @@ uniform vec3 uOffset;
 uniform vec2 uAngle;
 uniform vec2 uPitch;
 uniform vec2 uHeading;
+uniform float uNature;
+uniform mediump float uTime;
 uniform float uDistance;
 uniform float uAspect;
 uniform mediump float uActor;
@@ -30,6 +32,11 @@ varying float vDepth;
 varying mediump vec3 vWorld;
 void main() {
   vec3 p = aPosition;
+  if (uNature > 0.5) {
+    float sway = smoothstep(0.35, 1.6, p.z);
+    p.x += sin(uTime*1.5 + p.x*0.67 + p.y*0.53) * sway * 0.055;
+    p.y += cos(uTime*1.1 + p.x*0.44) * sway * 0.032;
+  }
   if (uActor > 0.5) {
     p.xy = vec2(p.x * uHeading.x + p.y * uHeading.y, -p.x * uHeading.y + p.y * uHeading.x);
   }
@@ -52,6 +59,7 @@ const FRAGMENT = `
 precision mediump float;
 uniform vec3 uSky;
 uniform float uNight;
+uniform mediump float uTime;
 uniform mediump float uActor;
 uniform vec3 uActorPosition;
 varying vec3 vColor;
@@ -61,6 +69,13 @@ void main() {
   vec3 light = mix(vec3(1.0, 0.98, 0.94), vec3(0.51, 0.63, 0.89), uNight);
   float fog = smoothstep(11.0, 44.0, vDepth);
   vec3 warm = mix(vColor * light, vec3(1.0,0.87,0.64)*vColor, (1.0-uNight)*0.10);
+  // Water has a shallow, blue surface; highlights move without shifting collision geometry.
+  if (uActor < 0.5 && vWorld.z < -0.075 && vWorld.z > -0.17 && vColor.b > vColor.r*1.19 && vColor.b > vColor.g) {
+    float wave = sin(vWorld.x*6.8 + vWorld.y*4.6 + uTime*2.1) +
+      sin(vWorld.y*11.5 - vWorld.x*2.4 - uTime*1.4);
+    float glint = smoothstep(1.42,1.98,wave);
+    warm = mix(warm, mix(vec3(0.86,0.96,0.94),vec3(0.35,0.55,0.77),uNight),glint*0.48);
+  }
   float radius = 0.37 + uActorPosition.z * 0.10;
   float shadow = (1.0-smoothstep(radius*0.22,radius,length(vWorld.xy-uActorPosition.xy))) *
     (1.0-uActor) * (1.0-smoothstep(0.16,0.48,vWorld.z)) * 0.28;
@@ -102,8 +117,9 @@ function programOf(gl: WebGLRenderingContext): WebGLProgram {
 }
 export interface WorldRenderer {
   terrain(mesh: Mesh): void;
+  nature(mesh: Mesh): void;
   companion(mesh: Mesh): void;
-  draw(camera: Camera3D, actor: Actor3D, night: boolean): void;
+  draw(camera: Camera3D, actor: Actor3D, night: boolean, time?: number): void;
   dispose(): void;
 }
 /** One terrain batch and one character batch, depth-tested in actual perspective. */
@@ -114,10 +130,12 @@ export function createWorldRenderer(canvas: HTMLCanvasElement): WorldRenderer | 
   const program = programOf(gl);
   const terrainBuffer = gl.createBuffer();
   const actorBuffer = gl.createBuffer();
-  if (!terrainBuffer || !actorBuffer) {
+  const natureBuffer = gl.createBuffer();
+  if (!terrainBuffer || !actorBuffer || !natureBuffer) {
     gl.deleteProgram(program);
     if (terrainBuffer) gl.deleteBuffer(terrainBuffer);
     if (actorBuffer) gl.deleteBuffer(actorBuffer);
+    if (natureBuffer) gl.deleteBuffer(natureBuffer);
     return null;
   }
   const position = gl.getAttribLocation(program, 'aPosition');
@@ -133,9 +151,12 @@ export function createWorldRenderer(canvas: HTMLCanvasElement): WorldRenderer | 
   const actorMode = uniform('uActor');
   const actorPosition = uniform('uActorPosition');
   const sky = uniform('uSky');
+  const natureMode = uniform('uNature');
+  const timeMode = uniform('uTime');
   const nightMode = uniform('uNight');
   let terrainCount = 0;
   let actorCount = 0;
+  let natureCount = 0;
   let disposed = false;
   function upload(buffer: WebGLBuffer, mesh: Mesh, dynamic = false) {
     gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
@@ -158,10 +179,13 @@ export function createWorldRenderer(canvas: HTMLCanvasElement): WorldRenderer | 
     terrain(mesh) {
       if (!disposed) terrainCount = upload(terrainBuffer, mesh);
     },
+    nature(mesh) {
+      if (!disposed) natureCount = upload(natureBuffer, mesh);
+    },
     companion(mesh) {
       if (!disposed) actorCount = upload(actorBuffer, mesh, true);
     },
-    draw(camera, actor, night) {
+    draw(camera, actor, night, time = 0) {
       if (disposed || gl.isContextLost()) return;
       const tint: [number, number, number] = night ? [0.13, 0.19, 0.31] : [0.62, 0.78, 0.82];
       gl.viewport(0, 0, canvas.width, canvas.height);
@@ -169,6 +193,7 @@ export function createWorldRenderer(canvas: HTMLCanvasElement): WorldRenderer | 
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
       gl.uniform3f(sky, ...tint);
       gl.uniform1f(nightMode, night ? 1 : 0);
+      gl.uniform1f(timeMode, time % 600);
       gl.uniform3f(focus, camera.x, camera.y, camera.z);
       gl.uniform2f(angle, Math.cos(camera.yaw), Math.sin(camera.yaw));
       gl.uniform1f(distance, camera.distance);
@@ -177,7 +202,11 @@ export function createWorldRenderer(canvas: HTMLCanvasElement): WorldRenderer | 
       gl.uniform3f(actorPosition, actor.x, actor.y, actor.z);
       gl.uniform1f(actorMode, 0);
       gl.uniform3f(offset, 0, 0, 0);
+      gl.uniform1f(natureMode, 0);
       batch(terrainBuffer, terrainCount);
+      gl.uniform1f(natureMode, 1);
+      batch(natureBuffer, natureCount);
+      gl.uniform1f(natureMode, 0);
       gl.uniform1f(actorMode, 1);
       gl.uniform3f(offset, actor.x, actor.y, actor.z);
       gl.uniform2f(heading, Math.cos(actor.heading), Math.sin(actor.heading));
@@ -188,6 +217,7 @@ export function createWorldRenderer(canvas: HTMLCanvasElement): WorldRenderer | 
       disposed = true;
       gl.deleteBuffer(terrainBuffer);
       gl.deleteBuffer(actorBuffer);
+      gl.deleteBuffer(natureBuffer);
       gl.deleteProgram(program);
     },
   };
