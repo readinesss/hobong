@@ -84,7 +84,7 @@ export function directionForKey(key: string): Direction | undefined {
     ㄴ: 'down',
     ㅇ: 'right',
   };
-  return Object.hasOwn(keys, key) ? keys[key] : undefined;
+  return Object.prototype.hasOwnProperty.call(keys, key) ? keys[key] : undefined;
 }
 export const WORLD_KEY = 'hobong.world-postcards.v1';
 export function readPostcards(raw: string | null): PlaceId[] | null {
