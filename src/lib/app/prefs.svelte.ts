@@ -30,7 +30,7 @@ export type PackageGuide = 'pending' | 'later' | 'done';
 /** 연가 소진 페이스(calc/leave-pace.ts 의 LeavePace 와 같은 값) */
 export type LeavePacePref = 'week1' | 'week2' | 'month2';
 
-export type StartTab = 'home' | 'leave' | 'badges' | 'card' | 'settings';
+export type StartTab = 'home' | 'leave' | 'badges' | 'card' | 'settings' | 'world';
 
 export interface Prefs {
   startTab?: StartTab;
@@ -63,7 +63,7 @@ export function parsePrefs(raw: string | null): Prefs {
       out.tutorial = dict.tutorial;
     if (
       typeof dict.startTab === 'string' &&
-      ['home', 'leave', 'badges', 'card', 'settings'].includes(dict.startTab)
+      ['home', 'leave', 'badges', 'card', 'settings', 'world'].includes(dict.startTab)
     )
       out.startTab = dict.startTab as StartTab;
     if (typeof dict.onboardMode === 'string' && MODES.includes(dict.onboardMode))
