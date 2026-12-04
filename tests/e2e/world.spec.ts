@@ -228,3 +228,21 @@ test('화면 방향 버튼 길게 누르기와 카메라 초기화', async ({ pa
     .poll(async () => Number(await map.getAttribute('data-camera-angle')))
     .toBeCloseTo(Math.PI / 4, 2);
 });
+
+test('집 안에서 교감하고 나오면 기존 월드 위치와 데이터가 보존된다', async ({ page }) => {
+  await openApp(page, { seed: fixture('backup-v7.json'), hash: 'world' });
+  const map = page.getByRole('button', { name: /^탐험 지도/ });
+  const before = (await storedData(page))?.profile;
+  await page.getByRole('button', { name: '집 안으로 들어가기' }).click();
+  await expect(map).toHaveAttribute('data-indoors', 'true');
+  await expect(map.locator('canvas')).toBeVisible();
+  await expect(page.getByRole('button', { name: '자유 비행', exact: true })).toBeDisabled();
+  await page.getByRole('button', { name: '호봉이 쓰다듬기' }).click();
+  await expect(page.getByRole('status').filter({ hasText: '기분 좋게' })).toBeVisible();
+  await page.getByLabel('집 꾸미기').selectOption('books');
+  await page.getByRole('button', { name: '집 밖으로 나가기' }).click();
+  await expect(map).toHaveAttribute('data-indoors', 'false');
+  await expect(map).toHaveAttribute('data-world-x', '1');
+  await expect(map).toHaveAttribute('data-world-y', '1');
+  expect((await storedData(page))?.profile).toEqual(before);
+});
