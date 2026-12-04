@@ -1,0 +1,30 @@
+name: Diagnostic play style and family home
+on:
+  push:
+    branches: ['codex/diagnostic-play-style-439f709']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Actual formatter patch
+        run: |
+          npx prettier --write src/lib/character/play-style.ts src/lib/character/nest.ts src/lib/store/companion.ts src/screens/home/LifeDialog.svelte src/screens/home/StatusWindow.svelte src/screens/home/FamilyHome.svelte src/screens/home/PlayStylePanel.svelte tests/unit/play-style.test.ts tests/unit/companion.test.ts tests/e2e/nest.spec.ts
+          git diff
+          npm run format:check
+      - run: npm run lint
+      - run: npm run check
+      - run: npx vitest run tests/unit/nest.test.ts tests/unit/companion.test.ts tests/unit/memory-personality.test.ts tests/unit/play-style.test.ts tests/unit/work-period.test.ts
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: npx playwright test tests/e2e/nest.spec.ts tests/e2e/life.spec.ts tests/e2e/talk.spec.ts tests/e2e/military.spec.ts
+        env:
+          E2E_BROWSERS: chromium
