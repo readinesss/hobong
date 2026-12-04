@@ -100,8 +100,9 @@ export interface WorldRenderer {
 }
 /** One terrain batch and one character batch, depth-tested in actual perspective. */
 export function createWorldRenderer(canvas: HTMLCanvasElement): WorldRenderer | null {
-  const gl = canvas.getContext('webgl', { alpha: false, antialias: true, depth: true });
-  if (!gl) return null;
+  const context = canvas.getContext('webgl', { alpha: false, antialias: true, depth: true });
+  if (!context) return null;
+  const gl: WebGLRenderingContext = context;
   const program = programOf(gl);
   const terrainBuffer = gl.createBuffer();
   const actorBuffer = gl.createBuffer();
