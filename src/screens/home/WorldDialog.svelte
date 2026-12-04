@@ -86,9 +86,14 @@
   let renderedAngle = cameraAngle(0);
   function reportCameraAngle(angle: number) {
     renderedAngle = angle;
+    mapButton?.setAttribute('data-camera-angle', String(angle));
   }
   function inputAngle() {
     return voxel ? renderedAngle : 0;
+  }
+  function glidePassable(p: Point) {
+    const tile = WORLD_MAP[p.y]?.[p.x];
+    return !!tile && tile !== '#';
   }
   let drag: { x: number; yaw: number; pointer: number } | null = null;
   let skipClick = false;
@@ -232,10 +237,7 @@
     }
     if (flight) {
       const next = voxel
-        ? flyTo(flight, relativeTileStep(point, direction, inputAngle(), (p) => {
-            const tile = WORLD_MAP[p.y]?.[p.x];
-            return !!tile && tile !== '#';
-          }))
+        ? flyTo(flight, relativeTileStep(point, direction, inputAngle(), glidePassable))
         : flyStep(flight, direction);
       if (next === flight) {
         message = '나무와 마을 경계는 날아서도 넘지 않아요.';
@@ -601,7 +603,8 @@
       <span class="cap muted">계절 풍경 {scenery?.length ?? 0}/{SCENERY_IDS.length}</span>
     </div>
     <p class="cap muted">
-      {voxel ? '화면 기준 이동' : '지도 기준 이동'} · WASD·방향키 / F 비행·착지 / E 교감 / Q 또는 마우스 드래그 회전
+      {voxel ? '화면 기준 이동' : '지도 기준 이동'} · WASD·방향키 / F 비행·착지 / E 교감 / Q 또는
+      마우스 드래그 회전
     </p>
     {#if air}
       <p class="cap muted">
@@ -680,11 +683,16 @@
       </select>
     </label>
     <div class="row wrap">
-      <button type="button" class="btn" aria-pressed={voxel} onclick={() => {
+      <button
+        type="button"
+        class="btn"
+        aria-pressed={voxel}
+        onclick={() => {
           clearInput();
           renderedAngle = cameraAngle(0);
           voxel = !voxel;
-        }}>
+        }}
+      >
         {voxel ? '2D 지도 보기' : '입체 월드 보기'}
       </button>
       {#if voxel}
