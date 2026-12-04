@@ -40,7 +40,11 @@
     type WorldActivity,
   } from '../../lib/game/world-life.ts';
 
-  let { look, onclose }: { look: Look; onclose: () => void } = $props();
+  let {
+    look,
+    onclose,
+    standalone = false,
+  }: { look: Look; onclose: () => void; standalone?: boolean } = $props();
   let point = $state({ ...SPAWN });
   let postcards = $state(loadPostcards());
   let night = $state(false);
@@ -220,7 +224,7 @@
   }
 </script>
 
-<Modal title="호봉월드 · 첫 번째 강변" icon="icon-heart" {onclose} wide>
+{#snippet content()}
   <div class="stack wide world">
     <p class="cap muted">호봉이와 자유롭게 산책하고 네 곳의 여행 엽서를 모아 보세요.</p>
     <button
@@ -432,9 +436,24 @@
     <p class="cap muted">방향키·WASD 또는 이동 버튼으로 조작해요. 출석 벌점은 없어요.</p>
     <p class="cap muted">엽서는 이 기기에만 저장되며 인사정보·보수·연가와는 무관해요.</p>
   </div>
-</Modal>
+{/snippet}
+
+{#if standalone}
+  <section class="world-page stack" aria-labelledby="world-page-title">
+    <h1 id="world-page-title">호봉월드 · 첫 번째 강변</h1>
+    {@render content()}
+  </section>
+{:else}
+  <Modal title="호봉월드 · 첫 번째 강변" icon="icon-heart" {onclose} wide>
+    {@render content()}
+  </Modal>
+{/if}
 
 <style>
+  .world-page {
+    max-width: 900px;
+    margin-inline: auto;
+  }
   .world-map {
     display: block;
     position: relative;
