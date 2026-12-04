@@ -168,7 +168,7 @@
         {#if step === 0}
           <label class="stack">
             직업
-            <select bind:value={work.role} class="input">
+            <select bind:value={work.role} class="input" aria-label="직업">
               {#each ROLES as role (role)}
                 <option value={role}>{ROLE_NAMES[role]}</option>
               {/each}
@@ -177,7 +177,7 @@
           {#if work.role === 'civil'}
             <label class="stack">
               입직 경로
-              <select bind:value={work.route} class="input">
+              <select bind:value={work.route} class="input" aria-label="입직 경로">
                 {#each ROUTES as route (route)}
                   <option value={route}>{ROUTE_NAMES[route]}</option>
                 {/each}
@@ -190,7 +190,7 @@
           {#if work.role === 'civil'}
             <label class="stack">
               분류 범위 (사용자 기록)
-              <select class="input" bind:value={work.scope}>
+              <select class="input" bind:value={work.scope} aria-label="분류 범위">
                 {#each SCOPES as scope (scope)}
                   <option value={scope}>{scope}</option>
                 {/each}
@@ -241,7 +241,7 @@
         {:else}
           <label class="stack">
             급여 단위
-            <select class="input" bind:value={work.payUnit}>
+            <select class="input" bind:value={work.payUnit} aria-label="급여 단위">
               <option value="month">월급</option>
               <option value="hour">시급</option>
               <option value="day">일급</option>
@@ -274,7 +274,8 @@
               <button
                 type="button"
                 class="btn small"
-                onclick={() => (work.conditions = work.conditions.filter((_, index) => index !== i))}
+                onclick={() =>
+                  (work.conditions = work.conditions.filter((_, index) => index !== i))}
               >
                 이 조건 빼기
               </button>
@@ -325,11 +326,15 @@
             {showDetails ? '근무조건 가리기' : '근무조건 보기'}
           </button>
           {#if showDetails}
-            <p>{data.current.agency || '일터 미정'} · {data.current.arrangement || '형태 미확인'}</p>
+            <p>
+              {data.current.agency || '일터 미정'} · {data.current.arrangement || '형태 미확인'}
+            </p>
             <p>{data.current.scope} · {data.current.recruitment || '모집 기록 미확인'}</p>
             <p>{data.current.schedule || '근무 주기 미확인'}</p>
             <p>
-              급여: {data.current.pay === null ? '미확인' : data.current.pay.toLocaleString() + '원'}
+              급여: {data.current.pay === null
+                ? '미확인'
+                : data.current.pay.toLocaleString() + '원'}
             </p>
             <p>휴가: {data.current.leave === null ? '미확인' : data.current.leave + '분'}</p>
             {#each data.current.conditions as condition, i (i)}
