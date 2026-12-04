@@ -53,7 +53,7 @@ export function stepPlant(
     plant.progress = 0;
   }
   if (!plant.swingFrom || !plant.swingTo) return plant.anchor;
-  plant.progress = Math.min(1, plant.progress + Math.max(0, Math.min(0.08, dt)) / 0.15);
+  plant.progress = Math.min(1, plant.progress + Math.max(0, Math.min(0.08, dt)) / 0.12);
   const t = plant.progress;
   const s = t * t * (3 - 2 * t);
   const pos = plus(plant.swingFrom, scale(minus(plant.swingTo, plant.swingFrom), s));
