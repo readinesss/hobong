@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import { SvelteMap } from 'svelte/reactivity';
   import { env } from '../../lib/fx/core.ts';
   import { clock } from '../../lib/app/clock.svelte.ts';
   import { life } from '../../lib/app/life.svelte.ts';
@@ -74,7 +75,7 @@
   let air = $state<AirState | null>(null);
   let held: Direction[] = [];
   let nextWalkAt = 0;
-  const pressedPointers = new Map<number, Direction>();
+  const pressedPointers = new SvelteMap<number, Direction>();
   let climb = 0;
   let living = $state(loadWorldLife());
   let season = $state<Season>('spring');
