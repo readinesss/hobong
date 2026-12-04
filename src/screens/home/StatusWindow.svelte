@@ -49,8 +49,9 @@
   let exploring = $state(false);
   let departing = $state(false);
   let cancelDeparture: (() => void) | undefined;
-  function enterWorld() {
+  function enterWorld(event: MouseEvent) {
     if (departing || exploring) return;
+    if (event.currentTarget instanceof HTMLElement) event.currentTarget.focus({ preventScroll: true });
     departing = true;
     cancelDeparture = departWorld(petEl?.querySelector('canvas') ?? null, look, () => {
       departing = false;
@@ -306,7 +307,7 @@
           >
             <Icon name="icon-coffee" /> 미니게임 시작
           </button>
-          <button type="button" class="btn" disabled={departing} onclick={enterWorld}>
+          <button type="button" class="btn" aria-disabled={departing} onclick={enterWorld}>
             {departing ? '호봉이 출발 중…' : '호봉월드 입장'}
           </button>
         </div>
