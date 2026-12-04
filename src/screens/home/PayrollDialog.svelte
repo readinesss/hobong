@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Money from '../../lib/ui/Money.svelte';
   import { onMount } from 'svelte';
   import { cite } from '../../lib/app/cite.ts';
   import { rulesFor } from '../../lib/rules/index.ts';
@@ -55,6 +56,8 @@
     return a && b ? compareActual(a, b) : null;
   });
   const latest = $derived(latestStatements(records));
+  const recentActual = $derived([...actuals].sort((a,b) => (b.paidOn || b.month).localeCompare(a.paidOn || a.month))[0] ?? null);
+  const recentSummary = $derived(recentActual ? summarizeStatement(recentActual) : null);
   const summary = $derived(summarizeStatement(draft));
   const cap = $derived(seniorAllowanceCap(currentPay ?? -1, promotedPay ?? -1));
   const fmt = (n: number | null) => (n === null ? '미확인' : n.toLocaleString('ko-KR') + '원');
@@ -164,14 +167,24 @@
 
 <Modal title="개인별 보수명세" icon="icon-coin" {onclose} wide>
   <div class="stack wide">
-    <p class="cap muted">
-      실제 명세·예상·가상 비교를 구분해요. 기존 봉급표와 급여 원장에 중복 합산하지 않아요. 이
-      기기에만 저장해요.
-    </p>
+    <div class="well stack">
+      <h3>최근 실제 급여</h3>
+      {#if recentActual && recentSummary}
+        <p class="cap">{recentActual.month} · {recentActual.label} · {recentActual.complete && !recentSummary.checks.includes(false) ? '확인된 항목' : '입력 확인 필요'}</p>
+        <p>실수령액 <strong>{#if recentActual.complete && !recentSummary.checks.includes(false) && recentSummary.net !== null}<Money value={recentSummary.net} />{:else}미확인{/if}</strong></p>
+        <div class="kv"><span>총 지급</span>{#if recentSummary.gross !== null}<Money value={recentSummary.gross} />{:else}미확인{/if}</div>
+        <div class="kv"><span>총 공제</span>{#if recentSummary.deduction !== null}<Money value={recentSummary.deduction} />{:else}미확인{/if}</div>
+        <p class="cap muted">최근 명세 한 건이에요. 같은 달의 추가 지급분은 월별 합계를 확인해요.</p>
+      {:else}
+        <p>아직 실제 명세가 없어요. 급여 명세서에 적힌 지급액과 공제액을 입력하면 실수령액을 확인할 수 있어요.</p>
+      {/if}
+      <p class="cap muted">실제·예상·가상 기록은 구분하고 기기에만 저장해요.</p>
+    </div>
     <button type="button" class="btn" aria-pressed={visible} onclick={() => (visible = !visible)}>
-      {visible ? '금액 가리기' : '금액 및 명세 입력 보기'}
+      {visible ? '명세 입력 닫기 · 금액 가리기' : '금액 및 명세 입력 보기'}
     </button>
     {#if visible}
+      <p class="note">1. 지급월과 명세 이름 선택 → 2. 지급·공제 항목 추가 → 3. 실제 명세와 합계 확인 후 저장</p>
       <div class="btn-row wrap">
         <button type="button" class="btn" onclick={reset}>새 명세 쓰기</button>
         {#each latest as s (statementKey(s))}
