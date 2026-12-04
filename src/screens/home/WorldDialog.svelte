@@ -7,7 +7,14 @@
   import type { Look } from '../../lib/character/look.ts';
   import Sprite from '../../lib/ui/Sprite.svelte';
   import Modal from '../../lib/ui/Modal.svelte';
-  import WorldVoxelScene from './WorldVoxelScene.svelte';
+  import WorldThreeScene from './WorldThreeScene.svelte';
+  import {
+    airAdvance,
+    airLand,
+    airStart,
+    airTile,
+    type AirState,
+  } from '../../lib/game/world-flight.ts';
   import {
     WORLD_MAP,
     WORLD_WIDTH,
@@ -51,6 +58,9 @@
   let night = $state(false);
   let resting = $state(false);
   let flight = $state<Flight | null>(null);
+  let air = $state<AirState | null>(null);
+  const held = new Set<Direction>();
+  let climb = 0;
   let living = $state(loadWorldLife());
   let season = $state<Season>('spring');
   let zoom = $state(1.5);
@@ -93,6 +103,12 @@
       if (event.key === WORLD_LIFE_KEY || event.key === null) living = loadWorldLife();
     }
     window.addEventListener('storage', sync);
+    window.addEventListener('blur', clearInput);
+    document.addEventListener('visibilitychange', clearInput);
+    const flightTimer = window.setInterval(() => {
+      if (!air || document.hidden || (!held.size && climb === 0)) return;
+      advanceAir([...held], 0.033, climb);
+    }, 33);
     const timer = window.setInterval(() => {
       if ((!automatic && !target) || document.hidden || flight) return;
       if (automatic && env.reduced) return;
@@ -117,14 +133,30 @@
     }, 420);
     return () => {
       window.removeEventListener('storage', sync);
+      window.removeEventListener('blur', clearInput);
+      document.removeEventListener('visibilitychange', clearInput);
+      window.clearInterval(flightTimer);
       window.clearInterval(timer);
     };
   });
 
+  function clearInput() {
+    held.clear();
+    climb = 0;
+  }
+  function advanceAir(directions: Direction[], dt: number, rise = 0) {
+    if (!air) return;
+    air = airAdvance(air, directions, dt, rise);
+    point = airTile(air);
+  }
   function move(direction: Direction) {
     automatic = false;
     target = null;
     resting = false;
+    if (air) {
+      advanceAir([direction], 0.05);
+      return;
+    }
     if (flight) {
       const next = flyStep(flight, direction);
       if (next === flight) {
@@ -150,17 +182,21 @@
 
   function finishFlight() {
     if (!flight) return;
-    point = land(flight);
+    point = air ? airLand(air) : land(flight);
+    air = null;
     flight = null;
+    clearInput();
     message = '안전한 땅에 내려왔어요.';
   }
   function toggleFlight(free = false) {
     automatic = false;
+    target = null;
     resting = false;
     if (flight) finishFlight();
     else {
       flight = takeOff(point, free);
       if (flight) {
+        if (free) air = airStart(point);
         message = free ? '자유 비행을 시작해요. 원할 때 착지해요.' : '이륙! 다섯 칸을 활공해요.';
       }
     }
@@ -179,6 +215,7 @@
   }
   function interact() {
     automatic = false;
+    target = null;
     if (flight) {
       finishFlight();
       return;
@@ -219,12 +256,27 @@
       if (!event.repeat) yaw = (yaw + 1) % 4;
       return;
     }
+    if (air && (key === 'r' || key === 'v')) {
+      event.preventDefault();
+      climb = key === 'r' ? 1 : -1;
+      if (!event.repeat) advanceAir([], 0.05, climb);
+      return;
+    }
     const direction = directionForKey(key) ?? directionForKey(event.key);
     if (!direction) return;
     event.preventDefault();
-    move(direction);
+    if (air) {
+      if (!held.has(direction)) advanceAir([direction], 0.05);
+      held.add(direction);
+    } else move(direction);
   }
 
+  function keyup(event: KeyboardEvent) {
+    const key = event.key.toLowerCase();
+    const direction = directionForKey(key) ?? directionForKey(event.key);
+    if (direction) held.delete(direction);
+    if (key === 'r' || key === 'v') climb = 0;
+  }
   function travelTo(value: string) {
     const goal = PLACES.find((item) => item.id === value);
     if (!goal || flight) return;
@@ -258,6 +310,8 @@
     target = null;
     point = { ...SPAWN };
     flight = null;
+    air = null;
+    clearInput();
     automatic = false;
     resting = false;
     message = '바람의 둥지로 돌아왔어요.';
@@ -286,12 +340,15 @@
       data-voxel={voxel}
       aria-label="탐험 지도. 위치 {point.x}, {point.y}. 방향키로 이동, Enter로 상호작용"
       onkeydown={keys}
+      onkeyup={keyup}
+      onblur={clearInput}
       onclick={interact}
     >
       {#if voxel}
-        <WorldVoxelScene
+        <WorldThreeScene
           {look}
-          {point}
+          point={air ?? point}
+          altitude={air?.altitude ?? 1.7}
           {season}
           {living}
           {night}
@@ -357,6 +414,13 @@
     </div>
     <p class="note" role="status">{message}</p>
     <p class="cap muted">WASD·방향키 이동 / F 비행·착지 / E 상호작용 / Q 회전</p>
+    {#if air}
+      <div class="row wrap">
+        <strong>고도 {air.altitude.toFixed(1)}m</strong>
+        <button type="button" class="btn" onclick={() => advanceAir([], 0.05, 5)}>상승 (R)</button>
+        <button type="button" class="btn" onclick={() => advanceAir([], 0.05, -5)}>하강 (V)</button>
+      </div>
+    {/if}
     <div class="world-controls">
       <div class="directions" aria-label="이동 버튼">
         {#each controls as control (control.direction)}
@@ -365,6 +429,14 @@
             class="btn"
             class:up={control.direction === 'up'}
             aria-label={control.label + ' 이동'}
+            onpointerdown={(event) => {
+              if (!air) return;
+              event.currentTarget.setPointerCapture(event.pointerId);
+              held.add(control.direction);
+            }}
+            onpointerup={() => held.delete(control.direction)}
+            onpointercancel={() => held.delete(control.direction)}
+            onlostpointercapture={() => held.delete(control.direction)}
             onclick={() => move(control.direction)}
           >
             {control.mark}
