@@ -7,7 +7,7 @@
   import type { Look } from '../../lib/character/look.ts';
   import Sprite from '../../lib/ui/Sprite.svelte';
   import Modal from '../../lib/ui/Modal.svelte';
-  import { cameraAngle, relativeTileStep } from '../../lib/game/world-controls.ts';
+  import { cameraAngle, relativeHeldStep, WALK_REPEAT_MS } from '../../lib/game/world-controls.ts';
   import WorldThreeScene from './WorldThreeScene.svelte';
   import WorldFishing from './WorldFishing.svelte';
   import {
@@ -33,7 +33,6 @@
     PLACES,
     WORLD_KEY,
     walkable,
-    worldMove,
     placeAt,
     directionForKey,
     loadPostcards,
@@ -49,7 +48,6 @@
     loadWorldLife,
     saveWorldActivity,
     takeOff,
-    flyStep,
     flyTo,
     land,
     cameraOffset,
@@ -75,6 +73,8 @@
   let flight = $state<Flight | null>(null);
   let air = $state<AirState | null>(null);
   let held: Direction[] = [];
+  let nextWalkAt = 0;
+  const pressedPointers = new Map<number, Direction>();
   let climb = 0;
   let living = $state(loadWorldLife());
   let season = $state<Season>('spring');
@@ -158,7 +158,14 @@
       const now = performance.now();
       const dt = Math.min(0.15, Math.max(0, (now - lastFlightTick) / 1000));
       lastFlightTick = now;
-      if (!air || document.hidden) return;
+      if (document.hidden) return;
+      if (!air) {
+        if (held.length && now >= nextWalkAt) {
+          nextWalkAt = now + WALK_REPEAT_MS;
+          moveHeld(held);
+        }
+        return;
+      }
       if (!held.length && climb === 0 && !air.vx && !air.vy) return;
       advanceAir([...held], dt, climb, true);
     }, 33);
@@ -208,6 +215,8 @@
   }
   function clearInput() {
     held = [];
+    pressedPointers.clear();
+    nextWalkAt = 0;
     climb = 0;
     if (air) air = { ...air, vx: 0, vy: 0 };
   }
@@ -227,18 +236,16 @@
     const tile = airTile(next);
     if (tile.x !== point.x || tile.y !== point.y) point = tile;
   }
-  function move(direction: Direction) {
+  function moveHeld(directions: readonly Direction[]) {
     automatic = false;
     target = null;
     resting = false;
     if (air) {
-      advanceAir([direction], 0.05);
+      advanceAir([...directions], 0.05);
       return;
     }
     if (flight) {
-      const next = voxel
-        ? flyTo(flight, relativeTileStep(point, direction, inputAngle(), glidePassable))
-        : flyStep(flight, direction);
+      const next = flyTo(flight, relativeHeldStep(point, directions, inputAngle(), glidePassable));
       if (next === flight) {
         message = '나무와 마을 경계는 날아서도 넘지 않아요.';
         return;
@@ -251,15 +258,40 @@
       } else message = '하늘을 자유롭게 여행하고 있어요.';
       return;
     }
-    const next = voxel
-      ? relativeTileStep(point, direction, inputAngle(), walkable)
-      : worldMove(point, direction);
+    const next = relativeHeldStep(point, directions, inputAngle(), walkable);
     if (next === point) {
       message = '이쪽은 지나갈 수 없어요.';
       return;
     }
     point = next;
     message = placeAt(next)?.line ?? '호봉이와 강변을 산책하고 있어요.';
+  }
+
+  function move(direction: Direction) {
+    moveHeld([direction]);
+  }
+  function pressDirection(direction: Direction) {
+    if (held.includes(direction)) return;
+    hold(direction);
+    if (air) advanceAir([...held], 0.05);
+    else {
+      moveHeld(held);
+      nextWalkAt = performance.now() + WALK_REPEAT_MS;
+    }
+  }
+  function pointerDirection(event: PointerEvent, direction: Direction) {
+    if (event.button !== 0) return;
+    event.preventDefault();
+    if (event.currentTarget instanceof HTMLElement) {
+      event.currentTarget.setPointerCapture(event.pointerId);
+    }
+    pressedPointers.set(event.pointerId, direction);
+    pressDirection(direction);
+  }
+  function endDirection(event: PointerEvent) {
+    const direction = pressedPointers.get(event.pointerId);
+    pressedPointers.delete(event.pointerId);
+    if (direction && ![...pressedPointers.values()].includes(direction)) release(direction);
   }
 
   function finishFlight() {
@@ -274,6 +306,7 @@
     automatic = false;
     target = null;
     resting = false;
+    clearInput();
     if (flight) finishFlight();
     else {
       flight = takeOff(point, free);
@@ -324,8 +357,8 @@
   }
 
   function beginOrbit(event: PointerEvent) {
-    if (!voxel || event.button !== 0 || event.pointerType !== 'mouse') return;
     skipClick = false;
+    if (!voxel || event.button !== 0 || !event.isPrimary) return;
     drag = { x: event.clientX, yaw, pointer: event.pointerId };
     (event.currentTarget as HTMLButtonElement).setPointerCapture(event.pointerId);
   }
@@ -373,10 +406,7 @@
     const direction = directionForKey(key) ?? directionForKey(event.key);
     if (!direction) return;
     event.preventDefault();
-    if (air) {
-      if (!held.includes(direction)) advanceAir([direction], 0.05);
-      hold(direction);
-    } else move(direction);
+    if (!event.repeat) pressDirection(direction);
   }
 
   function keyup(event: KeyboardEvent) {
@@ -640,16 +670,13 @@
             class="btn"
             class:up={control.direction === 'up'}
             aria-label={control.label + ' 이동'}
-            onpointerdown={(event) => {
-              if (!air) return;
-              event.currentTarget.focus({ preventScroll: true });
-              event.currentTarget.setPointerCapture(event.pointerId);
-              hold(control.direction);
+            onpointerdown={(event) => pointerDirection(event, control.direction)}
+            onpointerup={endDirection}
+            onpointercancel={endDirection}
+            onlostpointercapture={endDirection}
+            onclick={(event) => {
+              if (event.detail === 0) move(control.direction);
             }}
-            onpointerup={() => release(control.direction)}
-            onpointercancel={() => release(control.direction)}
-            onlostpointercapture={() => release(control.direction)}
-            onclick={() => move(control.direction)}
           >
             {control.mark}
           </button>
@@ -862,6 +889,7 @@
     flex-wrap: wrap;
   }
   .world-map {
+    touch-action: pan-y;
     display: block;
     position: relative;
     width: 100%;
@@ -1020,6 +1048,7 @@
     align-items: center;
   }
   .directions {
+    touch-action: none;
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 4px;
