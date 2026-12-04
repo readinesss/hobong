@@ -6,6 +6,7 @@ export const TABS = [
   { id: 'badges', label: '업적', icon: 'icon-medal' },
   { id: 'card', label: '카드', icon: 'icon-camera' },
   { id: 'settings', label: '설정', icon: 'icon-gear' },
+  { id: 'world', label: '호봉월드', icon: 'icon-heart' },
 ] as const;
 
 export type TabId = (typeof TABS)[number]['id'];
