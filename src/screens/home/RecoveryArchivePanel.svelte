@@ -5,7 +5,11 @@
   import { downloadText } from '../../lib/app/files.ts';
   import { readLife } from '../../lib/character/life.ts';
   import {
-    ARCHIVE_KEYS, ARCHIVE_MAX, captureArchive, inspectArchive, restoreEmptySlots,
+    ARCHIVE_KEYS,
+    ARCHIVE_MAX,
+    captureArchive,
+    inspectArchive,
+    restoreEmptySlots,
     type RecoveryArchive,
   } from '../../lib/store/recovery-archive.ts';
 
@@ -46,9 +50,11 @@
       const living = raw.slots['hobong.life.v1'];
       const pref = raw.slots['hobong.prefs'];
       // Existing data parser remains the authority. Unknown preference keys are not silently dropped.
-      if ((hr !== null && !app.inspect(hr).ok) ||
+      if (
+        (hr !== null && !app.inspect(hr).ok) ||
         (living !== null && !readLife(living)) ||
-        (pref !== null && !validPrefs(pref))) {
+        (pref !== null && !validPrefs(pref))
+      ) {
         message = '현재 버전에서 읽을 수 없는 기록이 있어요. 원본 파일을 보관해 주세요.';
         return;
       }
@@ -62,15 +68,27 @@
   function validPrefs(raw: string): boolean {
     try {
       const parsed = JSON.parse(raw);
-      return parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed) &&
-        Object.keys(parsed).every((key) => Object.prototype.hasOwnProperty.call(parsePrefs(raw), key));
+      return (
+        parsed !== null &&
+        typeof parsed === 'object' &&
+        !Array.isArray(parsed) &&
+        Object.keys(parsed).every((key) =>
+          Object.prototype.hasOwnProperty.call(parsePrefs(raw), key),
+        )
+      );
     } catch {
       return false;
     }
   }
 
   function restore() {
-    if (!candidate || !confirmed || app.data || life.status !== 'saved' || prefs.saveState !== 'saved') {
+    if (
+      !candidate ||
+      !confirmed ||
+      app.data ||
+      life.status !== 'saved' ||
+      prefs.saveState !== 'saved'
+    ) {
       message = '다른 탭을 닫고 미저장 기록이 없는 빈 기기의 시작 화면에서 시도해 주세요.';
       return;
     }
@@ -79,23 +97,35 @@
       message = '원본 저장값을 확인했어요. 새로 고침해 주세요.';
       window.location.reload();
     } else {
-      message = result === 'conflict'
-        ? '다른 기록이 있어 덮어쓰지 않았어요.'
-        : '복사가 중단됐어요. 원본 파일을 보관하고 같은 파일로 다시 시도해 주세요.';
+      message =
+        result === 'conflict'
+          ? '다른 기록이 있어 덮어쓰지 않았어요.'
+          : '복사가 중단됐어요. 원본 파일을 보관하고 같은 파일로 다시 시도해 주세요.';
     }
   }
 </script>
 
 <details class="stack">
   <summary>전체 기기 복구 파일 (고급)</summary>
-  <p class="cap muted">인사·생활·둥지·배치 및 복구 보관본의 저장 원문을 한 파일에 담아요. 미저장 초안은 개별 패키지로 별도 보관해 주세요. 암호화되지 않아요.</p>
+  <p class="cap muted">
+    인사·생활·둥지·배치 및 복구 보관본의 저장 원문을 한 파일에 담아요. 미저장 초안은 개별 패키지로
+    별도 보관해 주세요. 암호화되지 않아요.
+  </p>
   <button type="button" class="btn" onclick={download}>전체 저장 기록 내려받기</button>
   {#if !app.data}
-    <label class="stack">전체 복구 파일 선택 <input type="file" accept=".json" onchange={pick} /></label>
+    <label class="stack">
+      전체 복구 파일 선택 <input type="file" accept=".json" onchange={pick} />
+    </label>
     {#if candidate}
-      <p>복구 대상 {ARCHIVE_KEYS.filter((key) => candidate?.slots[key] !== null).length}개 저장 항목</p>
-      <label class="row"><input type="checkbox" bind:checked={confirmed} /> 다른 탭을 모두 닫았고 원본 파일을 보관했어요.</label>
-      <button type="button" class="btn" disabled={!confirmed} onclick={restore}>빈 기기에 복구</button>
+      <p>
+        복구 대상 {ARCHIVE_KEYS.filter((key) => candidate?.slots[key] !== null).length}개 저장 항목
+      </p>
+      <label class="row">
+        <input type="checkbox" bind:checked={confirmed} /> 다른 탭을 모두 닫았고 원본 파일을 보관했어요.
+      </label>
+      <button type="button" class="btn" disabled={!confirmed} onclick={restore}>
+        빈 기기에 복구
+      </button>
     {/if}
   {:else}
     <p class="cap muted">복구는 기존 인사정보가 없는 새 기기의 생활 화면에서만 할 수 있어요.</p>

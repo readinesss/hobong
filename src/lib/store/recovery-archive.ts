@@ -22,7 +22,9 @@ export interface RecoveryArchive {
 }
 
 export function captureArchive(store: KeyValueStore): RecoveryArchive {
-  const slots = Object.fromEntries(ARCHIVE_KEYS.map((key) => [key, store.getItem(key)])) as RecoveryArchive['slots'];
+  const slots = Object.fromEntries(
+    ARCHIVE_KEYS.map((key) => [key, store.getItem(key)]),
+  ) as RecoveryArchive['slots'];
   return { format: 'hobong-recovery', version: 1, slots };
 }
 
@@ -30,11 +32,21 @@ export function inspectArchive(raw: string): RecoveryArchive | null {
   if (raw.length > ARCHIVE_MAX) return null;
   try {
     const v = JSON.parse(raw) as Record<string, unknown>;
-    if (!v || v.format !== 'hobong-recovery' || v.version !== 1 ||
-      !v.slots || typeof v.slots !== 'object' || Array.isArray(v.slots)) return null;
+    if (
+      !v ||
+      v.format !== 'hobong-recovery' ||
+      v.version !== 1 ||
+      !v.slots ||
+      typeof v.slots !== 'object' ||
+      Array.isArray(v.slots)
+    )
+      return null;
     const slots = v.slots as Record<string, unknown>;
-    if (Object.keys(slots).length !== ARCHIVE_KEYS.length ||
-      !ARCHIVE_KEYS.every((key) => slots[key] === null || typeof slots[key] === 'string')) return null;
+    if (
+      Object.keys(slots).length !== ARCHIVE_KEYS.length ||
+      !ARCHIVE_KEYS.every((key) => slots[key] === null || typeof slots[key] === 'string')
+    )
+      return null;
     return { format: 'hobong-recovery', version: 1, slots: slots as RecoveryArchive['slots'] };
   } catch {
     return null;
@@ -45,8 +57,10 @@ export function inspectArchive(raw: string): RecoveryArchive | null {
  * On failure, keep successfully copied slots and retry from same file.
  * HR data is copied last. Caller validates the known live formats before any write.
  */
-export function restoreEmptySlots(store: KeyValueStore, archive: RecoveryArchive):
-  'restored' | 'conflict' | 'partial' {
+export function restoreEmptySlots(
+  store: KeyValueStore,
+  archive: RecoveryArchive,
+): 'restored' | 'conflict' | 'partial' {
   try {
     for (const key of ARCHIVE_KEYS) {
       const value = store.getItem(key);
@@ -60,7 +74,9 @@ export function restoreEmptySlots(store: KeyValueStore, archive: RecoveryArchive
       store.setItem(key, wanted);
       if (store.getItem(key) !== wanted) return 'partial';
     }
-    return ARCHIVE_KEYS.every((key) => store.getItem(key) === archive.slots[key]) ? 'restored' : 'partial';
+    return ARCHIVE_KEYS.every((key) => store.getItem(key) === archive.slots[key])
+      ? 'restored'
+      : 'partial';
   } catch {
     return 'partial';
   }

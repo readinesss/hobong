@@ -95,13 +95,21 @@
   <p class="cap muted">최근 입력 20건 · 전체 {work.ledger.length}건은 생활 기록에 보관해요.</p>
   {#each work.ledger.slice(-20).reverse() as entry, i (i)}
     <p>
-      {entry.voided ? '[취소] ' : ''}{entry.day} · {labels[entry.kind]} · {entry.amount.toLocaleString()}{entry.kind === 'pay'
+      {entry.voided ? '[취소] ' : ''}{entry.day} · {labels[entry.kind]} · {entry.amount.toLocaleString()}{entry.kind ===
+      'pay'
         ? '원'
         : '분'}
       {entry.note}
     </p>
     {#if !entry.voided}
-      <button type="button" class="btn small" onclick={() => (pendingVoid = { index: work.ledger.length - 1 - i, snapshot: JSON.stringify(work) })}>이 기록 취소</button>
+      <button
+        type="button"
+        class="btn small"
+        onclick={() =>
+          (pendingVoid = { index: work.ledger.length - 1 - i, snapshot: JSON.stringify(work) })}
+      >
+        이 기록 취소
+      </button>
     {/if}
   {/each}
   {#if pendingVoid}

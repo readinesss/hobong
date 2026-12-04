@@ -114,14 +114,8 @@ export const DECORATION_SIZE: Record<Decoration, Placement> = {
 export function placementOf(data: LifeData, id: Decoration): Placement {
   return data.placements[id] ?? DEFAULT_PLACEMENTS[id];
 }
-export function moveDecoration(
-  data: LifeData,
-  id: Decoration,
-  dx: number,
-  dy: number,
-): LifeData {
-  if (!data.decorations.includes(id) || !Number.isInteger(dx) || !Number.isInteger(dy))
-    return data;
+export function moveDecoration(data: LifeData, id: Decoration, dx: number, dy: number): LifeData {
+  if (!data.decorations.includes(id) || !Number.isInteger(dx) || !Number.isInteger(dy)) return data;
   const point = placementOf(data, id);
   const size = DECORATION_SIZE[id];
   const x = Math.max(0, Math.min(160 - size.x, point.x + dx));
@@ -204,7 +198,13 @@ function readLedgerEntry(value: unknown): LedgerEntry | null {
     return null;
   }
   if (v.voided !== undefined && v.voided !== true) return null;
-  return { day: v.day, kind: v.kind as LedgerKind, amount: v.amount, note: v.note, ...(v.voided === true ? { voided: true } : {}) };
+  return {
+    day: v.day,
+    kind: v.kind as LedgerKind,
+    amount: v.amount,
+    note: v.note,
+    ...(v.voided === true ? { voided: true } : {}),
+  };
 }
 
 /** 사용자가 확인한 기준일 종료 잔액 + 이후 기록만. 법정 연차 발생/수당 산정 아님. */
@@ -229,13 +229,15 @@ export function voidLedger(work: WorkRecord, index: number): WorkRecord | null {
   if (!Number.isInteger(index) || !entry || entry.voided) return null;
   return {
     ...work,
-    ledger: work.ledger.map((item, i) => i === index ? { ...item, voided: true } : item),
+    ledger: work.ledger.map((item, i) => (i === index ? { ...item, voided: true } : item)),
   };
 }
 
 export function recordedPay(work: WorkRecord): number {
-  return work.ledger.reduce((sum, entry) =>
-    sum + (entry.kind === 'pay' && !entry.voided ? entry.amount : 0), 0);
+  return work.ledger.reduce(
+    (sum, entry) => sum + (entry.kind === 'pay' && !entry.voided ? entry.amount : 0),
+    0,
+  );
 }
 
 export function readWork(value: unknown): WorkRecord | null {
@@ -348,11 +350,19 @@ export function readLife(raw: string): LifeData | null {
     for (const [key, value] of Object.entries(rawPlacements)) {
       const id = DECORATIONS.find((item) => item === key);
       const point = object(value);
-      if (!id || !unlocked.includes(id) || !point ||
-        typeof point.x !== 'number' || typeof point.y !== 'number' ||
-        !Number.isInteger(point.x) || !Number.isInteger(point.y) ||
-        point.x < 0 || point.y < 0 ||
-        point.x + DECORATION_SIZE[id].x > 160 || point.y + DECORATION_SIZE[id].y > 80)
+      if (
+        !id ||
+        !unlocked.includes(id) ||
+        !point ||
+        typeof point.x !== 'number' ||
+        typeof point.y !== 'number' ||
+        !Number.isInteger(point.x) ||
+        !Number.isInteger(point.y) ||
+        point.x < 0 ||
+        point.y < 0 ||
+        point.x + DECORATION_SIZE[id].x > 160 ||
+        point.y + DECORATION_SIZE[id].y > 80
+      )
         return null;
       placements[id] = { x: point.x, y: point.y };
     }

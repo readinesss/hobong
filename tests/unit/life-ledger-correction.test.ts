@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { appendLedger, emptyWork, manualLeaveBalance, readWork, recordedPay, voidLedger } from '../../src/lib/character/life.ts';
+import {
+  appendLedger,
+  emptyWork,
+  manualLeaveBalance,
+  readWork,
+  recordedPay,
+  voidLedger,
+} from '../../src/lib/character/life.ts';
 
 describe('원장 정정', () => {
   it('취소된 원문은 보존하고 잔액·실지급 합계에서만 제외한다', () => {

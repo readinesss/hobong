@@ -281,7 +281,11 @@
 <Modal title="호봉이와 나의 생활" icon="icon-heart" {onclose} wide>
   <div class="stack wide life">
     <div class="scene" bind:this={sceneEl}>
-      <PixelNestBackground room={data.room} decorations={data.decorations} placements={data.placements} />
+      <PixelNestBackground
+        room={data.room}
+        decorations={data.decorations}
+        placements={data.placements}
+      />
       <div class="pet-pose" data-idle={idle}>
         <Sprite {look} scale={3} animate={false} pose={{ smile: reaction }} label="나의 호봉이" />
       </div>
@@ -361,13 +365,23 @@
       </label>
       {#if selectedDecoration && data.decorations.includes(selectedDecoration)}
         <p class="cap">
-          배치 위치: {placementOf(data, selectedDecoration).x}, {placementOf(data, selectedDecoration).y}
+          배치 위치: {placementOf(data, selectedDecoration).x}, {placementOf(
+            data,
+            selectedDecoration,
+          ).y}
         </p>
         <div class="btn-row wrap">
           {#each [{ label: '왼쪽', dx: -4, dy: 0 }, { label: '오른쪽', dx: 4, dy: 0 }, { label: '위', dx: 0, dy: -4 }, { label: '아래', dx: 0, dy: 4 }] as direction (direction.label)}
-            <button type="button" class="btn small" onclick={() => {
-              if (selectedDecoration) life.set(moveDecoration(data, selectedDecoration, direction.dx, direction.dy));
-            }}>{direction.label}으로 옮기기</button>
+            <button
+              type="button"
+              class="btn small"
+              onclick={() => {
+                if (selectedDecoration)
+                  life.set(moveDecoration(data, selectedDecoration, direction.dx, direction.dy));
+              }}
+            >
+              {direction.label} · 이동
+            </button>
           {/each}
         </div>
       {/if}

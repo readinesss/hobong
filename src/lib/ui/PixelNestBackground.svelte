@@ -1,8 +1,17 @@
 <script lang="ts">
   import { theme } from '../app/theme.svelte.ts';
-  import { DEFAULT_PLACEMENTS, type Decoration, type LifeData, type Room } from '../character/life.ts';
+  import {
+    DEFAULT_PLACEMENTS,
+    type Decoration,
+    type LifeData,
+    type Room,
+  } from '../character/life.ts';
 
-  let { room = 'office', decorations = [], placements = {} }: { room?: Room; decorations?: Decoration[]; placements?: LifeData['placements'] } = $props();
+  let {
+    room = 'office',
+    decorations = [],
+    placements = {},
+  }: { room?: Room; decorations?: Decoration[]; placements?: LifeData['placements'] } = $props();
 
   let canvas = $state<HTMLCanvasElement>();
 
@@ -86,7 +95,8 @@
       const ox = point.x - DEFAULT_PLACEMENTS.books.x;
       const oy = point.y - DEFAULT_PLACEMENTS.books.y;
       rect(8 + ox, 45 + oy, 20, 2, '#765d49');
-      for (let i = 0; i < 4; i += 1) rect(10 + i * 4 + ox, 39 + oy, 3, 6, i % 2 ? '#ef7d57' : '#257179');
+      for (let i = 0; i < 4; i += 1)
+        rect(10 + i * 4 + ox, 39 + oy, 3, 6, i % 2 ? '#ef7d57' : '#257179');
     }
     if (decorations.includes('star')) {
       const point = placements.star ?? DEFAULT_PLACEMENTS.star;
