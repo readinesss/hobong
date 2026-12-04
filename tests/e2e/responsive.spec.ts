@@ -69,6 +69,36 @@ function smallTargets(): string[] {
 }
 
 test.describe('반응형과 조작', () => {
+  test('360px: 인턴 독립 홈에서 첫 기록·키보드 복귀·재방문·오프라인 동작', async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 760 });
+    const requests: string[] = [];
+    page.on('request', (request) => {
+      if (!request.url().startsWith('file:') && !request.url().startsWith('data:')) requests.push(request.url());
+    });
+    await openApp(page);
+    await page.getByRole('button', { name: '인턴으로 시작' }).click();
+    const home = page.getByRole('main', { name: '호봉이와 나의 생활' });
+    await expect(home.getByRole('heading', { name: '호봉이와 나의 생활' })).toBeFocused();
+    const overflow = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect(await overflow()).toBeLessThanOrEqual(0);
+    await home.getByRole('button', { name: '다음·건너뛰기' }).click();
+    await home.getByRole('button', { name: '다음·건너뛰기' }).click();
+    await home.getByRole('button', { name: '기록 확인 및 적용' }).click();
+    await home.getByRole('button', { name: '교감', exact: true }).click();
+    await expect(home.getByText('생활의 깃 · 1일')).toBeVisible();
+    expect(await overflow()).toBeLessThanOrEqual(0);
+    await home.getByRole('button', { name: '시작 화면으로' }).press('Enter');
+    const resume = page.getByRole('button', { name: '나의 생활 기록 이어하기' });
+    await expect(resume).toBeFocused();
+    await resume.press('Enter');
+    await expect(home.getByText('생활의 깃 · 1일')).toBeVisible();
+    await page.reload();
+    await resume.click();
+    await expect(home.getByText('생활의 깃 · 1일')).toBeVisible();
+    expect(await overflow()).toBeLessThanOrEqual(0);
+    expect(requests).toEqual([]);
+  });
+
   for (const size of WIDTHS) {
     test(`${size.width}px: 가로로 넘치지 않고 창이 겹치지 않는다`, async ({ page }) => {
       await page.setViewportSize(size);

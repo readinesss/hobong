@@ -42,14 +42,14 @@ export function lifeAlbum(data: LifeData, today: string, civil?: CivilAlbumDates
     const key = day + ':' + kind;
     if (!entries.has(key)) entries.set(key, { key, day, kind, title });
   }
-  const memories = data.memories
-    .filter((memory) => isValidYmd(memory.day) && memory.day <= today)
-    .sort((a, b) => a.day.localeCompare(b.day));
-  for (const [index, memory] of memories.entries()) {
+  const memories = new Map(data.memories.map((memory) => [memory.day, memory.action]));
+  const days = [...new Set(data.days.filter((day) => isValidYmd(day) && day <= today))].sort();
+  for (const [index, day] of days.entries()) {
+    const action = memories.get(day);
     add(
-      memory.day,
+      day,
       index === 0 ? 'firstCare' : 'care',
-      index === 0 ? '우리의 첫 교감' : ACTION_LABEL[memory.action],
+      index === 0 ? '우리의 첫 교감' : action ? ACTION_LABEL[action] : '함께한 날 · 행동 미기록',
     );
   }
   if (civil) {
@@ -105,7 +105,8 @@ export function companionHobby(data: LifeData, today: string) {
   const memories = data.memories
     .filter((memory) => isValidYmd(memory.day) && memory.day <= today)
     .sort((a, b) => a.day.localeCompare(b.day));
-  const days = new Set(data.days.filter((day) => isValidYmd(day) && day <= today)).size;
+  const recordedDays = [...new Set(data.days.filter((day) => isValidYmd(day) && day <= today))].sort();
+  const days = recordedDays.length;
   const counts: Record<CareAction, number> = { care: 0, rest: 0, learn: 0, play: 0 };
   const seen = new Set<string>();
   for (const memory of memories.slice().reverse()) {
@@ -119,5 +120,5 @@ export function companionHobby(data: LifeData, today: string) {
   const second = ranked[1] as CareAction;
   const hobby = counts[top] >= 3 && counts[top] > counts[second] ? top : null;
   const milestones = [1, 7, 30, 60, 100, 365].filter((value) => days >= value);
-  return { days, hobby, counts, milestones, first: memories[0]?.day ?? null };
+  return { days, hobby, counts, milestones, first: recordedDays[0] ?? null };
 }

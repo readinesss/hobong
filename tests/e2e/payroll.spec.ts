@@ -23,6 +23,12 @@ test('개인별 보수명세: 실제 항목과 공제 합계, 정정 원문 및 
   await dialog.getByRole('button', { name: '명세 저장' }).click();
   const raw = await page.evaluate(() => localStorage.getItem('hobong.life.v1'));
   expect(JSON.parse(raw ?? '{}').payroll).toHaveLength(2);
+  await dialog.getByText('월별 실제 명세 합계', { exact: true }).click();
+  await dialog.getByLabel('지급월 선택').selectOption('2026-06');
+  await expect(dialog.getByText('최신 실제 명세 1건 · 불완전 또는 불일치 0건')).toBeVisible();
+  await expect(dialog.getByText('월 실수령 합계: 미확인')).toBeVisible();
+  await dialog.getByLabel('각 명세가 서로 다른 지급분이며 중복 합산이 아님을 확인했어요.').check();
+  await expect(dialog.getByText('월 실수령 합계: 1,100,000원')).toBeVisible();
   expect((await storedData(page))?.profile).toEqual(before);
   expect(errors).toEqual([]);
 });

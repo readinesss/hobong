@@ -66,8 +66,12 @@ describe('인생 앨범', () => {
       days: 7,
       milestones: [1, 7],
       hobby: null,
-      first: null,
+      first: '2026-11-01',
     });
+    const album = lifeAlbum(data, '2026-12-04');
+    expect(album).toHaveLength(7);
+    expect(album.find((entry) => entry.kind === 'firstCare')?.day).toBe('2026-11-01');
+    expect(album[0]?.title).toBe('함께한 날 · 행동 미기록');
   });
   it('취미는 실제 기록에서만 발견하며 쉬어도 기존 기념일을 유지한다', () => {
     let data = emptyLife();
