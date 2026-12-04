@@ -10,10 +10,14 @@ export function severanceReference(
   averageDaily: number | undefined,
   ordinaryDaily: number | undefined,
 ): number | null {
-  if (!confirmed || serviceDays === undefined || averageDaily === undefined || ordinaryDaily === undefined)
+  if (
+    !confirmed ||
+    serviceDays === undefined ||
+    averageDaily === undefined ||
+    ordinaryDaily === undefined
+  )
     return null;
-  if (!Number.isSafeInteger(serviceDays) || serviceDays < 365 || serviceDays > 36600)
-    return null;
+  if (!Number.isSafeInteger(serviceDays) || serviceDays < 365 || serviceDays > 36600) return null;
   if (
     !Number.isFinite(averageDaily) ||
     !Number.isFinite(ordinaryDaily) ||

@@ -244,7 +244,11 @@
           <li data-theme={theme}>
             <p>{NAMES[theme]}</p>
             {#each PERSONALITIES as trait (trait)}
-              <p class="cap">{PERSONALITY_NAMES[trait]} · {nest.traits?.includes(`${theme}:${trait}`) ? '모았어요' : '아직'}</p>
+              <p class="cap">
+                {PERSONALITY_NAMES[trait]} · {nest.traits?.includes(`${theme}:${trait}`)
+                  ? '모았어요'
+                  : '아직'}
+              </p>
             {/each}
           </li>
         {/each}

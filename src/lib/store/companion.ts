@@ -1,6 +1,12 @@
 /** 동반자 패키지: 기존 법정 인사정보 패키지와 분리. 충돌 시 자동 덮어쓰기 금지. */
 import { emptyLife, readLife, type LifeData } from '../character/life.ts';
-import { newNest, PERSONALITIES, THEMES, KEEPSAKE_TRAITS, type NestState } from '../character/nest.ts';
+import {
+  newNest,
+  PERSONALITIES,
+  THEMES,
+  KEEPSAKE_TRAITS,
+  type NestState,
+} from '../character/nest.ts';
 import { mergeLineage, readHatchling, readLineage } from '../character/lineage.ts';
 import type { Prefs } from '../app/prefs.svelte.ts';
 
@@ -62,7 +68,9 @@ function strictNest(value: unknown): NestState | null {
     return null;
   return {
     ...(lineage ? { lineage } : {}),
-    ...(Array.isArray(traits) ? { traits: KEEPSAKE_TRAITS.filter((id) => traits.includes(id)) } : {}),
+    ...(Array.isArray(traits)
+      ? { traits: KEEPSAKE_TRAITS.filter((id) => traits.includes(id)) }
+      : {}),
     personality: v.personality as NestState['personality'],
     ...(typeof v.followMemory === 'boolean' ? { followMemory: v.followMemory } : {}),
     autonomous: v.autonomous,
