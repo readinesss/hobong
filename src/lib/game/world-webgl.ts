@@ -12,10 +12,7 @@ export interface Actor3D {
   x: number;
   y: number;
   z: number;
-  flying: boolean;
-  phase: number;
   heading: number;
-  moving: boolean;
 }
 const VERTEX = `
 attribute vec3 aPosition;
@@ -25,20 +22,15 @@ uniform vec3 uOffset;
 uniform vec2 uAngle;
 uniform vec2 uPitch;
 uniform vec2 uHeading;
-uniform float uMoving;
 uniform float uDistance;
 uniform float uAspect;
 uniform mediump float uActor;
-uniform float uFlight;
-uniform float uPhase;
 varying vec3 vColor;
 varying float vDepth;
 varying mediump vec3 vWorld;
 void main() {
   vec3 p = aPosition;
   if (uActor > 0.5) {
-    p.z += uFlight * sin(uPhase * 7.0) * max(0.0, abs(p.x) - 0.13) * 0.8;
-    p.z += (1.0-uFlight)*uMoving*abs(sin(uPhase*9.0))*0.065;
     p.xy = vec2(p.x * uHeading.x + p.y * uHeading.y, -p.x * uHeading.y + p.y * uHeading.x);
   }
   vec3 delta = p + uOffset - uFocus;
@@ -137,20 +129,17 @@ export function createWorldRenderer(canvas: HTMLCanvasElement): WorldRenderer | 
   const distance = uniform('uDistance');
   const pitch = uniform('uPitch');
   const heading = uniform('uHeading');
-  const moving = uniform('uMoving');
   const aspect = uniform('uAspect');
   const actorMode = uniform('uActor');
   const actorPosition = uniform('uActorPosition');
-  const flight = uniform('uFlight');
-  const phase = uniform('uPhase');
   const sky = uniform('uSky');
   const nightMode = uniform('uNight');
   let terrainCount = 0;
   let actorCount = 0;
   let disposed = false;
-  function upload(buffer: WebGLBuffer, mesh: Mesh) {
+  function upload(buffer: WebGLBuffer, mesh: Mesh, dynamic = false) {
     gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
-    gl.bufferData(gl.ARRAY_BUFFER, mesh, gl.STATIC_DRAW);
+    gl.bufferData(gl.ARRAY_BUFFER, mesh, dynamic ? gl.DYNAMIC_DRAW : gl.STATIC_DRAW);
     return mesh.length / 6;
   }
   function batch(buffer: WebGLBuffer, count: number) {
@@ -170,7 +159,7 @@ export function createWorldRenderer(canvas: HTMLCanvasElement): WorldRenderer | 
       if (!disposed) terrainCount = upload(terrainBuffer, mesh);
     },
     companion(mesh) {
-      if (!disposed) actorCount = upload(actorBuffer, mesh);
+      if (!disposed) actorCount = upload(actorBuffer, mesh, true);
     },
     draw(camera, actor, night) {
       if (disposed || gl.isContextLost()) return;
@@ -191,10 +180,7 @@ export function createWorldRenderer(canvas: HTMLCanvasElement): WorldRenderer | 
       batch(terrainBuffer, terrainCount);
       gl.uniform1f(actorMode, 1);
       gl.uniform3f(offset, actor.x, actor.y, actor.z);
-      gl.uniform1f(flight, actor.flying ? 1 : 0);
       gl.uniform2f(heading, Math.cos(actor.heading), Math.sin(actor.heading));
-      gl.uniform1f(moving, actor.moving ? 1 : 0);
-      gl.uniform1f(phase, actor.phase);
       batch(actorBuffer, actorCount);
     },
     dispose() {
