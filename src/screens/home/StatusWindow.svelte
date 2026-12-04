@@ -1,5 +1,9 @@
 <script lang="ts">
   import { onMount, type Snippet } from 'svelte';
+  import { prefs } from '../../lib/app/prefs.svelte.ts';
+  import { nextIdle, type IdleAction } from '../../lib/character/nest.ts';
+  import { env } from '../../lib/fx/core.ts';
+  import NestDialog from './NestDialog.svelte';
   import { LINES } from '../../lib/lines.ts';
   import { attachParallax } from '../../lib/fx/parallax.ts';
   import { attachPetting, type PetPose } from '../../lib/fx/petting.ts';
@@ -31,6 +35,47 @@
   /** 쉬어 가기 미니게임(#55) 창 */
   let playing = $state(false);
   let seniorPreview = $state(false);
+  let nesting = $state(false);
+  let idleAction = $state<IdleAction | null>(null);
+
+  // 선택형 동작, 타이머 하나. 입력과 숨김 상태에서는 중단하고 재생을 몰아서 하지 않는다.
+  $effect(() => {
+    const nest = prefs.value.nest;
+    if (!nest?.autonomous) return;
+    const personality = nest.personality;
+    let timer: ReturnType<typeof setTimeout>;
+    let previous: IdleAction | null = null;
+    const quiet = () => {
+      clearTimeout(timer);
+      idleAction = null;
+      if (!document.hidden) timer = setTimeout(act, 90_000 + Math.random() * 150_000);
+    };
+    function act() {
+      if (
+        document.hidden ||
+        env.reduced ||
+        document.documentElement.hasAttribute('data-modal') ||
+        document.activeElement?.matches('input, textarea, select, [contenteditable], button')
+      ) {
+        quiet();
+        return;
+      }
+      idleAction = nextIdle(personality, previous);
+      previous = idleAction;
+      timer = setTimeout(quiet, 2000);
+    }
+    quiet();
+    document.addEventListener('visibilitychange', quiet);
+    document.addEventListener('pointerdown', quiet);
+    document.addEventListener('keydown', quiet);
+    return () => {
+      clearTimeout(timer);
+      idleAction = null;
+      document.removeEventListener('visibilitychange', quiet);
+      document.removeEventListener('pointerdown', quiet);
+      document.removeEventListener('keydown', quiet);
+    };
+  });
 
   /** 호봉이와 놀기(#25): 눈 따라오기·웃음·폴짝·하트. 그리기는 Sprite 가 pose 로 한다 */
   let pet = $state<PetPose | null>(null);
@@ -130,6 +175,7 @@
       <button
         type="button"
         class="pet"
+        data-idle={idleAction}
         bind:this={petEl}
         data-fx-quiet
         data-tip="쓰다듬기"
@@ -183,6 +229,9 @@
             <Icon name="icon-coffee" /> 미니게임 시작
           </button>
         </div>
+        <button type="button" class="btn" id="status-nest" onclick={() => (nesting = true)}>
+          <Icon name="icon-feather" /> 호봉이의 둥지
+        </button>
         {#if view.senior.applicable && !view.retired}
           <button
             type="button"
@@ -283,6 +332,10 @@
   </div>
 </Win>
 
+{#if nesting}
+  <NestDialog {look} onclose={() => (nesting = false)} />
+{/if}
+
 {#if turning}
   <Hobong360Dialog
     {look}
@@ -335,6 +388,58 @@
     user-select: none;
     -webkit-user-select: none;
     -webkit-tap-highlight-color: transparent;
+  }
+  .pet[data-idle='sway'] :global(canvas) {
+    animation: nest-sway 2s ease-in-out;
+  }
+  .pet[data-idle='hop'] :global(canvas) {
+    animation: nest-hop 2s ease-in-out;
+  }
+  .pet[data-idle='peek'] :global(canvas) {
+    animation: nest-peek 2s ease-in-out;
+  }
+  :global(html[data-modal]) .pet :global(canvas),
+  :global(html[data-motion='reduced']) .pet :global(canvas),
+  .pet:hover :global(canvas),
+  .pet:focus :global(canvas) {
+    animation: none;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .pet[data-idle] :global(canvas) {
+      animation: none;
+    }
+  }
+  @keyframes nest-sway {
+    0%,
+    100% {
+      transform: none;
+    }
+    35% {
+      transform: rotate(-3deg);
+    }
+    65% {
+      transform: rotate(3deg);
+    }
+  }
+  @keyframes nest-hop {
+    0%,
+    50%,
+    100% {
+      transform: none;
+    }
+    25%,
+    75% {
+      transform: translateY(-8px);
+    }
+  }
+  @keyframes nest-peek {
+    0%,
+    100% {
+      transform: none;
+    }
+    50% {
+      transform: translateX(6px);
+    }
   }
   .bubble {
     position: relative;

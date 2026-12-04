@@ -1,0 +1,111 @@
+/** 인사 기록과 분리한 기기 전용 놀이 상태. */
+export const PERSONALITIES = ['calm', 'lively', 'curious'] as const;
+export type Personality = (typeof PERSONALITIES)[number];
+export const THEMES = ['sun', 'leaf', 'star'] as const;
+export type EggTheme = (typeof THEMES)[number];
+export type IdleAction = 'sway' | 'hop' | 'peek';
+
+export const NAMES: Record<EggTheme, string> = {
+  sun: '햇살',
+  leaf: '새잎',
+  star: '별빛',
+};
+export const PERSONALITY_NAMES: Record<Personality, string> = {
+  calm: '차분해요',
+  lively: '활발해요',
+  curious: '호기심이 많아요',
+};
+
+export interface NestState {
+  personality: Personality;
+  autonomous: boolean;
+  egg: { theme: EggTheme; stage: 0 | 1 | 2 } | null;
+  collection: EggTheme[];
+}
+
+export const newNest = (): NestState => ({
+  personality: 'calm',
+  autonomous: false,
+  egg: null,
+  collection: [],
+});
+
+function isTheme(value: unknown): value is EggTheme {
+  return THEMES.some((theme) => theme === value);
+}
+
+function isPersonality(value: unknown): value is Personality {
+  return PERSONALITIES.some((personality) => personality === value);
+}
+
+export function readNest(value: unknown): NestState {
+  const out = newNest();
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return out;
+  const raw = value as Record<string, unknown>;
+  if (isPersonality(raw.personality)) out.personality = raw.personality;
+  out.autonomous = raw.autonomous === true;
+  if (Array.isArray(raw.collection)) {
+    const collection = raw.collection;
+    out.collection = THEMES.filter((theme) => collection.includes(theme));
+  }
+  if (raw.egg && typeof raw.egg === 'object' && !Array.isArray(raw.egg)) {
+    const { theme, stage } = raw.egg as Record<string, unknown>;
+    if (isTheme(theme) && (stage === 0 || stage === 1 || stage === 2)) {
+      out.egg = { theme, stage };
+    }
+  }
+  return out;
+}
+
+export type NestAction =
+  | { kind: 'personality'; value: Personality }
+  | { kind: 'autonomous'; value: boolean }
+  | { kind: 'lay'; theme: EggTheme }
+  | { kind: 'warm' }
+  | { kind: 'hatch' }
+  | { kind: 'cancel' }
+  | { kind: 'reset' };
+
+/** 명시적인 입력으로만 진행한다. 반복 부화 보상이나 시간 벌칙은 없다. */
+export function changeNest(state: NestState, action: NestAction): NestState {
+  switch (action.kind) {
+    case 'personality':
+      return { ...state, personality: action.value };
+    case 'autonomous':
+      return { ...state, autonomous: action.value };
+    case 'lay':
+      return state.egg ? state : { ...state, egg: { theme: action.theme, stage: 0 } };
+    case 'warm':
+      if (!state.egg || state.egg.stage === 2) return state;
+      return { ...state, egg: { ...state.egg, stage: state.egg.stage === 0 ? 1 : 2 } };
+    case 'hatch': {
+      if (state.egg?.stage !== 2) return state;
+      const theme = state.egg.theme;
+      return {
+        ...state,
+        egg: null,
+        collection: THEMES.filter((id) => id === theme || state.collection.includes(id)),
+      };
+    }
+    case 'cancel':
+      return { ...state, egg: null };
+    case 'reset':
+      return newNest();
+  }
+}
+
+const WEIGHTS: Record<Personality, readonly IdleAction[]> = {
+  calm: ['sway', 'sway', 'sway', 'peek', 'hop'],
+  lively: ['hop', 'hop', 'hop', 'sway', 'peek'],
+  curious: ['peek', 'peek', 'peek', 'sway', 'hop'],
+};
+
+export function nextIdle(
+  personality: Personality,
+  previous: IdleAction | null,
+  random = Math.random(),
+): IdleAction {
+  const choices = WEIGHTS[personality].filter((action) => action !== previous);
+  const value = Number.isFinite(random) ? Math.max(0, Math.min(0.999999, random)) : 0;
+  return choices[Math.floor(value * choices.length)] as IdleAction;
+}
