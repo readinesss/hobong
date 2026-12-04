@@ -170,7 +170,20 @@
 </script>
 
 <Win title="상태창" icon="icon-tiger" id="status" area="status">
-  {#snippet aside()}{look.moodLabel}{/snippet}
+  {#snippet aside()}
+    <div class="row status-tools">
+      <span>{look.moodLabel}</span>
+      <button
+        type="button"
+        class="btn small"
+        id="status-nest"
+        aria-label="호봉이의 둥지"
+        onclick={() => (nesting = true)}
+      >
+        둥지
+      </button>
+    </div>
+  {/snippet}
   <div class="status">
     <div class="stage" bind:this={stageEl}>
       <p class="bubble" aria-live="polite">{petLine ?? view.line}</p>
@@ -233,9 +246,6 @@
             <Icon name="icon-coffee" /> 미니게임 시작
           </button>
         </div>
-        <button type="button" class="btn" id="status-nest" onclick={() => (nesting = true)}>
-          <Icon name="icon-feather" /> 호봉이의 둥지
-        </button>
         {#if view.senior.applicable && !view.retired}
           <button
             type="button"
@@ -358,6 +368,9 @@
     bottom: 22%;
     right: 17%;
     pointer-events: none;
+  }
+  .status-tools {
+    gap: 6px;
   }
   .status {
     display: grid;

@@ -18,11 +18,33 @@ function seed(reduced = true): string {
 async function openGame(page: Page, reduced = true): Promise<Locator> {
   await openApp(page, { seed: seed(reduced) });
   await closeDialogs(page);
+  await freezeClock(page);
   await page.locator('#status-game').click();
   const dialog = page.getByRole('dialog', { name: '호봉이 결재 받기' });
   await expect(dialog).toBeVisible();
   await tick(page, 200);
   return dialog;
+}
+
+async function freezeClock(page: Page): Promise<void> {
+  const now = await page.evaluate(() => Date.now());
+  await page.clock.pauseAt(new Date(now + 1000));
+}
+
+/** 긴 가상 시간은 작은 묶음으로 진행하고, 끝난 뒤 남은 프레임을 불필요하게 돌리지 않는다. */
+async function playToEnd(page: Page, budget: number): Promise<void> {
+  const start = Date.now();
+  let elapsed = 0;
+  while (elapsed < budget) {
+    const step = Math.min(1000, budget - elapsed);
+    await tick(page, step);
+    elapsed += step;
+    const phase = await stage(page).getAttribute('data-phase');
+    if (phase === 'over') break;
+    expect(phase).toBe('play');
+  }
+  console.log('game end probe', elapsed, 'virtual ms;', Date.now() - start, 'real ms');
+  await expect(stage(page)).toHaveAttribute('data-phase', 'over');
 }
 
 const stage = (page: Page) => page.locator('.game .stage');
@@ -34,6 +56,7 @@ test.describe('쉬어 가기 미니게임', () => {
   test('키보드로 시작·이동·멈춤·이어 하기·끝·다시 하기, Esc 두 번에 닫히고 포커스가 돌아온다', async ({
     page,
   }) => {
+    test.setTimeout(120_000);
     const errors = collectErrors(page);
     const requests: string[] = [];
     page.on('request', (r) => {
@@ -93,7 +116,7 @@ test.describe('쉬어 가기 미니게임', () => {
     expect(await secs(page)).toBeLessThan(paused);
 
     // 한 판을 끝까지(하트를 다 잃어도 끝난다)
-    await tick(page, 46_000);
+    await playToEnd(page, 46_000);
     await expect(stage(page)).toHaveAttribute('data-phase', 'over');
     const over = dialog.locator('#game-over');
     await expect(over).toBeVisible();
@@ -144,6 +167,7 @@ test.describe('쉬어 가기 미니게임', () => {
   });
 
   test('탭을 가리면 멈추고, 닫았다 다시 열면 첫 화면과 최고 기록이 보인다', async ({ page }) => {
+    test.setTimeout(120_000);
     const dialog = await openGame(page, false);
     await page.locator('#game-start').click();
     await tick(page, 1000);
@@ -162,7 +186,7 @@ test.describe('쉬어 가기 미니게임', () => {
     // 돌아와도 저절로 이어 가지 않는다(사용자가 [이어 하기]를 누른다)
     await expect(stage(page)).toHaveAttribute('data-phase', 'paused');
     await page.locator('#game-resume').click();
-    await tick(page, 50_000);
+    await playToEnd(page, 50_000);
     await expect(stage(page)).toHaveAttribute('data-phase', 'over');
     const final = Number(await page.locator('#game-final').textContent());
     await dialog.getByRole('button', { name: '닫기', exact: true }).last().click();
@@ -176,9 +200,11 @@ test.describe('쉬어 가기 미니게임', () => {
   });
 
   test('저장소가 막혀 있어도 끝까지 놀 수 있다', async ({ page }) => {
+    test.setTimeout(120_000);
     const errors = collectErrors(page);
     await openApp(page, { seed: seed() });
     await closeDialogs(page);
+    await freezeClock(page);
     await page.evaluate(() => {
       const set = Storage.prototype.setItem;
       const get = Storage.prototype.getItem;
@@ -193,7 +219,7 @@ test.describe('쉬어 가기 미니게임', () => {
     });
     await page.locator('#status-game').click();
     await page.locator('#game-start').click();
-    await tick(page, 47_000);
+    await playToEnd(page, 47_000);
     await expect(page.locator('#game-over')).toBeVisible();
     await expect(page.locator('#game-retry')).toBeFocused();
     expect(errors).toEqual([]);

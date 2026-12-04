@@ -158,7 +158,11 @@ test.describe('호봉 어림 도우미(#34)', () => {
     expect((await storedData(page))?.profile.priorService).toBeNull();
     await go(page, '연가');
     await expect(page.locator('#leave-credit')).toHaveCount(0);
-    await expect(page.getByText('9일', { exact: true }).first()).toBeVisible();
+    const leaveSummary = page.locator('#leave-summary');
+    await expect(leaveSummary.locator('.big')).toHaveText('9일 0시간');
+    await expect(
+      leaveSummary.locator('dl .kv').filter({ has: page.getByText('부여', { exact: true }) }),
+    ).toContainText('9일');
     await go(page, '홈');
     await expect(page.locator('#growth-step-why')).toHaveCount(0);
     await expect(page.locator('#wallet')).toContainText('봉급의 10% (근무연수 0년)');
