@@ -52,6 +52,7 @@ export interface LedgerEntry {
   kind: LedgerKind;
   amount: number;
   note: string;
+  voided?: true;
 }
 export interface WorkRecord {
   role: LifeRole;
@@ -202,14 +203,15 @@ function readLedgerEntry(value: unknown): LedgerEntry | null {
   ) {
     return null;
   }
-  return { day: v.day, kind: v.kind as LedgerKind, amount: v.amount, note: v.note };
+  if (v.voided !== undefined && v.voided !== true) return null;
+  return { day: v.day, kind: v.kind as LedgerKind, amount: v.amount, note: v.note, ...(v.voided === true ? { voided: true } : {}) };
 }
 
 /** 사용자가 확인한 기준일 종료 잔액 + 이후 기록만. 법정 연차 발생/수당 산정 아님. */
 export function manualLeaveBalance(work: WorkRecord): number | null {
   if (work.leave === null || !isValidYmd(work.leaveAt)) return null;
   return work.ledger.reduce((total, entry) => {
-    if (entry.day <= work.leaveAt || entry.kind === 'pay') return total;
+    if (entry.voided || entry.day <= work.leaveAt || entry.kind === 'pay') return total;
     return total + (entry.kind === 'leaveCredit' ? entry.amount : -entry.amount);
   }, work.leave);
 }
@@ -219,6 +221,21 @@ export function appendLedger(work: WorkRecord, value: LedgerEntry): WorkRecord |
   if (!entry || work.ledger.length >= 2000) return null;
   if ((work.start && entry.day < work.start) || (work.end && entry.day > work.end)) return null;
   return { ...work, ledger: [...work.ledger, entry] };
+}
+
+/** 정정은 원문을 보존한 채 취소 상태로 표시한다. 같은 원본을 다시 취소하지 않는다. */
+export function voidLedger(work: WorkRecord, index: number): WorkRecord | null {
+  const entry = work.ledger[index];
+  if (!Number.isInteger(index) || !entry || entry.voided) return null;
+  return {
+    ...work,
+    ledger: work.ledger.map((item, i) => i === index ? { ...item, voided: true } : item),
+  };
+}
+
+export function recordedPay(work: WorkRecord): number {
+  return work.ledger.reduce((sum, entry) =>
+    sum + (entry.kind === 'pay' && !entry.voided ? entry.amount : 0), 0);
 }
 
 export function readWork(value: unknown): WorkRecord | null {

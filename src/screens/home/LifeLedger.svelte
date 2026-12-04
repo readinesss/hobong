@@ -3,6 +3,8 @@
   import {
     appendLedger,
     manualLeaveBalance,
+    recordedPay,
+    voidLedger,
     type LedgerKind,
     type WorkRecord,
   } from '../../lib/character/life.ts';
@@ -16,12 +18,26 @@
   let amount = $state<number | undefined>();
   let note = $state('');
   let notice = $state('');
+  let pendingVoid = $state<{ index: number; snapshot: string } | null>(null);
   const labels: Record<LedgerKind, string> = {
     leave: '휴가 사용',
     leaveCredit: '확인된 휴가 증가',
     pay: '실제 지급 급여',
   };
   const balance = $derived(manualLeaveBalance(work));
+
+  function cancelRecord() {
+    if (!pendingVoid || pendingVoid.snapshot !== JSON.stringify(work)) {
+      notice = '기록이 달라졌어요. 다시 확인해 주세요.';
+      pendingVoid = null;
+      return;
+    }
+    const next = voidLedger(work, pendingVoid.index);
+    if (next && onapply(work, next)) {
+      notice = '원문을 남기고 취소 처리했어요.';
+      pendingVoid = null;
+    } else notice = '기록을 취소하지 못했어요.';
+  }
 
   function add() {
     const next = appendLedger(work, { day: day || clock.today, kind, amount: amount ?? 0, note });
@@ -39,6 +55,7 @@
   <summary>실제 급여·휴가 원장</summary>
   <p>확인한 휴가 잔액: {work.leave === null ? '미확인' : work.leave + '분'}</p>
   <p>확인일: {work.leaveAt || '미확인'}</p>
+  <p>기록된 실제 지급액 합계: {recordedPay(work).toLocaleString()}원 (전체 입력 기간)</p>
   <p>기록 반영 잔액: {balance === null ? '미확인' : balance + '분'}</p>
   {#if balance !== null && balance < 0}
     <p class="note warn">음수 잔액이에요. 실제 기록과 확인일을 다시 확인해 주세요.</p>
@@ -78,10 +95,18 @@
   <p class="cap muted">최근 입력 20건 · 전체 {work.ledger.length}건은 생활 기록에 보관해요.</p>
   {#each work.ledger.slice(-20).reverse() as entry, i (i)}
     <p>
-      {entry.day} · {labels[entry.kind]} · {entry.amount.toLocaleString()}{entry.kind === 'pay'
+      {entry.voided ? '[취소] ' : ''}{entry.day} · {labels[entry.kind]} · {entry.amount.toLocaleString()}{entry.kind === 'pay'
         ? '원'
         : '분'}
       {entry.note}
     </p>
+    {#if !entry.voided}
+      <button type="button" class="btn small" onclick={() => (pendingVoid = { index: work.ledger.length - 1 - i, snapshot: JSON.stringify(work) })}>이 기록 취소</button>
+    {/if}
   {/each}
+  {#if pendingVoid}
+    <p class="note warn">원본을 남기고 취소할까요? 합계에서 제외돼요.</p>
+    <button type="button" class="btn" onclick={cancelRecord}>취소 기록 확인</button>
+    <button type="button" class="btn" onclick={() => (pendingVoid = null)}>그대로 두기</button>
+  {/if}
 </details>
