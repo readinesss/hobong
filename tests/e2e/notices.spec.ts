@@ -158,7 +158,7 @@ test.describe('안내 띠 닫기', () => {
     });
     await page.reload();
     await tick(page);
-    await page.getByRole('button', { name: '금액 가리기' }).click();
+    await page.getByRole('button', { name: '금액 다시 가리기', exact: true }).click();
     await tick(page);
     await expect(page.getByText('방금 바꾼 내용을 저장하지 못했어요')).toBeVisible();
     await expect(page.getByRole('button', { name: /닫기/ })).toHaveCount(0);
@@ -190,7 +190,7 @@ test.describe('안내 띠 닫기', () => {
     const newer = JSON.stringify({ ...JSON.parse(seed), schemaVersion: 99 });
     await other.evaluate((value) => localStorage.setItem('hobong.data', value), newer);
     await expect.poll(() => page.evaluate(() => localStorage.getItem('hobong.data'))).toBe(newer);
-    await page.getByRole('button', { name: '금액 가리기' }).click();
+    await page.getByRole('button', { name: '금액 다시 가리기', exact: true }).click();
     await tick(page);
     await expect(page.locator('#notice-stale')).toBeVisible();
     await expect(page.getByRole('button', { name: /닫기/ })).toHaveCount(0);
