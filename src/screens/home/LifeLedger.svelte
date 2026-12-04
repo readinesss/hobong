@@ -7,8 +7,10 @@
     type WorkRecord,
   } from '../../lib/character/life.ts';
 
-  let { work, onapply }: { work: WorkRecord; onapply: (expected: WorkRecord, next: WorkRecord) => boolean } =
-    $props();
+  let {
+    work,
+    onapply,
+  }: { work: WorkRecord; onapply: (expected: WorkRecord, next: WorkRecord) => boolean } = $props();
   let kind = $state<LedgerKind>('leave');
   let day = $state('');
   let amount = $state<number | undefined>();
@@ -42,8 +44,8 @@
     <p class="note warn">음수 잔액이에요. 실제 기록과 확인일을 다시 확인해 주세요.</p>
   {/if}
   <p class="cap muted">
-    확인일 당일까지의 사용은 이미 잔액에 포함된 것으로 보고 이후 기록만 더하거나 빼요.
-    자동 연차 발생이나 법정 수당 계산은 하지 않아요.
+    확인일 당일까지의 사용은 이미 잔액에 포함된 것으로 보고 이후 기록만 더하거나 빼요. 자동 연차
+    발생이나 법정 수당 계산은 하지 않아요.
   </p>
   <label class="stack">
     기록 종류
@@ -59,7 +61,13 @@
   </label>
   <label class="stack">
     {kind === 'pay' ? '지급 금액 (원)' : '휴가 시간 (분)'}
-    <input class="input" type="number" min="1" max={kind === 'pay' ? 1000000000 : 10000000} bind:value={amount} />
+    <input
+      class="input"
+      type="number"
+      min="1"
+      max={kind === 'pay' ? 1000000000 : 10000000}
+      bind:value={amount}
+    />
   </label>
   <label class="stack">
     메모 (선택)
@@ -70,7 +78,9 @@
   <p class="cap muted">최근 입력 20건 · 전체 {work.ledger.length}건은 생활 기록에 보관해요.</p>
   {#each work.ledger.slice(-20).reverse() as entry, i (i)}
     <p>
-      {entry.day} · {labels[entry.kind]} · {entry.amount.toLocaleString()}{entry.kind === 'pay' ? '원' : '분'}
+      {entry.day} · {labels[entry.kind]} · {entry.amount.toLocaleString()}{entry.kind === 'pay'
+        ? '원'
+        : '분'}
       {entry.note}
     </p>
   {/each}

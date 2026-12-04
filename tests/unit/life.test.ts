@@ -53,9 +53,19 @@ describe('공통 생활 성장과 근무 기록', () => {
     const base = { ...emptyWork(), leave: 600, leaveAt: '2026-12-01' };
     const used = appendLedger(base, { day: '2026-12-02', kind: 'leave', amount: 120, note: '' });
     if (!used) throw new Error('record');
-    const credited = appendLedger(used, { day: '2026-12-03', kind: 'leaveCredit', amount: 60, note: '' });
+    const credited = appendLedger(used, {
+      day: '2026-12-03',
+      kind: 'leaveCredit',
+      amount: 60,
+      note: '',
+    });
     if (!credited) throw new Error('record');
-    const paid = appendLedger(credited, { day: '2026-12-03', kind: 'pay', amount: 1000000, note: '' });
+    const paid = appendLedger(credited, {
+      day: '2026-12-03',
+      kind: 'pay',
+      amount: 1000000,
+      note: '',
+    });
     if (!paid) throw new Error('record');
     const past = appendLedger(paid, { day: '2026-12-01', kind: 'leave', amount: 60, note: '' });
     if (!past) throw new Error('record');
