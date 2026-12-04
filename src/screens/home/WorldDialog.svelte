@@ -72,6 +72,71 @@
   let affection = $state(0);
   let affectionTimer: ReturnType<typeof setTimeout> | undefined;
   let night = $state(false);
+  let fullView = $state(false);
+  let worldElement = $state<HTMLDivElement>();
+  let fullButton = $state<HTMLButtonElement>();
+  let nativeFull = false;
+  let fullPending = false;
+
+  async function toggleFullscreen() {
+    if (fullView) {
+      leaveFullscreen();
+      return;
+    }
+    if (!worldElement || fullPending) return;
+    fullView = true;
+    const element = worldElement;
+    clearInput();
+    // On iOS and in embedded/file environments this falls back to an immersive CSS viewport.
+    if (typeof element.requestFullscreen === 'function' && document.fullscreenEnabled) {
+      fullPending = true;
+      try {
+        await element.requestFullscreen();
+        nativeFull = document.fullscreenElement === element;
+        if (!fullView && nativeFull) void document.exitFullscreen().catch(() => {});
+      } catch {
+        nativeFull = false;
+      } finally {
+        fullPending = false;
+      }
+    }
+    if (fullView) mapButton?.focus({ preventScroll: true });
+  }
+  function leaveFullscreen() {
+    fullView = false;
+    clearInput();
+    if (document.fullscreenElement === worldElement) void document.exitFullscreen().catch(() => {});
+    nativeFull = false;
+    fullButton?.focus({ preventScroll: true });
+  }
+  function fullscreenChanged() {
+    if (nativeFull && document.fullscreenElement !== worldElement) {
+      nativeFull = false;
+      fullView = false;
+      clearInput();
+      fullButton?.focus({ preventScroll: true });
+    }
+  }
+  function fullscreenKeys(event: KeyboardEvent) {
+    if (!fullView || !worldElement) return;
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      leaveFullscreen();
+      return;
+    }
+    if (event.key !== 'Tab') return;
+    const items = [...worldElement.querySelectorAll<HTMLElement>('button:not([disabled]), select:not([disabled]), summary, a[href]')].filter(el => el.offsetParent !== null);
+    const first = items[0];
+    const last = items[items.length - 1];
+    if (event.shiftKey && (document.activeElement === first || !worldElement.contains(document.activeElement))) {
+      event.preventDefault();
+      last?.focus();
+    } else if (!event.shiftKey && (document.activeElement === last || !worldElement.contains(document.activeElement))) {
+      event.preventDefault();
+      first?.focus();
+    }
+  }
   let indoors = $state(false);
   let sound = $state(false);
   let audioPending = $state(false);
@@ -198,6 +263,8 @@
 
   onMount(() => {
     life.load();
+    document.addEventListener('fullscreenchange', fullscreenChanged);
+    document.addEventListener('keydown', fullscreenKeys, true);
     if (standalone) mapButton?.focus({ preventScroll: true });
     function sync(event: StorageEvent) {
       if (event.key === WORLD_KEY || event.key === null) postcards = loadPostcards();
@@ -259,6 +326,9 @@
       document.removeEventListener('visibilitychange', clearInput);
       document.removeEventListener('visibilitychange', audioVisibility);
       mounted = false;
+      document.removeEventListener('fullscreenchange', fullscreenChanged);
+      document.removeEventListener('keydown', fullscreenKeys, true);
+      if (document.fullscreenElement === worldElement) void document.exitFullscreen().catch(() => {});
       ambience.dispose();
       window.clearInterval(flightTimer);
       window.clearInterval(residentTimer);
@@ -555,13 +625,18 @@
 </script>
 
 {#snippet content()}
-  <div class="stack wide world">
+  <div class="stack wide world" class:full-view={fullView} bind:this={worldElement} data-world-fullscreen={fullView}>
     <div class="world-heading">
       <div>
         <p class="cap muted">HOBONG WORLD · 바람의 마을</p>
         <strong>{place?.name ?? '탐험 중'} · {flight ? '비행' : resting ? '휴식' : '산책'}</strong>
       </div>
-      <span class="tag blue">여행 엽서 {postcards?.length ?? 0}/{PLACES.length}</span>
+      <div class="row world-heading-tools">
+        <span class="tag blue">여행 엽서 {postcards?.length ?? 0}/{PLACES.length}</span>
+        <button type="button" class="btn" bind:this={fullButton} aria-pressed={fullView} onclick={toggleFullscreen}>
+          {fullView ? '전체 화면 종료' : '전체 화면'}
+        </button>
+      </div>
     </div>
     <button
       type="button"
@@ -684,6 +759,44 @@
         </span>
       {/if}
     </button>
+    {#if fullView}
+      <div class="row wrap full-quick">
+        <button type="button" class="btn" disabled={indoors} onclick={() => toggleFlight(true)}>{flight ? '착지 (F)' : '비행 (F)'}</button>
+        <button type="button" class="btn" disabled={!voxel || indoors} onclick={() => rotateCamera(1)}>시점 회전 (Q)</button>
+        <button type="button" class="btn" onclick={resetCamera}>기본 시점</button>
+      </div>
+    {/if}
+    <div class="world-controls">
+      <div class="directions" aria-label="이동 버튼">
+        {#each controls as control (control.direction)}
+          <button
+            type="button"
+            class="btn"
+            class:up={control.direction === 'up'}
+            disabled={indoors}
+            aria-label={control.label + ' 이동'}
+            onpointerdown={(event) => pointerDirection(event, control.direction)}
+            onpointerup={endDirection}
+            onpointercancel={endDirection}
+            onlostpointercapture={endDirection}
+            onclick={(event) => {
+              if (event.detail === 0) move(control.direction);
+            }}
+          >
+            {control.mark}
+          </button>
+        {/each}
+      </div>
+      <div class="stack">
+        <button type="button" class="btn primary" onclick={interact}>
+          {actionLabel}
+        </button>
+        <button type="button" class="btn" onclick={home}>둥지로 돌아가기</button>
+        <button type="button" class="btn" aria-pressed={night} onclick={() => (night = !night)}>
+          {night ? '낮 풍경 보기' : '밤 풍경 보기'}
+        </button>
+      </div>
+    </div>
     <div class="row wrap world-status">
       <strong>{place?.name ?? '강변 산책길'}</strong>
       <span class="tag blue">엽서 {postcards?.length ?? 0}/{PLACES.length}</span>
@@ -750,37 +863,6 @@
         {/each}
       </div>
     {/if}
-    <div class="world-controls">
-      <div class="directions" aria-label="이동 버튼">
-        {#each controls as control (control.direction)}
-          <button
-            type="button"
-            class="btn"
-            class:up={control.direction === 'up'}
-            disabled={indoors}
-            aria-label={control.label + ' 이동'}
-            onpointerdown={(event) => pointerDirection(event, control.direction)}
-            onpointerup={endDirection}
-            onpointercancel={endDirection}
-            onlostpointercapture={endDirection}
-            onclick={(event) => {
-              if (event.detail === 0) move(control.direction);
-            }}
-          >
-            {control.mark}
-          </button>
-        {/each}
-      </div>
-      <div class="stack">
-        <button type="button" class="btn primary" onclick={interact}>
-          {actionLabel}
-        </button>
-        <button type="button" class="btn" onclick={home}>둥지로 돌아가기</button>
-        <button type="button" class="btn" aria-pressed={night} onclick={() => (night = !night)}>
-          {night ? '낮 풍경 보기' : '밤 풍경 보기'}
-        </button>
-      </div>
-    </div>
     <label class="row travel-select">
       목적지 길 안내
       <select
@@ -962,6 +1044,85 @@
 {/if}
 
 <style>
+  .world.full-view {
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    box-sizing: border-box;
+    width: 100%;
+    max-width: none;
+    height: 100vh;
+    height: 100dvh;
+    min-height: 0;
+    padding: calc(8px + env(safe-area-inset-top)) calc(8px + env(safe-area-inset-right))
+      calc(8px + env(safe-area-inset-bottom)) calc(8px + env(safe-area-inset-left));
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    overflow: auto;
+    overscroll-behavior: contain;
+    background: var(--panel);
+  }
+  .world.full-view > * {
+    flex-shrink: 0;
+  }
+  .world.full-view .world-map {
+    aspect-ratio: auto;
+    height: max(180px, calc(100dvh - 230px - env(safe-area-inset-top) - env(safe-area-inset-bottom)));
+    min-height: 0;
+    border-radius: 6px;
+  }
+  .world.full-view .world-heading-tools {
+    gap: 6px;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+  .world.full-view .world-heading-tools .tag {
+    display: none;
+  }
+  .full-quick {
+    gap: 5px;
+  }
+  .full-quick .btn {
+    min-height: 44px;
+    flex: 1;
+  }
+  :global(html:has(.world.full-view)),
+  :global(body:has(.world.full-view)) {
+    overflow: hidden;
+  }
+  :global(.modal:has(.world.full-view)) {
+    transform: none !important;
+    animation: none !important;
+    overflow: visible !important;
+  }
+  :global(.modal:has(.world.full-view) .win-body) {
+    overflow: visible !important;
+  }
+  @media (orientation: landscape) and (max-height: 600px) {
+    .world.full-view {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(150px, 28%);
+      align-items: start;
+      align-content: start;
+    }
+    .world.full-view > * {
+      grid-column: 1 / -1;
+    }
+    .world.full-view .world-map {
+      grid-column: 1;
+      grid-row: 2 / 4;
+      height: max(170px, calc(100dvh - 95px - env(safe-area-inset-top) - env(safe-area-inset-bottom)));
+    }
+    .world.full-view .full-quick,
+    .world.full-view .world-controls {
+      grid-column: 2;
+    }
+    .world.full-view .world-controls {
+      grid-template-columns: 1fr;
+    }
+  }
   .world-page {
     max-width: 1240px;
     margin-inline: auto;
