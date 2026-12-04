@@ -9,6 +9,7 @@
   import Sprite from '../../lib/ui/Sprite.svelte';
   import Modal from '../../lib/ui/Modal.svelte';
   import { cameraAngle, relativeHeldStep, WALK_REPEAT_MS } from '../../lib/game/world-controls.ts';
+  import { residentStep } from '../../lib/game/world-resident.ts';
   import { WorldAmbience } from '../../lib/game/world-ambience.ts';
   import WorldThreeScene from './WorldThreeScene.svelte';
   import WorldFishing from './WorldFishing.svelte';
@@ -155,16 +156,9 @@
   const seasonNames = { spring: '봄', summer: '여름', autumn: '가을', winter: '겨울' };
   const decorationNames = { plain: '기본 집', lantern: '등불', flowers: '화단', books: '책장' };
   const gardenNames = { empty: '빈 화단', seed: '씨앗', sprout: '새싹', bloom: '꽃이 활짝' };
-  const residentRoute = [
-    { x: 3, y: 4 },
-    { x: 3, y: 3 },
-    { x: 4, y: 3 },
-    { x: 5, y: 3 },
-    { x: 5, y: 4 },
-    { x: 4, y: 4 },
-  ];
-  let residentIndex = 0;
-  let residentPoint = $state({ ...residentRoute[0]! });
+  let residentIndex = 1;
+  let residentPoint = $state({ x: 3, y: 4 });
+  let residentActivity = $state('산책 중');
   const resident = $derived(
     Math.abs(point.x - residentPoint.x) + Math.abs(point.y - residentPoint.y) <= 1 &&
       !placeAt(point),
@@ -224,10 +218,12 @@
       advanceAir([...held], dt, climb, true);
     }, 33);
     const residentTimer = window.setInterval(() => {
-      if (document.hidden || env.reduced || resident || flight) return;
-      residentIndex = (residentIndex + 1) % residentRoute.length;
-      residentPoint = { ...residentRoute[residentIndex]! };
-    }, 5500);
+      if (document.hidden || env.reduced || resident || indoors) return;
+      const next = residentStep(residentPoint, residentIndex, point);
+      residentIndex = next.index;
+      residentPoint = next.point;
+      residentActivity = next.activity;
+    }, 2200);
     const timer = window.setInterval(() => {
       if ((!automatic && !target) || document.hidden || flight) return;
       if (automatic && env.reduced) return;
@@ -888,7 +884,7 @@
       <summary>생활 도감</summary>
       <p>정원: {gardenNames[living?.garden ?? 'empty']}</p>
       <p>물고기 관찰: {living?.fish.length ?? 0}/3</p>
-      <p>솔잎 주민: {living?.greeted ? '인사를 나눴어요' : '아직 만나지 않았어요'}</p>
+      <p>솔잎 주민: {living?.greeted ? '인사를 나눴어요' : '아직 만나지 않았어요'} · {residentActivity}</p>
       {#if living === null}<p class="note">생활 기록을 읽지 못했어요. 덮어쓰지 않아요.</p>{/if}
     </details>
     <details class="stack">
@@ -1164,6 +1160,14 @@
   }
   .postcards .collected {
     border-color: var(--good);
+  }
+  @media (max-width: 600px) {
+    .world-controls { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+    .directions button { min-height: 52px; }
+    .scene-hud { top: 6px; left: 6px; padding: 5px 8px; }
+    .mini-map { top: 6px; right: 6px; }
+    .world-quiet { display: flex; flex-wrap: wrap; }
+    .world-quiet button { flex: 1 1 auto; min-height: 44px; }
   }
   @media (prefers-reduced-motion: reduce) {
     .traveler {
