@@ -1,0 +1,61 @@
+import { describe, expect, it } from 'vitest';
+import { SPAWN, walkable } from '../../src/lib/game/world.ts';
+import {
+  cameraOffset,
+  emptyWorldLife,
+  flyStep,
+  land,
+  readWorldLife,
+  stroll,
+  takeOff,
+  worldActivity,
+} from '../../src/lib/game/world-life.ts';
+
+describe('호봉월드 생활과 활공', () => {
+  it('강 위 활공 후에는 마지막 안전한 땅으로 돌아오고 경계는 넘지 않는다', () => {
+    const start = takeOff({ x: 6, y: 2 })!;
+    const water = flyStep(start, 'right');
+    expect(water.point).toEqual({ x: 7, y: 2 });
+    expect(walkable(water.point)).toBe(false);
+    expect(land(water)).toEqual(start.point);
+    expect(land(flyStep(water, 'right'))).toEqual({ x: 8, y: 2 });
+    expect(flyStep(takeOff(SPAWN)!, 'up').point).toEqual(SPAWN);
+    expect(takeOff(water.point)).toBeNull();
+    let flight = takeOff(SPAWN)!;
+    for (let i = 0; i < 5; i += 1) flight = flyStep(flight, 'right');
+    expect(flight.remaining).toBe(0);
+    expect(flyStep(flight, 'right')).toBe(flight);
+  });
+
+  it('자동 산책과 카메라가 지도 경계를 벗어나지 않는다', () => {
+    let point = SPAWN;
+    for (let i = 0; i < 200; i += 1) {
+      point = stroll(point, i);
+      expect(walkable(point)).toBe(true);
+    }
+    expect(cameraOffset(0, 12, 1.5)).toBe(0);
+    expect(cameraOffset(11, 12, 1.5)).toBe(-50);
+    expect(cameraOffset(5, 12, 1)).toBe(0);
+  });
+
+  it('정원, 낚시, 장식은 제한된 생활 기록에만 반영된다', () => {
+    const initial = emptyWorldLife();
+    let data = initial;
+    for (let i = 0; i < 10; i += 1) {
+      data = worldActivity(data, { type: 'garden' });
+      data = worldActivity(data, { type: 'fish' });
+    }
+    data = worldActivity(data, { type: 'decorate', value: 'lantern' });
+    data = worldActivity(data, { type: 'greet' });
+    expect(data).toEqual({
+      garden: 'bloom',
+      decoration: 'lantern',
+      fish: ['silver', 'gold', 'blue'],
+      greeted: true,
+    });
+    expect(readWorldLife(JSON.stringify(data))).toEqual(data);
+    expect(readWorldLife(JSON.stringify({ ...data, profile: {} }))).toBeNull();
+    expect(initial).toEqual(emptyWorldLife());
+    expect(readWorldLife('{')).toBeNull();
+  });
+});
