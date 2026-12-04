@@ -248,8 +248,8 @@
       <details class="stack">
         <summary>대우공무원수당 상한 참고</summary>
         <p class="cap muted">
-          {cite(rulesFor(2026).laws, SENIOR_ALLOWANCE_SOURCE, true)} (2026.10.2. 시행). 실제 선발·예산·감액·가산 및 승진 시
-          봉급 확인이 필요해요. 원 단위 처리 전 값이며 자동 지급으로 저장하지 않아요.
+          {cite(rulesFor(2026).laws, SENIOR_ALLOWANCE_SOURCE, true)} (2026.10.2. 시행). 실제 선발·예산·감액·가산
+          및 승진 시 봉급 확인이 필요해요. 원 단위 처리 전 값이며 자동 지급으로 저장하지 않아요.
         </p>
         <label class="stack">
           현재 월봉급액 <input class="input" type="number" bind:value={currentPay} />

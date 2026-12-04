@@ -46,6 +46,7 @@
   import ProfileForm from './ProfileForm.svelte';
   import { priorSummary } from '../lib/app/military-copy.ts';
   import ContactWindow from './settings/ContactWindow.svelte';
+  import TutorialDialog from './onboarding/TutorialDialog.svelte';
   import DreamsWindow from './settings/DreamsWindow.svelte';
   import LookWindow from './settings/LookWindow.svelte';
   import LockDialog from './settings/LockDialog.svelte';
@@ -59,6 +60,7 @@
   /** '직급'·'계급'·'직무등급'(사다리가 없으면 '직급') */
   const noun = $derived(view.careerRules.ladder?.noun ?? '직급');
 
+  let tutorialOpen = $state(false);
   let editing = $state(false);
   /** 내 정보 고치기를 연 때의 app.dataGeneration(그 사이 다른 탭의 값을 따라갔으면 폼의 옛 값으로 덮지 않는다) */
   let editBase = 0;
@@ -734,6 +736,7 @@
       </Win>
 
       <Win title="화면" icon="icon-sun" id="set-display">
+        <button type="button" class="btn" onclick={() => (tutorialOpen = true)}>사용 안내 다시 보기</button>
         <div class="stack">
           <label class="stack">
             시작 화면
@@ -1046,6 +1049,10 @@
     <Sources />
   </Win>
 </div>
+
+{#if tutorialOpen}
+  <TutorialDialog onclose={() => (tutorialOpen = false)} />
+{/if}
 
 {#if editing}
   <Modal title="내 정보 고치기" icon="icon-pencil" wide onclose={() => (editing = false)}>

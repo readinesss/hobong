@@ -227,7 +227,7 @@
     // 저장을 마쳤다: 끼워 둔 기록 자리를 거둔다(홈에서 뒤로 가기가 헛돌지 않게)
     unguard();
     // 임용정보 패키지 안내를 홈에서 한 번 보일 차례다
-    prefs.set({ packageGuide: 'pending' });
+    prefs.set({ packageGuide: 'pending', tutorial: 'pending' });
     emitCue('hatch-start');
     step = 'hatch';
     await tick();

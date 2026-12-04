@@ -34,8 +34,10 @@
   import Notices from './screens/Notices.svelte';
   import Settings from './screens/Settings.svelte';
   import Welcome from './screens/Welcome.svelte';
+  import TutorialDialog from './screens/onboarding/TutorialDialog.svelte';
   import WelcomeBack from './screens/WelcomeBack.svelte';
 
+  let tutorialOpen = $state(false);
   let systemDark = $state(false);
   let systemReduced = $state(false);
 
@@ -375,6 +377,15 @@
 
     <main id="main" bind:this={mainEl} tabindex="-1">
       <Notices />
+      {#if prefs.value.tutorial === 'pending'}
+        <div class="note stack">
+          <p>처음 만났어요! 호봉이의 주요 기능을 함께 알아볼까요?</p>
+          <div class="btn-row wrap">
+            <button type="button" class="btn" onclick={() => (tutorialOpen = true)}>첫 사용 안내 시작</button>
+            <button type="button" class="btn" onclick={() => prefs.set({ tutorial: 'skipped' })}>나중에 보기</button>
+          </div>
+        </div>
+      {/if}
       {#if nav.tab === 'home'}
         <Home />
       {:else if nav.tab === 'leave'}
@@ -399,6 +410,9 @@
   </div>
 
   <Toasts />
+  {#if tutorialOpen}
+    <TutorialDialog onclose={() => (tutorialOpen = false)} />
+  {/if}
   {#if app.celebration}
     <Celebration event={app.celebration} />
   {:else if app.welcomeBack}

@@ -34,6 +34,7 @@ export type StartTab = 'home' | 'leave' | 'badges' | 'card' | 'settings';
 
 export interface Prefs {
   startTab?: StartTab;
+  tutorial?: 'pending' | 'skipped' | 'done';
   onboardMode?: OnboardMode;
   packageGuide?: PackageGuide;
   turnAuto?: boolean;
@@ -58,6 +59,8 @@ export function parsePrefs(raw: string | null): Prefs {
     if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
     const dict = value as Record<string, unknown>;
     const out: Prefs = {};
+    if (dict.tutorial === 'pending' || dict.tutorial === 'skipped' || dict.tutorial === 'done')
+      out.tutorial = dict.tutorial;
     if (
       typeof dict.startTab === 'string' &&
       ['home', 'leave', 'badges', 'card', 'settings'].includes(dict.startTab)

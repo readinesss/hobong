@@ -50,6 +50,8 @@
   import LifeLedger from './LifeLedger.svelte';
   import RecoveryArchivePanel from './RecoveryArchivePanel.svelte';
   import PayrollDialog from './PayrollDialog.svelte';
+  import TutorialDialog from '../onboarding/TutorialDialog.svelte';
+  import RequestComposer from '../settings/RequestComposer.svelte';
 
   let { onclose, careerLook }: { onclose: () => void; careerLook?: Look } = $props();
   let work = $state<WorkRecord>(emptyWork());
@@ -59,6 +61,7 @@
   let message = $state('');
   let nesting = $state(false);
   let payrollOpen = $state(false);
+  let tutorialOpen = $state(false);
   let playing = $state(false);
   let showCareer = $state(true);
   let showDetails = $state(false);
@@ -294,6 +297,7 @@
       <p class="note">오늘도 함께해요!</p>
     </div>
     <p class="cap muted">직업과 관계없이 같은 생활 성장 기회를 누려요. 실제 인사계산과 별도예요.</p>
+    <button type="button" class="btn small" onclick={() => (tutorialOpen = true)}>{prefs.value.tutorial ? '사용 안내 다시 보기' : '첫 사용 안내 시작'}</button>
     <div class="row wrap">
       <span class="tag blue">생활의 깃 · {data.days.length}일</span>
       <span>{commonLook.form.name}</span>
@@ -646,6 +650,10 @@
     <details>
       <summary>생활 기록 백업·관리</summary>
       <RecoveryArchivePanel />
+      <details>
+        <summary>개발자에게 요청 작성</summary>
+        <RequestComposer />
+      </details>
       <button type="button" class="btn" onclick={exportWidget}>위젯용 외형 파일 내보내기</button>
       <p class="cap muted">
         Windows 외형 위젯 시제품용이에요. 연결·자동 동기화는 아직 지원하지 않아요.
@@ -717,6 +725,9 @@
     </details>
   </div>
 </Modal>
+{#if tutorialOpen}
+  <TutorialDialog living onclose={() => (tutorialOpen = false)} />
+{/if}
 {#if payrollOpen}
   <PayrollDialog onclose={() => (payrollOpen = false)} />
 {/if}

@@ -11,6 +11,7 @@
   import { CONTACT_EMAIL, mailtoHref } from '../../lib/site.ts';
   import Icon from '../../lib/ui/Icon.svelte';
   import Win from '../../lib/ui/Win.svelte';
+  import RequestComposer from './RequestComposer.svelte';
 
   /** 숫자가 틀려 보일 때 함께 보내면 좋은 정보(개인정보 없음) */
   const appInfo = $derived(
@@ -81,6 +82,10 @@
         숫자가 틀려 보이면 앱 정보를 함께 보내 주세요. 개인 정보는 들어 있지 않아요.
       </p>
     </div>
+    <details class="stack">
+      <summary>개발자에게 요청 작성</summary>
+      <RequestComposer />
+    </details>
     <ul class="facts">
       <li>
         <Icon name="icon-user" />
