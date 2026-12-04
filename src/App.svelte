@@ -342,7 +342,7 @@
     };
     if (tab === 'world' && nav.tab === 'home') {
       leavingForWorld = true;
-      cancelWorldDeparture = departWorld(mainEl?.querySelector('#status .pet canvas') ?? null, view.look, navigate);
+      cancelWorldDeparture = departWorld(mainEl?.querySelector('#status .pet canvas') ?? null, view.look, navigate, () => { leavingForWorld = false; });
     } else navigate();
   }
   onMount(() => () => cancelWorldDeparture?.());
