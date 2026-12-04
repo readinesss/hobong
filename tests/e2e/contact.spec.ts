@@ -64,9 +64,7 @@ test.describe('제안·문의와 호봉이의 꿈', () => {
   });
 });
 
-test('문의는 시작 화면에서도 열리고 로컬 이미지 첨부·삭제가 가능하다', async ({
-  page,
-}) => {
+test('문의는 시작 화면에서도 열리고 로컬 이미지 첨부·삭제가 가능하다', async ({ page }) => {
   await openApp(page);
   await page.getByRole('button', { name: '개발자에게 문의', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: '개발자에게 문의' });
