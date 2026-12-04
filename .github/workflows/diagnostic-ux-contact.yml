@@ -1,0 +1,31 @@
+name: Diagnostic UX contact and privacy
+on:
+  push:
+    branches: ['codex/diagnostic-ux-contact-b248b17']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Actual formatter patch
+        run: |
+          npx prettier --write src/App.svelte src/screens/Home.svelte src/lib/ui/Money.svelte src/lib/store/defaults.ts src/screens/Settings.svelte src/screens/home/TodayWindow.svelte src/screens/home/LifeDialog.svelte src/screens/home/PayrollDialog.svelte src/screens/home/WorkOverview.svelte src/screens/home/LifeLedger.svelte src/screens/settings/DeveloperContact.svelte src/screens/settings/RequestComposer.svelte tests/e2e/contact.spec.ts tests/e2e/home-layout.spec.ts
+          git diff
+          npm run format:check
+      - run: npm run lint
+      - run: npm run check
+      - run: npm test
+      - run: npm run rules:check
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: npx playwright test tests/e2e/home-layout.spec.ts tests/e2e/contact.spec.ts tests/e2e/minigame.spec.ts tests/e2e/payroll.spec.ts tests/e2e/life.spec.ts tests/e2e/responsive.spec.ts tests/e2e/offline.spec.ts
+        env:
+          E2E_BROWSERS: chromium
