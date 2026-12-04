@@ -1,10 +1,12 @@
 <script lang="ts">
   import { manualLeaveBalance, type WorkRecord } from '../../lib/character/life.ts';
-  import { workPeriod } from '../../lib/character/work-period.ts';
+  import { monthlyRecordedPay, nextRegularPayday, workPeriod } from '../../lib/character/work-period.ts';
 
   let { work, today }: { work: WorkRecord; today: string } = $props();
   const period = $derived(workPeriod(work, today));
   const balance = $derived(manualLeaveBalance(work, today));
+  const payday = $derived(nextRegularPayday(work, today));
+  const paid = $derived(monthlyRecordedPay(work, today));
   const unitNames: Record<WorkRecord['payUnit'], string> = {
     month: '월급',
     hour: '시급',
@@ -34,6 +36,16 @@
   <p>
     계약 {unitNames[work.payUnit]}:
     {work.pay === null ? '미확인' : work.pay.toLocaleString() + '원'}
+  </p>
+  {#if payday}
+    <p>정기 급여일 {payday.remaining === 0 ? 'D-day' : 'D-' + payday.remaining} · {payday.date}</p>
+  {:else}
+    <p>다음 정기 급여일 미확인</p>
+  {/if}
+  <p>이번 달 지급 기록: {paid === null ? '미확인' : paid.toLocaleString() + '원'}</p>
+  <p class="cap muted">
+    급여일은 입력한 날짜의 참고값이에요. 짧은 달은 말일로 가정하며 휴일 조정·퇴직 정산은 별도예요.
+    지급 기록은 보수명세와 합산하지 않아요.
   </p>
   <p>오늘 기준 휴가 잔액: {balance === null ? '미확인' : balance + '분'}</p>
   <p class="cap muted">

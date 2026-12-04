@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { workPeriod } from '../../src/lib/character/work-period.ts';
+import { monthlyRecordedPay, nextRegularPayday, workPeriod } from '../../src/lib/character/work-period.ts';
+
+import { emptyWork } from '../../src/lib/character/life.ts';
 
 describe('생활 계약 기간', () => {
   it('시작 전, 시작일, 종료일, 종료 후를 구별한다', () => {
@@ -19,4 +21,25 @@ describe('생활 계약 기간', () => {
     expect(workPeriod({ start: '', end: '' }, '2026-11-25').elapsed).toBeNull();
     expect(workPeriod({ start: '2026-12-01', end: '2026-11-01' }, '2026-11-25').progress).toBeNull();
   });
+});
+
+it('정기 지급일은 짧은 달 말일과 당일 및 계약 종료를 구별한다', () => {
+  const work = { payday: 31, start: '', end: '' };
+  expect(nextRegularPayday(work, '2026-02-27')).toEqual({ date: '2026-02-28', remaining: 1 });
+  expect(nextRegularPayday(work, '2026-02-28')).toEqual({ date: '2026-02-28', remaining: 0 });
+  expect(nextRegularPayday(work, '2026-03-01')).toEqual({ date: '2026-03-31', remaining: 30 });
+  expect(nextRegularPayday({ ...work, end: '2026-02-27' }, '2026-02-26')).toBeNull();
+  expect(nextRegularPayday({ ...work, payday: null }, '2026-02-27')).toBeNull();
+});
+
+it('이번 달 지급 원장은 미래와 취소 기록을 제외한다', () => {
+  const work = emptyWork();
+  expect(monthlyRecordedPay(work, '2026-12-04')).toBeNull();
+  work.ledger = [
+    { day: '2026-11-30', kind: 'pay', amount: 100, note: '' },
+    { day: '2026-12-01', kind: 'pay', amount: 200, note: '' },
+    { day: '2026-12-02', kind: 'pay', amount: 300, note: '', voided: true },
+    { day: '2026-12-05', kind: 'pay', amount: 400, note: '' },
+  ];
+  expect(monthlyRecordedPay(work, '2026-12-04')).toBe(200);
 });
