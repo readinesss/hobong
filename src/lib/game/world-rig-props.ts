@@ -47,7 +47,8 @@ export function rigProps(look: Look, palette: readonly string[]): PropGeometry[]
         x = end;
       }
     }
-    if (blocks.length) result.push({ sprite: part.sprite, anchor: sprite.attach ?? 'chest', blocks });
+    if (blocks.length)
+      result.push({ sprite: part.sprite, anchor: sprite.attach ?? 'chest', blocks });
   }
   return result;
 }
