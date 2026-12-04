@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tick } from 'svelte';
   import Icon from '../../lib/ui/Icon.svelte';
   import { clock } from '../../lib/app/clock.svelte.ts';
   import { life } from '../../lib/app/life.svelte.ts';
@@ -15,6 +16,7 @@
   let album = $state<ReturnType<typeof LifeAlbumPanel>>();
   const savedToday = $derived(life.status === 'saved' && life.value.days.includes(clock.today));
   let careReply = $state('');
+  let careButton = $state<HTMLButtonElement>();
   let replyDay = $state('');
   const activities = [
     { action: 'rest', label: '함께 쉬기' },
@@ -50,6 +52,7 @@
       return;
     }
     careReply = style ? playReply(style, action) : '오늘의 따뜻한 추억을 남겼어요!';
+    if (action !== 'care') void tick().then(() => careButton?.focus({ preventScroll: true }));
   }
 </script>
 
@@ -66,6 +69,7 @@
       <button
         type="button"
         class="btn primary"
+        bind:this={careButton}
         onclick={() => (savedToday ? album?.showCare() : recordCare())}
       >
         {savedToday ? '오늘의 추억 보기' : '오늘의 교감 남기기'}
