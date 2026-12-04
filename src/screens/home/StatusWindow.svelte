@@ -8,7 +8,8 @@
     effectivePersonality,
     memoryPersonality,
   } from '../../lib/character/memory-personality.ts';
-  import { playIdle, playMoment } from '../../lib/character/play-style.ts';
+  import { playIdle, playMoment, playReply } from '../../lib/character/play-style.ts';
+  import { bond } from '../../lib/character/life.ts';
   import { companionMoment } from '../../lib/character/companion-context.ts';
   import PlayStylePanel from './PlayStylePanel.svelte';
   import { nextIdle, type IdleAction } from '../../lib/character/nest.ts';
@@ -47,6 +48,7 @@
   let seniorPreview = $state(false);
   let nesting = $state(false);
   let idleAction = $state<IdleAction | null>(null);
+  let careReply = $state('');
   const style = $derived(
     mainPlayStyle(
       prefs.value.nest?.playStyle,
@@ -56,6 +58,27 @@
     ),
   );
   onMount(() => life.load());
+
+  function recordCare() {
+    life.load();
+    if (life.status !== 'saved') {
+      careReply = '생활 기록의 저장 상태를 먼저 확인해 주세요.';
+      return;
+    }
+    const before = life.value;
+    const next = bond(before, clock.today, 'care');
+    if (next === before) {
+      careReply = before.days.includes(clock.today)
+        ? '오늘의 추억은 이미 남겼어요. 다시 만나도 반가워요!'
+        : '추억 기록 한도를 확인해 주세요.';
+      return;
+    }
+    if (!life.set(next) || life.status !== 'saved') {
+      careReply = '추억을 아직 저장하지 못했어요. 생활 성장에서 다시 저장해 주세요.';
+      return;
+    }
+    careReply = style ? playReply(style, 'care') : '오늘의 따뜻한 추억을 남겼어요!';
+  }
   const hour = $derived(clock.now.getHours());
   const moment = $derived(style ? playMoment(style, hour) : null);
   const event = $derived(companionMoment({
@@ -248,6 +271,11 @@
     </div>
 
     {#if moment}<p class="cap">{style} · {moment.activity}</p>{/if}
+    <div class="row wrap">
+      <button type="button" class="btn small" onclick={recordCare}>오늘의 교감 남기기</button>
+      <span class="cap">함께한 교감 {life.value.days.length}일</span>
+    </div>
+    {#if careReply}<p class="cap" role="status">{careReply}</p>{/if}
     <PlayStylePanel compact />
     {#if nudge}{@render nudge()}{/if}
 

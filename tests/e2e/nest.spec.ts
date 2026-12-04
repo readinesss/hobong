@@ -149,8 +149,13 @@ test('놀이 성향을 설정하면 홈과 생활 화면의 대사·일과가 �
   await status.getByLabel('호봉이의 놀이 유형').selectOption('ENFP');
   await expect(status.getByText('ENFP · 새로운 놀이 찾기')).toBeVisible();
   await expect(status.locator('.bubble')).toHaveText('같이 우리만의 이야기를 만들어요.');
+  await status.getByRole('button', { name: '오늘의 교감 남기기' }).click();
+  await expect(status.getByText('함께한 교감 1일', { exact: true })).toBeVisible();
+  await status.getByRole('button', { name: '오늘의 교감 남기기' }).click();
+  await expect(status.getByText('함께한 교감 1일', { exact: true })).toBeVisible();
   await page.reload();
   await expect(status.getByText('ENFP · 새로운 놀이 찾기')).toBeVisible();
+  await expect(status.getByText('함께한 교감 1일', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: '나의 생활 성장' }).click();
   const dialog = page.getByRole('dialog', { name: '호봉이와 나의 생활' });
   await expect(dialog.getByText('현재 일과: 새로운 놀이 찾기')).toBeVisible();
