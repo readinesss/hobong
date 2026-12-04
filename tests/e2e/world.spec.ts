@@ -61,3 +61,20 @@ test('호봉월드 활공과 생활 도감은 재입장 후에도 보존된다',
   await dialog.getByText('생활 도감', { exact: true }).click();
   await expect(dialog.getByText('정원: 꽃이 활짝')).toBeVisible();
 });
+
+test('입체 월드와 평면 지도 전환은 위치와 조작을 보존한다', async ({ page }) => {
+  await openApp(page, { seed: fixture('backup-v7.json'), hash: 'home' });
+  await page.getByRole('button', { name: '호봉월드 입장' }).click();
+  const dialog = page.getByRole('dialog', { name: '호봉월드 · 첫 번째 강변' });
+  const map = dialog.getByRole('button', { name: /^탐험 지도/ });
+  await expect(map).toHaveAttribute('data-voxel', 'true');
+  await expect(map.locator('canvas')).toBeVisible();
+  await dialog.getByRole('button', { name: '카메라 회전' }).click();
+  await map.press('ArrowRight');
+  await expect(map).toHaveAttribute('data-world-x', '2');
+  await dialog.getByRole('button', { name: '2D 지도 보기' }).click();
+  await expect(map).toHaveAttribute('data-voxel', 'false');
+  await expect(map).toHaveAttribute('data-world-x', '2');
+  await dialog.getByRole('button', { name: '입체 월드 보기' }).click();
+  await expect(map).toHaveAttribute('data-world-x', '2');
+});
