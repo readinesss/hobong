@@ -38,6 +38,7 @@
     zoom: number;
     altitude: number;
     residentPoint: Point;
+    affection?: number;
   }
   let {
     look,
@@ -51,6 +52,7 @@
     zoom,
     altitude,
     residentPoint,
+    affection = 0,
   }: Props = $props();
   let canvas = $state<HTMLCanvasElement>();
   let renderer = $state<WorldRenderer | null>(null);
@@ -130,6 +132,8 @@
     const rig = companion;
     const isResting = resting;
     const mood = look.mood;
+    const pleased = affection > 0;
+    const pleasedStart = performance.now();
     const goal = { x: point.x, y: point.y };
     displayed ??= goal;
     const dx = goal.x - (previousGoal?.x ?? goal.x);
@@ -196,6 +200,7 @@
         clipStarted = now;
       }
       const time = reduced ? 0 : now / 1000;
+      const delight = pleased ? Math.min(1, Math.max(0, (now - pleasedStart) / 120), Math.max(0, (1500 - (now - pleasedStart)) / 250)) : 0;
       let feet: [Vec, Vec] | undefined;
       if (inFlight || height > ground + 0.15 || rig.egg || reduced) {
         plants = null;
@@ -242,6 +247,7 @@
           feet,
           bank,
           mood,
+          delight: reduced ? (pleased ? 1 : 0) : delight,
         }),
       );
       engine.draw(
