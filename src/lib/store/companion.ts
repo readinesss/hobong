@@ -25,6 +25,7 @@ function strictNest(value: unknown): NestState | null {
   if (
     !PERSONALITIES.some((id) => id === v.personality) ||
     typeof v.autonomous !== 'boolean' ||
+    (v.followMemory !== undefined && typeof v.followMemory !== 'boolean') ||
     !Array.isArray(v.collection)
   )
     return null;
@@ -40,6 +41,7 @@ function strictNest(value: unknown): NestState | null {
   }
   return {
     personality: v.personality as NestState['personality'],
+    ...(typeof v.followMemory === 'boolean' ? { followMemory: v.followMemory } : {}),
     autonomous: v.autonomous,
     collection: THEMES.filter((id) => collection.includes(id)),
     egg,
@@ -108,7 +110,8 @@ export function mergeCompanion(
     prefs.nest &&
     incoming.prefs.nest &&
     (localNest.personality !== remoteNest.personality ||
-      localNest.autonomous !== remoteNest.autonomous)
+      localNest.autonomous !== remoteNest.autonomous ||
+      Boolean(localNest.followMemory) !== Boolean(remoteNest.followMemory))
   )
     return null;
   const memories = new Map(life.memories.map((item) => [item.day, item]));

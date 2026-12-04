@@ -20,6 +20,17 @@ describe('동반자 패키지', () => {
     if (!incoming) throw new Error('invalid');
     expect(mergeCompanion(emptyLife(), {}, incoming)).toEqual(incoming);
   });
+  it('추억 성격 설정을 복원하고 충돌 시 자동 덮어쓰지 않는다', () => {
+    const nest = { ...newNest(), followMemory: true };
+    const incoming = inspectCompanion(exportCompanion(emptyLife(), { nest }));
+    if (!incoming) throw new Error('invalid');
+    expect(mergeCompanion(emptyLife(), {}, incoming)?.prefs.nest?.followMemory).toBe(true);
+    expect(mergeCompanion(emptyLife(), { nest: newNest() }, incoming)).toBeNull();
+    const pack = JSON.parse(exportCompanion(emptyLife(), { nest }));
+    pack.prefs.nest.followMemory = 'true';
+    expect(inspectCompanion(JSON.stringify(pack))).toBeNull();
+  });
+
   it('서로 다른 일터 또는 알을 자동 덮어쓰지 않는다', () => {
     const a = recordWork(emptyLife(), { ...emptyWork(), role: 'civil' });
     const b = recordWork(emptyLife(), { ...emptyWork(), role: 'intern' });

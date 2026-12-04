@@ -209,3 +209,41 @@ for (const [role, label] of [
     expect(await storedData(page)).toBeNull();
   });
 }
+
+test('추억 성격 연동은 선택 사항이며 직접 설정하면 해제된다', async ({ page }) => {
+  await openApp(page);
+  await page.evaluate(() => {
+    const days = ['2026-11-01', '2026-11-02', '2026-11-03'];
+    localStorage.setItem(
+      'hobong.life.v1',
+      JSON.stringify({
+        version: 1,
+        current: null,
+        history: [],
+        days,
+        room: 'office',
+        decorations: [],
+        placements: {},
+        memories: days.map((day) => ({ day, action: 'learn' })),
+        payroll: [],
+      }),
+    );
+  });
+  await page.reload();
+  await page.getByRole('button', { name: '공무원·공무직·인턴 생활 모드' }).click();
+  const dialog = page.getByRole('dialog', { name: '호봉이와 나의 생활' });
+  await expect(dialog.getByText('현재 성격: 차분해요')).toBeVisible();
+  await expect(dialog.getByText('함께한 추억에서 발견한 성향: 호기심이 많아요')).toBeVisible();
+  const follow = dialog.getByLabel('추억에 맞춰 성격과 자율 행동 바꾸기');
+  await follow.check();
+  await expect(dialog.getByText('현재 성격: 호기심이 많아요')).toBeVisible();
+  await page.reload();
+  await page.getByRole('button', { name: '공무원·공무직·인턴 생활 모드' }).click();
+  await expect(follow).toBeChecked();
+  await dialog.getByRole('button', { name: '둥지와 도감' }).click();
+  const nest = page.getByRole('dialog', { name: '호봉이의 둥지' });
+  await nest.getByRole('button', { name: '활발해요', exact: true }).click();
+  expect(
+    await page.evaluate(() => JSON.parse(localStorage.getItem('hobong.prefs') ?? '{}').nest),
+  ).toMatchObject({ personality: 'lively', followMemory: false });
+});
