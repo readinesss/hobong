@@ -19,3 +19,8 @@ jobs:
         continue-on-error: true
       - name: Audit production dependencies
         run: npm audit --omit=dev --json
+      - name: Resolve patched transitive dependency without scripts
+        run: |
+          npm update cross-spawn --package-lock-only --ignore-scripts
+          git diff -- package-lock.json package.json
+          npm audit --json
