@@ -8,6 +8,7 @@
   import Sprite from '../../lib/ui/Sprite.svelte';
   import Modal from '../../lib/ui/Modal.svelte';
   import WorldThreeScene from './WorldThreeScene.svelte';
+  import WorldFishing from './WorldFishing.svelte';
   import {
     airAdvance,
     airLand,
@@ -221,7 +222,10 @@
       return;
     }
     if (resident) {
-      activity({ type: 'greet' }, '솔잎 주민: 안녕! 언제든 놀러 와요.');
+      const line = living?.greeted
+        ? '솔잎: 또 만났네요! 오늘은 ' + seasonNames[season] + ' 풍경을 같이 구경해요.'
+        : '솔잎: 반가워요! 다리 건너 달빛 호수에도 꼭 가 보세요.';
+      activity({ type: 'greet' }, line);
       return;
     }
     if (!place) {
@@ -547,15 +551,12 @@
             {living?.garden === 'empty' ? '씨앗 심기' : '물 주기'}
           </button>
         </div>
-      {:else if place?.id === 'bridge' || place?.id === 'shore'}
-        <button
-          type="button"
-          class="btn"
-          disabled={living?.fish.length === 3}
-          onclick={() => activity({ type: 'fish' }, '물고기를 관찰하고 기록했어요!')}
-        >
-          낚시하기 · 관찰 {living?.fish.length ?? 0}/3
-        </button>
+      {:else if place?.id === 'bridge' || place?.id === 'shore' || place?.id === 'lake'}
+        <WorldFishing
+          count={living?.fish.length ?? 0}
+          disabled={living === null}
+          oncatch={() => activity({ type: 'fish' }, '물고기를 관찰하고 기록했어요!')}
+        />
       {/if}
     {/if}
     <button type="button" class="btn" onclick={rememberTravel}>오늘의 여행 추억 남기기</button>
