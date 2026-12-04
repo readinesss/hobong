@@ -1,6 +1,10 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  let { count, disabled = false, oncatch }: {
+  let {
+    count,
+    disabled = false,
+    oncatch,
+  }: {
     count: number;
     disabled?: boolean;
     oncatch: () => void;
@@ -47,7 +51,12 @@
     <strong>강변 낚시</strong>
     <span class="tag">물고기 도감 {count}/3</span>
   </div>
-  <div class="pond" class:waiting={phase === 'waiting'} class:bite={phase === 'bite'} aria-hidden="true">
+  <div
+    class="pond"
+    class:waiting={phase === 'waiting'}
+    class:bite={phase === 'bite'}
+    aria-hidden="true"
+  >
     <span class="ripple"></span>
     <span class="float"></span>
   </div>
@@ -58,7 +67,12 @@
     </button>
   {:else}
     <div class="btn-row wrap">
-      <button type="button" class="btn primary" disabled={phase !== 'bite' || disabled} onclick={reel}>
+      <button
+        type="button"
+        class="btn primary"
+        disabled={phase !== 'bite' || disabled}
+        onclick={reel}
+      >
         낚싯줄 감기
       </button>
       <button type="button" class="btn" onclick={cancel}>낚시 그만하기</button>
