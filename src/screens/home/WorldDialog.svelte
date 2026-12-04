@@ -33,7 +33,7 @@
     flyStep,
     land,
     cameraOffset,
-    stroll,
+    walkToward,
     type Flight,
     type Season,
     type Decoration,
@@ -52,7 +52,7 @@
   let voxel = $state(true);
   let yaw = $state(0);
   let automatic = $state(false);
-  let turn = 0;
+  let destination = 0;
   const seasonNames = { spring: '봄', summer: '여름', autumn: '가을', winter: '겨울' };
   const decorationNames = { plain: '기본 집', lantern: '등불', flowers: '화단', books: '책장' };
   const gardenNames = { empty: '빈 화단', seed: '씨앗', sprout: '새싹', bloom: '꽃이 활짝' };
@@ -89,9 +89,16 @@
     const timer = window.setInterval(() => {
       if (!automatic || document.hidden || env.reduced || flight) return;
       if (document.activeElement?.matches('input, select, textarea')) return;
-      point = stroll(point, turn++);
+      const target = PLACES[destination % PLACES.length]!;
+      if (point.x === target.x && point.y === target.y) {
+        resting = true;
+        destination += 1;
+        message = target.name + '에서 잠시 쉬어 가요.';
+        return;
+      }
+      point = walkToward(point, target);
       resting = false;
-      message = '호봉이가 천천히 주변을 둘러보고 있어요.';
+      message = target.name + ' 쪽으로 천천히 산책하고 있어요.';
     }, 2400);
     return () => {
       window.removeEventListener('storage', sync);
@@ -111,7 +118,9 @@
       flight = next;
       point = next.point;
       if (next.remaining === 0) finishFlight();
-      else message = '바람을 타고 있어요. 남은 이동 ' + next.remaining + '칸.';
+      else if (Number.isFinite(next.remaining)) {
+        message = '바람을 타고 있어요. 남은 이동 ' + next.remaining + '칸.';
+      } else message = '하늘을 자유롭게 여행하고 있어요.';
       return;
     }
     const next = worldMove(point, direction);
@@ -129,13 +138,15 @@
     flight = null;
     message = '안전한 땅에 내려왔어요.';
   }
-  function toggleFlight() {
+  function toggleFlight(free = false) {
     automatic = false;
     resting = false;
     if (flight) finishFlight();
     else {
-      flight = takeOff(point);
-      if (flight) message = '이륙! 방향키로 최대 다섯 칸을 활공해요.';
+      flight = takeOff(point, free);
+      if (flight) {
+        message = free ? '자유 비행을 시작해요. 원할 때 착지해요.' : '이륙! 다섯 칸을 활공해요.';
+      }
     }
   }
   function activity(action: WorldActivity, line: string) {
@@ -320,9 +331,12 @@
           카메라 회전
         </button>
       {/if}
-      <button type="button" class="btn" onclick={toggleFlight}>
+      <button type="button" class="btn" onclick={() => toggleFlight()}>
         {flight ? '착지' : '활공 시작'}
       </button>
+      {#if !flight}
+        <button type="button" class="btn" onclick={() => toggleFlight(true)}>자유 비행</button>
+      {/if}
       <button
         type="button"
         class="btn"
