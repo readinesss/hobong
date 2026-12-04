@@ -12,6 +12,7 @@
   } from '../../lib/game/world.ts';
   import type { Season, WorldLife } from '../../lib/game/world-life.ts';
   import { worldBlocks } from '../../lib/game/world-voxel.ts';
+  import { roomBlocks, ROOM_POINT } from '../../lib/game/world-room.ts';
   import { safeCameraDistance } from '../../lib/game/world-camera.ts';
   import { cameraAngle } from '../../lib/game/world-controls.ts';
   import { cabinMesh, combineMeshes } from '../../lib/game/world-architecture.ts';
@@ -42,6 +43,7 @@
     altitude: number;
     residentPoint: Point;
     affection?: number;
+    indoors?: boolean;
     onCameraAngle?: (angle: number) => void;
   }
   let {
@@ -57,6 +59,7 @@
     altitude,
     residentPoint,
     affection = 0,
+    indoors = false,
     onCameraAngle,
   }: Props = $props();
   let canvas = $state<HTMLCanvasElement>();
@@ -64,12 +67,14 @@
   let fallback = $state(false);
   let visible = $state(true);
   const terrain = $derived(
-    combineMeshes(
-      meshBlocks([...landscapeBlocks(season), ...worldBlocks(season, living, residentPoint, true)]),
-      cabinMesh(season),
-    ),
+    indoors
+      ? meshBlocks(roomBlocks(living?.decoration ?? 'plain'))
+      : combineMeshes(
+          meshBlocks([...landscapeBlocks(season), ...worldBlocks(season, living, residentPoint, true)]),
+          cabinMesh(season),
+        ),
   );
-  const nature = $derived(natureMesh(season));
+  const nature = $derived(indoors ? new Float32Array(0) : natureMesh(season));
   const companion = $derived(createBirdRig(look, characterRules.palette));
 
   let displayed: Point | undefined;
@@ -143,21 +148,22 @@
     const mood = look.mood;
     const pleased = affection > 0;
     const pleasedStart = performance.now();
-    const goal = { x: point.x, y: point.y };
+    const inRoom = indoors;
+    const goal = inRoom ? ROOM_POINT : { x: point.x, y: point.y };
     displayed ??= goal;
     const dx = goal.x - (previousGoal?.x ?? goal.x);
     const dy = goal.y - (previousGoal?.y ?? goal.y);
     const moved = Math.hypot(dx, dy) > 0.005;
     previousGoal = goal;
-    const wanted = cameraAngle(yaw);
+    const wanted = indoors ? Math.PI / 4 : cameraAngle(yaw);
     const reportAngle = onCameraAngle;
     const facing = moved ? Math.atan2(dx, dy) : heading;
     const ground = WORLD_MAP[Math.round(goal.y)]?.[Math.round(goal.x)] === '+' ? 0.16 : 0;
     const targetHeight = flying ? altitude : ground + 0.02;
-    const distance = zoom === 1 ? 34 : zoom > 2 ? 3.7 : flying ? 10.3 : 8.8;
+    const distance = inRoom ? 7 : zoom === 1 ? 34 : zoom > 2 ? 3.7 : flying ? 10.3 : 8.8;
     const dark = night;
     const inFlight = flying;
-    const overview = zoom === 1;
+    const overview = !inRoom && zoom === 1;
     // Commit a single frame even when the camera controls scroll the canvas offscreen.
     // Keep continuous animation suspended until the scene is visible again.
     const reduced =
@@ -202,7 +208,7 @@
         pitch: zoom > 2 ? 0.35 : inFlight ? 0.7 : 0.79,
         distance,
       };
-      const clearDistance = overview ? distance : safeCameraDistance(focus);
+      const clearDistance = overview || inRoom ? distance : safeCameraDistance(focus);
       cameraDistance = Math.min(clearDistance, cameraDistance + (clearDistance - cameraDistance) * t);
       const moving = Math.hypot(goal.x - x, goal.y - y) > 0.015;
       const desired: Clip = inFlight
@@ -230,7 +236,7 @@
           )
         : 0;
       let feet: [Vec, Vec] | undefined;
-      if (inFlight || height > ground + 0.15 || rig.egg || reduced) {
+      if (inRoom || inFlight || height > ground + 0.15 || rig.egg || reduced) {
         plants = null;
       } else {
         const cx = x + 0.5;
@@ -316,6 +322,7 @@
     {zoom}
     {residentPoint}
     {onCameraAngle}
+    {indoors}
   />
 {:else}
   <canvas
