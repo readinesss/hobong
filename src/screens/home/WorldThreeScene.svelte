@@ -23,14 +23,26 @@
     yaw: number;
     zoom: number;
     altitude: number;
+    residentPoint: Point;
   }
-  let { look, point, season, living, night, flying, resting, yaw, zoom, altitude }: Props =
-    $props();
+  let {
+    look,
+    point,
+    season,
+    living,
+    night,
+    flying,
+    resting,
+    yaw,
+    zoom,
+    altitude,
+    residentPoint,
+  }: Props = $props();
   let canvas = $state<HTMLCanvasElement>();
   let renderer = $state<WorldRenderer | null>(null);
   let fallback = $state(false);
   let visible = $state(true);
-  const terrain = $derived(meshBlocks([...landscapeBlocks(season), ...worldBlocks(season, living)]));
+  const terrain = $derived(meshBlocks([...landscapeBlocks(season), ...worldBlocks(season, living, residentPoint)]));
   const companion = $derived.by(() => {
     const pose = poseOf(look, { plain: true, smile: resting });
     return meshBlocks(pose ? companionBlocks(pose, characterRules.palette) : []);
@@ -149,7 +161,7 @@
 </script>
 
 {#if fallback}
-  <WorldVoxelScene {look} {point} {season} {living} {night} {flying} {resting} {yaw} {zoom} />
+  <WorldVoxelScene {look} {point} {season} {living} {night} {flying} {resting} {yaw} {zoom} {residentPoint} />
 {:else}
   <canvas
     bind:this={canvas}
