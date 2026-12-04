@@ -501,14 +501,16 @@ export interface RigPose {
   bank?: number;
   mood?: string;
   delight?: number;
+  /** Travel-distance-driven cycle; omitted for idle and existing callers. */
+  stridePhase?: number;
 }
-function angles(name: Joint, clip: Clip, t: number): V {
+function angles(name: Joint, clip: Clip, t: number, stridePhase?: number): V {
   const side = name.endsWith('L') ? -1 : 1;
-  const wave = Math.sin(t * 9);
+  const wave = Math.sin(stridePhase ?? t * 9);
   const flap = Math.sin(t * 8);
   if (name === 'body') {
     const pitch = { idle: 0, walk: 0, takeoff: -0.12, fly: -0.2, land: 0.17, rest: 0.12 };
-    return [pitch[clip], 0, 0];
+    return [pitch[clip], clip === 'walk' ? wave * 0.035 : 0, 0];
   }
   if (name === 'head')
     return [
@@ -597,7 +599,7 @@ function align(from: V, to: V): M {
 export function boneTransforms(rig: BirdRig, pose: RigPose): Transform[] {
   const transforms: Transform[] = [];
   const rootHeight = (clip: Clip) => {
-    if (clip === 'walk') return Math.abs(Math.sin(pose.time * 9)) * 0.035;
+    if (clip === 'walk') return Math.abs(Math.sin(pose.stridePhase ?? pose.time * 9)) * 0.025;
     if (clip === 'fly' || clip === 'takeoff') return Math.sin(pose.time * 8) * 0.025;
     if (clip === 'rest') return -0.045;
     if (clip === 'land') return -0.025;
@@ -606,7 +608,7 @@ export function boneTransforms(rig: BirdRig, pose: RigPose): Transform[] {
   const blend = Math.max(0, Math.min(1, pose.blend ?? 1));
   for (const [i, bone] of rig.bones.entries()) {
     const name = JOINTS[i]!;
-    const a = angles(name, pose.clip, pose.time);
+    const a = angles(name, pose.clip, pose.time, pose.stridePhase);
     const delight = Math.max(0, Math.min(1, pose.delight ?? 0));
     if (name === 'head') a[0] -= delight * 0.12;
     if (name.startsWith('shoulder') && delight > 0) {
@@ -623,7 +625,7 @@ export function boneTransforms(rig: BirdRig, pose: RigPose): Transform[] {
     const r = pose.bind
       ? I
       : rotation(
-          ...(pose.previous ? mix(angles(JOINTS[i]!, pose.previous, pose.time), a, blend) : a),
+          ...(pose.previous ? mix(angles(JOINTS[i]!, pose.previous, pose.time, pose.stridePhase), a, blend) : a),
         );
     if (bone.parent < 0) {
       const target = rootHeight(pose.clip);
