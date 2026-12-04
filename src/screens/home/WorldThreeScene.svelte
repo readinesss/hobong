@@ -200,7 +200,13 @@
         clipStarted = now;
       }
       const time = reduced ? 0 : now / 1000;
-      const delight = pleased ? Math.min(1, Math.max(0, (now - pleasedStart) / 120), Math.max(0, (1500 - (now - pleasedStart)) / 250)) : 0;
+      const delight = pleased
+        ? Math.min(
+            1,
+            Math.max(0, (now - pleasedStart) / 120),
+            Math.max(0, (1500 - (now - pleasedStart)) / 250),
+          )
+        : 0;
       let feet: [Vec, Vec] | undefined;
       if (inFlight || height > ground + 0.15 || rig.egg || reduced) {
         plants = null;
