@@ -42,7 +42,9 @@
   let renderer = $state<WorldRenderer | null>(null);
   let fallback = $state(false);
   let visible = $state(true);
-  const terrain = $derived(meshBlocks([...landscapeBlocks(season), ...worldBlocks(season, living, residentPoint)]));
+  const terrain = $derived(
+    meshBlocks([...landscapeBlocks(season), ...worldBlocks(season, living, residentPoint)]),
+  );
   const companion = $derived.by(() => {
     const pose = poseOf(look, { plain: true, smile: resting });
     return meshBlocks(pose ? companionBlocks(pose, characterRules.palette) : []);
@@ -134,7 +136,7 @@
           z: overview ? 0 : height * 0.65 + 0.15,
           yaw: cameraYaw,
           distance: cameraDistance,
-          pitch: inFlight ? 0.70 : 0.79,
+          pitch: inFlight ? 0.7 : 0.79,
         },
         {
           x: x + 0.5,
@@ -161,7 +163,18 @@
 </script>
 
 {#if fallback}
-  <WorldVoxelScene {look} {point} {season} {living} {night} {flying} {resting} {yaw} {zoom} {residentPoint} />
+  <WorldVoxelScene
+    {look}
+    {point}
+    {season}
+    {living}
+    {night}
+    {flying}
+    {resting}
+    {yaw}
+    {zoom}
+    {residentPoint}
+  />
 {:else}
   <canvas
     bind:this={canvas}
@@ -179,7 +192,8 @@
     width: 100%;
     height: 100%;
     object-fit: contain;
-    background: radial-gradient(ellipse at 21% 19%, #fff4d6aa 0%, transparent 19%),
+    background:
+      radial-gradient(ellipse at 21% 19%, #fff4d6aa 0%, transparent 19%),
       linear-gradient(#86b7d3, #d9e8d8 75%, #c8dbc1);
   }
   canvas.night {
