@@ -1,0 +1,27 @@
+import { describe, expect, it } from 'vitest';
+import { airAdvance, airLand, airStart, airTile } from '../../src/lib/game/world-flight.ts';
+import { walkable } from '../../src/lib/game/world.ts';
+
+describe('연속 자유 비행', () => {
+  it('물 위에서도 부드럽게 이동하고 안전한 곳으로 착지한다', () => {
+    let air = airStart({ x: 6, y: 2 });
+    for (let i = 0; i < 6; i += 1) air = airAdvance(air, ['right'], 0.05);
+    expect(air.x).toBeCloseTo(7.08);
+    expect(airTile(air)).toEqual({ x: 7, y: 2 });
+    expect(airLand(air)).toEqual({ x: 6, y: 2 });
+    for (let i = 0; i < 6; i += 1) air = airAdvance(air, ['right'], 0.05);
+    expect(airLand(air)).toEqual({ x: 8, y: 2 });
+  });
+  it('시간 지연과 대각선 가속, 나무 충돌 및 고도 범위를 제한한다', () => {
+    const start = airStart({ x: 1, y: 1 });
+    const next = airAdvance(start, ['right', 'down'], 100);
+    expect(Math.hypot(next.x - start.x, next.y - start.y)).toBeCloseTo(0.18);
+    let air = start;
+    for (let i = 0; i < 100; i += 1) air = airAdvance(air, ['left'], 0.05, 1);
+    expect(airTile(air).x).toBe(1);
+    expect(air.altitude).toBe(5);
+    for (let i = 0; i < 100; i += 1) air = airAdvance(air, [], 0.05, -1);
+    expect(air.altitude).toBe(1.2);
+    expect(walkable(airLand(air))).toBe(true);
+  });
+});
