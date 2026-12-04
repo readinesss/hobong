@@ -4,6 +4,8 @@
   import { prefs, type OnboardMode } from '../lib/app/prefs.svelte.ts';
   import { app } from '../lib/app/state.svelte.ts';
   import { clock } from '../lib/app/clock.svelte.ts';
+  import { life } from '../lib/app/life.svelte.ts';
+  import type { LifeRole } from '../lib/character/life.ts';
   import { downloadText } from '../lib/app/files.ts';
   import { formatInstant } from '../lib/app/format.ts';
   import { view } from '../lib/app/view.svelte.ts';
@@ -33,6 +35,12 @@
    * 새로 고친 뒤처럼 깨어나는 중에 이 화면이 새로 뜨는 일은 없다(저장돼 있으면 홈이 뜬다).
    */
   let living = $state(false);
+  let initialRole = $state<LifeRole>();
+
+  function openLife(role?: LifeRole) {
+    initialRole = role;
+    living = true;
+  }
   let step = $state<'intro' | 'talk' | 'form' | 'hatch'>('intro');
   /** 폼·대화를 한 번 열었으면 계속 그려 둔다('뒤로'를 눌러도 입력한 값·덜 채운 날짜가 남는다) */
   let formOpened = $state(false);
@@ -143,6 +151,7 @@
     });
   }
   onMount(() => {
+    life.load();
     const onBeforeUnload = (event: BeforeUnloadEvent) => {
       if (!dirty) return;
       event.preventDefault();
@@ -419,9 +428,25 @@
                 <span>패키지로 이어하기</span>
               </button>
             </div>
-            <button type="button" class="btn" onclick={() => (living = true)}>
+            <p class="cap muted center">위의 새로 시작은 공무원 인사·호봉 계산용이에요.</p>
+            {#if life.value.current}
+              <button type="button" class="btn primary" onclick={() => openLife()}>
+                나의 생활 기록 이어하기
+              </button>
+            {:else}
+              <div class="btn-row wrap">
+                <button type="button" class="btn" onclick={() => openLife('worker')}>
+                  공무직으로 시작
+                </button>
+                <button type="button" class="btn" onclick={() => openLife('intern')}>
+                  인턴으로 시작
+                </button>
+              </div>
+            {/if}
+            <button type="button" class="btn" onclick={() => openLife()}>
               공무원·공무직·인턴 생활 모드
             </button>
+            <p class="cap muted center">공무원 임용정보 없이도 계약 급여·휴가·교감을 기록할 수 있어요.</p>
             <p class="cap muted center">{TALK.package.welcome}</p>
             <p class="cap muted center fine-only">
               임용정보 패키지 파일을 이 화면에 끌어다 놓아도 돼요.
@@ -546,7 +571,7 @@
 </main>
 
 {#if living}
-  <LifeDialog onclose={() => (living = false)} />
+  <LifeDialog {initialRole} onclose={() => (living = false)} />
 {/if}
 
 {#if importing}

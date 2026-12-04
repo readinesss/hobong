@@ -94,7 +94,7 @@ test('연구 판본은 명시적으로 열고 실제 기록으로만 선택한�
 });
 
 test('기관별 휴가 원장과 지급 기록을 실제로 보존한다', async ({ page }) => {
-  await openApp(page);
+  await openApp(page, { time: '2026-12-04T10:30:00+09:00' });
   await page.getByRole('button', { name: '공무원·공무직·인턴 생활 모드' }).click();
   const dialog = page.getByRole('dialog', { name: '호봉이와 나의 생활' });
   await dialog.getByRole('button', { name: '근무조건 설정' }).click();
@@ -127,7 +127,7 @@ test('2026 공고에서 경찰청 전국 모집을 실제 경력 기록으로 �
 });
 
 test('인턴 초기 휴가와 계약 일정은 공직 프로필 없이 기록할 수 있다', async ({ page }) => {
-  await openApp(page);
+  await openApp(page, { time: '2026-12-04T10:30:00+09:00' });
   await page.getByRole('button', { name: '공무원·공무직·인턴 생활 모드' }).click();
   const dialog = page.getByRole('dialog', { name: '호봉이와 나의 생활' });
   await dialog.getByRole('button', { name: '근무조건 설정' }).click();
@@ -152,3 +152,29 @@ test('인턴 초기 휴가와 계약 일정은 공직 프로필 없이 기록할
   expect(JSON.parse(raw ?? '{}').current.initialUsed).toBe(420);
   expect(await storedData(page)).toBeNull();
 });
+
+for (const [role, label] of [
+  ['worker', '공무직'],
+  ['intern', '인턴'],
+] as const) {
+  test(`${label} 직접 시작과 재방문은 공직 프로필을 요구하지 않는다`, async ({ page }) => {
+    await openApp(page);
+    await page.getByRole('button', { name: `${label}으로 시작` }).click();
+    const dialog = page.getByRole('dialog', { name: '호봉이와 나의 생활' });
+    await expect(dialog.getByLabel('직업', { exact: true })).toHaveValue(role);
+    await dialog.getByRole('button', { name: '다음·건너뛰기' }).click();
+    await dialog.getByLabel('시작일', { exact: true }).fill('2026-11-01');
+    await dialog.getByLabel('종료일', { exact: true }).fill('2026-12-31');
+    await dialog.getByRole('button', { name: '다음·건너뛰기' }).click();
+    await dialog.getByLabel('급여 단위').selectOption('hour');
+    await dialog.getByLabel('실제 계약 급여 (원)').fill('12000');
+    await dialog.getByRole('button', { name: '기록 확인 및 적용' }).click();
+    await expect(dialog.getByText(`${label} · 호칭 미정`)).toBeVisible();
+    await page.reload();
+    await page.getByRole('button', { name: '나의 생활 기록 이어하기' }).click();
+    await expect(dialog.getByText(`${label} · 호칭 미정`)).toBeVisible();
+    await dialog.getByRole('button', { name: '근무조건 보기' }).click();
+    await expect(dialog.getByText('시급: 12,000원')).toBeVisible();
+    expect(await storedData(page)).toBeNull();
+  });
+}

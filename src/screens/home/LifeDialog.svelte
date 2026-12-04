@@ -19,6 +19,7 @@
     moveDecoration,
     type Decoration,
     type CareAction,
+    type LifeRole,
     emptyLife,
     emptyWork,
     lifeForm,
@@ -55,7 +56,11 @@
   import TutorialDialog from '../onboarding/TutorialDialog.svelte';
   import RequestComposer from '../settings/RequestComposer.svelte';
 
-  let { onclose, careerLook }: { onclose: () => void; careerLook?: Look } = $props();
+  let {
+    onclose,
+    careerLook,
+    initialRole,
+  }: { onclose: () => void; careerLook?: Look; initialRole?: LifeRole } = $props();
   let work = $state<WorkRecord>(emptyWork());
   let editing = $state(false);
   let editBase = '';
@@ -91,8 +96,20 @@
   const look = $derived(showCareer && careerLook ? careerLook : commonLook);
   const minutes = $derived(workMinutes({ ...work, rest: work.rest ?? null }));
   const todayDone = $derived(data.days.includes(clock.today));
+  const payUnitNames: Record<WorkRecord['payUnit'], string> = {
+    month: '월급',
+    hour: '시급',
+    day: '일급',
+    year: '연봉',
+  };
 
-  onMount(() => life.load());
+  onMount(() => {
+    life.load();
+    if (initialRole && !data.current && life.status === 'saved') {
+      begin(false);
+      work.role = initialRole;
+    }
+  });
 
   $effect(() => {
     const nest = prefs.value.nest;
@@ -480,6 +497,11 @@
             직업은 나를 소개하는 기록이에요. 임기제 공무원은 공무원으로, 기간제 근로계약은
             기간제근로자로 선택할 수 있어요. 실제 계약과 지급 조건은 별도로 넣어요.
           </p>
+          {#if work.role === 'worker'}
+            <p class="note">기관의 임금표·근로계약에 맞춰 급여와 휴가를 직접 기록해요.</p>
+          {:else if work.role === 'intern'}
+            <p class="note">인턴 시작일과 종료일, 계약 급여와 확인된 휴가를 기록해요.</p>
+          {/if}
           {#if work.role === 'civil'}
             <label class="stack">
               입직 경로
@@ -715,7 +737,7 @@
             <p>{data.current.scope} · {data.current.recruitment || '모집 기록 미확인'}</p>
             <p>{data.current.schedule || '근무 주기 미확인'}</p>
             <p>
-              급여: {data.current.pay === null
+              {payUnitNames[data.current.payUnit]}: {data.current.pay === null
                 ? '미확인'
                 : data.current.pay.toLocaleString() + '원'}
             </p>
