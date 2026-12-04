@@ -7,7 +7,12 @@ import { walkable, type Direction, type Point } from '../../src/lib/game/world.t
 describe('카메라 기준 이동', () => {
   it('임의 회전 각도에서 네 방향과 대각선이 실제 화면 축과 일치한다', () => {
     const directions: Direction[] = ['right', 'left', 'up', 'down'];
-    const wanted = [[1, 0], [-1, 0], [0, -1], [0, 1]];
+    const wanted = [
+      [1, 0],
+      [-1, 0],
+      [0, -1],
+      [0, 1],
+    ];
     for (let i = 0; i < 64; i += 1) {
       const angle = cameraAngle(i / 16);
       for (const [j, direction] of directions.entries()) {
