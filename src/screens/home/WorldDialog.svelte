@@ -7,6 +7,7 @@
   import type { Look } from '../../lib/character/look.ts';
   import Sprite from '../../lib/ui/Sprite.svelte';
   import Modal from '../../lib/ui/Modal.svelte';
+  import WorldVoxelScene from './WorldVoxelScene.svelte';
   import {
     WORLD_MAP,
     WORLD_WIDTH,
@@ -48,6 +49,8 @@
   let living = $state(loadWorldLife());
   let season = $state<Season>('spring');
   let zoom = $state(1);
+  let voxel = $state(true);
+  let yaw = $state(0);
   let automatic = $state(false);
   let turn = 0;
   const seasonNames = { spring: '봄', summer: '여름', autumn: '가을', winter: '겨울' };
@@ -218,51 +221,66 @@
       data-world-y={point.y}
       data-flight={flight !== null}
       data-season={season}
+      data-voxel={voxel}
       aria-label="탐험 지도. 위치 {point.x}, {point.y}. 방향키로 이동, Enter로 상호작용"
       onkeydown={keys}
       onclick={interact}
     >
-      <span
-        class="scene"
-        data-season={season}
-        style:transform={`translate(${cameraX}%, ${cameraY}%) scale(${zoom})`}
-        aria-hidden="true"
-      >
-        <span class="tiles">
-          {#each WORLD_MAP as row, y (y)}
-            {#each [...row] as tile, x (x)}
-              {@const landmark = placeAt({ x, y })}
-              <span
-                class="tile"
-                class:tree={tile === '#'}
-                class:water={tile === '~'}
-                class:path={tile === '='}
-                class:bridge={tile === '+'}
-              >
-                {#if landmark?.id === 'home'}
-                  <span class="house" data-decor={living?.decoration ?? 'plain'}>⌂</span>
-                {:else if landmark?.id === 'garden'}
-                  <span class="landmark">{living?.garden === 'bloom' ? '❀' : '✿'}</span>
-                {:else if landmark}
-                  <span class="landmark">{landmark.mark}</span>
-                {:else if x === 3 && y === 4}
-                  <span class="resident">솔</span>
-                {/if}
-              </span>
-            {/each}
-          {/each}
-        </span>
+      {#if voxel}
+        <WorldVoxelScene
+          {look}
+          {point}
+          {season}
+          {living}
+          {night}
+          flying={flight !== null}
+          {resting}
+          {yaw}
+          {zoom}
+        />
+      {:else}
         <span
-          class="traveler"
-          class:resting
-          class:flying={flight !== null}
-          style:left={((point.x + 0.5) / WORLD_WIDTH) * 100 + '%'}
-          style:top={((point.y + 0.5) / WORLD_HEIGHT) * 100 + '%'}
+          class="scene"
+          data-season={season}
+          style:transform={`translate(${cameraX}%, ${cameraY}%) scale(${zoom})`}
           aria-hidden="true"
         >
-          <Sprite {look} scale={1} animate={false} pose={{ smile: resting || flight !== null }} />
+          <span class="tiles">
+            {#each WORLD_MAP as row, y (y)}
+              {#each [...row] as tile, x (x)}
+                {@const landmark = placeAt({ x, y })}
+                <span
+                  class="tile"
+                  class:tree={tile === '#'}
+                  class:water={tile === '~'}
+                  class:path={tile === '='}
+                  class:bridge={tile === '+'}
+                >
+                  {#if landmark?.id === 'home'}
+                    <span class="house" data-decor={living?.decoration ?? 'plain'}>⌂</span>
+                  {:else if landmark?.id === 'garden'}
+                    <span class="landmark">{living?.garden === 'bloom' ? '❀' : '✿'}</span>
+                  {:else if landmark}
+                    <span class="landmark">{landmark.mark}</span>
+                  {:else if x === 3 && y === 4}
+                    <span class="resident">솔</span>
+                  {/if}
+                </span>
+              {/each}
+            {/each}
+          </span>
+          <span
+            class="traveler"
+            class:resting
+            class:flying={flight !== null}
+            style:left={((point.x + 0.5) / WORLD_WIDTH) * 100 + '%'}
+            style:top={((point.y + 0.5) / WORLD_HEIGHT) * 100 + '%'}
+            aria-hidden="true"
+          >
+            <Sprite {look} scale={1} animate={false} pose={{ smile: resting || flight !== null }} />
+          </span>
         </span>
-      </span>
+      {/if}
     </button>
     <div class="row wrap world-status">
       <strong>{place?.name ?? '강변 산책길'}</strong>
@@ -294,6 +312,14 @@
       </div>
     </div>
     <div class="row wrap">
+      <button type="button" class="btn" aria-pressed={voxel} onclick={() => (voxel = !voxel)}>
+        {voxel ? '2D 지도 보기' : '입체 월드 보기'}
+      </button>
+      {#if voxel}
+        <button type="button" class="btn" onclick={() => (yaw = (yaw + 1) % 4)}>
+          카메라 회전
+        </button>
+      {/if}
       <button type="button" class="btn" onclick={toggleFlight}>
         {flight ? '착지' : '활공 시작'}
       </button>
@@ -389,9 +415,7 @@
         {/each}
       </ul>
     </details>
-    <p class="cap muted">
-      키보드 방향키·WASD 또는 이동 버튼으로 조작해요. 시간 제한과 출석 벌점은 없어요.
-    </p>
+    <p class="cap muted">방향키·WASD 또는 이동 버튼으로 조작해요. 출석 벌점은 없어요.</p>
     <p class="cap muted">엽서는 이 기기에만 저장되며 인사정보·보수·연가와는 무관해요.</p>
   </div>
 </Modal>
@@ -473,7 +497,7 @@
     clip-path: polygon(50% 0, 100% 60%, 75% 60%, 100% 90%, 0 90%, 25% 60%, 0 60%);
   }
   .tile.water {
-    background: repeating-linear-gradient(0deg, #64a9bf 0 35%, #77bccd 35% 45%, #64a9bf 45% 100%);
+    background: #64a9bf;
   }
   .tile.path {
     background: #dfc99b;
