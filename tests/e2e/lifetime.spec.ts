@@ -136,7 +136,10 @@ test.describe('생애 봉급 창', () => {
 
   test('E3 금액 가리기: 금액 셋만 가리고 막대·횟수·한마디는 보인다', async ({ page }) => {
     const win = await openSeed(page);
-    await page.locator('#today').getByRole('button', { name: '금액 다시 가리기', exact: true }).click();
+    await page
+      .locator('#today')
+      .getByRole('button', { name: '금액 다시 가리기', exact: true })
+      .click();
     await tick(page);
     expect((await storedData(page))?.settings.hideAmounts).toBe(true);
     await expect(win.getByRole('button', { name: /금액 가려짐/ })).toHaveCount(3);
