@@ -54,10 +54,14 @@ test('공통 생활 장식·추억·외형 파일을 실제로 생성한다', as
     'true',
   );
   await expect(dialog.getByRole('button', { name: '별빛 장식' })).toBeDisabled();
+  await dialog.getByLabel('배치할 장식').selectOption('plant');
+  await dialog.getByRole('button', { name: '오른쪽 · 이동' }).click();
+  await expect(dialog.getByText('배치 위치: 16, 53')).toBeVisible();
   const raw = await page.evaluate(() => localStorage.getItem('hobong.life.v1'));
   expect(JSON.parse(raw ?? '{}').memories).toHaveLength(1);
   expect(JSON.parse(raw ?? '{}').memories[0].action).toBe('learn');
   expect(JSON.parse(raw ?? '{}').decorations).toEqual(['plant']);
+  expect(JSON.parse(raw ?? '{}').placements.plant).toEqual({ x: 16, y: 53 });
   await dialog.getByText('생활 기록 백업·관리', { exact: true }).click();
   const downloading = page.waitForEvent('download');
   await dialog.getByRole('button', { name: '위젯용 외형 파일 내보내기' }).click();
@@ -108,4 +112,16 @@ test('기관별 휴가 원장과 지급 기록을 실제로 보존한다', async
   await expect(dialog.getByText('기록 반영 잔액: 480분')).toBeVisible();
   const raw = await page.evaluate(() => localStorage.getItem('hobong.life.v1'));
   expect(JSON.parse(raw ?? '{}').current.ledger[0].amount).toBe(120);
+});
+
+test('2026 공고에서 경찰청 전국 모집을 실제 경력 기록으로 선택한다', async ({ page }) => {
+  await openApp(page);
+  await page.getByRole('button', { name: '공무원·공무직·인턴 생활 모드' }).click();
+  const dialog = page.getByRole('dialog', { name: '호봉이와 나의 생활' });
+  await dialog.getByRole('button', { name: '근무조건 설정' }).click();
+  await dialog.getByLabel('직업', { exact: true }).selectOption('civil');
+  await dialog.getByText('2026년 국가직 9급 채용 공고 참고', { exact: true }).click();
+  await dialog.getByLabel('2026년 모집 검색').fill('경찰청');
+  await dialog.getByRole('button', { name: '행정직(일반행정) · 경찰청 전국' }).click();
+  await expect(dialog.getByLabel('입직 경로')).toHaveValue('policeGeneral');
 });

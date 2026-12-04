@@ -24,3 +24,10 @@ jobs:
         run: dotnet build desktop/Hobong.Widget/Hobong.Widget.csproj --configuration Release
       - name: Test strict raster parser
         run: dotnet run --project desktop/Hobong.Widget/Hobong.Widget.csproj --configuration Release --no-build -- --self-test
+      - name: Publish portable framework-dependent prototype
+        run: dotnet publish desktop/Hobong.Widget/Hobong.Widget.csproj -c Release -r win-x64 --self-contained false -o widget-portable
+      - uses: actions/upload-artifact@v7
+        with:
+          name: hobong-widget-prototype-win-x64
+          path: widget-portable/
+          if-no-files-found: error

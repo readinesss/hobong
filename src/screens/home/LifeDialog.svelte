@@ -466,11 +466,13 @@
             />
           </label>
           {#if work.role === 'civil'}
-            <RecruitmentPicker onchoose={(label, police) => {
-              work.recruitment = label;
-              if (police) work.route = 'policeGeneral';
-              else if (work.route === 'policeGeneral') work.route = 'unknown';
-            }} />
+            <RecruitmentPicker
+              onchoose={(label, police) => {
+                work.recruitment = label;
+                if (police) work.route = 'policeGeneral';
+                else if (work.route === 'policeGeneral') work.route = 'unknown';
+              }}
+            />
             <LifeCatalogPicker
               scope={work.scope}
               onchoose={(field, note) => {

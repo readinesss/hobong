@@ -71,6 +71,7 @@ internal sealed class CompanionWindow : Form
     private readonly NotifyIcon tray;
     private readonly ContextMenuStrip menu;
     private Bitmap? image;
+    private ClockPanel? clock;
     private bool passthrough;
     private bool exiting;
     private const int GwlExStyle = -20;
@@ -95,6 +96,11 @@ internal sealed class CompanionWindow : Form
         TopMost = true;
         menu = new ContextMenuStrip();
         menu.Items.Add("외형 파일 열기", null, (_, _) => Pick());
+        menu.Items.Add("독립 시계 열기", null, (_, _) => {
+            if (clock is null || clock.IsDisposed) clock = new ClockPanel();
+            clock.Show();
+            clock.Activate();
+        });
         menu.Items.Add("항상 위 전환", null, (_, _) => TopMost = !TopMost);
         foreach (double opacity in new[] { 1.0, 0.7, 0.4 })
         {
@@ -200,7 +206,43 @@ internal sealed class CompanionWindow : Form
             tray.Dispose();
             menu.Dispose();
             image?.Dispose();
+            clock?.Dispose();
         }
+        base.Dispose(disposing);
+    }
+}
+
+internal sealed class ClockPanel : Form
+{
+    private readonly Label label;
+    private readonly System.Windows.Forms.Timer timer;
+    internal ClockPanel()
+    {
+        Text = "호봉이 · 독립 시계";
+        ClientSize = new Size(220, 90);
+        FormBorderStyle = FormBorderStyle.FixedToolWindow;
+        StartPosition = FormStartPosition.CenterScreen;
+        TopMost = true;
+        label = new Label { Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleCenter,
+            Font = new Font(SystemFonts.DefaultFont.FontFamily, 18) };
+        Controls.Add(label);
+        timer = new System.Windows.Forms.Timer { Interval = 1000 };
+        timer.Tick += (_, _) => UpdateClock();
+        VisibleChanged += (_, _) => {
+            if (Visible) { UpdateClock(); timer.Start(); }
+            else timer.Stop();
+        };
+    }
+
+    private void UpdateClock()
+    {
+        var text = DateTime.Now.ToString("yyyy-MM-dd\\nHH:mm");
+        if (label.Text != text) label.Text = text;
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing) { timer.Stop(); timer.Dispose(); }
         base.Dispose(disposing);
     }
 }
