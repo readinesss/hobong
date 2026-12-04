@@ -1,0 +1,30 @@
+name: Diagnostic military and worker home
+on:
+  push:
+    branches: ['codex/diagnostic-military-worker-8608774']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Run actual formatter and print exact patch
+        run: |
+          npx prettier --write src/lib/character/work-period.ts src/screens/home/WorkOverview.svelte src/screens/profile/PriorServiceField.svelte tests/unit/work-period.test.ts src/lib/calc/labor-premium.ts src/screens/home/LaborPremium.svelte tests/unit/labor-premium.test.ts tests/e2e/life.spec.ts tests/e2e/military.spec.ts
+          git diff
+          npm run format:check
+      - run: npm run lint
+      - run: npm run check
+      - run: npx vitest run tests/unit/work-period.test.ts tests/unit/labor-premium.test.ts tests/unit/life.test.ts tests/unit/onboarding.test.ts
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: npx playwright test tests/e2e/life.spec.ts tests/e2e/military.spec.ts tests/e2e/talk.spec.ts
+        env:
+          E2E_BROWSERS: chromium
