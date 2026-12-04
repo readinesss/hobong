@@ -1,0 +1,30 @@
+name: Integrated recovery diagnostics
+on:
+  push:
+    branches: ['codex/integrated-recovery-diagnostic-20261204']
+permissions:
+  contents: read
+jobs:
+  diagnose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: |
+          npx prettier --write src/lib/character/life.ts src/lib/ui/PixelNestBackground.svelte src/screens/home/LifeDialog.svelte src/lib/store/companion.ts src/lib/store/recovery-archive.ts src/screens/home/RecoveryArchivePanel.svelte src/screens/home/LifeLedger.svelte tests/unit/life-placement.test.ts tests/unit/recovery-archive.test.ts tests/unit/life-ledger-correction.test.ts
+          git diff -- src/lib/character/life.ts src/lib/ui/PixelNestBackground.svelte src/screens/home/LifeDialog.svelte src/lib/store/companion.ts src/lib/store/recovery-archive.ts src/screens/home/RecoveryArchivePanel.svelte src/screens/home/LifeLedger.svelte tests/unit/life-placement.test.ts tests/unit/recovery-archive.test.ts tests/unit/life-ledger-correction.test.ts
+      - run: npm run lint
+      - run: npm run check
+      - run: npm test
+      - run: node scripts/rules-check.mjs --summary
+      - run: npm run build
+      - run: npm audit --json
+      - run: npx playwright install --with-deps chromium
+      - run: npx playwright test life.spec.ts nest.spec.ts offline.spec.ts --project=desktop
+        env:
+          E2E_BROWSERS: chromium
