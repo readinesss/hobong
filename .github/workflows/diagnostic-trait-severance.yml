@@ -1,0 +1,30 @@
+name: Diagnostic trait collection and severance
+on:
+  push:
+    branches: ['codex/diagnostic-trait-severance-2a040a4']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Actual formatter patch
+        run: |
+          npx prettier --write src/screens/home/LifeDialog.svelte src/screens/home/NestDialog.svelte tests/unit/memory-personality.test.ts src/lib/character/nest.ts src/lib/store/companion.ts tests/unit/nest.test.ts tests/unit/companion.test.ts tests/e2e/nest.spec.ts src/lib/calc/severance-reference.ts src/screens/home/SeveranceReference.svelte src/screens/home/WorkOverview.svelte tests/unit/severance-reference.test.ts tests/e2e/life.spec.ts
+          git diff
+          npm run format:check
+      - run: npm run lint
+      - run: npm run check
+      - run: npx vitest run tests/unit/nest.test.ts tests/unit/companion.test.ts tests/unit/memory-personality.test.ts tests/unit/severance-reference.test.ts
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: npx playwright test tests/e2e/nest.spec.ts tests/e2e/life.spec.ts tests/e2e/talk.spec.ts tests/e2e/military.spec.ts
+        env:
+          E2E_BROWSERS: chromium
