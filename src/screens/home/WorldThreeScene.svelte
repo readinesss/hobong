@@ -93,6 +93,9 @@
   let plants: [FootPlant, FootPlant] | null = null;
   let plantRig: BirdRig | null = null;
   let bank = 0;
+  let stridePhase = 0;
+  let nextFoot = 0;
+  let lastIndoors = false;
 
   onMount(() => {
     let active: WorldRenderer | null = null;
@@ -150,6 +153,11 @@
     const pleasedStart = performance.now();
     const inRoom = indoors;
     const goal = inRoom ? ROOM_POINT : { x: point.x, y: point.y };
+    if (inRoom !== lastIndoors) {
+      displayed = goal;
+      plants = null;
+      lastIndoors = inRoom;
+    }
     displayed ??= goal;
     const dx = goal.x - (previousGoal?.x ?? goal.x);
     const dy = goal.y - (previousGoal?.y ?? goal.y);
@@ -193,6 +201,9 @@
       if (length > 2.5) plants = null;
       const x = displayed.x + dx * step;
       const y = displayed.y + dy * step;
+      if (!inFlight && !inRoom && length < 2.5) {
+        stridePhase = (stridePhase + Math.hypot(x - displayed.x, y - displayed.y) * 16) % (2 * Math.PI);
+      }
       displayed = { x, y };
       height += (targetHeight - height) * t;
       cameraYaw = angleStep(cameraYaw, wanted, t);
@@ -261,14 +272,23 @@
         ) {
           plants = [newPlant(desired[0]), newPlant(desired[1])];
           plantRig = rig;
+          nextFoot = 0;
         }
         const local = (v: Vec): Vec => {
           const dx = v[0] - cx;
           const dy = v[1] - cy;
           return [dx * cos - dy * sin, dx * sin + dy * cos, v[2] - height];
         };
-        const left = stepPlant(plants[0], desired[0], dt, 0.08, !plants[1].swingTo);
-        const right = stepPlant(plants[1], desired[1], dt, 0.08, !plants[0].swingTo);
+        const leftWasSwinging = plants[0].swingTo !== null;
+        const rightWasSwinging = plants[1].swingTo !== null;
+        const left = stepPlant(plants[0], desired[0], dt, 0.08, nextFoot === 0 && !rightWasSwinging);
+        const right = stepPlant(plants[1], desired[1], dt, 0.08, nextFoot === 1 && !leftWasSwinging);
+        if (leftWasSwinging && !plants[0].swingTo) nextFoot = 1;
+        else if (rightWasSwinging && !plants[1].swingTo) nextFoot = 0;
+        else if (!plants[0].swingTo && !plants[1].swingTo) {
+          const lag = (i: 0 | 1) => Math.hypot(desired[i][0] - plants![i].anchor[0], desired[i][1] - plants![i].anchor[1]);
+          if (lag(nextFoot === 0 ? 1 : 0) > 0.085 && lag(nextFoot === 0 ? 0 : 1) <= 0.085) nextFoot = 1 - nextFoot;
+        }
         feet = [local(left), local(right)];
       }
       engine.companion(
@@ -282,6 +302,7 @@
           bank,
           mood,
           delight: reduced ? (pleased ? 1 : 0) : delight,
+          stridePhase,
         }),
       );
       engine.draw(
