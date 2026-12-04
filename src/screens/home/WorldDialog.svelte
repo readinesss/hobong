@@ -11,6 +11,7 @@
   import WorldFishing from './WorldFishing.svelte';
   import {
     airAdvance,
+    airCruise,
     airLand,
     airStart,
     airTile,
@@ -69,6 +70,8 @@
   let target = $state<Point | null>(null);
   let voxel = $state(true);
   let yaw = $state(0);
+  let drag: { x: number; yaw: number; pointer: number } | null = null;
+  let skipClick = false;
   let automatic = $state(false);
   let destination = 0;
   const seasonNames = { spring: '봄', summer: '여름', autumn: '가을', winter: '겨울' };
@@ -112,8 +115,9 @@
       const now = performance.now();
       const dt = Math.min(0.15, Math.max(0, (now - lastFlightTick) / 1000));
       lastFlightTick = now;
-      if (!air || document.hidden || (!held.length && climb === 0)) return;
-      advanceAir([...held], dt, climb);
+      if (!air || document.hidden) return;
+      if (!held.length && climb === 0 && !air.vx && !air.vy) return;
+      advanceAir([...held], dt, climb, true);
     }, 33);
     const timer = window.setInterval(() => {
       if ((!automatic && !target) || document.hidden || flight) return;
@@ -155,14 +159,15 @@
   function clearInput() {
     held = [];
     climb = 0;
+    if (air) air = { ...air, vx: 0, vy: 0 };
   }
-  function advanceAir(directions: Direction[], dt: number, rise = 0) {
+  function advanceAir(directions: Direction[], dt: number, rise = 0, smooth = false) {
     if (!air) return;
     let next = air;
     let remaining = Math.min(0.15, dt);
     while (remaining > 0.000001) {
       const step = Math.min(0.05, remaining);
-      next = airAdvance(next, directions, step, rise);
+      next = smooth ? airCruise(next, directions, step, rise) : airAdvance(next, directions, step, rise);
       remaining -= step;
     }
     air = next;
@@ -259,6 +264,29 @@
     }
     postcards = next;
     message = place.name + ' 엽서를 우리 여행 앨범에 남겼어요!';
+  }
+
+  function beginOrbit(event: PointerEvent) {
+    if (!voxel || event.button !== 0 || event.pointerType !== 'mouse') return;
+    skipClick = false;
+    drag = { x: event.clientX, yaw, pointer: event.pointerId };
+    (event.currentTarget as HTMLButtonElement).setPointerCapture(event.pointerId);
+  }
+  function orbit(event: PointerEvent) {
+    if (!drag || event.pointerId !== drag.pointer) return;
+    const delta = event.clientX - drag.x;
+    if (Math.abs(delta) > 5) skipClick = true;
+    if (skipClick) yaw = ((drag.yaw - delta / 110) % 4 + 4) % 4;
+  }
+  function endOrbit() {
+    drag = null;
+  }
+  function mapClick() {
+    if (skipClick) {
+      skipClick = false;
+      return;
+    }
+    interact();
   }
 
   function keys(event: KeyboardEvent) {
@@ -371,7 +399,12 @@
       onkeydown={keys}
       onkeyup={keyup}
       onblur={clearInput}
-      onclick={interact}
+      onpointerdown={beginOrbit}
+      onpointermove={orbit}
+      onpointerup={endOrbit}
+      onpointercancel={endOrbit}
+      onlostpointercapture={endOrbit}
+      onclick={mapClick}
     >
       {#if voxel}
         <WorldThreeScene
@@ -469,7 +502,7 @@
       {/if}
     </div>
     <p class="note" role="status">{message}</p>
-    <p class="cap muted">WASD·방향키 이동 / F 비행·착지 / E 상호작용 / Q 회전</p>
+    <p class="cap muted">WASD·방향키 이동 / F 비행·착지 / E 교감 / Q 또는 마우스 드래그 회전</p>
     {#if air}
       <div class="row wrap">
         <strong>고도 {air.altitude.toFixed(1)}m</strong>
