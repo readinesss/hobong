@@ -588,7 +588,10 @@ test.describe('정한 달과 금액 가리기', () => {
     await setPlan(page, '2032', '3');
     await expect(win.locator('#lifetime-live')).toHaveText('퇴직 예정 달을 2032년 3월로 정했어요.');
     // 다시 켜면 다시 한 줄이고, 방금의 알리는 말(보이지 않는 글)에도 달이 남지 않는다
-    await page.locator('#today').getByRole('button', { name: '금액 다시 가리기', exact: true }).click();
+    await page
+      .locator('#today')
+      .getByRole('button', { name: '금액 다시 가리기', exact: true })
+      .click();
     await tick(page);
     await expect(win.locator('#lifetime-masked')).toBeVisible();
     expect(await bodyText(page)).not.toMatch(/\d/);
@@ -624,7 +627,10 @@ test.describe('정한 달과 금액 가리기', () => {
     const win = await openSeed(page, {}, { retireMonth: '2030-12' });
     await win.locator('#lifetime-plan-open').click();
     await expect(page.getByLabel(`${LABEL} 연도`)).toHaveValue('2030');
-    await page.locator('#today').getByRole('button', { name: '금액 다시 가리기', exact: true }).click();
+    await page
+      .locator('#today')
+      .getByRole('button', { name: '금액 다시 가리기', exact: true })
+      .click();
     await tick(page);
     await expect(win.locator('#lifetime-masked')).toBeVisible();
     await expect(win.locator('#lifetime-plan-form')).toHaveCount(0);
