@@ -37,6 +37,8 @@
   let displayed: Point | undefined;
   let height = 0;
   let cameraYaw = Math.PI / 4;
+  let uploadedTerrain: Float32Array | undefined;
+  let uploadedCompanion: Float32Array | undefined;
 
   onMount(() => {
     let active: WorldRenderer | null = null;
@@ -66,13 +68,16 @@
   });
 
   $effect(() => {
-    renderer?.terrain(terrain);
-    renderer?.companion(companion);
-  });
-
-  $effect(() => {
     const engine = renderer;
     if (!engine || !visible) return;
+    if (uploadedTerrain !== terrain) {
+      engine.terrain(terrain);
+      uploadedTerrain = terrain;
+    }
+    if (uploadedCompanion !== companion) {
+      engine.companion(companion);
+      uploadedCompanion = companion;
+    }
     const goal = { x: point.x, y: point.y };
     const origin = displayed ?? goal;
     const originalHeight = height;
