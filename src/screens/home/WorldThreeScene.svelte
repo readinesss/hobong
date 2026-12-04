@@ -7,6 +7,7 @@
   import { WORLD_HEIGHT, WORLD_WIDTH, type Point } from '../../lib/game/world.ts';
   import type { Season, WorldLife } from '../../lib/game/world-life.ts';
   import { worldBlocks } from '../../lib/game/world-voxel.ts';
+  import { landscapeBlocks } from '../../lib/game/world-landscape.ts';
   import { companionBlocks, meshBlocks } from '../../lib/game/world-mesh.ts';
   import { createWorldRenderer, type WorldRenderer } from '../../lib/game/world-webgl.ts';
   import WorldVoxelScene from './WorldVoxelScene.svelte';
@@ -29,7 +30,7 @@
   let renderer = $state<WorldRenderer | null>(null);
   let fallback = $state(false);
   let visible = $state(true);
-  const terrain = $derived(meshBlocks(worldBlocks(season, living)));
+  const terrain = $derived(meshBlocks([...landscapeBlocks(season), ...worldBlocks(season, living)]));
   const companion = $derived.by(() => {
     const pose = poseOf(look, { plain: true, smile: resting });
     return meshBlocks(pose ? companionBlocks(pose, characterRules.palette) : []);
@@ -38,6 +39,10 @@
   let displayed: Point | undefined;
   let height = 0;
   let cameraYaw = Math.PI / 4;
+  let heading = Math.PI / 4;
+  let cameraDistance = 8.8;
+  let lastFrame = 0;
+  let previousGoal: Point | undefined;
   let uploadedTerrain: Float32Array | undefined;
   let uploadedCompanion: Float32Array | undefined;
 
@@ -80,53 +85,65 @@
       uploadedCompanion = companion;
     }
     const goal = { x: point.x, y: point.y };
-    const origin = displayed ?? goal;
-    const originalHeight = height;
-    const targetHeight = flying ? altitude : 0.12;
-    const fromYaw = cameraYaw;
+    displayed ??= goal;
+    const dx = goal.x - (previousGoal?.x ?? goal.x);
+    const dy = goal.y - (previousGoal?.y ?? goal.y);
+    const moved = Math.hypot(dx, dy) > 0.005;
+    previousGoal = goal;
     const wanted = ((yaw % 4) * Math.PI) / 2 + Math.PI / 4;
-    const deltaYaw = Math.atan2(Math.sin(wanted - fromYaw), Math.cos(wanted - fromYaw));
-    const distance = zoom === 1 ? 34 : 10.5;
+    const facing = moved ? Math.atan2(-dx, -dy) : heading;
+    const targetHeight = flying ? altitude : 0.04;
+    const distance = zoom === 1 ? 34 : flying ? 10.3 : 8.8;
     const dark = night;
     const inFlight = flying;
+    const overview = zoom === 1;
     const reduced = env.reduced || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const start = performance.now();
     let frame = 0;
-    let lastDraw = -1000;
+    function angleStep(from: number, to: number, t: number) {
+      return from + Math.atan2(Math.sin(to - from), Math.cos(to - from)) * t;
+    }
     function draw(now: number) {
-      if (!engine || document.hidden) return;
-      if (now - lastDraw < 30) {
-        frame = requestAnimationFrame(draw);
-        return;
-      }
-      lastDraw = now;
-      const elapsed = reduced ? 1 : Math.min(1, (now - start) / 210);
-      const t = elapsed * elapsed * (3 - 2 * elapsed);
-      const x = origin.x + (goal.x - origin.x) * t;
-      const y = origin.y + (goal.y - origin.y) * t;
+      if (!engine || document.hidden || !displayed) return;
+      const dt = Math.max(0.016, Math.min(0.08, (now - lastFrame) / 1000));
+      lastFrame = now;
+      const t = reduced ? 1 : 1 - Math.exp(-dt * 14);
+      const x = displayed.x + (goal.x - displayed.x) * t;
+      const y = displayed.y + (goal.y - displayed.y) * t;
       displayed = { x, y };
-      height = originalHeight + (targetHeight - originalHeight) * t;
-      cameraYaw = fromYaw + deltaYaw * t;
+      height += (targetHeight - height) * t;
+      cameraYaw = angleStep(cameraYaw, wanted, t);
+      heading = angleStep(heading, facing, t);
+      cameraDistance += (distance - cameraDistance) * t;
+      const moving = Math.hypot(goal.x - x, goal.y - y) > 0.015;
       engine.draw(
         {
-          x: zoom === 1 ? WORLD_WIDTH / 2 : x + 0.5,
-          y: zoom === 1 ? WORLD_HEIGHT / 2 : y + 0.5,
-          z: zoom === 1 ? 0 : height * 0.45,
+          x: overview ? WORLD_WIDTH / 2 : x + 0.5,
+          y: overview ? WORLD_HEIGHT / 2 : y + 0.5,
+          z: overview ? 0 : height * 0.65 + 0.15,
           yaw: cameraYaw,
-          distance,
+          distance: cameraDistance,
+          pitch: inFlight ? 0.70 : 0.79,
         },
         {
           x: x + 0.5,
           y: y + 0.5,
           z: height,
           flying: inFlight && !reduced,
+          moving: moving && !reduced,
           phase: now / 1000,
+          heading,
         },
         dark,
       );
-      if (!reduced && (elapsed < 1 || inFlight)) frame = requestAnimationFrame(draw);
+      const unsettled =
+        moving ||
+        Math.abs(height - targetHeight) > 0.01 ||
+        Math.abs(cameraDistance - distance) > 0.02 ||
+        Math.abs(Math.sin((cameraYaw - wanted) / 2)) > 0.005 ||
+        Math.abs(Math.sin((heading - facing) / 2)) > 0.005;
+      if (!reduced && (unsettled || inFlight)) frame = requestAnimationFrame(draw);
     }
-    draw(start);
+    draw(performance.now());
     return () => cancelAnimationFrame(frame);
   });
 </script>
@@ -138,6 +155,7 @@
     bind:this={canvas}
     width="960"
     height="576"
+    class:night
     data-renderer={renderer ? 'webgl' : 'loading'}
     aria-hidden="true"
   ></canvas>
@@ -149,5 +167,11 @@
     width: 100%;
     height: 100%;
     object-fit: contain;
+    background: radial-gradient(ellipse at 21% 19%, #fff4d6aa 0%, transparent 19%),
+      linear-gradient(#86b7d3, #d9e8d8 75%, #c8dbc1);
+  }
+  canvas.night {
+    background: radial-gradient(circle at 18% 14%, #e8ebd4 0 1.8%, transparent 2%),
+      linear-gradient(#172642, #516c87);
   }
 </style>
