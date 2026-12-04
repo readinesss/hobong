@@ -55,7 +55,7 @@
         document.hidden ||
         env.reduced ||
         document.documentElement.hasAttribute('data-modal') ||
-        document.activeElement?.matches('input, textarea, select, [contenteditable], button')
+        document.activeElement?.matches('input, textarea, select, [contenteditable]')
       ) {
         quiet();
         return;

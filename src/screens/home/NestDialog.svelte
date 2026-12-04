@@ -18,12 +18,25 @@
   let selected = $state<EggTheme>('sun');
   let message = $state('');
 
+  function toggleMotion(event: Event) {
+    const input = event.currentTarget as HTMLInputElement;
+    prefs.changeNest({ kind: 'autonomous', value: input.checked });
+  }
+
+  function warm() {
+    prefs.changeNest({ kind: 'warm' });
+  }
+
+  function cancel() {
+    prefs.changeNest({ kind: 'cancel' });
+    message = '알을 내려놓았어요.';
+  }
+
   function hatch() {
     const theme = nest.egg?.theme;
     if (!theme || nest.egg?.stage !== 2) return;
-    const known = nest.collection.includes(theme);
-    prefs.changeNest({ kind: 'hatch' });
-    message = known ? '이미 모은 기념이에요.' : `${NAMES[theme]} 기념을 도감에 담았어요!`;
+    const result = prefs.changeNest({ kind: 'hatch' });
+    message = result.egg ? '알 상태가 바뀌었어요.' : '부화 기록을 확인해 주세요.';
   }
 </script>
 
@@ -41,9 +54,9 @@
       {/if}
     </div>
     <p class="cap muted">
-      이 기기에서만 기억하는 놀이예요. 인사정보·연가·임용정보 패키지에는 담기지 않아요.
-      저장소가 막혔거나 초기화하면 기억이 사라질 수 있어요.
+      이 기기 전용 놀이예요. 패키지에 담기지 않아요.
     </p>
+    <p class="cap muted">저장소를 지우면 사라질 수 있어요.</p>
     <fieldset class="stack">
       <legend>호봉이의 성격</legend>
       <div class="btn-row wrap">
@@ -59,15 +72,11 @@
         {/each}
       </div>
       <label class="row">
-        <input
-          type="checkbox"
-          checked={nest.autonomous}
-          onchange={(event) =>
-            prefs.changeNest({ kind: 'autonomous', value: event.currentTarget.checked })}
-        />
+        <input type="checkbox" checked={nest.autonomous} onchange={toggleMotion} />
         가끔 스스로 움직이기
       </label>
-      <p class="cap muted">성격은 몸짓만 바꿔요. 움직임 줄이기에서는 가만히 있어요.</p>
+      <p class="cap muted">성격은 몸짓만 바꿔요.</p>
+      <p class="cap muted">움직임 줄이기에서는 가만히 있어요.</p>
     </fieldset>
     <fieldset class="stack">
       <legend>기념 알</legend>
@@ -75,19 +84,11 @@
         <p class="cap">시간 제한도, 돌보지 않을 때의 불이익도 없어요.</p>
         <div class="btn-row wrap">
           {#if nest.egg.stage < 2}
-            <button
-              type="button"
-              class="btn primary"
-              onclick={() => prefs.changeNest({ kind: 'warm' })}
-            >
-              알 품기
-            </button>
+            <button type="button" class="btn primary" onclick={warm}>알 품기</button>
           {:else}
             <button type="button" class="btn primary" onclick={hatch}>부화시키기</button>
           {/if}
-          <button type="button" class="btn" onclick={() => prefs.changeNest({ kind: 'cancel' })}>
-            알 내려놓기
-          </button>
+          <button type="button" class="btn" onclick={cancel}>알 내려놓기</button>
         </div>
       {:else}
         <div class="btn-row wrap">
@@ -124,7 +125,7 @@
           </li>
         {/each}
       </ul>
-      <p class="cap muted">모든 종류를 자유롭게 고를 수 있고, 같은 알은 한 칸만 채워요.</p>
+      <p class="cap muted">같은 알은 도감 한 칸만 채워요.</p>
     </fieldset>
   </div>
 </Modal>
