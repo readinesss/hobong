@@ -160,10 +160,10 @@ export function createBirdRig(look: Look, palette: readonly string[]): BirdRig {
   }
   for (const side of [-1, 1]) {
     const suffix = side === -1 ? 'L' : 'R';
-    joint(('hip' + suffix) as Joint, 'body', [side * 0.11 * size, 0, 0.27 * size]);
+    joint(('hip' + suffix) as Joint, 'body', [side * 0.11 * size, 0, 0.235 * size]);
     joint(('knee' + suffix) as Joint, ('hip' + suffix) as Joint, [
       side * 0.11 * size,
-      -0.065,
+      -0.105,
       0.15 * size,
     ]);
     joint(('foot' + suffix) as Joint, ('knee' + suffix) as Joint, [
@@ -489,6 +489,10 @@ export function boneTransforms(rig: BirdRig, pose: RigPose): Transform[] {
     const a = angles(JOINTS[i]!, pose.clip, pose.time);
     if (JOINTS[i] === 'body' && pose.clip === 'fly') a[1] += Math.max(-0.45, Math.min(0.45, pose.bank ?? 0));
     if (JOINTS[i] === 'head' && pose.mood === 'tired') a[0] += 0.12;
+    if (JOINTS[i] === 'head' && (pose.mood === 'celebrate' || pose.mood === 'vacation')) {
+      a[0] -= 0.07;
+      a[2] += 0.08 * Math.sin(pose.time * 3);
+    }
     const r = pose.bind
       ? I
       : rotation(
@@ -553,7 +557,7 @@ export function skinBird(rig: BirdRig, pose: RigPose): Mesh {
       else if (k === 1) lightY = n;
       else lightZ = n;
     }
-    if ((pose.blink || pose.mood === 'sleep' || pose.mood === 'tired' || pose.mood === 'celebrate' || pose.mood === 'payday') && (v.a === eyeL || v.a === eyeR)) {
+    if ((pose.blink || pose.mood === 'sleep' || pose.mood === 'tired' || pose.mood === 'celebrate' || pose.mood === 'payday' || pose.mood === 'off' || pose.mood === 'lunch' || pose.mood === 'vacation') && (v.a === eyeL || v.a === eyeR)) {
       const center = transforms[v.a]!.p[2];
       rig.skinned[at + 2] = center + (rig.skinned[at + 2]! - center) * (pose.blink || pose.mood === 'sleep' ? 0.12 : pose.mood === 'tired' ? 0.55 : 0.36);
     }
