@@ -14,6 +14,7 @@
   import { characterRules } from '../../lib/character/rules.ts';
   import Modal from '../../lib/ui/Modal.svelte';
   import Sprite from '../../lib/ui/Sprite.svelte';
+  import PixelNestBackground from '../../lib/ui/PixelNestBackground.svelte';
 
   let { look, onclose }: { look: Look; onclose: () => void } = $props();
   const nest = $derived(prefs.value.nest ?? newNest());
@@ -59,7 +60,7 @@
 <Modal title="호봉이의 둥지" icon="icon-feather" {onclose}>
   <div class="stack wide" id="hobong-nest">
     <div class="nest-stage" data-theme={nest.egg?.theme ?? revealed ?? selected}>
-      <div class="sky" aria-hidden="true"><i></i><i></i><i></i></div>
+      <PixelNestBackground />
       {#if nest.egg}
         {#key nest.egg.stage}
           <div class="shell">
@@ -86,6 +87,16 @@
     </div>
     <p class="cap muted">이 기기 전용 놀이예요. 패키지에 담기지 않아요.</p>
     <p class="cap muted">저장소를 지우면 사라질 수 있어요.</p>
+    {#if prefs.saveState !== 'saved'}
+      <div class="stack" role="status">
+        {#if prefs.saveState === 'conflict'}
+          <p>다른 탭의 기록과 달라요. 이 탭의 미저장 기록도 남겨 두었어요.</p>
+        {:else}
+          <p>저장하지 못했어요. 이 탭을 닫기 전에 다시 저장해 주세요.</p>
+        {/if}
+        <button type="button" class="btn small" onclick={() => prefs.retrySave()}>다시 저장</button>
+      </div>
+    {/if}
     <fieldset class="stack">
       <legend>호봉이의 성격</legend>
       <div class="btn-row wrap">
@@ -180,7 +191,7 @@
     display: grid;
     justify-items: center;
     gap: 6px;
-    background: linear-gradient(var(--stage) 0 67%, var(--panel-2) 67% 100%);
+    background: var(--stage);
     color: var(--ink);
     padding: 12px;
     box-shadow: var(--frame);
@@ -195,33 +206,9 @@
   [data-theme='star'] {
     --nest-accent: #6b9de3;
   }
-  .sky {
-    position: absolute;
-    inset: 0;
-    z-index: -1;
-    pointer-events: none;
-  }
-  .sky i {
-    position: absolute;
-    top: 15%;
-    left: 12%;
-    width: 12px;
-    height: 12px;
-    background: var(--nest-accent);
-    box-shadow: 16px 12px 0 -3px var(--nest-accent);
-    opacity: 0.65;
-  }
-  .sky i:nth-child(2) {
-    top: 24%;
-    left: 78%;
-    width: 8px;
-    height: 8px;
-  }
-  .sky i:nth-child(3) {
-    top: 48%;
-    left: 17%;
-    width: 6px;
-    height: 6px;
+  .nest-stage p {
+    background: var(--panel-2);
+    padding: 3px 6px;
   }
   .shell,
   .friend,

@@ -13,7 +13,7 @@
  * - gameBest: 쉬어 가기 미니게임(#55)의 이 기기 최고 점수(0 이상 정수, 점). 돈·봉급과 관계없는 놀이 점수라
  *   사용자 데이터·패키지에 넣지 않는다. 너무 큰 값·소수·음수는 버린다.
  *
- * 저장소를 쓸 수 없으면(사생활 보호 창·정책) 이 탭의 메모리에만 둔다. 읽기·쓰기 실패는 조용히 넘긴다.
+ * 저장소를 쓸 수 없으면(사생활 보호 창·정책) 이 탭의 메모리에만 둔다. 쓰기에 실패한 변경은 이 탭에 보존하며, 저장 상태를 알리고 다시 시도할 수 있다.
  */
 import {
   changeNest,
@@ -107,11 +107,14 @@ class PrefsStore {
   /** 앱이 뜰 때 한 번 읽어 둔다(화면이 그리는 도중에 읽어 상태를 바꾸지 않게) */
   value = $state<Prefs>(readStored() ?? {});
 
+  saveState = $state<'saved' | 'unsaved' | 'conflict'>('saved');
+  #pending = new Map<keyof Prefs, { base: string | undefined; value: string | undefined }>();
+
   constructor() {
     // 다른 탭(또는 다른 hobong.html)이 바꾸면 따라간다(이벤트가 오지 않는 브라우저는 쓰기 직전에 다시 읽는다)
     if (typeof window === 'undefined' || typeof window.addEventListener !== 'function') return;
     window.addEventListener('storage', (event) => {
-      if (event.key === PREFS_KEY || event.key === null) this.value = readStored() ?? this.value;
+      if (event.key === PREFS_KEY || event.key === null) this.value = this.#fresh();
     });
   }
 
@@ -120,7 +123,32 @@ class PrefsStore {
    * 이 탭의 옛 값으로 덮지 않게(부록 J13). 저장소를 읽지 못하면 이 탭의 메모리 값.
    */
   #fresh(): Prefs {
-    return readStored() ?? this.value;
+    const fresh = readStored();
+    if (!fresh) return this.value;
+    return this.#overlay(fresh);
+  }
+
+  #overlay(fresh: Prefs): Prefs {
+    const next = { ...fresh };
+    for (const [key, change] of this.#pending) {
+      if (change.value === undefined) delete next[key];
+      else Object.assign(next, { [key]: JSON.parse(change.value) });
+    }
+    return next;
+  }
+
+  #stage(before: Prefs, next: Prefs): void {
+    for (const key of Object.keys({ ...before, ...next }) as (keyof Prefs)[]) {
+      const base = JSON.stringify(before[key]);
+      const value = JSON.stringify(next[key]);
+      if (base === value) continue;
+      const previous = this.#pending.get(key);
+      const original = previous ? previous.base : base;
+      if (original === value) this.#pending.delete(key);
+      else this.#pending.set(key, { base: original, value });
+    }
+    this.value = next;
+    this.retrySave();
   }
 
   get onboardMode(): OnboardMode | undefined {
@@ -167,14 +195,14 @@ class PrefsStore {
     const before = fresh.nest ?? newNest();
     const nest = changeNest(before, action, expectedEgg);
     const applied = nest !== before;
-    this.value = { ...fresh, nest };
-    if (applied) this.#save();
+    if (applied) this.#stage(fresh, { ...fresh, nest });
+    else this.value = fresh;
     return { nest, applied };
   }
 
   set(patch: Prefs): void {
-    this.value = { ...this.#fresh(), ...patch };
-    this.#save();
+    const fresh = this.#fresh();
+    this.#stage(fresh, { ...fresh, ...patch });
   }
 
   /**
@@ -182,25 +210,47 @@ class PrefsStore {
    * 미니게임 최고 점수는 기기 편의라 남긴다
    */
   resetForNewStart(): void {
-    const { onboardMode, turnAuto, soundMemo, leavePace, gameBest } = this.#fresh();
-    this.value = {
+    const fresh = this.#fresh();
+    const { onboardMode, turnAuto, soundMemo, leavePace, gameBest } = fresh;
+    this.#stage(fresh, {
       ...(onboardMode ? { onboardMode } : {}),
       ...(turnAuto !== undefined ? { turnAuto } : {}),
       ...(soundMemo ? { soundMemo } : {}),
       ...(leavePace ? { leavePace } : {}),
       ...(gameBest ? { gameBest } : {}),
-    };
-    this.#save();
+    });
   }
 
-  #save(): void {
+  retrySave(): void {
+    if (this.#pending.size === 0) {
+      this.saveState = 'saved';
+      return;
+    }
+    const fresh = readStored();
+    const store = storage();
+    if (!fresh || !store) {
+      this.saveState = 'unsaved';
+      return;
+    }
+    // 다른 탭의 서로 다른 항목은 합치되, 같은 항목의 변경은 자동으로 덮지 않는다.
+    for (const [key, change] of this.#pending) {
+      const current = JSON.stringify(fresh[key]);
+      if (current !== change.base && current !== change.value) {
+        this.value = this.#overlay(fresh);
+        this.saveState = 'conflict';
+        return;
+      }
+    }
+    const next = this.#overlay(fresh);
     try {
-      const store = storage();
-      if (!store) return;
-      if (Object.keys(this.value).length === 0) store.removeItem(PREFS_KEY);
-      else store.setItem(PREFS_KEY, JSON.stringify(this.value));
+      if (Object.keys(next).length === 0) store.removeItem(PREFS_KEY);
+      else store.setItem(PREFS_KEY, JSON.stringify(next));
+      this.#pending.clear();
+      this.value = next;
+      this.saveState = 'saved';
     } catch {
-      // 저장소가 막혀 있으면 이 탭에서만 기억한다
+      this.value = next;
+      this.saveState = 'unsaved';
     }
   }
 }
