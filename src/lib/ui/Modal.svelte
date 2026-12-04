@@ -182,7 +182,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    padding: calc(12px + var(--safe-t)) calc(12px + var(--safe-r)) calc(12px + var(--safe-b))
+    padding: calc(12px + var(--safe-t)) calc(12px + var(--safe-r)) calc(72px + var(--safe-b))
       calc(12px + var(--safe-l));
     background: rgba(26, 28, 44, 0.62);
     overscroll-behavior: contain;

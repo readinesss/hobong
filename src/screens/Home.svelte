@@ -85,6 +85,11 @@
 
   let pointer: { index: number; x: number; y: number; id: number } | null = null;
   let suppressClick = false;
+  let direct = false;
+  let floatingPanel: HTMLElement | null = null;
+  let dragOffset = { x: 0, y: 0 };
+  let dragFrom = $state<number | null>(null);
+  let dragOver = $state<number | null>(null);
   function down(event: PointerEvent, index: number) {
     if (event.button !== 0 || !event.isPrimary) return;
     pointer = { index, x: event.clientX, y: event.clientY, id: event.pointerId };
@@ -103,6 +108,81 @@
     const to = Number(slot.getAttribute('data-home-slot'));
     exchange(start.index, to);
   }
+
+  // Mouse users can grab the actual title bar without entering edit mode.
+  function directDown(event: PointerEvent) {
+    if (event.pointerType !== 'mouse' || event.button !== 0 || !event.isPrimary) return;
+    const target = event.target;
+    if (
+      !(target instanceof Element) ||
+      target.closest('button, a, input, select, textarea, summary')
+    )
+      return;
+    const title = target.closest('.win-title');
+    const slot = title?.closest('[data-home-slot]');
+    if (!slot || !dash?.contains(slot)) return;
+    direct = true;
+    pointer = {
+      index: Number(slot.getAttribute('data-home-slot')),
+      x: event.clientX,
+      y: event.clientY,
+      id: event.pointerId,
+    };
+    event.preventDefault();
+  }
+  function directMove(event: PointerEvent) {
+    if (!direct || !pointer || pointer.id !== event.pointerId || event.pointerType !== 'mouse')
+      return;
+    if (Math.hypot(event.clientX - pointer.x, event.clientY - pointer.y) < 8 && dragFrom === null)
+      return;
+    if (!floatingPanel) {
+      const source = dash?.querySelector<HTMLElement>(`[data-home-slot="${pointer.index}"] .win`);
+      if (!source) {
+        cancelDrag();
+        return;
+      }
+      const rect = source.getBoundingClientRect();
+      dragOffset = { x: pointer.x - rect.left, y: pointer.y - rect.top };
+      const clone = source.cloneNode(true) as HTMLElement;
+      clone.removeAttribute('id');
+      clone.querySelectorAll('[id]').forEach((el) => el.removeAttribute('id'));
+      clone.setAttribute('aria-hidden', 'true');
+      clone.inert = true;
+      clone.classList.add('floating-home-panel');
+      clone.style.width = `${rect.width}px`;
+      clone.style.margin = '0';
+      const originals = source.querySelectorAll('canvas');
+      clone.querySelectorAll('canvas').forEach((canvas, i) => {
+        const original = originals[i];
+        if (original) canvas.getContext('2d')?.drawImage(original, 0, 0);
+      });
+      document.body.append(clone);
+      floatingPanel = clone;
+    }
+    floatingPanel.style.left = `${event.clientX - dragOffset.x}px`;
+    floatingPanel.style.top = `${event.clientY - dragOffset.y}px`;
+    dragFrom = pointer.index;
+    const target = document
+      .elementFromPoint(event.clientX, event.clientY)
+      ?.closest('[data-home-slot]');
+    dragOver =
+      target && dash?.contains(target) ? Number(target.getAttribute('data-home-slot')) : null;
+  }
+  function directUp(event: PointerEvent) {
+    if (!direct || !pointer || pointer.id !== event.pointerId || event.pointerType !== 'mouse')
+      return;
+    if (dragFrom !== null && dragOver !== null) exchange(dragFrom, dragOver);
+    cancelDrag();
+  }
+  function cancelDrag() {
+    floatingPanel?.remove();
+    floatingPanel = null;
+    direct = false;
+    pointer = null;
+    dragFrom = dragOver = null;
+  }
+
+  onMount(() => cancelDrag);
 
   function moveByKey(event: KeyboardEvent, index: number) {
     if (event.key === 'Escape') {
@@ -228,6 +308,7 @@
 <div class="row wrap layout-controls">
   <button type="button" class="btn" onclick={() => (living = true)}>나의 생활 성장</button>
   <button type="button" class="btn" onclick={() => (payrollOpen = true)}>개인별 보수명세</button>
+  <span class="cap muted">패널 제목을 마우스로 끌어 배치할 수 있어요.</span>
   <button
     type="button"
     class="btn"
@@ -264,6 +345,8 @@
   <div
     class="panel-slot"
     class:picked={selected === index}
+    class:drag-source={dragFrom === index}
+    class:drag-target={dragOver === index && dragFrom !== index}
     style:grid-area={DEFAULT_HOME_ORDER[index]}
     data-home-slot={index}
     data-home-panel={id}
@@ -319,7 +402,23 @@
   </div>
 {/snippet}
 
-<div class="dash" class:entering bind:this={dash}>
+<svelte:window
+  onpointermove={directMove}
+  onpointerup={directUp}
+  onpointercancel={cancelDrag}
+  onblur={cancelDrag}
+  onkeydown={(event) => {
+    if (event.key === 'Escape' && direct) cancelDrag();
+  }}
+/>
+<div
+  class="dash"
+  class:entering
+  bind:this={dash}
+  onpointerdown={directDown}
+  role="group"
+  aria-label="홈 패널"
+>
   <div class="col c1">
     <div class="col c1a">
       {@render panel(0)}
@@ -381,6 +480,30 @@
   }
   .panel-slot :global(.win) {
     grid-area: auto !important;
+  }
+  .panel-slot :global(.win-title) {
+    cursor: grab;
+    user-select: none;
+  }
+  .drag-source {
+    outline: 2px dashed var(--ink-2);
+    outline-offset: 2px;
+  }
+  .drag-source :global(.win) {
+    visibility: hidden;
+  }
+  .drag-target {
+    outline: 3px dashed var(--accent);
+    outline-offset: 4px;
+    background: var(--panel-2);
+  }
+  :global(.floating-home-panel) {
+    position: fixed !important;
+    z-index: 95;
+    pointer-events: none;
+    box-shadow: 0 10px 28px #0006;
+    opacity: 0.94;
+    cursor: grabbing;
   }
   .move-panel {
     min-height: 44px;

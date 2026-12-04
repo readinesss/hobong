@@ -166,6 +166,24 @@ describe('미니게임: 내려오기와 난이도', () => {
 });
 
 describe('미니게임: 받기·놓치기·콤보', () => {
+  it('서류 가장자리와 받는 영역에 늦게 진입한 서류도 한 번만 받는다', () => {
+    const s = quiet();
+    drop(s, 'paper', s.x + 22, CATCH_Y + 5);
+    expect(step(s).filter((e) => e.type === 'catch')).toHaveLength(1);
+    expect(step(s).filter((e) => e.type === 'catch')).toHaveLength(0);
+    drop(s, 'paper', s.x + 27, CATCH_Y + 8);
+    expect(step(s).filter((e) => e.type === 'catch')).toHaveLength(0);
+    expect(
+      step(s, { ...NO_INPUT, target: s.x + 30 }).filter((e) => e.type === 'catch'),
+    ).toHaveLength(1);
+    expect(s.caught).toBe(2);
+  });
+  it('10연속 받으면 하트 한 칸을 회복한다', () => {
+    const s = quiet();
+    s.hearts = 1;
+    for (let i = 0; i < 10; i++) catchOne(s, 'paper');
+    expect(s.hearts).toBe(2);
+  });
   it('머리 높이에서 받으면 점수·콤보가 오르고, 멀리 떨어지면 받지 못하고 바닥에 닿아 콤보가 끊긴다', () => {
     const s = quiet();
     const events = catchOne(s, 'paper');

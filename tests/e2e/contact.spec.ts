@@ -63,3 +63,26 @@ test.describe('제안·문의와 호봉이의 꿈', () => {
     for (const dream of site.dreams) await expect(dreams).toContainText(dream.title);
   });
 });
+
+test('우측 하단 문의는 시작 화면에서도 열리고 로컬 이미지 첨부·삭제가 가능하다', async ({
+  page,
+}) => {
+  await openApp(page);
+  await page.getByRole('button', { name: '개발자에게 문의', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: '개발자에게 문의' });
+  await expect(dialog.getByText('현재 화면 보내기 (선택)')).toBeVisible();
+  await dialog.getByLabel('캡처 이미지 파일 선택').setInputFiles({
+    name: 'sample.png',
+    mimeType: 'image/png',
+    buffer: Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jWQAAAABJRU5ErkJggg==',
+      'base64',
+    ),
+  });
+  await expect(dialog.getByRole('img', { name: '첨부 예정 화면 미리보기' })).toBeVisible();
+  await expect(dialog.getByRole('button', { name: '이미지 내려받기' })).toBeVisible();
+  await dialog.getByRole('button', { name: '첨부 제거' }).click();
+  await expect(dialog.getByRole('img', { name: '첨부 예정 화면 미리보기' })).toHaveCount(0);
+  await dialog.getByRole('button', { name: '닫기', exact: true }).click();
+  await expect(page.getByRole('button', { name: '개발자에게 문의', exact: true })).toBeVisible();
+});

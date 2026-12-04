@@ -293,3 +293,26 @@ test.describe('쉬어 가기 미니게임', () => {
     await expect(dialog).toBeHidden();
   });
 });
+
+test('책상 정리 퍼즐은 끝나면 개인 기록을 기기에 보존한다', async ({ page }) => {
+  const dialog = await openGame(page);
+  await dialog.getByRole('button', { name: '책상 정리 퍼즐' }).click();
+  const panel = dialog.getByRole('region', { name: '책상 정리 퍼즐' });
+  for (let i = 0; i < 9; i++) await panel.getByRole('button', { name: '서류 상자' }).click();
+  await expect(panel.getByText('완료! 300점')).toBeVisible();
+  await panel.getByText('나의 상위 기록 5개', { exact: true }).click();
+  await expect(panel.getByRole('listitem')).toHaveText('300점');
+  await panel.getByRole('button', { name: '미니게임 선택으로' }).click();
+  await dialog.getByRole('button', { name: '추억 짝 맞추기' }).click();
+  await expect(
+    dialog
+      .getByRole('region', { name: '추억 짝 맞추기' })
+      .getByRole('button', { name: /카드 \d+/ }),
+  ).toHaveCount(12);
+  await page.reload();
+  expect(
+    await page.evaluate(
+      () => JSON.parse(localStorage.getItem('hobong.game-records.v1') ?? '{}').sorting,
+    ),
+  ).toEqual([300]);
+});

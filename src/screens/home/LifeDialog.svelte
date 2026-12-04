@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Money from '../../lib/ui/Money.svelte';
   import { onMount, tick } from 'svelte';
   import { clock } from '../../lib/app/clock.svelte.ts';
   import { prefs } from '../../lib/app/prefs.svelte.ts';
@@ -443,7 +444,36 @@
       <p class="note">{event?.line ?? moment?.line ?? '오늘도 함께해요!'}</p>
       {#if moment}<p class="cap">현재 일과: {moment.activity}</p>{/if}
     </div>
-    <p class="cap muted">직업과 관계없이 같은 생활 성장 기회를 누려요. 실제 인사계산과 별도예요.</p>
+    <div class="well stack">
+      <h2 class="cap">오늘 호봉이와 무엇을 할까요?</h2>
+      <p>
+        오늘의 교감 {data.days.includes(clock.today) ? '완료' : '아직 안 했어요'} · 함께한 날 {data
+          .days.length}일
+      </p>
+      <div class="btn-row wrap">
+        <button type="button" class="btn" onclick={() => care('care', '따뜻한 마음을 나눴어요!')}>
+          교감
+        </button>
+        <button type="button" class="btn" onclick={() => care('rest', '함께 쉬어 가요!')}>
+          휴식
+        </button>
+        <button type="button" class="btn" onclick={() => care('learn', '함께 배웠어요!')}>
+          학습
+        </button>
+        <button type="button" class="btn" onclick={() => care('play', '즐거운 추억이에요!')}>
+          놀이
+        </button>
+        <button type="button" class="btn" onclick={() => (payrollOpen = true)}>
+          개인별 보수명세
+        </button>
+        <button type="button" class="btn" onclick={() => (nesting = true)}>
+          호봉이와 쉬어 가기
+        </button>
+        <button type="button" class="btn" onclick={() => (playing = true)}>미니게임</button>
+      </div>
+
+      <p class="cap muted">하루 한 번만 성장해요. 급여·인사 계산에는 영향을 주지 않아요.</p>
+    </div>
     <button type="button" class="btn small" onclick={() => (tutorialOpen = true)}>
       {prefs.value.tutorial ? '사용 안내 다시 보기' : '첫 사용 안내 시작'}
     </button>
@@ -468,8 +498,8 @@
           }
         : undefined}
     />
-    <fieldset class="stack">
-      <legend>추억으로 자라는 성격</legend>
+    <details class="stack">
+      <summary>추억으로 자라는 성격</summary>
       <p>현재 성격: {PERSONALITY_NAMES[personality]}</p>
       <p>
         {discovered
@@ -489,7 +519,7 @@
         최근 기록한 최대 30일의 교감에서 성향을 찾아요. 최소 3일의 추억이 필요하고 동률이면 직접
         고른 성격을 유지해요. 쉬어도 추억은 줄지 않아요.
       </p>
-    </fieldset>
+    </details>
     {#if data.current && !editing && data.current.role !== 'civil'}
       <WorkOverview work={data.current} today={clock.today} />
       <fieldset class="stack">
@@ -515,25 +545,6 @@
           {ROOM_NAMES[room]}
         </button>
       {/each}
-    </div>
-    <div class="btn-row wrap">
-      <button type="button" class="btn" onclick={() => care('care', '따뜻한 마음을 나눴어요!')}>
-        교감
-      </button>
-      <button type="button" class="btn" onclick={() => care('rest', '함께 쉬어 가요!')}>
-        휴식
-      </button>
-      <button type="button" class="btn" onclick={() => care('learn', '함께 배웠어요!')}>
-        학습
-      </button>
-      <button type="button" class="btn" onclick={() => care('play', '즐거운 추억이에요!')}>
-        놀이
-      </button>
-      <button type="button" class="btn" onclick={() => (payrollOpen = true)}>
-        개인별 보수명세
-      </button>
-      <button type="button" class="btn" onclick={() => (nesting = true)}>호봉이와 쉬어 가기</button>
-      <button type="button" class="btn" onclick={() => (playing = true)}>미니게임</button>
     </div>
     <details>
       <summary>추억 장식과 생활 도감</summary>
@@ -882,9 +893,7 @@
             <p>{data.current.scope} · {data.current.recruitment || '모집 기록 미확인'}</p>
             <p>{data.current.schedule || '근무 주기 미확인'}</p>
             <p>
-              {payUnitNames[data.current.payUnit]}: {data.current.pay === null
-                ? '미확인'
-                : data.current.pay.toLocaleString() + '원'}
+              {payUnitNames[data.current.payUnit]}: <Money value={data.current.pay} />
             </p>
             <LifeLedger work={data.current} onapply={applyLedger} />
             {#each data.current.conditions as condition, i (i)}

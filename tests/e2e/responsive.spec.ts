@@ -847,7 +847,7 @@ test.describe('반응형과 조작', () => {
     const seed = JSON.parse(makeSeedV5({ rank: '7', step: 14 }));
     seed.data.settings.hideAmounts = true;
     await openApp(page, { seed: JSON.stringify(seed) });
-    await expect(page.locator('#lifetime').getByRole('img', { name: '금액 가려짐' })).toHaveCount(
+    await expect(page.locator('#lifetime').getByRole('button', { name: '금액 가려짐, 클릭하면 금액 보기' })).toHaveCount(
       3,
     );
     expect(await over()).toEqual([0, 0]);

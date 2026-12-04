@@ -64,13 +64,13 @@
         {#if view.salary}<button
             type="button"
             class="btn small"
-            aria-pressed={hidden}
+            aria-pressed={!hidden}
             onclick={toggleHide}
-            title="금액 가리기"
+            title="금액 보기 · 다시 누르면 가리기"
           >
             <!-- 이름은 그대로 두고 눌림 상태(aria-pressed)만 바꾼다: 글자·title·상태가 서로 어긋나지 않게 -->
             <Icon name={hidden ? 'icon-eye-off' : 'icon-eye'} />
-            <span class="cap">금액 가리기</span>
+            <span class="cap">{hidden ? '금액 보기' : '금액 다시 가리기'}</span>
           </button>{/if}
       </div>
       {#if earn}

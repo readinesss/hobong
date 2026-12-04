@@ -42,6 +42,8 @@ export const PLAYER_MAX_X = FIELD_W - 14;
 /** 받는 자리: 호봉이 머리 높이(물건 가운데가 이 줄을 지나며 가로로 가까우면 받는다) */
 export const CATCH_Y = FLOOR_Y - 30;
 export const CATCH_HALF_W = 15;
+/** A visible receiving zone, not a single frame/line. */
+export const CATCH_BOTTOM = FLOOR_Y - 12;
 /** 구름에 부딪히는 몸 상자(가운데 기준) */
 export const BODY_HALF_W = 12;
 export const BODY_TOP = FLOOR_Y - 36;
@@ -264,6 +266,7 @@ export function step(state: GameState, input: Input = NO_INPUT): GameEvent[] {
   const dt = STEP_MS / 1000;
 
   // 움직임
+  const previousX = state.x;
   let dir = (input.right ? 1 : 0) - (input.left ? 1 : 0);
   let speed = PLAYER_SPEED;
   if (dir === 0 && input.target !== null) {
@@ -317,9 +320,12 @@ export function step(state: GameState, input: Input = NO_INPUT): GameEvent[] {
       keep.push(item);
       continue;
     }
-    // 머리 높이 줄을 이번 걸음에 지났고 가로로 가까우면 받는다
-    const crossed = prevY < CATCH_Y && item.y >= CATCH_Y;
-    if (crossed && Math.abs(item.x - state.x) <= CATCH_HALF_W) {
+    // Swept item/receiver overlap: edges count and late entry within the visible zone counts.
+    const overlapsY = item.y + ITEM_SIZE / 2 >= CATCH_Y && prevY - ITEM_SIZE / 2 <= CATCH_BOTTOM;
+    const overlapsX =
+      item.x + ITEM_SIZE / 2 >= Math.min(previousX, state.x) - CATCH_HALF_W &&
+      item.x - ITEM_SIZE / 2 <= Math.max(previousX, state.x) + CATCH_HALF_W;
+    if (overlapsY && overlapsX && item.y < FLOOR_Y) {
       const before = multiplier(state.combo);
       state.combo += 1;
       state.bestCombo = Math.max(state.bestCombo, state.combo);
@@ -329,6 +335,8 @@ export function step(state: GameState, input: Input = NO_INPUT): GameEvent[] {
       state.score += points;
       if (item.kind === 'star') state.stars += 1;
       if (item.kind === 'stamp') state.stamps = Math.min(STAMP_MAX, state.stamps + 1);
+      // A ten-catch streak restores one heart, without increasing salary or game score.
+      if (state.combo % 10 === 0) state.hearts = Math.min(HEARTS, state.hearts + 1);
       events.push({
         type: 'catch',
         kind: item.kind,
