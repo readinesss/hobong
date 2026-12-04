@@ -200,6 +200,26 @@ class PrefsStore {
     return { nest, applied };
   }
 
+  transferSnapshot(): Pick<Prefs, 'nest' | 'gameBest'> {
+    const fresh = this.#fresh();
+    return JSON.parse(JSON.stringify({ nest: fresh.nest, gameBest: fresh.gameBest }));
+  }
+
+  applyTransfer(
+    expected: Pick<Prefs, 'nest' | 'gameBest'>,
+    patch: Pick<Prefs, 'nest' | 'gameBest'>,
+  ): boolean {
+    const fresh = this.#fresh();
+    if (
+      JSON.stringify(fresh.nest) !== JSON.stringify(expected.nest) ||
+      fresh.gameBest !== expected.gameBest
+    ) {
+      return false;
+    }
+    this.#stage(fresh, { ...fresh, ...patch });
+    return true;
+  }
+
   set(patch: Prefs): void {
     const fresh = this.#fresh();
     this.#stage(fresh, { ...fresh, ...patch });

@@ -39,3 +39,31 @@ test('기존 공무원 인사 프로필과 생활 성장 분리', async ({ page 
     .click();
   expect((await storedData(page))?.profile).toEqual(before);
 });
+
+test('공통 생활 장식·추억·외형 파일을 실제로 생성한다', async ({ page }) => {
+  await openApp(page);
+  await page.getByRole('button', { name: '공무원·공무직·인턴 생활 모드' }).click();
+  const dialog = page.getByRole('dialog', { name: '호봉이와 나의 생활' });
+  await dialog.getByRole('button', { name: '학습', exact: true }).click();
+  await dialog.getByRole('button', { name: '놀이', exact: true }).click();
+  await expect(dialog.getByText('생활의 깃 · 1일')).toBeVisible();
+  await dialog.getByText('추억 장식과 생활 도감', { exact: true }).click();
+  await dialog.getByRole('button', { name: '작은 화분' }).click();
+  await expect(dialog.getByRole('button', { name: '작은 화분' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(dialog.getByRole('button', { name: '별빛 장식' })).toBeDisabled();
+  const raw = await page.evaluate(() => localStorage.getItem('hobong.life.v1'));
+  expect(JSON.parse(raw ?? '{}').memories).toHaveLength(1);
+  expect(JSON.parse(raw ?? '{}').memories[0].action).toBe('learn');
+  expect(JSON.parse(raw ?? '{}').decorations).toEqual(['plant']);
+  await dialog.getByText('생활 기록 백업·관리', { exact: true }).click();
+  const downloading = page.waitForEvent('download');
+  await dialog.getByRole('button', { name: '위젯용 외형 파일 내보내기' }).click();
+  const download = await downloading;
+  expect(download.suggestedFilename()).toBe('hobong-widget.json');
+  const stream = await download.createReadStream();
+  const chunks: Buffer[] = [];
+  for await (const chunk of stream) chunks.push(Buffer.from(chunk));
+  const projection = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+  expect(Object.keys(projection).sort()).toEqual(['format', 'height', 'rgba', 'version', 'width']);
+  expect(Buffer.from(projection.rgba, 'base64')).toHaveLength(48 * 48 * 4);
+});

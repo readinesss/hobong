@@ -80,6 +80,8 @@ export function mergeCompanion(life: LifeData, prefs: Prefs, incoming: Companion
   const localNest = prefs.nest ?? newNest();
   const remoteNest = incoming.prefs.nest ?? newNest();
   if (localNest.egg && remoteNest.egg && !same(localNest.egg, remoteNest.egg)) return null;
+  if (localNest.egg && !remoteNest.egg && remoteNest.collection.includes(localNest.egg.theme)) return null;
+  if (remoteNest.egg && !localNest.egg && localNest.collection.includes(remoteNest.egg.theme)) return null;
   if (prefs.nest && incoming.prefs.nest &&
     (localNest.personality !== remoteNest.personality || localNest.autonomous !== remoteNest.autonomous)) return null;
   const memories = new Map(life.memories.map((item) => [item.day, item]));
@@ -105,7 +107,9 @@ export function mergeCompanion(life: LifeData, prefs: Prefs, incoming: Companion
     life: mergedLife,
     prefs: {
       nest,
-      gameBest: Math.max(prefs.gameBest ?? 0, incoming.prefs.gameBest ?? 0),
+      ...(Math.max(prefs.gameBest ?? 0, incoming.prefs.gameBest ?? 0) > 0
+        ? { gameBest: Math.max(prefs.gameBest ?? 0, incoming.prefs.gameBest ?? 0) }
+        : {}),
     },
   };
 }

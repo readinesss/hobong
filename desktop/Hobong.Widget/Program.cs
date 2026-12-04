@@ -8,10 +8,31 @@ namespace Hobong.Widget;
 internal static class Program
 {
     [STAThread]
-    static void Main()
+    static int Main(string[] args)
     {
+        if (args.SequenceEqual(new[] { "--self-test" }))
+        {
+            try
+            {
+                var rgba = new byte[48 * 48 * 4];
+                rgba[0] = 255;
+                rgba[3] = 255;
+                var json = JsonSerializer.SerializeToUtf8Bytes(new {
+                    format = "hobong-widget-raster", version = 1,
+                    width = 48, height = 48, rgba = Convert.ToBase64String(rgba)
+                });
+                using var stream = new MemoryStream(json);
+                using var bitmap = RasterReader.Read(stream);
+                if (bitmap.GetPixel(0, 0).R != 255 || bitmap.GetPixel(1, 0).A != 0) return 1;
+                using var invalid = new MemoryStream("{}"u8.ToArray());
+                try { using var rejected = RasterReader.Read(invalid); return 2; }
+                catch (InvalidDataException) { return 0; }
+            }
+            catch { return 3; }
+        }
         ApplicationConfiguration.Initialize();
         Application.Run(new CompanionWindow());
+        return 0;
     }
 }
 

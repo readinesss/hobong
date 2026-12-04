@@ -22,3 +22,5 @@ jobs:
         run: dotnet --list-sdks
       - name: Build Windows-only prototype
         run: dotnet build desktop/Hobong.Widget/Hobong.Widget.csproj --configuration Release
+      - name: Test strict raster parser
+        run: dotnet run --project desktop/Hobong.Widget/Hobong.Widget.csproj --configuration Release --no-build -- --self-test

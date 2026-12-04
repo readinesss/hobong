@@ -42,6 +42,7 @@
   let { onclose, careerLook }: { onclose: () => void; careerLook?: Look } = $props();
   let work = $state<WorkRecord>(emptyWork());
   let editing = $state(false);
+  let editBase = '';
   let step = $state(0);
   let message = $state('');
   let nesting = $state(false);
@@ -136,6 +137,8 @@
   }
 
   function begin(newRecord: boolean) {
+    life.load();
+    editBase = JSON.stringify(data.current);
     work = newRecord ? emptyWork() : structuredWork();
     editing = true;
     step = 0;
@@ -143,6 +146,11 @@
   }
 
   function save() {
+    life.load();
+    if (editBase !== JSON.stringify(data.current)) {
+      message = '다른 탭에서 일터가 바뀌었어요. 현재 초안을 확인하고 다시 열어 주세요.';
+      return;
+    }
     const next = recordWork(data, {
       ...work,
       rest: work.rest ?? null,
@@ -170,7 +178,7 @@
   }
 
   function backupCompanion() {
-    const raw = exportCompanion(data, prefs.value);
+    const raw = exportCompanion(data, prefs.transferSnapshot());
     message = downloadText(raw, 'hobong-companion.json')
       ? '동반자 패키지 내려받기를 시작했어요. 파일을 확인해 주세요.'
       : '내려받지 못했어요.';
@@ -195,7 +203,9 @@
 
   function applyCompanion() {
     if (!companion) return;
-    const merged = mergeCompanion(data, prefs.value, companion);
+    life.load();
+    const currentPrefs = prefs.transferSnapshot();
+    const merged = mergeCompanion(data, currentPrefs, companion);
     if (!merged) {
       message = '서로 다른 일터·둥지 기록이 있어 자동으로 합치지 않았어요. 두 파일을 보관해 주세요.';
       return;
@@ -204,8 +214,12 @@
       message = '생활 기록을 적용하지 못했어요.';
       return;
     }
-    prefs.set(merged.prefs);
-    if (life.status === 'saved' && prefs.saveState === 'saved') {
+    if (life.status !== 'saved') {
+      message = '생활 기록이 아직 저장되지 않았어요. 파일을 보관하고 다시 시도해 주세요.';
+      return;
+    }
+    const accepted = prefs.applyTransfer(currentPrefs, merged.prefs);
+    if (accepted && prefs.saveState === 'saved') {
       companion = null;
       message = '동반자 기록을 합쳤어요.';
     } else {
