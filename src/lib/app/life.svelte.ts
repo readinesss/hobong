@@ -9,6 +9,14 @@ class LifeStore {
   #base: string | null = null;
   #pending = false;
 
+  constructor() {
+    if (typeof window !== 'undefined') {
+      window.addEventListener('storage', (event) => {
+        if (event.key === LIFE_KEY || event.key === null) this.load();
+      });
+    }
+  }
+
   load(): void {
     if (this.#pending) return;
     try {

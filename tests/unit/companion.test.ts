@@ -1,0 +1,34 @@
+import { describe, expect, it } from 'vitest';
+import { bond, emptyLife, emptyWork, recordWork } from '../../src/lib/character/life.ts';
+import { newNest } from '../../src/lib/character/nest.ts';
+import { exportCompanion, inspectCompanion, mergeCompanion } from '../../src/lib/store/companion.ts';
+
+describe('동반자 패키지', () => {
+  it('빈 기기로 옮길 때 생활·알·도감·점수 보존', () => {
+    const life = bond(emptyLife(), '2026-12-04', 'learn');
+    const nest = { ...newNest(), collection: ['leaf' as const], egg: { theme: 'sun' as const, stage: 1 as const } };
+    const raw = exportCompanion(life, { nest, gameBest: 42 });
+    const incoming = inspectCompanion(raw);
+    if (!incoming) throw new Error('invalid');
+    expect(mergeCompanion(emptyLife(), {}, incoming)).toEqual(incoming);
+  });
+  it('서로 다른 일터 또는 알을 자동 덮어쓰지 않는다', () => {
+    const a = recordWork(emptyLife(), { ...emptyWork(), role: 'civil' });
+    const b = recordWork(emptyLife(), { ...emptyWork(), role: 'intern' });
+    if (!a || !b) throw new Error('invalid');
+    const incoming = inspectCompanion(exportCompanion(b, {}));
+    if (!incoming) throw new Error('invalid');
+    expect(mergeCompanion(a, {}, incoming)).toBeNull();
+    const sun = { ...newNest(), egg: { theme: 'sun' as const, stage: 0 as const } };
+    const leaf = { ...newNest(), egg: { theme: 'leaf' as const, stage: 0 as const } };
+    const nestIncoming = inspectCompanion(exportCompanion(emptyLife(), { nest: leaf }));
+    if (!nestIncoming) throw new Error('invalid');
+    expect(mergeCompanion(emptyLife(), { nest: sun }, nestIncoming)).toBeNull();
+  });
+  it('미래 버전과 변조된 알 상태를 거부한다', () => {
+    expect(inspectCompanion('{"format":"hobong-companion","version":2}')).toBeNull();
+    const pack = JSON.parse(exportCompanion(emptyLife(), { nest: newNest() }));
+    pack.prefs.nest.egg = { theme: 'sun', stage: 3 };
+    expect(inspectCompanion(JSON.stringify(pack))).toBeNull();
+  });
+});

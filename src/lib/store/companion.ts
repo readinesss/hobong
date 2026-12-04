@@ -1,0 +1,111 @@
+/** 동반자 패키지: 기존 법정 인사정보 패키지와 분리. 충돌 시 자동 덮어쓰기 금지. */
+import { emptyLife, readLife, type LifeData } from '../character/life.ts';
+import { newNest, PERSONALITIES, THEMES, type NestState } from '../character/nest.ts';
+import type { Prefs } from '../app/prefs.svelte.ts';
+
+export interface Companion {
+  format: 'hobong-companion';
+  version: 1;
+  life: LifeData;
+  prefs: Pick<Prefs, 'nest' | 'gameBest'>;
+}
+
+export function exportCompanion(life: LifeData, prefs: Prefs): string {
+  return JSON.stringify({
+    format: 'hobong-companion',
+    version: 1,
+    life,
+    prefs: { nest: prefs.nest, gameBest: prefs.gameBest },
+  } satisfies Companion);
+}
+
+function strictNest(value: unknown): NestState | null {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  const v = value as Record<string, unknown>;
+  if (!PERSONALITIES.some((id) => id === v.personality) ||
+    typeof v.autonomous !== 'boolean' || !Array.isArray(v.collection)) return null;
+  const collection = v.collection;
+  if (!collection.every((id) => THEMES.some((theme) => id === theme))) return null;
+  let egg: NestState['egg'] = null;
+  if (v.egg !== null) {
+    if (!v.egg || typeof v.egg !== 'object') return null;
+    const raw = v.egg as Record<string, unknown>;
+    const theme = THEMES.find((id) => id === raw.theme);
+    if (!theme || (raw.stage !== 0 && raw.stage !== 1 && raw.stage !== 2)) return null;
+    egg = { theme, stage: raw.stage };
+  }
+  return {
+    personality: v.personality as NestState['personality'],
+    autonomous: v.autonomous,
+    collection: THEMES.filter((id) => collection.includes(id)),
+    egg,
+  };
+}
+
+export function inspectCompanion(raw: string): Companion | null {
+  if (raw.length > 3_000_000) return null;
+  try {
+    const value = JSON.parse(raw) as Record<string, unknown>;
+    if (!value || value.format !== 'hobong-companion' || value.version !== 1) return null;
+    const life = readLife(JSON.stringify(value.life));
+    if (!life || !value.prefs || typeof value.prefs !== 'object' || Array.isArray(value.prefs))
+      return null;
+    const p = value.prefs as Record<string, unknown>;
+    const nest = p.nest === undefined ? undefined : strictNest(p.nest);
+    if (nest === null) return null;
+    const best = p.gameBest;
+    if (best !== undefined && (typeof best !== 'number' || !Number.isInteger(best) || best < 0 || best > 999_999))
+      return null;
+    return {
+      format: 'hobong-companion',
+      version: 1,
+      life,
+      prefs: { ...(nest ? { nest } : {}), ...(typeof best === 'number' ? { gameBest: best } : {}) },
+    };
+  } catch {
+    return null;
+  }
+}
+
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+
+/** 자동 병합은 공집합/동일 기록 또는 추억·도감 합집합만 허용. 일터·배치·활성 알 충돌은 거부. */
+export function mergeCompanion(life: LifeData, prefs: Prefs, incoming: Companion): Companion | null {
+  const other = incoming.life;
+  const pristine = same(life, emptyLife());
+  const incomingEmpty = same(other, emptyLife());
+  if (!pristine && !incomingEmpty &&
+    (!same(life.current, other.current) || !same(life.history, other.history) ||
+      life.room !== other.room || !same(life.decorations, other.decorations))) return null;
+  const localNest = prefs.nest ?? newNest();
+  const remoteNest = incoming.prefs.nest ?? newNest();
+  if (localNest.egg && remoteNest.egg && !same(localNest.egg, remoteNest.egg)) return null;
+  if (prefs.nest && incoming.prefs.nest &&
+    (localNest.personality !== remoteNest.personality || localNest.autonomous !== remoteNest.autonomous)) return null;
+  const memories = new Map(life.memories.map((item) => [item.day, item]));
+  for (const item of other.memories) {
+    const existing = memories.get(item.day);
+    if (existing && existing.action !== item.action) return null;
+    memories.set(item.day, item);
+  }
+  const mergedLife = readLife(JSON.stringify({
+    ...(pristine ? other : life),
+    days: [...new Set([...life.days, ...other.days])].sort(),
+    memories: [...memories.values()],
+  }));
+  if (!mergedLife) return null;
+  const nest: NestState = {
+    ...(prefs.nest ? localNest : remoteNest),
+    egg: localNest.egg ?? remoteNest.egg,
+    collection: THEMES.filter((id) => localNest.collection.includes(id) || remoteNest.collection.includes(id)),
+  };
+  return {
+    format: 'hobong-companion',
+    version: 1,
+    life: mergedLife,
+    prefs: {
+      nest,
+      gameBest: Math.max(prefs.gameBest ?? 0, incoming.prefs.gameBest ?? 0),
+    },
+  };
+}

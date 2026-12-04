@@ -67,12 +67,31 @@ export interface WorkRecord {
   leave: number | null;
   payday: number | null;
 }
+export const DECORATIONS = ['plant', 'lamp', 'books', 'star'] as const;
+export type Decoration = (typeof DECORATIONS)[number];
+export const DECORATION_NAMES: Record<Decoration, string> = {
+  plant: '작은 화분',
+  lamp: '따뜻한 등불',
+  books: '추억 책장',
+  star: '별빛 장식',
+};
+export function unlockedDecorations(days: number): Decoration[] {
+  return DECORATIONS.filter((_, i) => days >= ([1, 7, 30, 60][i] ?? Infinity));
+}
+export const CARE_ACTIONS = ['care', 'rest', 'learn', 'play'] as const;
+export type CareAction = (typeof CARE_ACTIONS)[number];
+export interface Memory {
+  day: string;
+  action: CareAction;
+}
 export interface LifeData {
   version: 1;
   current: WorkRecord | null;
   history: WorkRecord[];
   days: string[];
   room: Room;
+  decorations: Decoration[];
+  memories: Memory[];
 }
 export const emptyLife = (): LifeData => ({
   version: 1,
@@ -80,6 +99,8 @@ export const emptyLife = (): LifeData => ({
   history: [],
   days: [],
   room: 'office',
+  decorations: [],
+  memories: [],
 });
 export const emptyWork = (): WorkRecord => ({
   role: 'other',
@@ -205,12 +226,29 @@ export function readLife(raw: string): LifeData | null {
     if (!v.days.every(isValidYmd)) return null;
     const room = v.room ?? 'office';
     if (!ROOMS.some((x) => x === room)) return null;
+    const days = [...new Set<string>(v.days)].sort();
+    const decorations = v.decorations ?? [];
+    const memories = v.memories ?? [];
+    if (!Array.isArray(decorations) || !Array.isArray(memories) || memories.length > 36_600)
+      return null;
+    const unlocked = unlockedDecorations(days.length);
+    if (!decorations.every((x) => unlocked.some((id) => id === x))) return null;
+    const memoryMap = new Map<string, Memory>();
+    const daySet = new Set(days);
+    for (const item of memories) {
+      const entry = object(item);
+      if (!entry || !isValidYmd(entry.day) || !daySet.has(entry.day) ||
+        !CARE_ACTIONS.some((id) => id === entry.action) || memoryMap.has(entry.day)) return null;
+      memoryMap.set(entry.day, { day: entry.day, action: entry.action as CareAction });
+    }
     return {
       version: 1,
       current,
       history: history as WorkRecord[],
-      days: [...new Set<string>(v.days)].sort(),
+      days,
       room: room as Room,
+      decorations: DECORATIONS.filter((id) => decorations.includes(id)),
+      memories: [...memoryMap.values()].sort((a, b) => a.day.localeCompare(b.day)),
     };
   } catch {
     return null;
@@ -228,9 +266,14 @@ export function recordWork(data: LifeData, work: WorkRecord): LifeData | null {
   };
 }
 
-export function bond(data: LifeData, day: string): LifeData {
+export function bond(data: LifeData, day: string, action: CareAction = 'care'): LifeData {
   if (!isValidYmd(day) || data.days.includes(day) || data.days.length >= 36_600) return data;
-  return { ...data, days: [...data.days, day].sort() };
+  if (!CARE_ACTIONS.includes(action)) return data;
+  return {
+    ...data,
+    days: [...data.days, day].sort(),
+    memories: [...data.memories, { day, action }].sort((a, b) => a.day.localeCompare(b.day)),
+  };
 }
 
 export const FORMS = ['egg', 'chick', 'fledgling', 'bird', 'phoenix'] as const;

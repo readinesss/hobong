@@ -1,10 +1,16 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { clock } from '../../lib/app/clock.svelte.ts';
+  import { prefs } from '../../lib/app/prefs.svelte.ts';
   import { life } from '../../lib/app/life.svelte.ts';
+  import { exportCompanion, inspectCompanion, mergeCompanion, type Companion } from '../../lib/store/companion.ts';
   import { downloadText } from '../../lib/app/files.ts';
   import {
     bond,
+    DECORATION_NAMES,
+    DECORATIONS,
+    unlockedDecorations,
+    type CareAction,
     emptyLife,
     emptyWork,
     lifeForm,
@@ -40,6 +46,13 @@
   let showDetails = $state(false);
   let reaction = $state(false);
   let replacement = $state<string | null>(null);
+  let companion = $state<Companion | null>(null);
+  const memoryLabels: Record<CareAction, string> = {
+    care: '교감',
+    rest: '휴식',
+    learn: '학습',
+    play: '놀이',
+  };
   let erase = $state(false);
   const data = $derived(life.value);
   const commonLook = $derived(resolveLook(characterRules, lifeForm(data.days.length), 1, 'off'));
@@ -77,15 +90,59 @@
     message = '우리의 일터 기록을 남겼어요.';
   }
 
-  function care(action: string) {
+  function care(kind: CareAction, action: string) {
     reaction = !reaction;
     const already = todayDone;
-    const next = bond(data, clock.today);
+    const next = bond(data, clock.today, kind);
     if (next !== data && !life.set(next)) {
       message = '기록을 남기지 못했어요.';
       return;
     }
     message = already ? '오늘의 추억은 이미 있어요. 함께하는 시간은 언제나 좋아요!' : action;
+  }
+
+  function backupCompanion() {
+    const raw = exportCompanion(data, prefs.value);
+    message = downloadText(raw, 'hobong-companion.json')
+      ? '동반자 패키지 내려받기를 시작했어요. 파일을 확인해 주세요.'
+      : '내려받지 못했어요.';
+  }
+
+  async function loadCompanion(event: Event) {
+    const input = event.currentTarget as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    companion = null;
+    if (!file || file.size > 3_000_000) {
+      message = '동반자 파일 크기를 확인해 주세요.';
+      return;
+    }
+    try {
+      companion = inspectCompanion(await file.text());
+      message = companion ? '가져올 기록을 확인해 주세요.' : '지원하지 않는 동반자 패키지예요.';
+    } catch {
+      message = '파일을 읽지 못했어요.';
+    }
+  }
+
+  function applyCompanion() {
+    if (!companion) return;
+    const merged = mergeCompanion(data, prefs.value, companion);
+    if (!merged) {
+      message = '서로 다른 일터·둥지 기록이 있어 자동으로 합치지 않았어요. 두 파일을 보관해 주세요.';
+      return;
+    }
+    if (!life.set(merged.life)) {
+      message = '생활 기록을 적용하지 못했어요.';
+      return;
+    }
+    prefs.set(merged.prefs);
+    if (life.status === 'saved' && prefs.saveState === 'saved') {
+      companion = null;
+      message = '동반자 기록을 합쳤어요.';
+    } else {
+      message = '일부 기록이 아직 저장되지 않았어요. 원본 파일을 보관하고 다시 저장해 주세요.';
+    }
   }
 
   async function restore(event: Event) {
@@ -112,7 +169,7 @@
 <Modal title="호봉이와 나의 생활" icon="icon-heart" {onclose} wide>
   <div class="stack wide life">
     <div class="scene">
-      <PixelNestBackground room={data.room} />
+      <PixelNestBackground room={data.room} decorations={data.decorations} />
       <Sprite {look} scale={3} animate={false} pose={{ smile: reaction }} label="나의 호봉이" />
       <p class="note">오늘도 함께해요!</p>
     </div>
@@ -140,15 +197,42 @@
       {/each}
     </div>
     <div class="btn-row wrap">
-      <button type="button" class="btn" onclick={() => care('따뜻한 마음을 나눴어요!')}>
+      <button type="button" class="btn" onclick={() => care('care', '따뜻한 마음을 나눴어요!')}>
         교감
       </button>
-      <button type="button" class="btn" onclick={() => care('함께 쉬어 가요!')}>휴식</button>
-      <button type="button" class="btn" onclick={() => care('함께 배웠어요!')}>학습</button>
-      <button type="button" class="btn" onclick={() => care('즐거운 추억이에요!')}>놀이</button>
+      <button type="button" class="btn" onclick={() => care('rest', '함께 쉬어 가요!')}>휴식</button>
+      <button type="button" class="btn" onclick={() => care('learn', '함께 배웠어요!')}>학습</button>
+      <button type="button" class="btn" onclick={() => care('play', '즐거운 추억이에요!')}>놀이</button>
       <button type="button" class="btn" onclick={() => (nesting = true)}>둥지와 도감</button>
       <button type="button" class="btn" onclick={() => (playing = true)}>미니게임</button>
     </div>
+    <details>
+      <summary>추억 장식과 생활 도감</summary>
+      <p class="cap muted">교감 1·7·30·60일에 장식을 얻어요. 직업과 무관하며 쉬어도 사라지지 않아요.</p>
+      <div class="btn-row wrap">
+        {#each DECORATIONS as item (item)}
+          <button
+            type="button"
+            class="btn small"
+            disabled={!unlockedDecorations(data.days.length).includes(item)}
+            aria-pressed={data.decorations.includes(item)}
+            onclick={() =>
+              life.set({
+                ...data,
+                decorations: data.decorations.includes(item)
+                  ? data.decorations.filter((id) => id !== item)
+                  : [...data.decorations, item],
+              })}
+          >
+            {DECORATION_NAMES[item]}
+          </button>
+        {/each}
+      </div>
+      <p class="cap">최근 함께한 추억 (최대 14일 표시)</p>
+      {#each data.memories.slice(-14).reverse() as memory (memory.day)}
+        <p>{memory.day} · {memoryLabels[memory.action]}</p>
+      {/each}
+    </details>
     {#if life.status !== 'saved'}
       <div class="note warn stack">
         <p>
@@ -382,6 +466,16 @@
     <p role="status">{message}</p>
     <details>
       <summary>생활 기록 백업·관리</summary>
+      <p class="cap muted">동반자 패키지는 생활·둥지·알·도감·미니게임 기록을 포함해요. 공무원 인사정보·기존 외형은 기존 임용정보 패키지로 별도 보관해 주세요. 암호화되지 않으니 안전하게 보관해 주세요.</p>
+      <button type="button" class="btn" onclick={backupCompanion}>동반자 패키지 내려받기</button>
+      <label class="stack">
+        동반자 패키지 불러오기 <input type="file" accept=".json" onchange={loadCompanion} />
+      </label>
+      {#if companion}
+        <p>교감 {companion.life.days.length}일 · 이전 일터 {companion.life.history.length}건 · 둥지 도감 {companion.prefs.nest?.collection.length ?? 0}개</p>
+        <button type="button" class="btn" onclick={applyCompanion}>동반자 기록 합치기</button>
+        <button type="button" class="btn" onclick={() => (companion = null)}>취소</button>
+      {/if}
       <p class="cap muted">
         이 기록은 임용정보 패키지와 별도예요. 급여 등 입력한 값이 포함된 로컬 파일이에요.
       </p>

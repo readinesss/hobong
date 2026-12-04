@@ -1,8 +1,8 @@
 <script lang="ts">
   import { theme } from '../app/theme.svelte.ts';
-  import type { Room } from '../character/life.ts';
+  import type { Decoration, Room } from '../character/life.ts';
 
-  let { room = 'office' }: { room?: Room } = $props();
+  let { room = 'office', decorations = [] }: { room?: Room; decorations?: Decoration[] } = $props();
 
   let canvas = $state<HTMLCanvasElement>();
 
@@ -62,6 +62,26 @@
         rect(x + 1, 61, 5, 3, '#38b764');
         rect(x + 5, 57, 4, 3, '#a7f070');
       }
+    }
+    if (decorations.includes('plant')) {
+      rect(12, 65, 13, 9, '#765d49');
+      rect(17, 55, 2, 10, '#257179');
+      rect(12, 57, 6, 3, '#38b764');
+      rect(19, 53, 6, 4, '#a7f070');
+    }
+    if (decorations.includes('lamp')) {
+      rect(110, 62, 2, 13, '#765d49');
+      rect(106, 74, 10, 2, '#765d49');
+      rect(105, 57, 12, 5, '#ffcd75');
+      rect(108, 54, 6, 3, '#f4f4f4');
+    }
+    if (decorations.includes('books')) {
+      rect(8, 45, 20, 2, '#765d49');
+      for (let i = 0; i < 4; i += 1) rect(10 + i * 4, 39, 3, 6, i % 2 ? '#ef7d57' : '#257179');
+    }
+    if (decorations.includes('star')) {
+      rect(98, 11, 3, 9, '#ffcd75');
+      rect(95, 14, 9, 3, '#ffcd75');
     }
     if (dark) {
       for (const [x, y] of [
