@@ -157,7 +157,10 @@ test.describe('만약에 비교', () => {
     await expect(page.locator('#lifetime-whatif-open')).toBeFocused();
     expect(JSON.stringify(await storedData(page))).toBe(before);
 
-    await page.locator('#today').getByRole('button', { name: '금액 다시 가리기', exact: true }).click();
+    await page
+      .locator('#today')
+      .getByRole('button', { name: '금액 다시 가리기', exact: true })
+      .click();
     await tick(page, 300);
     await openWhatIf(page);
     await expect(page.getByLabel('다음 승진 달 연도')).toHaveValue('');
