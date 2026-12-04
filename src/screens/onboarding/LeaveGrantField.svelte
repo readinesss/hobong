@@ -103,6 +103,32 @@
       </button>
     </div>
   {/if}
+  {#if isAvailable(d.career.leave.compensation) || isAvailable(d.career.leave.saving)}
+    <details class="stack">
+      <summary>올해 연가 보상·저축 배정 (선택)</summary>
+      <p class="cap muted">
+        {yearOf(d.today)}년의 기관 확인 값만 입력해요. 사용한 연가나 이미 쌓인 저축연가 잔액과는 달라요.
+        모르는 값은 비워 두고 나중에 연가 화면에서 수정해요.
+      </p>
+      {#if isAvailable(d.career.leave.compensation)}
+        <label class="stack">
+          확인된 올해 보상 배정 일수
+          <input class="input" type="number" min="0" max="60" step="1" bind:value={d.initialCompDays} />
+        </label>
+      {/if}
+      {#if isAvailable(d.career.leave.saving)}
+        <label class="stack">
+          확인된 올해 연말 저축 배정 (분)
+          <input class="input" type="number" min="0" max="96000" step="1" bind:value={d.initialCarryMinutes} />
+        </label>
+        <p class="cap muted">0이면 저축 원장 항목을 만들지 않아요. 실제 사용 날짜를 만들지는 않아요.</p>
+      {/if}
+      <button type="button" class="btn small" onclick={() => {
+        d.initialCompDays = undefined;
+        d.initialCarryMinutes = undefined;
+      }}>배정값 입력 취소</button>
+    </details>
+  {/if}
 </div>
 
 <style>

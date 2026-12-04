@@ -125,6 +125,8 @@ export class ProfileDraft {
    * 프로필이 아니라 연가 장부(leave.grantOverrideHours 의 올해 칸)에 들어간다. 일 단위만 받는다(시간은 연가 화면에서)
    */
   leaveGrantDays = $state<number | null>(null);
+  initialCompDays = $state<number | undefined>();
+  initialCarryMinutes = $state<number | undefined>();
   payday = $state(25);
   /** 월급날을 직접 골랐으면 직종을 바꿔도 그대로 둔다 */
   paydayTouched = $state(false);

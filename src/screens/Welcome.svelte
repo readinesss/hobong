@@ -16,7 +16,7 @@
   import { characterRules } from '../lib/character/rules.ts';
   import { emitCue } from '../lib/fx/cues.ts';
   import { POKE } from '../lib/fx/poke.ts';
-  import { rulesFor } from '../lib/rules/index.ts';
+  import { isAvailable, rulesFor } from '../lib/rules/index.ts';
   import { defaultLook } from '../lib/store/defaults.ts';
   import type { CharacterLook, Profile } from '../lib/store/schema.ts';
   import { newTalkSeed, TALK } from '../lib/talk.ts';
@@ -249,7 +249,15 @@
       },
       look,
       // 올해 부여 일수(#47, 선택): 넣지 않았으면 null — 자동 계산 그대로
-      { hatch: true, leaveGrantHours: draft.leaveGrantHours },
+      {
+        hatch: true,
+        leaveGrantHours: draft.leaveGrantHours,
+        initialAllocation: {
+          year: yearOf(draft.today),
+          compDays: isAvailable(draft.career.leave.compensation) ? draft.initialCompDays : undefined,
+          carryMinutes: isAvailable(draft.career.leave.saving) ? draft.initialCarryMinutes : undefined,
+        },
+      },
     );
     // 저장하지 못했으면(이 탭은 더 쓰지 않음·다른 탭이 먼저 내 정보를 넣음) app 이 까닭을 알린다.
     // 다른 탭의 데이터를 따라갔으면 이 화면은 곧 사라진다(onLeave 가 기록 자리·포커스를 맡는다)
