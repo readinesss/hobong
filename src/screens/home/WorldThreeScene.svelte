@@ -103,7 +103,7 @@
     const moved = Math.hypot(dx, dy) > 0.005;
     previousGoal = goal;
     const wanted = ((yaw % 4) * Math.PI) / 2 + Math.PI / 4;
-    const facing = moved ? Math.atan2(-dx, -dy) : heading;
+    const facing = moved ? Math.atan2(dx, dy) : heading;
     const targetHeight = flying ? altitude : 0.04;
     const distance = zoom === 1 ? 34 : flying ? 10.3 : 8.8;
     const dark = night;
