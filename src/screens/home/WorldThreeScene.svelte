@@ -17,7 +17,7 @@
   import { cameraAngle } from '../../lib/game/world-controls.ts';
   import { cabinMesh, combineMeshes } from '../../lib/game/world-architecture.ts';
   import { natureMesh } from '../../lib/game/world-nature.ts';
-  import { landscapeBlocks } from '../../lib/game/world-landscape.ts';
+  import { landscapeBlocks, landscapeMesh } from '../../lib/game/world-landscape.ts';
   import { meshBlocks } from '../../lib/game/world-mesh.ts';
   import { newPlant, stepPlant, type FootPlant, type Vec } from '../../lib/game/world-leg-ik.ts';
   import {
@@ -70,7 +70,8 @@
     indoors
       ? meshBlocks(roomBlocks(living?.decoration ?? 'plain'))
       : combineMeshes(
-          meshBlocks([...landscapeBlocks(season), ...worldBlocks(season, living, residentPoint, true)]),
+          meshBlocks([...landscapeBlocks(season, true), ...worldBlocks(season, living, residentPoint, true)]),
+          landscapeMesh(season),
           cabinMesh(season),
         ),
   );
