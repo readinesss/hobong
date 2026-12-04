@@ -49,3 +49,32 @@ test('시작 화면은 기본 홈이며 설정한 화면과 명시 해시를 구
     'page',
   );
 });
+
+test('사용 안내는 선택형이며 건너뛰고 설정에서 다시 볼 수 있다', async ({ page }) => {
+  await openApp(page, { seed: fixture('backup-v7.json'), hash: 'settings' });
+  await expect(page.getByRole('button', { name: '첫 사용 안내 시작' })).toHaveCount(0);
+  await page.getByRole('button', { name: '사용 안내 다시 보기' }).click();
+  const dialog = page.getByRole('dialog', { name: '호봉이 사용 안내' });
+  await expect(dialog.getByText('안내 1/5')).toBeVisible();
+  await dialog.getByRole('button', { name: '다음 안내' }).click();
+  await expect(dialog.getByText('안내 2/5')).toBeVisible();
+  await dialog.getByRole('button', { name: '안내 건너뛰기' }).click();
+  await expect(dialog).toHaveCount(0);
+  await page.getByRole('button', { name: '사용 안내 다시 보기' }).click();
+  await expect(dialog.getByText('안내 1/5')).toBeVisible();
+});
+
+test('개발자 요청은 직접 작성한 내용만 메일 앱으로 전달한다', async ({ page }) => {
+  await openApp(page, { seed: fixture('backup-v7.json'), hash: 'settings' });
+  await page.getByText('개발자에게 요청 작성', { exact: true }).click();
+  await page.getByLabel('요청 종류', { exact: true }).selectOption('오류 신고');
+  await page.getByLabel('요청 제목', { exact: true }).fill('가상 오류');
+  await page.getByLabel('요청 내용', { exact: true }).fill('테스트 내용');
+  const href = await page.getByRole('link', { name: '메일 앱에서 작성' }).getAttribute('href');
+  expect(href).toBe(
+    'mailto:hobongworld@gmail.com?subject=' +
+      encodeURIComponent('[호봉이] [오류 신고] 가상 오류') +
+      '&body=' +
+      encodeURIComponent('테스트 내용'),
+  );
+});
