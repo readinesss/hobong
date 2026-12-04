@@ -10,14 +10,20 @@
     PERSONALITY_STORIES,
     THEME_STORIES,
     type EggTheme,
+    type Personality,
   } from '../../lib/character/nest.ts';
   import { characterRules } from '../../lib/character/rules.ts';
   import Modal from '../../lib/ui/Modal.svelte';
   import Sprite from '../../lib/ui/Sprite.svelte';
   import PixelNestBackground from '../../lib/ui/PixelNestBackground.svelte';
 
-  let { look, onclose }: { look: Look; onclose: () => void } = $props();
+  let {
+    look,
+    onclose,
+    personality,
+  }: { look: Look; onclose: () => void; personality?: Personality } = $props();
   const nest = $derived(prefs.value.nest ?? newNest());
+  const activePersonality = $derived(nest.followMemory ? personality ?? nest.personality : nest.personality);
   let selected = $state<EggTheme>('sun');
   let message = $state('');
   let revealed = $state<EggTheme | null>(null);
@@ -78,7 +84,7 @@
         <button type="button" class="btn small" onclick={() => (revealed = null)}>둥지로</button>
       {:else}
         {#key demo}
-          <div class="friend" class:demo={demo > 0} data-personality={nest.personality}>
+          <div class="friend" class:demo={demo > 0} data-personality={activePersonality}>
             <Sprite {look} scale={3} animate={false} label="둥지의 호봉이" />
           </div>
         {/key}
@@ -100,12 +106,15 @@
     {/if}
     <fieldset class="stack">
       <legend>호봉이의 성격</legend>
+      {#if nest.followMemory}
+        <p class="cap">추억에 맞춰 성장 중이에요. 직접 성격을 고르면 이 모드는 꺼져요.</p>
+      {/if}
       <div class="btn-row wrap">
         {#each PERSONALITIES as personality (personality)}
           <button
             type="button"
             class="btn"
-            aria-pressed={nest.personality === personality}
+            aria-pressed={!nest.followMemory && nest.personality === personality}
             onclick={() => prefs.changeNest({ kind: 'personality', value: personality })}
           >
             {PERSONALITY_NAMES[personality]}
@@ -116,7 +125,7 @@
         <input type="checkbox" checked={nest.autonomous} onchange={toggleMotion} />
         가끔 스스로 움직이기
       </label>
-      <p class="cap">{PERSONALITY_STORIES[nest.personality]}</p>
+      <p class="cap">{PERSONALITY_STORIES[activePersonality]}</p>
       <button
         type="button"
         class="btn small"
@@ -124,7 +133,7 @@
         onclick={() => {
           revealed = null;
           demo += 1;
-          message = PERSONALITY_STORIES[nest.personality];
+          message = PERSONALITY_STORIES[activePersonality];
         }}
       >
         호봉이와 놀기

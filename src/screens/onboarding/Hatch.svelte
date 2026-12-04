@@ -41,11 +41,12 @@
     seed?: number;
     /** 알이었을 때 여러 번 콕 눌러 줬는지(#39). 인사말이 그걸 기억한다(메모리에만 — 저장하지 않는다) */
     poked?: boolean;
+    meetingMode?: 'talk' | 'form';
     /** 홈으로 넘어간다 */
     onend: () => void;
   }
 
-  let { look, nickname, seed = 0, poked = false, onend }: Props = $props();
+  let { look, nickname, seed = 0, poked = false, meetingMode, onend }: Props = $props();
 
   // 이 화면은 깨어나는 한 번만 쓰인다: 처음 받은 값으로 장면과 인사말을 정한다
   const evolves = untrack(() => look.form.id !== characterRules.forms[0]?.id);
@@ -327,6 +328,13 @@
       <div class="stack pop-in result" id="hatch-result">
         <p class="mid">{look.form.name}</p>
         <p>{greet}</p>
+        {#if meetingMode}
+          <p class="cap" id="hatch-meeting-memory">
+            {meetingMode === 'talk'
+              ? '알 속에서 들려준 이야기, 이제 함께 이어 가요.'
+              : '함께 채운 작은 기록장, 이제 첫 추억을 남겨요.'}
+          </p>
+        {/if}
         <p class="cap muted">{look.form.blurb}</p>
       </div>
       {#if still}

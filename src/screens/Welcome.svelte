@@ -579,6 +579,7 @@
         nickname={view.profile.nickname}
         {seed}
         {poked}
+        meetingMode={prefs.value.onboardMode}
         onend={() => app.finishHatch()}
       />
     {/if}

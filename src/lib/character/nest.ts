@@ -30,6 +30,7 @@ export const PERSONALITY_NAMES: Record<Personality, string> = {
 
 export interface NestState {
   personality: Personality;
+  followMemory?: boolean;
   autonomous: boolean;
   egg: { theme: EggTheme; stage: 0 | 1 | 2 } | null;
   collection: EggTheme[];
@@ -56,6 +57,7 @@ export function readNest(value: unknown): NestState {
   const raw = value as Record<string, unknown>;
   if (isPersonality(raw.personality)) out.personality = raw.personality;
   out.autonomous = raw.autonomous === true;
+  if (typeof raw.followMemory === 'boolean') out.followMemory = raw.followMemory;
   if (Array.isArray(raw.collection)) {
     const collection = raw.collection;
     out.collection = THEMES.filter((theme) => collection.includes(theme));
@@ -72,6 +74,7 @@ export function readNest(value: unknown): NestState {
 export type NestAction =
   | { kind: 'personality'; value: Personality }
   | { kind: 'autonomous'; value: boolean }
+  | { kind: 'followMemory'; value: boolean }
   | { kind: 'lay'; theme: EggTheme }
   | { kind: 'warm' }
   | { kind: 'hatch' }
@@ -93,7 +96,13 @@ export function changeNest(
   }
   switch (action.kind) {
     case 'personality':
-      return { ...state, personality: action.value };
+      return {
+        ...state,
+        personality: action.value,
+        ...(state.followMemory ? { followMemory: false } : {}),
+      };
+    case 'followMemory':
+      return { ...state, followMemory: action.value };
     case 'autonomous':
       return { ...state, autonomous: action.value };
     case 'lay':

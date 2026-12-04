@@ -49,6 +49,17 @@ describe('둥지', () => {
     expect(changeNest(fresh, { kind: 'hatch' }, fresh.egg).collection).toEqual(['star']);
   });
 
+  it('추억 연동은 선택 사항이며 직접 성격을 고르면 해제된다', () => {
+    const old = readNest({ personality: 'curious', autonomous: true });
+    expect(old.followMemory).toBeUndefined();
+    const linked = changeNest(old, { kind: 'followMemory', value: true });
+    expect(readNest(JSON.parse(JSON.stringify(linked)))).toEqual(linked);
+    const manual = changeNest(linked, { kind: 'personality', value: 'lively' });
+    expect(manual.followMemory).toBe(false);
+    expect(manual.personality).toBe('lively');
+    expect(manual.autonomous).toBe(true);
+  });
+
   it('성격별 몸짓과 연속 반복 방지', () => {
     for (const personality of PERSONALITIES) {
       for (const previous of ['sway', 'hop', 'peek'] as const) {

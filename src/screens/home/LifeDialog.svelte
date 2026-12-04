@@ -41,7 +41,8 @@
   import { characterRules } from '../../lib/character/rules.ts';
   import { poseOf } from '../../lib/character/draw.ts';
   import { toRgba } from '../../lib/character/compose.ts';
-  import { nextIdle, type IdleAction } from '../../lib/character/nest.ts';
+  import { nextIdle, PERSONALITY_NAMES, type IdleAction } from '../../lib/character/nest.ts';
+  import { memoryPersonality, effectivePersonality } from '../../lib/character/memory-personality.ts';
   import { env } from '../../lib/fx/core.ts';
   import { emitCue } from '../../lib/fx/cues.ts';
   import { workMeeting } from '../../lib/onboarding/meeting.ts';
@@ -103,6 +104,8 @@
   const look = $derived(showCareer && careerLook ? careerLook : commonLook);
   const minutes = $derived(workMinutes({ ...work, rest: work.rest ?? null }));
   const todayDone = $derived(data.days.includes(clock.today));
+  const discovered = $derived(memoryPersonality(data.memories));
+  const personality = $derived(effectivePersonality(prefs.value.nest, discovered));
   const payUnitNames: Record<WorkRecord['payUnit'], string> = {
     month: '월급',
     hour: '시급',
@@ -144,7 +147,7 @@
         quiet();
         return;
       }
-      idle = nextIdle(nest?.personality ?? 'calm', previous);
+      idle = nextIdle(personality, previous);
       previous = idle;
       timer = setTimeout(quiet, 2000);
     }
@@ -403,6 +406,28 @@
       {/if}
     </div>
     <p class="cap">교감한 날마다 한 칸씩 성장해요. 1·7·30·60일에 새로운 모습이 열려요.</p>
+    <fieldset class="stack">
+      <legend>추억으로 자라는 성격</legend>
+      <p>현재 성격: {PERSONALITY_NAMES[personality]}</p>
+      <p>
+        {discovered
+          ? '함께한 추억에서 발견한 성향: ' + PERSONALITY_NAMES[discovered]
+          : '아직 뚜렷한 성향이 없어요. 천천히 추억을 모아요.'}
+      </p>
+      <label class="row">
+        <input
+          type="checkbox"
+          checked={prefs.value.nest?.followMemory === true}
+          onchange={(event) =>
+            prefs.changeNest({ kind: 'followMemory', value: event.currentTarget.checked })}
+        />
+        추억에 맞춰 성격과 자율 행동 바꾸기
+      </label>
+      <p class="cap muted">
+        최근 기록한 최대 30일의 교감에서 성향을 찾아요. 최소 3일의 추억이 필요하고 동률이면 직접
+        고른 성격을 유지해요. 쉬어도 추억은 줄지 않아요.
+      </p>
+    </fieldset>
     {#if data.current && !editing && data.current.role !== 'civil'}
       <WorkOverview work={data.current} today={clock.today} />
     {/if}
@@ -892,7 +917,7 @@
   <PayrollDialog onclose={() => (payrollOpen = false)} />
 {/if}
 {#if nesting}
-  <NestDialog {look} onclose={() => (nesting = false)} />
+  <NestDialog {look} {personality} onclose={() => (nesting = false)} />
 {/if}
 {#if playing}
   <GameDialog {look} onclose={() => (playing = false)} />
