@@ -91,6 +91,7 @@ test.describe('호봉 어림 도우미(#34)', () => {
   }) => {
     await openApp(page, { time: TIME });
     await talkToStep(page, true);
+    await expect(page.locator('#talk-ack')).toContainText(/복무 기록/);
     await page.getByRole('button', { name: '이전 질문' }).click();
     const field = page.locator('#tk-prior');
     await expect(field.getByLabel('년', { exact: true })).toHaveValue('1');

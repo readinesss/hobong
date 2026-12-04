@@ -80,6 +80,7 @@
   import StepHelper from '../profile/StepHelper.svelte';
   import PriorServiceField from '../profile/PriorServiceField.svelte';
   import { priorSummary } from '../../lib/app/military-copy.ts';
+  import { answerContext } from '../../lib/onboarding/answer-context.ts';
   import EggPoke from './EggPoke.svelte';
   import EggStage, { REACTION_MOVE, type EggReaction } from './EggStage.svelte';
   import HapticsToggle from './HapticsToggle.svelte';
@@ -386,6 +387,24 @@
     payday: 'coin',
   };
 
+  function contextOf(id: QuestionId) {
+    return answerContext(id, {
+      promoted: d.promoted,
+      hasPrior: d.priorKind !== null,
+      atMax: d.atMax,
+      hasSeries: d.series !== null,
+      paydayCustom: d.payday !== d.career.payday.defaultDay,
+    });
+  }
+
+  function reactionOf(id: QuestionId): EggReaction {
+    const context = contextOf(id);
+    if (context === 'militaryRecorded') return 'tag';
+    if (context === 'militaryNone') return 'heart';
+    if (context === 'rankPromoted') return 'calendar';
+    return REACTIONS[id];
+  }
+
   /** 받았다는 말(질문마다). 알의 금·몸짓은 말하지 않는다 */
   function wordOf(id: QuestionId): string {
     const q = TALK.questions[id];
@@ -395,7 +414,8 @@
     if (id === 'nextStepDate' && d.atMax) return say(TALK.questions.nextStepDate.ackMax);
     // 직렬을 '고르지 않음'으로 둔 채 [다음]을 누른 것은 건너뛴 것과 같다
     if (id === 'series' && d.series === null) return say(TALK.questions.series.skip);
-    return say(q.ack);
+    const context = contextOf(id);
+    return say(context ? TALK.answerContext[context] : q.ack);
   }
 
   /**
@@ -411,7 +431,7 @@
     }
     if (env.reduced || id === 'track') return word;
     const moves: Partial<Record<string, readonly string[]>> = TALK.egg.move;
-    const lines = moves[REACTION_MOVE[REACTIONS[id]]];
+    const lines = moves[REACTION_MOVE[reactionOf(id)]];
     return lines ? `${word} ${sayAfter(word, lines)}` : word;
   }
 
@@ -440,7 +460,7 @@
     if (skipped) {
       egg?.react('nudge');
     } else {
-      egg?.react(REACTIONS[id], rose ? (after >= EGG_STAGE_MAX ? 'ready' : 'crack') : undefined);
+      egg?.react(reactionOf(id), rose ? (after >= EGG_STAGE_MAX ? 'ready' : 'crack') : undefined);
       if (nowReady && !wasReady) emitCue('egg-ready');
       else if (rose) emitCue('egg-crack');
       else emitCue('egg-react');

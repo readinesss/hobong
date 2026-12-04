@@ -216,6 +216,7 @@ test.describe('말을 거는 첫 입력', () => {
     await next(page).click();
 
     await expect(bubble(page)).toContainText('임용 전에 군 복무를 한 적이 있어요?');
+    await expect(page.locator('#talk-ack')).toContainText(/작은 수첩|함께 출발/);
     await page.getByRole('button', { name: '건너뛰기' }).click();
 
     // 호봉: 든 숫자('1')가 모두 골라져 있어, 그대로 치면 바뀐다('13'이 되지 않는다)
