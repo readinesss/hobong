@@ -116,6 +116,10 @@
             ? '일어나기'
             : '잠깐 쉬기',
   );
+  const altitudeControls = [
+    { label: '상승 (R)', sign: 1 },
+    { label: '하강 (V)', sign: -1 },
+  ] as const;
   const controls = [
     { direction: 'up', label: '위', mark: '▲' },
     { direction: 'left', label: '왼쪽', mark: '◀' },
@@ -584,7 +588,7 @@
       </p>
       <div class="row wrap">
         <strong>고도 {air.altitude.toFixed(1)}m</strong>
-        {#each [{ label: '상승 (R)', sign: 1 }, { label: '하강 (V)', sign: -1 }] as control (control.sign)}
+        {#each altitudeControls as control (control.sign)}
           <button
             type="button"
             class="btn"
