@@ -22,8 +22,10 @@ test('둥지: 명시적 부화, 중복 없는 도감, 인사정보 불변', asyn
     await expect(dialog.getByTestId('nest-reveal')).toBeVisible();
     await expect(dialog.getByText('이어받은 성격: 활발해요')).toBeVisible();
     await expect(dialog.getByText('성격 계승 도감 (1/9)')).toBeVisible();
+    await expect(dialog.getByRole('img', { name: '새로 태어난 솜봉이' })).toBeVisible();
     await dialog.getByRole('button', { name: '둥지로' }).click();
   }
+  await expect(dialog.getByText('개체별 계보 (2/100)')).toBeVisible();
   await dialog.getByRole('button', { name: '닫기' }).click();
   await page.getByRole('button', { name: '호봉이의 둥지' }).click();
   await expect(dialog.getByText('새잎 · 모았어요', { exact: true })).toBeVisible();

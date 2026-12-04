@@ -44,6 +44,20 @@ describe('둥지', () => {
     expect(state.traits).toEqual(['leaf:lively', 'leaf:curious']);
   });
 
+  it('개체별 부화와 부모의 색·성격 계승을 보존한다', () => {
+    const id = 'a'.repeat(32);
+    let state = changeNest(newNest(), { kind: 'lay', theme: 'leaf', inherited: 'curious', id });
+    state = changeNest(changeNest(state, { kind: 'warm' }), { kind: 'warm' });
+    state = changeNest(state, { kind: 'hatch' });
+    expect(state.lineage?.[0]).toMatchObject({ id, generation: 1, parent: null, bodyTheme: 'leaf' });
+    state = changeNest(state, { kind: 'lay', theme: 'star', inherited: 'calm', id: 'b'.repeat(32), parent: id });
+    expect(state.egg?.child).toMatchObject({ generation: 2, parent: id, bodyTheme: 'leaf', inherited: 'curious' });
+    state = changeNest(changeNest(state, { kind: 'warm' }), { kind: 'warm' });
+    state = changeNest(state, { kind: 'hatch' });
+    expect(state.lineage).toHaveLength(2);
+    expect(readNest(JSON.parse(JSON.stringify(state)))).toEqual(state);
+  });
+
   it('손상된 알과 중복 값을 정리한다', () => {
     expect(
       readNest({

@@ -1,4 +1,5 @@
 /** 인사 기록과 분리한 기기 전용 놀이 상태. */
+import { nextHatchling, readHatchling, readLineage, type Hatchling } from './lineage.ts';
 export const PERSONALITIES = ['calm', 'lively', 'curious'] as const;
 export type Personality = (typeof PERSONALITIES)[number];
 export const THEMES = ['sun', 'leaf', 'star'] as const;
@@ -37,7 +38,8 @@ export interface NestState {
   personality: Personality;
   followMemory?: boolean;
   autonomous: boolean;
-  egg: { theme: EggTheme; stage: 0 | 1 | 2; inherited?: Personality } | null;
+  egg: { theme: EggTheme; stage: 0 | 1 | 2; inherited?: Personality; child?: Hatchling } | null;
+  lineage?: Hatchling[];
   collection: EggTheme[];
   traits?: KeepsakeTrait[];
 }
@@ -74,10 +76,22 @@ export function readNest(value: unknown): NestState {
       (id) => traits.includes(id) && out.collection.some((theme) => id.startsWith(theme + ':')),
     );
   }
+  if (raw.lineage !== undefined) {
+    const history = readLineage(raw.lineage);
+    if (history) out.lineage = history;
+  }
   if (raw.egg && typeof raw.egg === 'object' && !Array.isArray(raw.egg)) {
-    const { theme, stage, inherited } = raw.egg as Record<string, unknown>;
+    const { theme, stage, inherited, child } = raw.egg as Record<string, unknown>;
     if (isTheme(theme) && (stage === 0 || stage === 1 || stage === 2)) {
-      out.egg = { theme, stage, ...(isPersonality(inherited) ? { inherited } : {}) };
+      const record = readHatchling(child, out.lineage ?? []);
+      out.egg = {
+        theme,
+        stage,
+        ...(isPersonality(inherited) ? { inherited } : {}),
+        ...(record && record.theme === theme && record.inherited === inherited
+          ? { child: record }
+          : {}),
+      };
     }
   }
   return out;
@@ -87,7 +101,7 @@ export type NestAction =
   | { kind: 'personality'; value: Personality }
   | { kind: 'autonomous'; value: boolean }
   | { kind: 'followMemory'; value: boolean }
-  | { kind: 'lay'; theme: EggTheme; inherited?: Personality }
+  | { kind: 'lay'; theme: EggTheme; inherited?: Personality; id?: string; parent?: string | null }
   | { kind: 'warm' }
   | { kind: 'hatch' }
   | { kind: 'cancel' }
@@ -104,7 +118,8 @@ export function changeNest(
     expectedEgg !== undefined &&
     (expectedEgg?.theme !== state.egg?.theme ||
       expectedEgg?.stage !== state.egg?.stage ||
-      expectedEgg?.inherited !== state.egg?.inherited)
+      expectedEgg?.inherited !== state.egg?.inherited ||
+      expectedEgg?.child?.id !== state.egg?.child?.id)
   ) {
     return state;
   }
@@ -119,26 +134,35 @@ export function changeNest(
       return { ...state, followMemory: action.value };
     case 'autonomous':
       return { ...state, autonomous: action.value };
-    case 'lay':
-      return state.egg
-        ? state
-        : {
-            ...state,
-            egg: {
-              theme: action.theme,
-              stage: 0,
-              ...(isPersonality(action.inherited) ? { inherited: action.inherited } : {}),
-            },
-          };
+    case 'lay': {
+      if (state.egg) return state;
+      const child =
+        action.id !== undefined && isPersonality(action.inherited)
+          ? nextHatchling(state.lineage ?? [], action.id, action.parent ?? null, action.theme, action.inherited)
+          : null;
+      if (action.id !== undefined && !child) return state;
+      const inherited = child?.inherited ?? action.inherited;
+      return {
+        ...state,
+        egg: {
+          theme: action.theme,
+          stage: 0,
+          ...(isPersonality(inherited) ? { inherited } : {}),
+          ...(child ? { child } : {}),
+        },
+      };
+    }
     case 'warm':
       if (!state.egg || state.egg.stage === 2) return state;
       return { ...state, egg: { ...state.egg, stage: state.egg.stage === 0 ? 1 : 2 } };
     case 'hatch': {
       if (state.egg?.stage !== 2) return state;
-      const { theme, inherited } = state.egg;
+      const { theme, inherited, child } = state.egg;
+      if (child && !readHatchling(child, state.lineage ?? [])) return state;
       return {
         ...state,
         egg: null,
+        ...(child ? { lineage: [...(state.lineage ?? []), child] } : {}),
         collection: THEMES.filter((id) => id === theme || state.collection.includes(id)),
         ...(inherited
           ? {

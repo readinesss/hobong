@@ -1,6 +1,7 @@
 /** 동반자 패키지: 기존 법정 인사정보 패키지와 분리. 충돌 시 자동 덮어쓰기 금지. */
 import { emptyLife, readLife, type LifeData } from '../character/life.ts';
 import { newNest, PERSONALITIES, THEMES, KEEPSAKE_TRAITS, type NestState } from '../character/nest.ts';
+import { mergeLineage, readHatchling, readLineage } from '../character/lineage.ts';
 import type { Prefs } from '../app/prefs.svelte.ts';
 
 export interface Companion {
@@ -31,6 +32,8 @@ function strictNest(value: unknown): NestState | null {
     return null;
   const collection = v.collection;
   if (!collection.every((id) => THEMES.some((theme) => id === theme))) return null;
+  const lineage = v.lineage === undefined ? undefined : readLineage(v.lineage);
+  if (lineage === null) return null;
   let egg: NestState['egg'] = null;
   if (v.egg !== null) {
     if (!v.egg || typeof v.egg !== 'object') return null;
@@ -39,7 +42,10 @@ function strictNest(value: unknown): NestState | null {
     if (!theme || (raw.stage !== 0 && raw.stage !== 1 && raw.stage !== 2)) return null;
     const inherited = PERSONALITIES.find((id) => id === raw.inherited);
     if (raw.inherited !== undefined && !inherited) return null;
-    egg = { theme, stage: raw.stage, ...(inherited ? { inherited } : {}) };
+    const child = raw.child === undefined ? undefined : readHatchling(raw.child, lineage ?? []);
+    if (child === null || (child && (child.theme !== theme || child.inherited !== inherited)))
+      return null;
+    egg = { theme, stage: raw.stage, ...(inherited ? { inherited } : {}), ...(child ? { child } : {}) };
   }
   const traits = v.traits;
   if (
@@ -52,7 +58,10 @@ function strictNest(value: unknown): NestState | null {
       ))
   )
     return null;
+  if (lineage?.some((child) => !collection.includes(child.theme) || !Array.isArray(traits) || !traits.includes(`${child.theme}:${child.inherited}`)))
+    return null;
   return {
+    ...(lineage ? { lineage } : {}),
     ...(Array.isArray(traits) ? { traits: KEEPSAKE_TRAITS.filter((id) => traits.includes(id)) } : {}),
     personality: v.personality as NestState['personality'],
     ...(typeof v.followMemory === 'boolean' ? { followMemory: v.followMemory } : {}),
@@ -115,6 +124,8 @@ export function mergeCompanion(
     return null;
   const localNest = prefs.nest ?? newNest();
   const remoteNest = incoming.prefs.nest ?? newNest();
+  const lineage = mergeLineage(localNest.lineage ?? [], remoteNest.lineage ?? []);
+  if (!lineage) return null;
   if (localNest.egg && remoteNest.egg && !same(localNest.egg, remoteNest.egg)) return null;
   if (localNest.egg && !remoteNest.egg && remoteNest.collection.includes(localNest.egg.theme))
     return null;
@@ -143,9 +154,12 @@ export function mergeCompanion(
     }),
   );
   if (!mergedLife) return null;
+  const activeEgg = localNest.egg ?? remoteNest.egg;
+  if (activeEgg?.child && !readHatchling(activeEgg.child, lineage)) return null;
   const nest: NestState = {
     ...(prefs.nest ? localNest : remoteNest),
-    egg: localNest.egg ?? remoteNest.egg,
+    egg: activeEgg,
+    ...(localNest.lineage || remoteNest.lineage ? { lineage } : {}),
     ...(localNest.traits || remoteNest.traits
       ? {
           traits: KEEPSAKE_TRAITS.filter(

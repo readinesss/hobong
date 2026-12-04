@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { bond, emptyLife, emptyWork, recordWork } from '../../src/lib/character/life.ts';
-import { newNest } from '../../src/lib/character/nest.ts';
+import { newNest, changeNest } from '../../src/lib/character/nest.ts';
 import {
   exportCompanion,
   inspectCompanion,
@@ -42,6 +42,19 @@ describe('동반자 패키지', () => {
     ]);
     const pack = JSON.parse(exportCompanion(emptyLife(), { nest: remote }));
     pack.prefs.nest.traits = ['star:curious'];
+    expect(inspectCompanion(JSON.stringify(pack))).toBeNull();
+  });
+
+  it('개체 계보를 복원하고 변조된 부모 관계를 거부한다', () => {
+    let nest = changeNest(newNest(), { kind: 'lay', theme: 'sun', inherited: 'calm', id: 'a'.repeat(32) });
+    nest = changeNest(changeNest(nest, { kind: 'warm' }), { kind: 'warm' });
+    nest = changeNest(nest, { kind: 'hatch' });
+    const raw = exportCompanion(emptyLife(), { nest });
+    const incoming = inspectCompanion(raw);
+    if (!incoming) throw new Error('invalid');
+    expect(mergeCompanion(emptyLife(), {}, incoming)?.prefs.nest?.lineage).toEqual(nest.lineage);
+    const pack = JSON.parse(raw);
+    pack.prefs.nest.lineage[0].generation = 5;
     expect(inspectCompanion(JSON.stringify(pack))).toBeNull();
   });
 

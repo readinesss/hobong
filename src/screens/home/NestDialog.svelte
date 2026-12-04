@@ -1,6 +1,8 @@
 <script lang="ts">
   import { prefs } from '../../lib/app/prefs.svelte.ts';
-  import type { Look } from '../../lib/character/look.ts';
+  import { resolveLook, type Look } from '../../lib/character/look.ts';
+  import { defaultLook } from '../../lib/store/defaults.ts';
+  import { hatchlingColors, LINEAGE_LIMIT, type Hatchling } from '../../lib/character/lineage.ts';
   import {
     NAMES,
     THEMES,
@@ -31,6 +33,17 @@
   let message = $state('');
   let revealed = $state<EggTheme | null>(null);
   let revealedTrait = $state<Personality>();
+  let revealedChild = $state<Hatchling>();
+  let parent = $state('');
+  const history = $derived(nest.lineage ?? []);
+  const ancestor = $derived(history.find((child) => child.id === parent));
+
+  function childLook(child: Hatchling) {
+    return resolveLook(characterRules, 'chick', 1, 'off', {
+      ...defaultLook(),
+      ...hatchlingColors(child.bodyTheme, child.inherited),
+    });
+  }
   let demo = $state(0);
 
   function toggleMotion(event: Event) {
@@ -49,12 +62,15 @@
   }
 
   function lay() {
+    const id = Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) =>
+      byte.toString(16).padStart(2, '0'),
+    ).join('');
     const result = prefs.changeNest(
-      { kind: 'lay', theme: selected, inherited: activePersonality },
+      { kind: 'lay', theme: selected, inherited: activePersonality, id, parent: parent || null },
       null,
     );
     revealed = null;
-    message = result.applied ? '새 기념 알이 생겼어요.' : '이미 품고 있는 알이 있어요.';
+    message = result.applied ? '새 기념 알이 생겼어요.' : '알 또는 계보 상태를 다시 확인해 주세요.';
   }
 
   function hatch() {
@@ -67,6 +83,7 @@
     }
     revealed = egg.theme;
     revealedTrait = egg.inherited;
+    revealedChild = egg.child;
     message = `${NAMES[egg.theme]}의 기념을 도감에서 확인해 보세요!`;
   }
 </script>
@@ -88,13 +105,18 @@
         <progress max="2" value={nest.egg.stage} aria-label="알 품기 진행률"></progress>
       {:else if revealed && nest.collection.includes(revealed)}
         <div class="reveal" data-testid="nest-reveal">
-          <Sprite sprite={characterRules.egg} frame={3} scale={3} animate={false} />
+          {#if revealedChild}
+            <Sprite look={childLook(revealedChild)} scale={3} animate={false} pose={{ smile: revealedTrait === 'lively' }} label="새로 태어난 솜봉이" />
+          {:else}
+            <Sprite sprite={characterRules.egg} frame={3} scale={3} animate={false} />
+          {/if}
         </div>
         <p>{NAMES[revealed]}의 기념이 태어났어요!</p>
         <p class="cap">{THEME_STORIES[revealed]}</p>
         {#if revealedTrait}
           <p class="cap">이어받은 성격: {PERSONALITY_NAMES[revealedTrait]}</p>
         {/if}
+        {#if revealedChild}<p>{revealedChild.generation}세대 솜봉이</p>{/if}
         <button type="button" class="btn small" onclick={() => (revealed = null)}>둥지로</button>
       {:else}
         {#key demo}
@@ -181,7 +203,20 @@
           {/each}
         </div>
         <p class="cap">{THEME_STORIES[selected]}</p>
-        <button type="button" class="btn primary" onclick={lay}>알 낳기</button>
+        <label class="stack">
+          계승할 부모 솜봉이
+          <select class="input" bind:value={parent}>
+            <option value="">현재 호봉이 · 새 계보</option>
+            {#each history as child, index (child.id)}
+              <option value={child.id}>{index + 1}번 · {NAMES[child.theme]} · {child.generation}세대</option>
+            {/each}
+          </select>
+        </label>
+        {#if ancestor}
+          <p class="cap">부모의 몸 색과 성격을 이어받아요. 새 알의 테마는 직접 선택해요.</p>
+        {/if}
+        <button type="button" class="btn primary" disabled={history.length >= LINEAGE_LIMIT} onclick={lay}>알 낳기</button>
+        {#if history.length >= LINEAGE_LIMIT}<p>개체 기록 한도에 도달했어요. 기존 개체는 보존해요.</p>{/if}
       {/if}
       <p role="status">{message}</p>
     </fieldset>
@@ -214,7 +249,22 @@
           </li>
         {/each}
       </ul>
-      <p class="cap muted">새 알은 낳을 때의 호봉이 성격을 이어받아요. 기존 알과 도감은 그대로예요.</p>
+      <p class="cap muted">새 알은 선택한 부모 또는 현재 호봉이의 성격을 이어받아요. 기존 알과 도감은 그대로예요.</p>
+      <details>
+        <summary>개체별 계보 ({history.length}/{LINEAGE_LIMIT})</summary>
+        <p class="cap muted">한 부모의 색과 성격을 이어받는 놀이용 계승이에요. 기존 도감에는 개체를 임의로 추가하지 않아요.</p>
+        <ol class="lineage">
+          {#each history as child, index (child.id)}
+            <li class="row">
+              <Sprite look={childLook(child)} scale={1} animate={false} pose={{ smile: child.inherited === 'lively' }} />
+              <div class="stack">
+                <p>{index + 1}번 · {NAMES[child.theme]} · {child.generation}세대</p>
+                <p class="cap">{PERSONALITY_NAMES[child.inherited]} · {child.parent ? '부모 ' + (history.findIndex((item) => item.id === child.parent) + 1) + '번' : '새 계보'}</p>
+              </div>
+            </li>
+          {/each}
+        </ol>
+      </details>
     </fieldset>
   </div>
 </Modal>
