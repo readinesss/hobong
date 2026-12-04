@@ -9,7 +9,13 @@
   import Modal from '../../lib/ui/Modal.svelte';
   import WorldThreeScene from './WorldThreeScene.svelte';
   import WorldFishing from './WorldFishing.svelte';
-  import { SCENERY_KEY, SCENERY_IDS, SCENERY_LINES, loadScenery, saveScenery } from '../../lib/game/world-scenery.ts';
+  import {
+    SCENERY_KEY,
+    SCENERY_IDS,
+    SCENERY_LINES,
+    loadScenery,
+    saveScenery,
+  } from '../../lib/game/world-scenery.ts';
   import {
     airAdvance,
     airCruise,
@@ -558,13 +564,24 @@
     </div>
     <p class="note" role="status">{message}</p>
     <div class="row wrap world-quiet">
-      <button type="button" class="btn" disabled={flight !== null} onclick={pet}>호봉이 쓰다듬기</button>
-      <button type="button" class="btn" disabled={!place || flight !== null || scenery === null} onclick={observe}>함께 풍경 감상</button>
+      <button type="button" class="btn" disabled={flight !== null} onclick={pet}>
+        호봉이 쓰다듬기
+      </button>
+      <button
+        type="button"
+        class="btn"
+        disabled={!place || flight !== null || scenery === null}
+        onclick={observe}
+      >
+        함께 풍경 감상
+      </button>
       <span class="cap muted">계절 풍경 {scenery?.length ?? 0}/{SCENERY_IDS.length}</span>
     </div>
     <p class="cap muted">WASD·방향키 이동 / F 비행·착지 / E 교감 / Q 또는 마우스 드래그 회전</p>
     {#if air}
-      <p class="cap muted">고도 2.8m 이상이면 마을 안의 나무 위를 날 수 있어요. 경계 밖으로는 나갈 수 없어요.</p>
+      <p class="cap muted">
+        고도 2.8m 이상이면 마을 안의 나무 위를 날 수 있어요. 경계 밖으로는 나갈 수 없어요.
+      </p>
       <div class="row wrap">
         <strong>고도 {air.altitude.toFixed(1)}m</strong>
         {#each [{ label: '상승 (R)', sign: 1 }, { label: '하강 (V)', sign: -1 }] as control (control.sign)}
@@ -748,7 +765,8 @@
           <strong>{destination.name}</strong>
           {#each SEASONS as item (item)}
             <span class="tag" class:seen={scenery?.includes(`${destination.id}:${item}`)}>
-              {seasonNames[item]} {scenery?.includes(`${destination.id}:${item}`) ? '✓' : '·'}
+              {seasonNames[item]}
+              {scenery?.includes(`${destination.id}:${item}`) ? '✓' : '·'}
             </span>
           {/each}
         </div>
@@ -796,8 +814,13 @@
     justify-content: space-between;
     gap: 8px;
   }
-  .world-quiet { gap: 8px; }
-  .seen { background: #d3e9d0; color: #285c35; }
+  .world-quiet {
+    gap: 8px;
+  }
+  .seen {
+    background: #d3e9d0;
+    color: #285c35;
+  }
   .travel-select {
     flex-wrap: wrap;
   }
