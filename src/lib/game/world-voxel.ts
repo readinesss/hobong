@@ -24,6 +24,7 @@ export function worldBlocks(
   season: Season,
   life: WorldLife | null,
   resident: Point = { x: 3, y: 4 },
+  sculpted = false,
 ): Block[] {
   const grass = { spring: '#accb83', summer: '#78b86a', autumn: '#d2af68', winter: '#deebeb' }[
     season
@@ -41,10 +42,10 @@ export function worldBlocks(
       const water = tile === '~';
       const variation = (x * 19 + y * 31 + x * y * 7) % 13;
       const shades = {
-        spring: ['#accb83', '#b9d28e', '#a2c27b'],
-        summer: ['#78b86a', '#83be74', '#70ad62'],
-        autumn: ['#d2af68', '#c9a56b', '#dfbd79'],
-        winter: ['#deebeb', '#d5e4e8', '#e8f1f0'],
+        spring: ['#accb83', '#b0cd86', '#a7c77e'],
+        summer: ['#78b86a', '#7cba6d', '#74b467'],
+        autumn: ['#d2af68', '#ceab69', '#d7b36e'],
+        winter: ['#deebeb', '#dbe9ea', '#e3eded'],
       };
       const color = water
         ? '#72abc5'
@@ -53,7 +54,7 @@ export function worldBlocks(
           : (shades[season][variation % 3] ?? grass);
       box(x, y, -0.28, 1, 1, water ? 0.15 : 0.28, color);
       if (tile === '#') {
-        if (y === 0 && (x === 1 || x === 2)) continue;
+        if (sculpted || (y === 0 && (x === 1 || x === 2))) continue;
         const h = 0.75 + variation * 0.06;
         const crown = season === 'spring' && variation % 5 === 0 ? '#dfacb5' : leaves;
         box(x + 0.22, y + 0.22, 0.008, 0.63, 0.63, 0.014, '#819b68');
