@@ -450,14 +450,14 @@ export function createBirdRig(look: Look, palette: readonly string[]): BirdRig {
       const frame = color(0);
       const lens = color(8);
       for (const side of [-1, 1]) {
-        const x = side * 0.115 * size;
-        const y = 0.275 * size;
+        const x = side * 0.108 * size;
+        const y = 0.265 * size;
         const z = headZ + 0.035;
         for (let i = 0; i < 20; i += 1) {
           const angle = (i / 20) * Math.PI * 2;
           ellipsoid(
-            [x + Math.cos(angle) * 0.102 * size, y, z + Math.sin(angle) * 0.076 * size],
-            [0.019, 0.026, 0.019],
+            [x + Math.cos(angle) * 0.09 * size, y, z + Math.sin(angle) * 0.069 * size],
+            [0.012, 0.019, 0.012],
             frame,
             'head',
           );
@@ -466,7 +466,7 @@ export function createBirdRig(look: Look, palette: readonly string[]): BirdRig {
           ellipsoid([x, y - 0.005, z], [0.085 * size, 0.019, 0.064 * size], lens, 'head');
         ellipsoid([side * 0.22 * size, y - 0.09, z], [0.019, 0.12, 0.018], frame, 'head');
       }
-      ellipsoid([0, 0.285 * size, headZ + 0.053], [0.038, 0.025, 0.017], frame, 'head');
+      ellipsoid([0, 0.285 * size, headZ + 0.053], [0.034, 0.019, 0.012], frame, 'head');
       continue;
     }
     const mesh = meshBlocks(prop.blocks);
@@ -500,6 +500,7 @@ export interface RigPose {
   feet?: [V, V];
   bank?: number;
   mood?: string;
+  delight?: number;
 }
 function angles(name: Joint, clip: Clip, t: number): V {
   const side = name.endsWith('L') ? -1 : 1;
@@ -604,7 +605,14 @@ export function boneTransforms(rig: BirdRig, pose: RigPose): Transform[] {
   };
   const blend = Math.max(0, Math.min(1, pose.blend ?? 1));
   for (const [i, bone] of rig.bones.entries()) {
-    const a = angles(JOINTS[i]!, pose.clip, pose.time);
+    const name = JOINTS[i]!;
+    const a = angles(name, pose.clip, pose.time);
+    const delight = Math.max(0, Math.min(1, pose.delight ?? 0));
+    if (name === 'head') a[0] -= delight * 0.12;
+    if (name.startsWith('shoulder') && delight > 0) {
+      const side = name.endsWith('L') ? -1 : 1;
+      a[1] = a[1] * (1 - delight) + side * Math.sin(pose.time * 15) * 0.45 * delight;
+    }
     if (JOINTS[i] === 'body' && pose.clip === 'fly')
       a[1] += Math.max(-0.45, Math.min(0.45, pose.bank ?? 0));
     if (JOINTS[i] === 'head' && pose.mood === 'tired') a[0] += 0.12;
@@ -659,7 +667,7 @@ export function skinBird(rig: BirdRig, pose: RigPose): Mesh {
   const eyeL = index('eyeL');
   const eyeR = index('eyeR');
   const closed = pose.blink || pose.mood === 'sleep';
-  const cheerful = ['celebrate', 'payday', 'off', 'lunch', 'vacation'].includes(pose.mood ?? '');
+  const cheerful = (pose.delight ?? 0) > 0.2 || ['celebrate', 'payday', 'off', 'lunch', 'vacation'].includes(pose.mood ?? '');
   for (let i = 0; i < rig.vertices.length; i += 1) {
     const v = rig.vertices[i]!;
     const a = transforms[v.a]!.r;
