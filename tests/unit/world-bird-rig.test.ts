@@ -115,7 +115,10 @@ describe('접지·깃털·메시 토폴로지', () => {
     const rig = createBirdRig(look(forms[3]!), characterRules.palette);
     const l = rig.bones[JOINTS.indexOf('footL')]!.bind;
     const r = rig.bones[JOINTS.indexOf('footR')]!.bind;
-    const feet: [typeof l, typeof r] = [[l[0], l[1], 0.065], [r[0], r[1], 0.065]];
+    const feet: [typeof l, typeof r] = [
+      [l[0], l[1], 0.065],
+      [r[0], r[1], 0.065],
+    ];
     const transforms = boneTransforms(rig, { clip: 'idle', time: 0, feet });
     expect(transforms[JOINTS.indexOf('footL')]!.p[2]).toBeCloseTo(0.065, 5);
     expect(transforms[JOINTS.indexOf('footR')]!.p[2]).toBeCloseTo(0.065, 5);
