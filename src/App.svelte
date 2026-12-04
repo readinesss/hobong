@@ -492,14 +492,6 @@
       display: none;
     }
   }
-  @media (min-width: 720px) {
-    .contact-launch {
-      position: fixed;
-      right: calc(12px + var(--safe-r));
-      bottom: calc(12px + var(--safe-b));
-      z-index: 40;
-    }
-  }
   .boot {
     min-height: 100vh;
   }
