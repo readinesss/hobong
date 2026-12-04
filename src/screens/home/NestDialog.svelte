@@ -305,13 +305,13 @@
   :global(html[data-motion='reduced']) .shell,
   :global(html[data-motion='reduced']) .reveal,
   :global(html[data-motion='reduced']) .friend.demo {
-    animation: none;
+    animation: none !important;
   }
   @media (prefers-reduced-motion: reduce) {
     .shell,
     .reveal,
     .friend.demo {
-      animation: none;
+      animation: none !important;
     }
   }
 </style>
