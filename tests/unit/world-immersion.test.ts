@@ -7,7 +7,10 @@ import { walkable } from '../../src/lib/game/world.ts';
 
 describe('카메라, 실내, 주민', () => {
   it('광선의 방향과 실제 장애물 위치를 고려한다', () => {
-    const box = { min: [1, -1, -1] as [number, number, number], max: [2, 1, 1] as [number, number, number] };
+    const box = {
+      min: [1, -1, -1] as [number, number, number],
+      max: [2, 1, 1] as [number, number, number],
+    };
     expect(rayEntry([0, 0, 0], [1, 0, 0], box)).toBe(1);
     expect(rayEntry([0, 0, 0], [-1, 0, 0], box)).toBe(Infinity);
     expect(rayEntry([0, 2, 0], [1, 0, 0], box)).toBe(Infinity);
