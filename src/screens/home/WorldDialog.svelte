@@ -77,7 +77,19 @@
   const seasonNames = { spring: '봄', summer: '여름', autumn: '가을', winter: '겨울' };
   const decorationNames = { plain: '기본 집', lantern: '등불', flowers: '화단', books: '책장' };
   const gardenNames = { empty: '빈 화단', seed: '씨앗', sprout: '새싹', bloom: '꽃이 활짝' };
-  const resident = $derived(point.x === 3 && point.y === 4);
+  const residentRoute = [
+    { x: 3, y: 4 },
+    { x: 3, y: 3 },
+    { x: 4, y: 3 },
+    { x: 5, y: 3 },
+    { x: 5, y: 4 },
+    { x: 4, y: 4 },
+  ];
+  let residentIndex = 0;
+  let residentPoint = $state({ ...residentRoute[0]! });
+  const resident = $derived(
+    Math.abs(point.x - residentPoint.x) + Math.abs(point.y - residentPoint.y) <= 1 && !placeAt(point),
+  );
   let message = $state('바람의 둥지에 도착했어요. 함께 산책해요!');
   const place = $derived(placeAt(point));
   const cameraX = $derived(cameraOffset(point.x, WORLD_WIDTH, zoom));
@@ -119,6 +131,11 @@
       if (!held.length && climb === 0 && !air.vx && !air.vy) return;
       advanceAir([...held], dt, climb, true);
     }, 33);
+    const residentTimer = window.setInterval(() => {
+      if (document.hidden || env.reduced || resident || flight) return;
+      residentIndex = (residentIndex + 1) % residentRoute.length;
+      residentPoint = { ...residentRoute[residentIndex]! };
+    }, 5500);
     const timer = window.setInterval(() => {
       if ((!automatic && !target) || document.hidden || flight) return;
       if (automatic && env.reduced) return;
@@ -146,6 +163,7 @@
       window.removeEventListener('blur', clearInput);
       document.removeEventListener('visibilitychange', clearInput);
       window.clearInterval(flightTimer);
+      window.clearInterval(residentTimer);
       window.clearInterval(timer);
     };
   });
@@ -411,6 +429,7 @@
           {look}
           point={air ?? point}
           altitude={air?.altitude ?? 1.7}
+          {residentPoint}
           {season}
           {living}
           {night}
@@ -447,7 +466,7 @@
                     <span class="landmark">{living?.garden === 'bloom' ? '❀' : '✿'}</span>
                   {:else if landmark}
                     <span class="landmark">{landmark.mark}</span>
-                  {:else if x === 3 && y === 4}
+                  {:else if x === residentPoint.x && y === residentPoint.y}
                     <span class="resident">솔</span>
                   {/if}
                 </span>
@@ -480,6 +499,7 @@
               <rect {x} {y} width="1" height="1" fill={miniColor(tile)} />
             {/each}
           {/each}
+          <circle cx={residentPoint.x + 0.5} cy={residentPoint.y + 0.5} r="0.38" fill="#f6b986" />
           {#each PLACES as item (item.id)}
             <circle cx={item.x + 0.5} cy={item.y + 0.5} r="0.32" fill="#fff1bc" />
           {/each}
