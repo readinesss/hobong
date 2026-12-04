@@ -86,9 +86,10 @@ export function recordedCareer(
   let lastEnd = '';
   for (const interval of intervals) {
     if (interval.end <= lastEnd) continue;
-    days += interval.start > lastEnd
-      ? diffDays(interval.start, interval.end) + 1
-      : diffDays(lastEnd, interval.end);
+    days +=
+      interval.start > lastEnd
+        ? diffDays(interval.start, interval.end) + 1
+        : diffDays(lastEnd, interval.end);
     lastEnd = interval.end;
   }
   return { days: intervals.length || !unknown ? days : null, unknown };

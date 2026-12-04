@@ -46,7 +46,12 @@ describe('동반자 패키지', () => {
   });
 
   it('개체 계보를 복원하고 변조된 부모 관계를 거부한다', () => {
-    let nest = changeNest(newNest(), { kind: 'lay', theme: 'sun', inherited: 'calm', id: 'a'.repeat(32) });
+    let nest = changeNest(newNest(), {
+      kind: 'lay',
+      theme: 'sun',
+      inherited: 'calm',
+      id: 'a'.repeat(32),
+    });
     nest = changeNest(changeNest(nest, { kind: 'warm' }), { kind: 'warm' });
     nest = changeNest(nest, { kind: 'hatch' });
     const raw = exportCompanion(emptyLife(), { nest });

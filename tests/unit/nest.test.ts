@@ -49,9 +49,25 @@ describe('둥지', () => {
     let state = changeNest(newNest(), { kind: 'lay', theme: 'leaf', inherited: 'curious', id });
     state = changeNest(changeNest(state, { kind: 'warm' }), { kind: 'warm' });
     state = changeNest(state, { kind: 'hatch' });
-    expect(state.lineage?.[0]).toMatchObject({ id, generation: 1, parent: null, bodyTheme: 'leaf' });
-    state = changeNest(state, { kind: 'lay', theme: 'star', inherited: 'calm', id: 'b'.repeat(32), parent: id });
-    expect(state.egg?.child).toMatchObject({ generation: 2, parent: id, bodyTheme: 'leaf', inherited: 'curious' });
+    expect(state.lineage?.[0]).toMatchObject({
+      id,
+      generation: 1,
+      parent: null,
+      bodyTheme: 'leaf',
+    });
+    state = changeNest(state, {
+      kind: 'lay',
+      theme: 'star',
+      inherited: 'calm',
+      id: 'b'.repeat(32),
+      parent: id,
+    });
+    expect(state.egg?.child).toMatchObject({
+      generation: 2,
+      parent: id,
+      bodyTheme: 'leaf',
+      inherited: 'curious',
+    });
     state = changeNest(changeNest(state, { kind: 'warm' }), { kind: 'warm' });
     state = changeNest(state, { kind: 'hatch' });
     expect(state.lineage).toHaveLength(2);

@@ -149,7 +149,13 @@ export function changeNest(
       if (state.egg) return state;
       const child =
         action.id !== undefined && isPersonality(action.inherited)
-          ? nextHatchling(state.lineage ?? [], action.id, action.parent ?? null, action.theme, action.inherited)
+          ? nextHatchling(
+              state.lineage ?? [],
+              action.id,
+              action.parent ?? null,
+              action.theme,
+              action.inherited,
+            )
           : null;
       if (action.id !== undefined && !child) return state;
       const inherited = child?.inherited ?? action.inherited;

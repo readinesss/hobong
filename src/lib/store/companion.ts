@@ -53,7 +53,12 @@ function strictNest(value: unknown): NestState | null {
     const child = raw.child === undefined ? undefined : readHatchling(raw.child, lineage ?? []);
     if (child === null || (child && (child.theme !== theme || child.inherited !== inherited)))
       return null;
-    egg = { theme, stage: raw.stage, ...(inherited ? { inherited } : {}), ...(child ? { child } : {}) };
+    egg = {
+      theme,
+      stage: raw.stage,
+      ...(inherited ? { inherited } : {}),
+      ...(child ? { child } : {}),
+    };
   }
   const traits = v.traits;
   if (
@@ -66,7 +71,14 @@ function strictNest(value: unknown): NestState | null {
       ))
   )
     return null;
-  if (lineage?.some((child) => !collection.includes(child.theme) || !Array.isArray(traits) || !traits.includes(`${child.theme}:${child.inherited}`)))
+  if (
+    lineage?.some(
+      (child) =>
+        !collection.includes(child.theme) ||
+        !Array.isArray(traits) ||
+        !traits.includes(`${child.theme}:${child.inherited}`),
+    )
+  )
     return null;
   return {
     ...(lineage ? { lineage } : {}),
