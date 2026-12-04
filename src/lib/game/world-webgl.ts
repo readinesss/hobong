@@ -33,6 +33,7 @@ uniform float uFlight;
 uniform float uPhase;
 varying vec3 vColor;
 varying float vDepth;
+varying vec3 vWorld;
 void main() {
   vec3 p = aPosition;
   if (uActor > 0.5) {
@@ -52,19 +53,25 @@ void main() {
     (farPlane - nearPlane), depth);
   vColor = aColor;
   vDepth = depth;
+  vWorld = p + uOffset;
 }
 `;
 const FRAGMENT = `
 precision mediump float;
 uniform vec3 uSky;
 uniform float uNight;
+uniform float uActor;
+uniform vec3 uActorPosition;
 varying vec3 vColor;
 varying float vDepth;
 void main() {
   vec3 light = mix(vec3(1.0, 0.98, 0.94), vec3(0.51, 0.63, 0.89), uNight);
   float fog = smoothstep(11.0, 44.0, vDepth);
   vec3 warm = mix(vColor * light, vec3(1.0,0.87,0.64)*vColor, (1.0-uNight)*0.10);
-  gl_FragColor = vec4(mix(warm, uSky, fog * 0.86), 1.0);
+  float radius = 0.37 + uActorPosition.z * 0.10;
+  float shadow = (1.0-smoothstep(radius*0.22,radius,length(vWorld.xy-uActorPosition.xy))) *
+    (1.0-uActor) * (1.0-smoothstep(0.16,0.48,vWorld.z)) * 0.28;
+  gl_FragColor = vec4(mix(warm*(1.0-shadow), uSky, fog * 0.86), 1.0);
 }
 `;
 function shader(gl: WebGLRenderingContext, type: number, source: string): WebGLShader {
@@ -108,7 +115,7 @@ export interface WorldRenderer {
 }
 /** One terrain batch and one character batch, depth-tested in actual perspective. */
 export function createWorldRenderer(canvas: HTMLCanvasElement): WorldRenderer | null {
-  const context = canvas.getContext('webgl', { alpha: false, antialias: true, depth: true });
+  const context = canvas.getContext('webgl', { alpha: true, antialias: true, depth: true });
   if (!context) return null;
   const gl: WebGLRenderingContext = context;
   const program = programOf(gl);
@@ -132,6 +139,7 @@ export function createWorldRenderer(canvas: HTMLCanvasElement): WorldRenderer | 
   const moving = uniform('uMoving');
   const aspect = uniform('uAspect');
   const actorMode = uniform('uActor');
+  const actorPosition = uniform('uActorPosition');
   const flight = uniform('uFlight');
   const phase = uniform('uPhase');
   const sky = uniform('uSky');
@@ -167,7 +175,7 @@ export function createWorldRenderer(canvas: HTMLCanvasElement): WorldRenderer | 
       if (disposed || gl.isContextLost()) return;
       const tint: [number, number, number] = night ? [0.13, 0.19, 0.31] : [0.62, 0.78, 0.82];
       gl.viewport(0, 0, canvas.width, canvas.height);
-      gl.clearColor(tint[0], tint[1], tint[2], 1);
+      gl.clearColor(0, 0, 0, 0);
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
       gl.uniform3f(sky, ...tint);
       gl.uniform1f(nightMode, night ? 1 : 0);
@@ -176,6 +184,7 @@ export function createWorldRenderer(canvas: HTMLCanvasElement): WorldRenderer | 
       gl.uniform1f(distance, camera.distance);
       gl.uniform2f(pitch, Math.cos(camera.pitch), Math.sin(camera.pitch));
       gl.uniform1f(aspect, canvas.width / canvas.height);
+      gl.uniform3f(actorPosition, actor.x, actor.y, actor.z);
       gl.uniform1f(actorMode, 0);
       gl.uniform3f(offset, 0, 0, 0);
       batch(terrainBuffer, terrainCount);
