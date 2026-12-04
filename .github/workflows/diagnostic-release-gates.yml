@@ -1,0 +1,57 @@
+name: Diagnostic release gates
+on:
+  push:
+    branches: ['codex/diagnostic-release-gates-1addda9']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Actual formatter patch
+        run: |
+          npx prettier --write src/lib/store/payroll.ts src/lib/character/life-album.ts src/screens/home/PayrollDialog.svelte src/screens/Welcome.svelte tests/unit/payroll.test.ts tests/unit/life-album.test.ts tests/e2e/onboarding.spec.ts tests/e2e/payroll.spec.ts tests/e2e/responsive.spec.ts
+          git diff
+          npm run format:check
+      - run: npm run lint
+      - run: npm run check
+      - run: npm test
+      - run: npm run rules:check
+      - run: npm run build
+  browser:
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npx prettier --write src/lib/store/payroll.ts src/lib/character/life-album.ts src/screens/home/PayrollDialog.svelte src/screens/Welcome.svelte tests/unit/payroll.test.ts tests/unit/life-album.test.ts tests/e2e/onboarding.spec.ts tests/e2e/payroll.spec.ts tests/e2e/responsive.spec.ts
+      - run: npm run build
+      - run: npx playwright install --with-deps ${{ matrix.browser }}
+      - name: Release regression (file protocol, desktop and mobile projects)
+        run: npx playwright test tests/e2e/life.spec.ts tests/e2e/payroll.spec.ts tests/e2e/onboarding.spec.ts tests/e2e/responsive.spec.ts tests/e2e/offline.spec.ts
+        env:
+          E2E_BROWSERS: ${{ matrix.browser }}
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: release-regression-${{ matrix.browser }}
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 14
