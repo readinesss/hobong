@@ -158,7 +158,8 @@
       const dy = goal.y - displayed.y;
       const length = Math.hypot(dx, dy);
       // Keep walking speed compatible with stride length; large jumps are teleports.
-      const step = reduced || inFlight || length > 2.5 ? t : Math.min(t, (dt * 1.6) / (length || 1));
+      const step =
+        reduced || inFlight || length > 2.5 ? t : Math.min(t, (dt * 1.6) / (length || 1));
       if (length > 2.5) plants = null;
       const x = displayed.x + dx * step;
       const y = displayed.y + dy * step;
