@@ -24,9 +24,8 @@
 <details class="stack">
   <summary>기술정보수당 상한 참고</summary>
   <p class="cap muted">
-    {cite(rulesFor(2026).laws, TECH_ALLOWANCE_SOURCE)} · 2026년 9월 29일 개정 판본.
-    지급대상 1)~6) 중 숫자 계급 일반직의 단순 상한만 보여 줘요.
-    자격증만으로 지급 자격을 판단하지 않아요.
+    {cite(rulesFor(2026).laws, TECH_ALLOWANCE_SOURCE)} · 2026년 9월 29일 개정 판본. 지급대상 1)~6) 중
+    숫자 계급 일반직의 단순 상한만 보여 줘요. 자격증만으로 지급 자격을 판단하지 않아요.
   </p>
   <label class="stack">
     기관 확인 지급 대상
@@ -54,13 +53,16 @@
   <p>기술정보수당 월 상한: {fmt(tech.base)}</p>
   <p>자격 가산금 월 상한: {fmt(tech.addition)}</p>
   <p class="cap muted">
-    여러 자격증을 중복 합산하지 않아요. 기관 지급액, 별도 가산, 감액, 중복 제한은 따로 확인해 주세요.
-    실제 명세에 자동 반영하지 않아요.
+    여러 자격증을 중복 합산하지 않아요. 기관 지급액, 별도 가산, 감액, 중복 제한은 따로 확인해
+    주세요. 실제 명세에 자동 반영하지 않아요.
   </p>
 </details>
 <details class="stack">
   <summary>연금·건강보험 산식 참고</summary>
-  <p class="cap muted">2026년 요율만 지원해요. 가입 여부·상하한·절사·정산 전 산식 참고이며 실제 공제액과 달라질 수 있어요.</p>
+  <p class="cap muted">
+    2026년 요율만 지원해요. 가입 여부·상하한·절사·정산 전 산식 참고이며 실제 공제액과 달라질 수
+    있어요.
+  </p>
   <label class="stack">
     적용 연도
     <input class="input" type="number" bind:value={year} />
@@ -76,6 +78,8 @@
   <p>일반기여금 (9%): {fmt(insurance.pension)}</p>
   <p>건강보험 본인부담 (3.595%): {fmt(insurance.health)}</p>
   <p>장기요양 본인부담 (0.4724%): {fmt(insurance.care)}</p>
-  <p class="cap muted">기준소득월액과 보수월액은 서로 다를 수 있어요. 실제 월 총보수로 대체하지 않아요.</p>
+  <p class="cap muted">
+    기준소득월액과 보수월액은 서로 다를 수 있어요. 실제 월 총보수로 대체하지 않아요.
+  </p>
   <p class="cap muted">근거: 연금법 제67조 및 국민건강보험공단 2026년도 보험료율 인상 안내.</p>
 </details>

@@ -234,7 +234,14 @@ export function seniorAllowanceCap(base: number, promoted: number): number | nul
 
 /** Verified reference ceilings only; never assign an entitlement or a paid amount. */
 export const TECH_ALLOWANCE_SOURCE = { law: 'allowance', article: '별표 11 제1호' } as const;
-export const CERT_LEVELS = ['unknown', 'none', 'professional', 'masterEngineer', 'engineer', 'industrial'] as const;
+export const CERT_LEVELS = [
+  'unknown',
+  'none',
+  'professional',
+  'masterEngineer',
+  'engineer',
+  'industrial',
+] as const;
 export type CertLevel = (typeof CERT_LEVELS)[number];
 export type Eligibility = 'unknown' | 'yes' | 'no';
 
@@ -254,19 +261,26 @@ export function technologyCeiling(
     engineer: 30000,
     industrial: 20000,
   };
-  return { base: rank <= 5 ? 50000 : rank <= 7 ? 30000 : 20000, addition: limits[certificate] ?? null };
+  return {
+    base: rank <= 5 ? 50000 : rank <= 7 ? 30000 : 20000,
+    addition: limits[certificate] ?? null,
+  };
 }
 
 const referenceBase = (n: number | null): n is number =>
   n !== null && Number.isSafeInteger(n) && n > 0 && n <= 1_000_000_000;
 
 /** 2026 employee rates, raw mathematical amounts before caps, rounding, reductions and settlement. */
-export function insuranceReference(year: number, pensionBase: number | null, healthBase: number | null) {
+export function insuranceReference(
+  year: number,
+  pensionBase: number | null,
+  healthBase: number | null,
+) {
   if (year !== 2026) return { pension: null, health: null, care: null };
   return {
-    pension: referenceBase(pensionBase) ? pensionBase * 9 / 100 : null,
-    health: referenceBase(healthBase) ? healthBase * 3595 / 100000 : null,
-    care: referenceBase(healthBase) ? healthBase * 9448 / 2000000 : null,
+    pension: referenceBase(pensionBase) ? (pensionBase * 9) / 100 : null,
+    health: referenceBase(healthBase) ? (healthBase * 3595) / 100000 : null,
+    care: referenceBase(healthBase) ? (healthBase * 9448) / 2000000 : null,
   };
 }
 
