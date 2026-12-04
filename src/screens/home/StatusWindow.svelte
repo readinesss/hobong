@@ -51,12 +51,20 @@
   let cancelDeparture: (() => void) | undefined;
   function enterWorld(event: MouseEvent) {
     if (departing || exploring) return;
-    if (event.currentTarget instanceof HTMLElement) event.currentTarget.focus({ preventScroll: true });
+    if (event.currentTarget instanceof HTMLElement)
+      event.currentTarget.focus({ preventScroll: true });
     departing = true;
-    cancelDeparture = departWorld(petEl?.querySelector('canvas') ?? null, look, () => {
-      departing = false;
-      exploring = true;
-    }, () => { departing = false; });
+    cancelDeparture = departWorld(
+      petEl?.querySelector('canvas') ?? null,
+      look,
+      () => {
+        departing = false;
+        exploring = true;
+      },
+      () => {
+        departing = false;
+      },
+    );
   }
   onMount(() => () => cancelDeparture?.());
   let seniorPreview = $state(false);
