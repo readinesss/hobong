@@ -21,6 +21,7 @@
   import { initPress } from './lib/fx/press.ts';
   import { clearSparkles } from './lib/fx/sparkle.ts';
   import { initTooltip } from './lib/fx/tooltip.ts';
+  import { departWorld } from './lib/fx/world-departure.ts';
   import { playTransition } from './lib/fx/transition.ts';
   import type { SoundSettings } from './lib/store/schema.ts';
   import './assets/cursor.css';
@@ -328,10 +329,23 @@
   });
 
   let mainEl = $state<HTMLElement>();
+  let cancelWorldDeparture: (() => void) | undefined;
+  let leavingForWorld = false;
   function go(tab: TabId) {
-    nav.go(tab);
-    mainEl?.focus({ preventScroll: true });
+    if (tab === 'world' && leavingForWorld) return;
+    cancelWorldDeparture?.();
+    leavingForWorld = false;
+    const navigate = () => {
+      leavingForWorld = false;
+      nav.go(tab);
+      mainEl?.focus({ preventScroll: true });
+    };
+    if (tab === 'world' && nav.tab === 'home') {
+      leavingForWorld = true;
+      cancelWorldDeparture = departWorld(mainEl?.querySelector('#status .pet canvas') ?? null, view.look, navigate);
+    } else navigate();
   }
+  onMount(() => () => cancelWorldDeparture?.());
 </script>
 
 {#snippet contact()}
