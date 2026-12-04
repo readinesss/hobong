@@ -2,13 +2,13 @@
   import { onMount } from 'svelte';
   import { env } from '../../lib/fx/core.ts';
   import type { Look } from '../../lib/character/look.ts';
-  import { poseOf } from '../../lib/character/draw.ts';
   import { characterRules } from '../../lib/character/rules.ts';
   import { WORLD_HEIGHT, WORLD_WIDTH, type Point } from '../../lib/game/world.ts';
   import type { Season, WorldLife } from '../../lib/game/world-life.ts';
   import { worldBlocks } from '../../lib/game/world-voxel.ts';
   import { landscapeBlocks } from '../../lib/game/world-landscape.ts';
-  import { companionBlocks, meshBlocks } from '../../lib/game/world-mesh.ts';
+  import { meshBlocks } from '../../lib/game/world-mesh.ts';
+  import { createBirdRig, skinBird, type Clip } from '../../lib/game/world-bird-rig.ts';
   import { createWorldRenderer, type WorldRenderer } from '../../lib/game/world-webgl.ts';
   import WorldVoxelScene from './WorldVoxelScene.svelte';
 
@@ -45,10 +45,7 @@
   const terrain = $derived(
     meshBlocks([...landscapeBlocks(season), ...worldBlocks(season, living, residentPoint)]),
   );
-  const companion = $derived.by(() => {
-    const pose = poseOf(look, { plain: true, smile: resting });
-    return meshBlocks(pose ? companionBlocks(pose, characterRules.palette) : []);
-  });
+  const companion = $derived(createBirdRig(look, characterRules.palette));
 
   let displayed: Point | undefined;
   let height = 0;
@@ -58,7 +55,10 @@
   let lastFrame = 0;
   let previousGoal: Point | undefined;
   let uploadedTerrain: Float32Array | undefined;
-  let uploadedCompanion: Float32Array | undefined;
+  let clip: Clip = 'idle';
+  let previousClip: Clip = 'idle';
+  let clipStarted = 0;
+  let lastRender = 0;
 
   onMount(() => {
     let active: WorldRenderer | null = null;
@@ -94,10 +94,8 @@
       engine.terrain(terrain);
       uploadedTerrain = terrain;
     }
-    if (uploadedCompanion !== companion) {
-      engine.companion(companion);
-      uploadedCompanion = companion;
-    }
+    const rig = companion;
+    const isResting = resting;
     const goal = { x: point.x, y: point.y };
     displayed ??= goal;
     const dx = goal.x - (previousGoal?.x ?? goal.x);
@@ -107,7 +105,7 @@
     const wanted = ((yaw % 4) * Math.PI) / 2 + Math.PI / 4;
     const facing = moved ? Math.atan2(dx, dy) : heading;
     const targetHeight = flying ? altitude : 0.04;
-    const distance = zoom === 1 ? 34 : flying ? 10.3 : 8.8;
+    const distance = zoom === 1 ? 34 : zoom > 2 ? 3.7 : flying ? 10.3 : 8.8;
     const dark = night;
     const inFlight = flying;
     const overview = zoom === 1;
@@ -118,6 +116,11 @@
     }
     function draw(now: number) {
       if (!engine || document.hidden || !displayed) return;
+      if (!reduced && now - lastRender < 32) {
+        frame = requestAnimationFrame(draw);
+        return;
+      }
+      lastRender = now;
       const dt = Math.max(0.016, Math.min(0.08, (now - lastFrame) / 1000));
       lastFrame = now;
       const t = reduced ? 1 : 1 - Math.exp(-dt * 14);
@@ -129,22 +132,35 @@
       heading = angleStep(heading, facing, t);
       cameraDistance += (distance - cameraDistance) * t;
       const moving = Math.hypot(goal.x - x, goal.y - y) > 0.015;
+      const desired: Clip = inFlight
+        ? height < targetHeight - 0.35 ? 'takeoff' : 'fly'
+        : height > 0.28 ? 'land' : isResting ? 'rest' : moving ? 'walk' : 'idle';
+      if (clip !== desired) {
+        previousClip = clip;
+        clip = desired;
+        clipStarted = now;
+      }
+      const time = reduced ? 0 : now / 1000;
+      engine.companion(skinBird(rig, {
+        clip,
+        time,
+        previous: previousClip,
+        blend: reduced ? 1 : Math.min(1, (now - clipStarted) / 220),
+        blink: !reduced && time % 4.7 > 4.55,
+      }));
       engine.draw(
         {
           x: overview ? WORLD_WIDTH / 2 : x + 0.5,
           y: overview ? WORLD_HEIGHT / 2 : y + 0.5,
-          z: overview ? 0 : height * 0.65 + 0.15,
+          z: overview ? 0 : zoom > 2 ? height + 0.55 : height * 0.65 + 0.15,
           yaw: cameraYaw,
           distance: cameraDistance,
-          pitch: inFlight ? 0.7 : 0.79,
+          pitch: zoom > 2 ? 0.35 : inFlight ? 0.7 : 0.79,
         },
         {
           x: x + 0.5,
           y: y + 0.5,
           z: height,
-          flying: inFlight && !reduced,
-          moving: moving && !reduced,
-          phase: now / 1000,
           heading,
         },
         dark,
@@ -155,7 +171,7 @@
         Math.abs(cameraDistance - distance) > 0.02 ||
         Math.abs(Math.sin((cameraYaw - wanted) / 2)) > 0.005 ||
         Math.abs(Math.sin((heading - facing) / 2)) > 0.005;
-      if (!reduced && (unsettled || inFlight)) frame = requestAnimationFrame(draw);
+      if (!reduced && (unsettled || inFlight || zoom > 2)) frame = requestAnimationFrame(draw);
     }
     draw(performance.now());
     return () => cancelAnimationFrame(frame);
@@ -182,6 +198,7 @@
     height="576"
     class:night
     data-renderer={renderer ? 'webgl' : 'loading'}
+    data-rig-joints={companion.bones.length}
     aria-hidden="true"
   ></canvas>
 {/if}
