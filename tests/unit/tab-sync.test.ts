@@ -297,9 +297,9 @@ describe('사용자 저장은 버리고, 무엇이 일어났는지와 다시 하
     const storage = seeded();
     const { tab } = openTab(storage);
     let theirs = otherTabWrites(storage, (d) => (d.settings.payday = 10));
-    expect(tab.updateSettings({ hideAmounts: true }, false)).toBe(false);
+    expect(tab.updateSettings({ hideAmounts: false }, false)).toBe(false);
     expect(storage.map.get(KEYS.data)).toBe(theirs);
-    expect(tab.data?.settings.hideAmounts).toBe(false);
+    expect(tab.data?.settings.hideAmounts).toBe(true);
     expect(tab.data?.settings.payday).toBe(10);
 
     const look = tab.data?.character.look;

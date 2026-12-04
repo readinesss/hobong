@@ -64,7 +64,7 @@
         {#if view.salary}<button
             type="button"
             class="btn small"
-            aria-pressed={hidden}
+            aria-pressed={!hidden}
             onclick={toggleHide}
             title="금액 보기 · 다시 누르면 가리기"
           >

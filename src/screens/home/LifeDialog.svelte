@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Money from '../../lib/ui/Money.svelte';
   import { onMount, tick } from 'svelte';
   import { clock } from '../../lib/app/clock.svelte.ts';
   import { prefs } from '../../lib/app/prefs.svelte.ts';
@@ -892,9 +893,7 @@
             <p>{data.current.scope} · {data.current.recruitment || '모집 기록 미확인'}</p>
             <p>{data.current.schedule || '근무 주기 미확인'}</p>
             <p>
-              {payUnitNames[data.current.payUnit]}: {data.current.pay === null
-                ? '미확인'
-                : data.current.pay.toLocaleString() + '원'}
+              {payUnitNames[data.current.payUnit]}: <Money value={data.current.pay} />
             </p>
             <LifeLedger work={data.current} onapply={applyLedger} />
             {#each data.current.conditions as condition, i (i)}

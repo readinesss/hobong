@@ -58,3 +58,17 @@ test('편집 모드 없이 제목 표시줄을 마우스로 끌어 배치를 저
   await page.reload();
   await expect(first).toHaveAttribute('data-home-panel', 'today');
 });
+
+test('금액은 새로 열 때 가려지고 개별 클릭으로만 공개할 수 있다', async ({ page }) => {
+  await openApp(page, { seed: makeSeed() });
+  const wallet = page.locator('#wallet');
+  const masks = wallet.getByRole('button', { name: '금액 가려짐, 클릭하면 금액 보기' });
+  const count = await masks.count();
+  expect(count).toBeGreaterThan(1);
+  await masks.first().click();
+  await expect(masks).toHaveCount(count - 1);
+  await wallet.getByTitle('클릭하면 다시 가려요').click();
+  await expect(masks).toHaveCount(count);
+  await page.reload();
+  await expect(masks).toHaveCount(count);
+});
