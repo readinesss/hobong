@@ -193,6 +193,7 @@
 
   /** 폼으로: 누른 버튼이 사라지므로 새 화면의 제목으로 포커스를 옮긴다 */
   async function goForm() {
+    seenKeys = FORM_KEYS.filter((key) => !draft.errors[key]);
     formOpened = true;
     step = 'form';
     guard();
@@ -286,7 +287,6 @@
   const formFilled = $derived(FORM_KEYS.filter((key) => !draft.errors[key]).length);
   const formStage = $derived(eggStageFor(formFilled, FORM_KEYS.length));
   let formEgg = $state<ReturnType<typeof EggStage>>();
-  let seenFilled = 0;
   let seenKeys: FormMeetingKey[] = [];
   let formGreeting = $state('');
   /** 알을 콕 누른 수(대화·폼). 많이 눌렀으면 깨어난 호봉이의 인사가 기억한다. 메모리에만 둔다(#39) */
@@ -297,17 +297,14 @@
   function onFormFocusOut() {
     const keys = FORM_KEYS.filter((key) => !draft.errors[key]);
     const filled = keys.length;
-    if (filled > seenFilled) {
-      const key = keys.find((item) => !seenKeys.includes(item));
-      if (key) {
-        const answer = formMeeting(key);
-        formGreeting = answer.line;
-        formEgg?.react(filled === FORM_KEYS.length ? 'hop' : answer.reaction);
-      }
+    const key = keys.find((item) => !seenKeys.includes(item));
+    if (key) {
+      const answer = formMeeting(key);
+      formGreeting = answer.line;
+      formEgg?.react(filled === FORM_KEYS.length ? 'hop' : answer.reaction);
       emitCue(filled === FORM_KEYS.length ? 'egg-ready' : 'egg-crack');
     }
     seenKeys = keys;
-    seenFilled = filled;
   }
 
   // 읽지 못해 따로 옮겨 둔 데이터: 내려받거나 글자로 볼 수 있게 한다.

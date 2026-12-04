@@ -10,6 +10,21 @@ import {
 } from './helpers.ts';
 
 test.describe('첫 화면과 입력 폼', () => {
+  test('일괄 입력은 기존 기본값이 아닌 새로 채운 칸에 반응한다', async ({ page }) => {
+    await openApp(page);
+    await startForm(page);
+    await page.getByLabel('닉네임').focus();
+    await page.getByLabel('닉네임').press('Tab');
+    await expect(page.locator('#form-meeting-reply')).toHaveCount(0);
+    await page.getByLabel('닉네임').fill('호봉집사');
+    await page.getByLabel('닉네임').press('Tab');
+    await expect(page.locator('#form-meeting-reply')).toBeVisible();
+    const previous = await page.locator('#form-meeting-reply').textContent();
+    await page.getByLabel('닉네임').focus();
+    await page.getByLabel('닉네임').press('Tab');
+    await expect(page.locator('#form-meeting-reply')).toHaveText(previous ?? '');
+  });
+
   test("한 번에 쓰기의 호봉 칸은 나중에 고칠 수 있다고 알리고, 설정의 '내 정보'에서는 그 말을 하지 않는다", async ({
     page,
   }) => {

@@ -10,6 +10,7 @@
     compareActual,
     emptyStatement,
     latestStatements,
+    monthlyActual,
     parsePayTsv,
     PAY_ITEMS,
     PAY_KINDS,
@@ -34,9 +35,18 @@
   let promotedPay = $state<number | undefined>();
   let selected = $state<PayStatement | null>(null);
   let compareFrom = $state('');
+  let monthlyMonth = $state('');
+  let confirmedSeparate = $state(false);
   let compareTo = $state('');
   const records = $derived(life.value.payroll);
   const actuals = $derived(latestStatements(records).filter((item) => item.kind === 'actual'));
+  const monthSummary = $derived(monthlyActual(records, monthlyMonth, confirmedSeparate));
+  const actualMonths = $derived([...new Set(actuals.map((item) => item.month))].sort().reverse());
+  $effect(() => {
+    void records;
+    void monthlyMonth;
+    confirmedSeparate = false;
+  });
   const comparison = $derived.by(() => {
     const a = actuals.find((item) => statementKey(item) === compareFrom);
     const b = actuals.find((item) => statementKey(item) === compareTo);
@@ -288,6 +298,29 @@
           초안 내려받기
         </button>
       </div>
+      <details class="stack">
+        <summary>월별 실제 명세 합계</summary>
+        <label class="stack">
+          지급월 선택
+          <select class="input" bind:value={monthlyMonth}>
+            <option value="">월 선택</option>
+            {#each actualMonths as month (month)}
+              <option value={month}>{month}</option>
+            {/each}
+          </select>
+        </label>
+        {#if monthlyMonth}
+          <p>최신 실제 명세 {monthSummary.count}건 · 불완전 또는 불일치 {monthSummary.incomplete}건</p>
+          <label>
+            <input type="checkbox" bind:checked={confirmedSeparate} />
+            각 명세가 서로 다른 지급분이며 중복 합산이 아님을 확인했어요.
+          </label>
+          <p>월 지급 합계: {fmt(monthSummary.totals?.gross ?? null)}</p>
+          <p>월 공제 합계: {fmt(monthSummary.totals?.deduction ?? null)}</p>
+          <p>월 실수령 합계: {fmt(monthSummary.totals?.net ?? null)}</p>
+        {/if}
+        <p class="cap muted">지급월 기준 최신 실제 명세만 합산해요. 예상·가상·근무 원장은 제외하고 정정 전 명세는 합산하지 않아요. 누락된 명세가 없는지는 직접 확인해요.</p>
+      </details>
       <details class="stack">
         <summary>실제 명세 두 달 비교</summary>
         <p class="cap muted">

@@ -297,3 +297,26 @@ export function compareActual(a: PayStatement, b: PayStatement) {
     net: y.net - x.net,
   };
 }
+
+/** Latest actual statements for one payroll month; never combine with work ledger or forecasts. */
+export function monthlyActual(records: PayStatement[], month: string, confirmedSeparate: boolean) {
+  const actuals = latestStatements(records).filter(
+    (item) => item.month === month && item.kind === 'actual',
+  );
+  const complete = actuals.filter((item) => {
+    const summary = summarizeStatement(item);
+    return item.complete && summary.net !== null && !summary.checks.includes(false);
+  });
+  const ready = confirmedSeparate && actuals.length > 0 && complete.length === actuals.length;
+  const totals = ready
+    ? complete.reduce((sum, item) => {
+        const value = summarizeStatement(item);
+        return {
+          gross: sum.gross + (value.gross ?? 0),
+          deduction: sum.deduction + (value.deduction ?? 0),
+          net: sum.net + (value.net ?? 0),
+        };
+      }, { gross: 0, deduction: 0, net: 0 })
+    : null;
+  return { count: actuals.length, incomplete: actuals.length - complete.length, totals };
+}
