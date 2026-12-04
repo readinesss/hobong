@@ -7,7 +7,11 @@
 
   let { compact = false }: { compact?: boolean } = $props();
   const selected = $derived(prefs.value.nest?.playStyle);
-  const learned = $derived(selected ? familyAxes({ name: '', style: selected, memories: life.value.memories }, clock.today) : null);
+  const learned = $derived(
+    selected
+      ? familyAxes({ name: '', style: selected, memories: life.value.memories }, clock.today)
+      : null,
+  );
 </script>
 
 <details class="stack">
@@ -31,7 +35,12 @@
   </label>
   {#if selected}
     <label class="row">
-      <input type="checkbox" checked={prefs.value.nest?.followMemory === true} onchange={(event) => prefs.changeNest({ kind: 'followMemory', value: event.currentTarget.checked })} />
+      <input
+        type="checkbox"
+        checked={prefs.value.nest?.followMemory === true}
+        onchange={(event) =>
+          prefs.changeNest({ kind: 'followMemory', value: event.currentTarget.checked })}
+      />
       추억으로 네 가지 성향 자라기
     </label>
     {#if prefs.value.nest?.followMemory && learned}
@@ -42,7 +51,9 @@
     {/each}
   {/if}
   {#if !compact}
-    <p class="cap muted">선택하면 홈 대사와 자율 동작에 우선 적용해요. 기존 추억과 성격은 남아요.</p>
+    <p class="cap muted">
+      선택하면 홈 대사와 자율 동작에 우선 적용해요. 기존 추억과 성격은 남아요.
+    </p>
   {/if}
   <p class="cap muted">선택형 움직임을 켠 경우에만 스스로 움직여요. 인사·보수와는 무관해요.</p>
 </details>

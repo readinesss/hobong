@@ -1,7 +1,12 @@
 /** 인사 기록과 분리한 기기 전용 놀이 상태. */
 import { nextHatchling, readHatchling, readLineage, type Hatchling } from './lineage.ts';
 import { isPlayStyle, type PlayStyle } from './play-style.ts';
-import { cleanName, readFamilyProfiles, FAMILY_MEMORY_LIMIT, type FamilyProfiles } from './family-profile.ts';
+import {
+  cleanName,
+  readFamilyProfiles,
+  FAMILY_MEMORY_LIMIT,
+  type FamilyProfiles,
+} from './family-profile.ts';
 import { isValidYmd } from '../calc/date.ts';
 import type { CareAction } from './life.ts';
 export const PERSONALITIES = ['calm', 'lively', 'curious'] as const;
@@ -92,7 +97,10 @@ export function readNest(value: unknown): NestState {
     const profiles = readFamilyProfiles(raw.familyProfiles, out.lineage ?? []);
     if (profiles) out.familyProfiles = profiles;
   }
-  if (typeof raw.featuredChild === 'string' && out.lineage?.some((child) => child.id === raw.featuredChild))
+  if (
+    typeof raw.featuredChild === 'string' &&
+    out.lineage?.some((child) => child.id === raw.featuredChild)
+  )
     out.featuredChild = raw.featuredChild;
   if (raw.egg && typeof raw.egg === 'object' && !Array.isArray(raw.egg)) {
     const { theme, stage, inherited, child } = raw.egg as Record<string, unknown>;
@@ -159,7 +167,8 @@ export function changeNest(
       return next;
     }
     case 'featureChild': {
-      if (action.id !== null && !state.lineage?.some((child) => child.id === action.id)) return state;
+      if (action.id !== null && !state.lineage?.some((child) => child.id === action.id))
+        return state;
       const next = { ...state };
       if (action.id === null) delete next.featuredChild;
       else next.featuredChild = action.id;
@@ -180,9 +189,16 @@ export function changeNest(
         if (action.value === null) delete profile.style;
         else profile.style = action.value;
       } else {
-        if (!isValidYmd(action.day) || !['care','rest','learn','play'].includes(action.action) ||
-          old.memories.length >= FAMILY_MEMORY_LIMIT || old.memories.some((item) => item.day === action.day)) return state;
-        profile.memories = [...old.memories, { day: action.day, action: action.action }].sort((a,b) => a.day.localeCompare(b.day));
+        if (
+          !isValidYmd(action.day) ||
+          !['care', 'rest', 'learn', 'play'].includes(action.action) ||
+          old.memories.length >= FAMILY_MEMORY_LIMIT ||
+          old.memories.some((item) => item.day === action.day)
+        )
+          return state;
+        profile.memories = [...old.memories, { day: action.day, action: action.action }].sort(
+          (a, b) => a.day.localeCompare(b.day),
+        );
       }
       return { ...state, familyProfiles: { ...state.familyProfiles, [action.id]: profile } };
     }

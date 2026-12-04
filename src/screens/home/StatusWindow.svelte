@@ -4,7 +4,10 @@
   import { clock } from '../../lib/app/clock.svelte.ts';
   import { life } from '../../lib/app/life.svelte.ts';
   import { mainPlayStyle } from '../../lib/character/family-profile.ts';
-  import { effectivePersonality, memoryPersonality } from '../../lib/character/memory-personality.ts';
+  import {
+    effectivePersonality,
+    memoryPersonality,
+  } from '../../lib/character/memory-personality.ts';
   import { playIdle, playMoment } from '../../lib/character/play-style.ts';
   import FamilyHome from './FamilyHome.svelte';
   import PlayStylePanel from './PlayStylePanel.svelte';
@@ -44,7 +47,14 @@
   let seniorPreview = $state(false);
   let nesting = $state(false);
   let idleAction = $state<IdleAction | null>(null);
-  const style = $derived(mainPlayStyle(prefs.value.nest?.playStyle, prefs.value.nest?.followMemory, life.value.memories, clock.today));
+  const style = $derived(
+    mainPlayStyle(
+      prefs.value.nest?.playStyle,
+      prefs.value.nest?.followMemory,
+      life.value.memories,
+      clock.today,
+    ),
+  );
   onMount(() => life.load());
   const hour = $derived(clock.now.getHours());
   const moment = $derived(style ? playMoment(style, hour) : null);

@@ -115,7 +115,14 @@
   const career = $derived(recordedCareer(data.history, data.current, clock.today));
   const discovered = $derived(memoryPersonality(data.memories));
   const personality = $derived(effectivePersonality(prefs.value.nest, discovered));
-  const style = $derived(mainPlayStyle(prefs.value.nest?.playStyle, prefs.value.nest?.followMemory, data.memories, clock.today));
+  const style = $derived(
+    mainPlayStyle(
+      prefs.value.nest?.playStyle,
+      prefs.value.nest?.followMemory,
+      data.memories,
+      clock.today,
+    ),
+  );
   const hour = $derived(clock.now.getHours());
   const moment = $derived(style ? playMoment(style, hour) : null);
   const payUnitNames: Record<WorkRecord['payUnit'], string> = {
@@ -318,7 +325,9 @@
     }
     message = already
       ? '오늘의 추억은 이미 있어요. 함께하는 시간은 언제나 좋아요!'
-      : style ? playReply(style, kind) : action;
+      : style
+        ? playReply(style, kind)
+        : action;
   }
 
   function backupCompanion() {
@@ -402,7 +411,13 @@
         placements={data.placements}
       />
       <div class="pet-pose" data-idle={idle}>
-        <Sprite {look} scale={3} animate={false} pose={{ smile: reaction || moment?.smile }} label="나의 호봉이" />
+        <Sprite
+          {look}
+          scale={3}
+          animate={false}
+          pose={{ smile: reaction || moment?.smile }}
+          label="나의 호봉이"
+        />
       </div>
       <p class="note">{moment?.line ?? '오늘도 함께해요!'}</p>
       {#if moment}<p class="cap">현재 일과: {moment.activity}</p>{/if}

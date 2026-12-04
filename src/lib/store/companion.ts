@@ -43,9 +43,15 @@ function strictNest(value: unknown): NestState | null {
   if (!collection.every((id) => THEMES.some((theme) => id === theme))) return null;
   const lineage = v.lineage === undefined ? undefined : readLineage(v.lineage);
   if (lineage === null) return null;
-  const familyProfiles = v.familyProfiles === undefined ? undefined : readFamilyProfiles(v.familyProfiles, lineage ?? []);
+  const familyProfiles =
+    v.familyProfiles === undefined
+      ? undefined
+      : readFamilyProfiles(v.familyProfiles, lineage ?? []);
   if (familyProfiles === null) return null;
-  if (v.featuredChild !== undefined && (typeof v.featuredChild !== 'string' || !lineage?.some((child) => child.id === v.featuredChild)))
+  if (
+    v.featuredChild !== undefined &&
+    (typeof v.featuredChild !== 'string' || !lineage?.some((child) => child.id === v.featuredChild))
+  )
     return null;
   let egg: NestState['egg'] = null;
   if (v.egg !== null) {
@@ -158,9 +164,17 @@ export function mergeCompanion(
     return null;
   const lineage = mergeLineage(localNest.lineage ?? [], remoteNest.lineage ?? []);
   if (!lineage) return null;
-  const familyProfiles = mergeFamilyProfiles(localNest.familyProfiles ?? {}, remoteNest.familyProfiles ?? {});
+  const familyProfiles = mergeFamilyProfiles(
+    localNest.familyProfiles ?? {},
+    remoteNest.familyProfiles ?? {},
+  );
   if (!familyProfiles) return null;
-  if (localNest.featuredChild && remoteNest.featuredChild && localNest.featuredChild !== remoteNest.featuredChild) return null;
+  if (
+    localNest.featuredChild &&
+    remoteNest.featuredChild &&
+    localNest.featuredChild !== remoteNest.featuredChild
+  )
+    return null;
   if (localNest.egg && remoteNest.egg && !same(localNest.egg, remoteNest.egg)) return null;
   if (localNest.egg && !remoteNest.egg && remoteNest.collection.includes(localNest.egg.theme))
     return null;
@@ -199,7 +213,9 @@ export function mergeCompanion(
       : {}),
     ...(localNest.lineage || remoteNest.lineage ? { lineage } : {}),
     ...(localNest.familyProfiles || remoteNest.familyProfiles ? { familyProfiles } : {}),
-    ...(localNest.featuredChild || remoteNest.featuredChild ? { featuredChild: localNest.featuredChild ?? remoteNest.featuredChild } : {}),
+    ...(localNest.featuredChild || remoteNest.featuredChild
+      ? { featuredChild: localNest.featuredChild ?? remoteNest.featuredChild }
+      : {}),
     ...(localNest.traits || remoteNest.traits
       ? {
           traits: KEEPSAKE_TRAITS.filter(

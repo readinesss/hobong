@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { PLAY_STYLES, isPlayStyle, playMoment, playIdle, playReply } from '../../src/lib/character/play-style.ts';
+import {
+  PLAY_STYLES,
+  isPlayStyle,
+  playMoment,
+  playIdle,
+  playReply,
+} from '../../src/lib/character/play-style.ts';
 import { changeNest, newNest, readNest } from '../../src/lib/character/nest.ts';
 
 describe('호봉이 놀이 성향', () => {

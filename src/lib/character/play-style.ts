@@ -2,8 +2,22 @@ import type { CareAction } from './life.ts';
 import type { IdleAction } from './nest.ts';
 
 export const PLAY_STYLES = [
-  'ISTJ', 'ISFJ', 'INFJ', 'INTJ', 'ISTP', 'ISFP', 'INFP', 'INTP',
-  'ESTP', 'ESFP', 'ENFP', 'ENTP', 'ESTJ', 'ESFJ', 'ENFJ', 'ENTJ',
+  'ISTJ',
+  'ISFJ',
+  'INFJ',
+  'INTJ',
+  'ISTP',
+  'ISFP',
+  'INFP',
+  'INTP',
+  'ESTP',
+  'ESFP',
+  'ENFP',
+  'ENTP',
+  'ESTJ',
+  'ESFJ',
+  'ENFJ',
+  'ENTJ',
 ] as const;
 export type PlayStyle = (typeof PLAY_STYLES)[number];
 
@@ -34,10 +48,16 @@ export function playMoment(style: PlayStyle, hour: number): PlayMoment {
   const morning = hour >= 6 && hour < 12;
   const afternoon = hour >= 12 && hour < 18;
   const activity = morning
-    ? planned ? '작은 일정표 정리' : '새로운 놀이 찾기'
+    ? planned
+      ? '작은 일정표 정리'
+      : '새로운 놀이 찾기'
     : afternoon
-      ? imaginative ? '상상의 책 펼치기' : '방 안의 물건 관찰'
-      : social ? '함께 쉬어 갈 준비' : '조용히 둥지 정리';
+      ? imaginative
+        ? '상상의 책 펼치기'
+        : '방 안의 물건 관찰'
+      : social
+        ? '함께 쉬어 갈 준비'
+        : '조용히 둥지 정리';
   const greeting = social ? '같이 ' : '곁에서 ';
   const line = practical
     ? greeting + (planned ? '오늘의 작은 계획을 세워요.' : '재미있는 방법을 찾아봐요.')
@@ -61,6 +81,7 @@ export function playReply(style: PlayStyle, action: CareAction): string {
   const shared = style[0] === 'E' ? '함께 ' : '나란히 ';
   if (action === 'care') return warm ? '마음이 포근해졌어요!' : '좋은 추억 한 칸을 채웠어요!';
   if (action === 'rest') return shared + '잠깐 쉬어 가요.';
-  if (action === 'learn') return shared + (style[1] === 'N' ? '새로운 생각을 펼쳐요!' : '작은 발견을 기록해요!');
+  if (action === 'learn')
+    return shared + (style[1] === 'N' ? '새로운 생각을 펼쳐요!' : '작은 발견을 기록해요!');
   return shared + (style[3] === 'P' ? '새 놀이를 찾아요!' : '오늘의 놀이를 즐겨요!');
 }

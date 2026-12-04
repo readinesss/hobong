@@ -68,7 +68,9 @@ describe('동반자 패키지', () => {
     const incoming = inspectCompanion(exportCompanion(emptyLife(), { nest }));
     if (!incoming) throw new Error('invalid');
     expect(mergeCompanion(emptyLife(), {}, incoming)?.prefs.nest?.playStyle).toBe('INTJ');
-    expect(mergeCompanion(emptyLife(), { nest: { ...nest, playStyle: 'ENFP' } }, incoming)).toBeNull();
+    expect(
+      mergeCompanion(emptyLife(), { nest: { ...nest, playStyle: 'ENFP' } }, incoming),
+    ).toBeNull();
     const pack = JSON.parse(exportCompanion(emptyLife(), { nest }));
     pack.prefs.nest.playStyle = 'XXXX';
     expect(inspectCompanion(JSON.stringify(pack))).toBeNull();

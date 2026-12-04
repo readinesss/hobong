@@ -27,8 +27,12 @@ test('둥지: 명시적 부화, 중복 없는 도감, 인사정보 불변', asyn
   }
   await expect(dialog.getByText('개체별 계보 (2/100)')).toBeVisible();
   await dialog.getByRole('button', { name: '닫기' }).click();
-  await expect(page.locator('#status').getByRole('region', { name: '함께 사는 가족' })).toBeVisible();
-  await expect(page.locator('#status').getByRole('img', { name: '새잎 가족 솜봉이' })).toHaveCount(2);
+  await expect(
+    page.locator('#status').getByRole('region', { name: '함께 사는 가족' }),
+  ).toBeVisible();
+  await expect(page.locator('#status').getByRole('img', { name: '새잎 가족 솜봉이' })).toHaveCount(
+    2,
+  );
   const family = page.locator('#status').getByRole('region', { name: '함께 사는 가족' });
   await family.getByLabel('홈에서 함께할 가족').selectOption({ index: 1 });
   await family.getByLabel('가족 이름').fill('솜이');
@@ -158,7 +162,11 @@ test('둥지: 정적 픽셀 배경은 알을 품어도 바뀌지 않는다', asy
 test('놀이 성향을 설정하면 홈과 생활 화면의 대사·일과가 달라지고 재방문에도 남는다', async ({
   page,
 }) => {
-  await openApp(page, { seed: fixture('backup-v7.json'), hash: 'home', time: '2026-12-04T09:00:00+09:00' });
+  await openApp(page, {
+    seed: fixture('backup-v7.json'),
+    hash: 'home',
+    time: '2026-12-04T09:00:00+09:00',
+  });
   const status = page.locator('#status');
   await status.getByText('호봉이의 놀이 성향', { exact: true }).click();
   await status.getByLabel('호봉이의 놀이 유형').selectOption('INTJ');
