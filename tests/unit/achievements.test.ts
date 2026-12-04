@@ -162,6 +162,36 @@ describe('업적', () => {
     expect(evaluateAchievements(inputOf(data))['leave-full-2026']).toEqual({ at: TODAY });
   });
 
+  it('지각·조퇴·외출은 첫 연가나 연속 휴식이 아니다', () => {
+    const data = makeData();
+    data.leave.records = [
+      rec('2026-11-02', 5 / 60, 'late'),
+      rec('2026-11-06', 8, 'out'),
+      rec('2026-11-09', 4, 'early'),
+      rec('2026-11-09', 4, 'am'),
+      rec('2026-11-10', 8, 'late'),
+      rec('2026-12-24'),
+    ];
+    expect(evaluateAchievements(inputOf(data))['leave-first']).toEqual({ at: '2026-11-09' });
+    expect(fullDayLeaveDates(data.leave.records, 8)).toEqual(new Set(['2026-12-24']));
+    expect(longRestEnd(cal, data.leave.records, 8, TODAY)).toBeNull();
+    data.leave.records = data.leave.records.filter((r) => r.kind !== 'am');
+    expect(evaluateAchievements(inputOf(data))['leave-first']).toBeUndefined();
+  });
+
+  it('저축연가도 쉼으로 인정하고 이전에 받은 휴식 업적은 보존한다', () => {
+    const data = makeData();
+    data.leave.records = [
+      { ...rec('2026-11-06'), pool: 'saved' },
+      rec('2026-11-09'),
+      rec('2026-11-10'),
+    ];
+    expect(evaluateAchievements(inputOf(data))['long-rest']).toEqual({ at: '2026-11-10' });
+    data.achievements = { 'long-rest': { at: '2025-11-10' } };
+    data.leave.records = [];
+    expect(evaluateAchievements(inputOf(data))['long-rest']).toEqual({ at: '2025-11-10' });
+  });
+
   it('한 번 얻은 업적은 조건이 사라져도 남고, 다시 계산하는 업적은 입력값을 따른다', () => {
     const data = makeData();
     data.achievements = {
