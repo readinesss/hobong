@@ -40,14 +40,14 @@ export interface PlayMoment {
 }
 
 /** Fictional pet preferences, not a psychological assessment of its owner. */
-export function playMoment(style: PlayStyle, hour: number): PlayMoment {
+export function playMoment(style: PlayStyle, hour: number, hobby?: CareAction | null): PlayMoment {
   const social = style[0] === 'E';
   const imaginative = style[1] === 'N';
   const practical = style[2] === 'T';
   const planned = style[3] === 'J';
   const morning = hour >= 6 && hour < 12;
   const afternoon = hour >= 12 && hour < 18;
-  const activity = morning
+  const ordinaryActivity = morning
     ? planned
       ? '작은 일정표 정리'
       : '새로운 놀이 찾기'
@@ -58,6 +58,8 @@ export function playMoment(style: PlayStyle, hour: number): PlayMoment {
       : social
         ? '함께 쉬어 갈 준비'
         : '조용히 둥지 정리';
+  const hobbyActivity: Record<CareAction, string> = { care: '추억의 책갈피 살펴보기', rest: '햇볕 아래 쉬기', learn: '좋아하는 책 탐구', play: '좋아하는 놀이 연습' };
+  const activity = afternoon && hobby ? hobbyActivity[hobby] : ordinaryActivity;
   const greeting = social ? '같이 ' : '곁에서 ';
   const line = practical
     ? greeting + (planned ? '오늘의 작은 계획을 세워요.' : '재미있는 방법을 찾아봐요.')
@@ -65,13 +67,13 @@ export function playMoment(style: PlayStyle, hour: number): PlayMoment {
   return {
     activity,
     line,
-    motion: social ? 'hop' : imaginative ? 'peek' : 'sway',
+    motion: afternoon && hobby === 'learn' ? 'peek' : afternoon && hobby === 'rest' ? 'sway' : social ? 'hop' : imaginative ? 'peek' : 'sway',
     smile: !practical,
   };
 }
 
-export function playIdle(style: PlayStyle, previous: IdleAction | null, hour: number): IdleAction {
-  const first = playMoment(style, hour).motion;
+export function playIdle(style: PlayStyle, previous: IdleAction | null, hour: number, hobby?: CareAction | null): IdleAction {
+  const first = playMoment(style, hour, hobby).motion;
   if (first !== previous) return first;
   return first === 'peek' ? 'sway' : 'peek';
 }

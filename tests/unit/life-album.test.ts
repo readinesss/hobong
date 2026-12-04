@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { emptyLife, emptyWork, bond } from '../../src/lib/character/life.ts';
 import { emptyStatement } from '../../src/lib/store/payroll.ts';
 import { companionHobby, lifeAlbum } from '../../src/lib/character/life-album.ts';
+import { playMoment } from '../../src/lib/character/play-style.ts';
 
 describe('인생 앨범', () => {
   it('과거 입력일과 실제 교감 날짜를 구분하고 미래·예정 급여일은 제외한다', () => {
@@ -24,10 +25,18 @@ describe('인생 앨범', () => {
     ];
     expect(lifeAlbum(data,'2026-12-04').map(e=>[e.day,e.kind])).toEqual([['2026-12-02','pay'],['2026-11-01','workStart']]);
   });
+  it('같은 날 동일한 원장 항목 중 하나만 취소했다면 남은 기록은 표시한다', () => {
+    const data = emptyLife();
+    const entry = { day:'2026-12-01', kind:'leave' as const, amount:60, note:'' };
+    data.current = { ...emptyWork(), role:'worker', start:'2026-11-01', ledger:[entry,{...entry,voided:true}] };
+    expect(lifeAlbum(data,'2026-12-04').filter(e=>e.kind==='leave')).toHaveLength(1);
+  });
   it('취미는 실제 기록에서만 발견하며 쉬어도 기존 기념일을 유지한다', () => {
     let data = emptyLife();
     for (const day of ['2026-11-01','2026-11-02','2026-11-03']) data = bond(data,day,'learn');
     expect(companionHobby(data,'2026-11-02').hobby).toBeNull();
-    expect(companionHobby(data,'2026-12-04')).toMatchObject({ days:3, hobby:'learn', milestones:[1], first:'2026-11-01' });
+    const result = companionHobby(data,'2026-12-04');
+    expect(result).toMatchObject({ days:3, hobby:'learn', milestones:[1], first:'2026-11-01' });
+    expect(playMoment('ENFP',14,result.hobby)).toMatchObject({ activity:'좋아하는 책 탐구', motion:'peek' });
   });
 });

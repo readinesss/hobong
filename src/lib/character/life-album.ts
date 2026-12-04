@@ -58,11 +58,11 @@ export function lifeAlbum(data: LifeData, today: string, civil?: CivilAlbumDates
     add(work.end, 'workEnd');
   }
   // A corrected current work snapshot overrides an earlier copy of the same ledger entry.
-  // Do not guess identity across different jobs. Only show one event of each kind per day.
+  // Legacy work records have no episode ID. Match identical indexed entries with the same role, agency and start only.
   const ledger = new Map<string, { day: string; kind: string; amount: number; voided?: true }>();
   for (const work of [...data.history, ...(data.current ? [data.current] : [])]) {
-    for (const entry of work.ledger) {
-      const key = JSON.stringify([work.role, work.agency, work.start, entry.day, entry.kind, entry.amount, entry.note]);
+    for (const [index, entry] of work.ledger.entries()) {
+      const key = JSON.stringify([work.role, work.agency, work.start, index, entry.day, entry.kind, entry.amount, entry.note]);
       ledger.set(key, entry);
     }
   }

@@ -64,7 +64,8 @@
   import PlayStylePanel from './PlayStylePanel.svelte';
   import LifeAlbumPanel from './LifeAlbumPanel.svelte';
   import { view } from '../../lib/app/view.svelte.ts';
-  import { companionMoment, workCompanionContext } from '../../lib/character/companion-context.ts';
+  import { companionMoment, companionEventIdle, workCompanionContext } from '../../lib/character/companion-context.ts';
+  import { companionHobby } from '../../lib/character/life-album.ts';
   import { recordedCareer } from '../../lib/character/work-period.ts';
   import RecoveryArchivePanel from './RecoveryArchivePanel.svelte';
   import PayrollDialog from './PayrollDialog.svelte';
@@ -126,7 +127,8 @@
     ),
   );
   const hour = $derived(clock.now.getHours());
-  const moment = $derived(style ? playMoment(style, hour) : null);
+  const hobby = $derived(companionHobby(data, clock.today).hobby);
+  const moment = $derived(style ? playMoment(style, hour, hobby) : null);
   const event = $derived(companionMoment(workCompanionContext(data.current, clock.today), style));
   const payUnitNames: Record<WorkRecord['payUnit'], string> = {
     month: '월급',
@@ -169,7 +171,7 @@
         quiet();
         return;
       }
-      idle = style ? playIdle(style, previous, hour) : nextIdle(personality, previous);
+      idle = event ? companionEventIdle(event.event, previous) : style ? playIdle(style, previous, hour, hobby) : nextIdle(personality, previous);
       previous = idle;
       timer = setTimeout(quiet, 2000);
     }

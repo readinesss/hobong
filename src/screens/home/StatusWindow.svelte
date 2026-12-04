@@ -10,7 +10,8 @@
   } from '../../lib/character/memory-personality.ts';
   import { playIdle, playMoment, playReply } from '../../lib/character/play-style.ts';
   import { bond } from '../../lib/character/life.ts';
-  import { companionMoment } from '../../lib/character/companion-context.ts';
+  import { companionMoment, companionEventIdle } from '../../lib/character/companion-context.ts';
+  import { companionHobby } from '../../lib/character/life-album.ts';
   import PlayStylePanel from './PlayStylePanel.svelte';
   import LifeAlbumPanel from './LifeAlbumPanel.svelte';
   import { nextIdle, type IdleAction } from '../../lib/character/nest.ts';
@@ -81,7 +82,8 @@
     careReply = style ? playReply(style, 'care') : '오늘의 따뜻한 추억을 남겼어요!';
   }
   const hour = $derived(clock.now.getHours());
-  const moment = $derived(style ? playMoment(style, hour) : null);
+  const hobby = $derived(companionHobby(life.value, clock.today).hobby);
+  const moment = $derived(style ? playMoment(style, hour, hobby) : null);
   const event = $derived(
     companionMoment(
       {
@@ -126,7 +128,7 @@
         quiet();
         return;
       }
-      idleAction = style ? playIdle(style, previous, hour) : nextIdle(personality, previous);
+      idleAction = event ? companionEventIdle(event.event, previous) : style ? playIdle(style, previous, hour, hobby) : nextIdle(personality, previous);
       previous = idleAction;
       timer = setTimeout(quiet, 2000);
     }

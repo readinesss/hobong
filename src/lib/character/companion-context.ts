@@ -1,6 +1,7 @@
 import { isValidYmd, diffDays } from '../calc/date.ts';
 import type { WorkRecord } from './life.ts';
 import type { PlayStyle } from './play-style.ts';
+import type { IdleAction } from './nest.ts';
 import { nextRegularPayday } from './work-period.ts';
 
 export type CompanionEvent =
@@ -108,4 +109,10 @@ export function workCompanionContext(work: WorkRecord | null, today: string): Co
     ),
     payday: active && nextRegularPayday(work, today)?.date === today,
   };
+}
+
+/** Context only changes optional idle motion; the caller retains reduced-motion and visibility guards. */
+export function companionEventIdle(event: CompanionEvent, previous: IdleAction | null): IdleAction {
+  const action: IdleAction = event === 'raise' || event === 'promotion' || event === 'anniversary' || event === 'firstDay' ? 'hop' : event === 'payday' || event === 'recordedPay' ? 'peek' : 'sway';
+  return action === previous ? (action === 'peek' ? 'sway' : 'peek') : action;
 }
