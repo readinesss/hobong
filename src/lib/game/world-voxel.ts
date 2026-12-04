@@ -13,7 +13,7 @@ export function project(v: Vec3, yaw: number, zoom: number, focus: Point): Vec3 
   const u = x * Math.cos(a) - y * Math.sin(a);
   const d = x * Math.sin(a) + y * Math.cos(a);
   const unit = 23 * zoom;
-  return { x: VIEW_W / 2 + u * unit, y: VIEW_H / 2 + d * unit * 0.56 - v.z * unit, z: d };
+  return { x: VIEW_W / 2 + u * unit, y: VIEW_H / 2 + d * unit * 0.56 - v.z * unit, z: d === 0 ? 0 : d };
 }
 
 export function worldBlocks(season: Season, life: WorldLife | null): Block[] {
