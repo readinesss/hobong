@@ -14,6 +14,7 @@
   import LifetimeWindow from './home/LifetimeWindow.svelte';
   import RecapHint from './home/RecapHint.svelte';
   import StatusWindow from './home/StatusWindow.svelte';
+  import LifeDialog from './home/LifeDialog.svelte';
   import TodayWindow from './home/TodayWindow.svelte';
   import UpcomingWindow from './home/UpcomingWindow.svelte';
   import PackageCard from './home/PackageCard.svelte';
@@ -39,6 +40,7 @@
   let dash = $state<HTMLDivElement>();
   let order = $state<HomePanel[]>([...DEFAULT_HOME_ORDER]);
   let editing = $state(false);
+  let living = $state(false);
   let selected = $state<number | null>(null);
   let storageWarning = $state(false);
   let announcement = $state('');
@@ -221,6 +223,7 @@
 {/if}
 <RecapHint />
 <div class="row wrap layout-controls">
+  <button type="button" class="btn" onclick={() => (living = true)}>나의 생활 성장</button>
   <button
     type="button"
     class="btn"
@@ -334,6 +337,10 @@
     </div>
   </div>
 </div>
+
+{#if living}
+  <LifeDialog careerLook={view.look} onclose={() => (living = false)} />
+{/if}
 
 <style>
   .dash {
