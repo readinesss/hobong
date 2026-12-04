@@ -72,3 +72,67 @@ test('둥지: 쓰기 실패 뒤에도 알과 도감을 유지하고 다시 저�
   expect((await storedData(page))?.profile).toEqual(before);
   expect(errors).toEqual([]);
 });
+
+test('둥지: 같은 항목의 외부 변경을 덮지 않는다', async ({ page }) => {
+  await openApp(page, { seed: fixture('backup-v7.json'), hash: 'home' });
+  await page.evaluate(() => {
+    localStorage.removeItem('hobong.prefs');
+    const original = Storage.prototype.setItem;
+    window.addEventListener(
+      'hobong-test-unblock',
+      () => {
+        Storage.prototype.setItem = original;
+        localStorage.setItem(
+          'hobong.prefs',
+          JSON.stringify({
+            nest: {
+              personality: 'curious',
+              autonomous: false,
+              egg: { theme: 'star', stage: 1 },
+              collection: ['star'],
+            },
+          }),
+        );
+        window.dispatchEvent(new StorageEvent('storage', { key: 'hobong.prefs' }));
+      },
+      { once: true },
+    );
+    Storage.prototype.setItem = function (key: string, value: string) {
+      if (key === 'hobong.prefs') throw new Error('write denied');
+      original.call(this, key, value);
+    };
+  });
+  await page.getByRole('button', { name: '호봉이의 둥지' }).click();
+  const dialog = page.getByRole('dialog', { name: '호봉이의 둥지' });
+  await dialog.getByRole('button', { name: '새잎', exact: true }).click();
+  await dialog.getByRole('button', { name: '알 낳기' }).click();
+  await page.evaluate(() => window.dispatchEvent(new Event('hobong-test-unblock')));
+  await dialog.getByRole('button', { name: '다시 저장' }).click();
+  await expect(dialog.getByText('새잎의 알 · 0/2', { exact: true })).toBeVisible();
+  await expect(dialog.getByText('다른 탭의 기록과 달라요.', { exact: false })).toBeVisible();
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('hobong.prefs') ?? '{}'));
+  expect(saved.nest.egg).toEqual({ theme: 'star', stage: 1 });
+  expect(saved.nest.collection).toEqual(['star']);
+});
+
+test('둥지: 정적 픽셀 배경은 알을 품어도 바뀌지 않는다', async ({ page }) => {
+  const errors = collectErrors(page);
+  await openApp(page, { seed: fixture('backup-v7.json'), hash: 'home' });
+  await page.getByRole('button', { name: '호봉이의 둥지' }).click();
+  const dialog = page.getByRole('dialog', { name: '호봉이의 둥지' });
+  const room = dialog.locator('canvas.room');
+  await expect(room).toBeVisible();
+  const pixels = () =>
+    room.evaluate((element) => {
+      const canvas = element as HTMLCanvasElement;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) throw new Error('2D canvas unavailable');
+      return Array.from(ctx.getImageData(0, 0, canvas.width, canvas.height).data);
+    });
+  const before = await pixels();
+  expect(new Set(before).size).toBeGreaterThan(8);
+  await dialog.getByRole('button', { name: '알 낳기' }).click();
+  await dialog.getByRole('button', { name: '알 품기' }).click();
+  expect(await pixels()).toEqual(before);
+  expect(errors).toEqual([]);
+});

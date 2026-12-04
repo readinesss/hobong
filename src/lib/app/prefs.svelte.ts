@@ -223,6 +223,7 @@ class PrefsStore {
 
   retrySave(): void {
     if (this.#pending.size === 0) {
+      this.value = readStored() ?? this.value;
       this.saveState = 'saved';
       return;
     }

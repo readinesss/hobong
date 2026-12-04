@@ -91,6 +91,7 @@
       <div class="stack" role="status">
         {#if prefs.saveState === 'conflict'}
           <p>다른 탭의 기록과 달라요. 이 탭의 미저장 기록도 남겨 두었어요.</p>
+          <p>다른 탭을 확인해 주세요. 이 탭을 닫으면 미저장 기록은 사라질 수 있어요.</p>
         {:else}
           <p>저장하지 못했어요. 이 탭을 닫기 전에 다시 저장해 주세요.</p>
         {/if}
