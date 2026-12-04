@@ -847,9 +847,9 @@ test.describe('반응형과 조작', () => {
     const seed = JSON.parse(makeSeedV5({ rank: '7', step: 14 }));
     seed.data.settings.hideAmounts = true;
     await openApp(page, { seed: JSON.stringify(seed) });
-    await expect(page.locator('#lifetime').getByRole('button', { name: '금액 가려짐, 클릭하면 금액 보기' })).toHaveCount(
-      3,
-    );
+    await expect(
+      page.locator('#lifetime').getByRole('button', { name: '금액 가려짐, 클릭하면 금액 보기' }),
+    ).toHaveCount(3);
     expect(await over()).toEqual([0, 0]);
   });
   // 퇴직 예정 달(#30 묶음 2): 창 안에서 펼쳐지는 폼과 상태별 안내
