@@ -20,7 +20,7 @@
   let memoryNotice = $state('');
   let scores = $state(loadScores());
   let previous = $state<number | null>(null);
-  const id: GameId = mode;
+  const id: GameId = $derived(mode);
   onMount(() => life.load());
 
   function finish(score: number) {

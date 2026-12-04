@@ -378,7 +378,7 @@
   onpointercancel={cancelDrag}
   onblur={cancelDrag}
 />
-<div class="dash" class:entering bind:this={dash} onpointerdown={directDown}>
+<div class="dash" class:entering bind:this={dash} onpointerdown={directDown} role="group" aria-label="홈 패널">
   <div class="col c1">
     <div class="col c1a">
       {@render panel(0)}
