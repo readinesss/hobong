@@ -58,6 +58,7 @@
   import Sprite from '../../lib/ui/Sprite.svelte';
   import NestDialog from './NestDialog.svelte';
   import GameDialog from './GameDialog.svelte';
+  import WorldDialog from './WorldDialog.svelte';
   import LifeLedger from './LifeLedger.svelte';
   import WorkOverview from './WorkOverview.svelte';
   import { mainPlayStyle } from '../../lib/character/family-profile.ts';
@@ -109,6 +110,7 @@
   let payrollOpen = $state(false);
   let tutorialOpen = $state(false);
   let playing = $state(false);
+  let exploring = $state(false);
   let showCareer = $state(true);
   let showDetails = $state(false);
   let reaction = $state(false);
@@ -181,6 +183,7 @@
         editing ||
         nesting ||
         playing ||
+        exploring ||
         document.activeElement?.matches('input, textarea, select, [contenteditable]')
       ) {
         quiet();
@@ -472,6 +475,9 @@
           호봉이와 쉬어 가기
         </button>
         <button type="button" class="btn" onclick={() => (playing = true)}>미니게임</button>
+        <button type="button" class="btn" onclick={() => (exploring = true)}>
+          호봉월드 입장
+        </button>
       </div>
 
       <p class="cap muted">하루 한 번만 성장해요. 급여·인사 계산에는 영향을 주지 않아요.</p>
@@ -1038,6 +1044,9 @@
 {/if}
 {#if playing}
   <GameDialog {look} onclose={() => (playing = false)} />
+{/if}
+{#if exploring}
+  <WorldDialog {look} onclose={() => (exploring = false)} />
 {/if}
 
 <style>

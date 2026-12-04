@@ -1,0 +1,599 @@
+<script lang="ts">
+  import { onMount } from 'svelte';
+  import { env } from '../../lib/fx/core.ts';
+  import { clock } from '../../lib/app/clock.svelte.ts';
+  import { life } from '../../lib/app/life.svelte.ts';
+  import { bond } from '../../lib/character/life.ts';
+  import type { Look } from '../../lib/character/look.ts';
+  import Sprite from '../../lib/ui/Sprite.svelte';
+  import Modal from '../../lib/ui/Modal.svelte';
+  import WorldVoxelScene from './WorldVoxelScene.svelte';
+  import {
+    WORLD_MAP,
+    WORLD_WIDTH,
+    WORLD_HEIGHT,
+    SPAWN,
+    PLACES,
+    WORLD_KEY,
+    worldMove,
+    placeAt,
+    directionForKey,
+    loadPostcards,
+    savePostcard,
+    type Direction,
+  } from '../../lib/game/world.ts';
+
+  import {
+    WORLD_LIFE_KEY,
+    SEASONS,
+    DECORATIONS,
+    loadWorldLife,
+    saveWorldActivity,
+    takeOff,
+    flyStep,
+    land,
+    cameraOffset,
+    walkToward,
+    type Flight,
+    type Season,
+    type Decoration,
+    type WorldActivity,
+  } from '../../lib/game/world-life.ts';
+
+  let { look, onclose }: { look: Look; onclose: () => void } = $props();
+  let point = $state({ ...SPAWN });
+  let postcards = $state(loadPostcards());
+  let night = $state(false);
+  let resting = $state(false);
+  let flight = $state<Flight | null>(null);
+  let living = $state(loadWorldLife());
+  let season = $state<Season>('spring');
+  let zoom = $state(1);
+  let voxel = $state(true);
+  let yaw = $state(0);
+  let automatic = $state(false);
+  let destination = 0;
+  const seasonNames = { spring: '봄', summer: '여름', autumn: '가을', winter: '겨울' };
+  const decorationNames = { plain: '기본 집', lantern: '등불', flowers: '화단', books: '책장' };
+  const gardenNames = { empty: '빈 화단', seed: '씨앗', sprout: '새싹', bloom: '꽃이 활짝' };
+  const resident = $derived(point.x === 3 && point.y === 4);
+  let message = $state('바람의 둥지에 도착했어요. 함께 산책해요!');
+  const place = $derived(placeAt(point));
+  const cameraX = $derived(cameraOffset(point.x, WORLD_WIDTH, zoom));
+  const cameraY = $derived(cameraOffset(point.y, WORLD_HEIGHT, zoom));
+  const actionLabel = $derived(
+    flight
+      ? '착지하기'
+      : resident
+        ? '주민에게 인사'
+        : place
+          ? '여행 엽서 남기기'
+          : resting
+            ? '일어나기'
+            : '잠깐 쉬기',
+  );
+  const controls = [
+    { direction: 'up', label: '위', mark: '▲' },
+    { direction: 'left', label: '왼쪽', mark: '◀' },
+    { direction: 'down', label: '아래', mark: '▼' },
+    { direction: 'right', label: '오른쪽', mark: '▶' },
+  ] as const;
+
+  onMount(() => {
+    life.load();
+    function sync(event: StorageEvent) {
+      if (event.key === WORLD_KEY || event.key === null) postcards = loadPostcards();
+      if (event.key === WORLD_LIFE_KEY || event.key === null) living = loadWorldLife();
+    }
+    window.addEventListener('storage', sync);
+    const timer = window.setInterval(() => {
+      if (!automatic || document.hidden || env.reduced || flight) return;
+      if (document.activeElement?.matches('input, select, textarea')) return;
+      const target = PLACES[destination % PLACES.length]!;
+      if (point.x === target.x && point.y === target.y) {
+        resting = true;
+        destination += 1;
+        message = target.name + '에서 잠시 쉬어 가요.';
+        return;
+      }
+      point = walkToward(point, target);
+      resting = false;
+      message = target.name + ' 쪽으로 천천히 산책하고 있어요.';
+    }, 2400);
+    return () => {
+      window.removeEventListener('storage', sync);
+      window.clearInterval(timer);
+    };
+  });
+
+  function move(direction: Direction) {
+    automatic = false;
+    resting = false;
+    if (flight) {
+      const next = flyStep(flight, direction);
+      if (next === flight) {
+        message = '나무와 마을 경계는 날아서도 넘지 않아요.';
+        return;
+      }
+      flight = next;
+      point = next.point;
+      if (next.remaining === 0) finishFlight();
+      else if (Number.isFinite(next.remaining)) {
+        message = '바람을 타고 있어요. 남은 이동 ' + next.remaining + '칸.';
+      } else message = '하늘을 자유롭게 여행하고 있어요.';
+      return;
+    }
+    const next = worldMove(point, direction);
+    if (next === point) {
+      message = '이쪽은 지나갈 수 없어요.';
+      return;
+    }
+    point = next;
+    message = placeAt(next)?.line ?? '호봉이와 강변을 산책하고 있어요.';
+  }
+
+  function finishFlight() {
+    if (!flight) return;
+    point = land(flight);
+    flight = null;
+    message = '안전한 땅에 내려왔어요.';
+  }
+  function toggleFlight(free = false) {
+    automatic = false;
+    resting = false;
+    if (flight) finishFlight();
+    else {
+      flight = takeOff(point, free);
+      if (flight) {
+        message = free ? '자유 비행을 시작해요. 원할 때 착지해요.' : '이륙! 다섯 칸을 활공해요.';
+      }
+    }
+  }
+  function activity(action: WorldActivity, line: string) {
+    automatic = false;
+    if (flight) return;
+    const next = saveWorldActivity(action);
+    if (!next) {
+      message = '생활 기록을 저장하지 못했어요. 기존 값은 유지했어요.';
+      return;
+    }
+    living = next;
+    message = line;
+  }
+  function interact() {
+    automatic = false;
+    if (flight) {
+      finishFlight();
+      return;
+    }
+    if (resident) {
+      activity({ type: 'greet' }, '솔잎 주민: 안녕! 언제든 놀러 와요.');
+      return;
+    }
+    if (!place) {
+      resting = !resting;
+      message = resting ? '바람을 느끼며 잠시 쉬어요.' : '다시 산책해요!';
+      return;
+    }
+    const next = savePostcard(place.id);
+    if (!next) {
+      message = '엽서를 저장하지 못했어요. 기존 기록은 건드리지 않았어요.';
+      return;
+    }
+    postcards = next;
+    message = place.name + ' 엽서를 우리 여행 앨범에 남겼어요!';
+  }
+
+  function keys(event: KeyboardEvent) {
+    if (event.ctrlKey || event.altKey || event.metaKey || event.isComposing) return;
+    const direction = directionForKey(event.key.toLowerCase()) ?? directionForKey(event.key);
+    if (!direction) return;
+    event.preventDefault();
+    move(direction);
+  }
+
+  function rememberTravel() {
+    automatic = false;
+    life.load();
+    if (life.status !== 'saved') {
+      message = '생활 기록의 저장 상태를 먼저 확인해 주세요.';
+      return;
+    }
+    if (life.value.days.includes(clock.today)) {
+      message = '오늘의 교감은 이미 남겼어요. 여행은 계속 즐길 수 있어요.';
+      return;
+    }
+    const before = life.value;
+    const next = bond(before, clock.today, 'play');
+    message =
+      next !== before && life.set(next) && life.status === 'saved'
+        ? '오늘의 여행을 호봉이 인생 앨범의 놀이 추억으로 남겼어요!'
+        : '추억을 저장하지 못했어요.';
+  }
+
+  function home() {
+    point = { ...SPAWN };
+    flight = null;
+    automatic = false;
+    resting = false;
+    message = '바람의 둥지로 돌아왔어요.';
+  }
+</script>
+
+<Modal title="호봉월드 · 첫 번째 강변" icon="icon-heart" {onclose} wide>
+  <div class="stack wide world">
+    <p class="cap muted">호봉이와 자유롭게 산책하고 네 곳의 여행 엽서를 모아 보세요.</p>
+    <button
+      type="button"
+      class="world-map"
+      class:night
+      data-autofocus
+      data-world-x={point.x}
+      data-world-y={point.y}
+      data-flight={flight !== null}
+      data-season={season}
+      data-voxel={voxel}
+      aria-label="탐험 지도. 위치 {point.x}, {point.y}. 방향키로 이동, Enter로 상호작용"
+      onkeydown={keys}
+      onclick={interact}
+    >
+      {#if voxel}
+        <WorldVoxelScene
+          {look}
+          {point}
+          {season}
+          {living}
+          {night}
+          flying={flight !== null}
+          {resting}
+          {yaw}
+          {zoom}
+        />
+      {:else}
+        <span
+          class="scene"
+          data-season={season}
+          style:transform={`translate(${cameraX}%, ${cameraY}%) scale(${zoom})`}
+          aria-hidden="true"
+        >
+          <span class="tiles">
+            {#each WORLD_MAP as row, y (y)}
+              {#each [...row] as tile, x (x)}
+                {@const landmark = placeAt({ x, y })}
+                <span
+                  class="tile"
+                  class:tree={tile === '#'}
+                  class:water={tile === '~'}
+                  class:path={tile === '='}
+                  class:bridge={tile === '+'}
+                >
+                  {#if landmark?.id === 'home'}
+                    <span class="house" data-decor={living?.decoration ?? 'plain'}>⌂</span>
+                  {:else if landmark?.id === 'garden'}
+                    <span class="landmark">{living?.garden === 'bloom' ? '❀' : '✿'}</span>
+                  {:else if landmark}
+                    <span class="landmark">{landmark.mark}</span>
+                  {:else if x === 3 && y === 4}
+                    <span class="resident">솔</span>
+                  {/if}
+                </span>
+              {/each}
+            {/each}
+          </span>
+          <span
+            class="traveler"
+            class:resting
+            class:flying={flight !== null}
+            style:left={((point.x + 0.5) / WORLD_WIDTH) * 100 + '%'}
+            style:top={((point.y + 0.5) / WORLD_HEIGHT) * 100 + '%'}
+            aria-hidden="true"
+          >
+            <Sprite {look} scale={1} animate={false} pose={{ smile: resting || flight !== null }} />
+          </span>
+        </span>
+      {/if}
+    </button>
+    <div class="row wrap world-status">
+      <strong>{place?.name ?? '강변 산책길'}</strong>
+      <span class="tag blue">엽서 {postcards?.length ?? 0}/{PLACES.length}</span>
+    </div>
+    <p class="note" role="status">{message}</p>
+    <div class="world-controls">
+      <div class="directions" aria-label="이동 버튼">
+        {#each controls as control (control.direction)}
+          <button
+            type="button"
+            class="btn"
+            class:up={control.direction === 'up'}
+            aria-label={control.label + ' 이동'}
+            onclick={() => move(control.direction)}
+          >
+            {control.mark}
+          </button>
+        {/each}
+      </div>
+      <div class="stack">
+        <button type="button" class="btn primary" onclick={interact}>
+          {actionLabel}
+        </button>
+        <button type="button" class="btn" onclick={home}>둥지로 돌아가기</button>
+        <button type="button" class="btn" aria-pressed={night} onclick={() => (night = !night)}>
+          {night ? '낮 풍경 보기' : '밤 풍경 보기'}
+        </button>
+      </div>
+    </div>
+    <div class="row wrap">
+      <button type="button" class="btn" aria-pressed={voxel} onclick={() => (voxel = !voxel)}>
+        {voxel ? '2D 지도 보기' : '입체 월드 보기'}
+      </button>
+      {#if voxel}
+        <button type="button" class="btn" onclick={() => (yaw = (yaw + 1) % 4)}>
+          카메라 회전
+        </button>
+      {/if}
+      <button type="button" class="btn" onclick={() => toggleFlight()}>
+        {flight ? '착지' : '활공 시작'}
+      </button>
+      {#if !flight}
+        <button type="button" class="btn" onclick={() => toggleFlight(true)}>자유 비행</button>
+      {/if}
+      <button
+        type="button"
+        class="btn"
+        aria-pressed={zoom > 1}
+        onclick={() => (zoom = zoom > 1 ? 1 : 1.5)}
+      >
+        {zoom > 1 ? '전체 지도' : '카메라 확대'}
+      </button>
+      <button
+        type="button"
+        class="btn"
+        aria-pressed={automatic}
+        disabled={flight !== null}
+        onclick={() => (automatic = !automatic)}
+      >
+        {automatic ? '직접 조작' : '자동 산책'}
+      </button>
+      <label class="row">
+        계절
+        <select class="input" bind:value={season}>
+          {#each SEASONS as item (item)}
+            <option value={item}>{seasonNames[item]}</option>
+          {/each}
+        </select>
+      </label>
+    </div>
+    {#if !flight}
+      {#if place?.id === 'home'}
+        <div class="well stack">
+          <strong>우리의 작은 집</strong>
+          <label class="stack">
+            집 꾸미기
+            <select
+              class="input"
+              value={living?.decoration ?? 'plain'}
+              onchange={(event) =>
+                activity(
+                  { type: 'decorate', value: event.currentTarget.value as Decoration },
+                  '우리 집을 새롭게 꾸몄어요!',
+                )}
+            >
+              {#each DECORATIONS as item (item)}
+                <option value={item}>{decorationNames[item]}</option>
+              {/each}
+            </select>
+          </label>
+        </div>
+      {:else if place?.id === 'garden'}
+        <div class="well stack">
+          <strong>정원 · {gardenNames[living?.garden ?? 'empty']}</strong>
+          <button
+            type="button"
+            class="btn"
+            disabled={living?.garden === 'bloom'}
+            onclick={() => activity({ type: 'garden' }, '우리 정원을 함께 돌봤어요!')}
+          >
+            {living?.garden === 'empty' ? '씨앗 심기' : '물 주기'}
+          </button>
+        </div>
+      {:else if place?.id === 'bridge' || place?.id === 'shore'}
+        <button
+          type="button"
+          class="btn"
+          disabled={living?.fish.length === 3}
+          onclick={() => activity({ type: 'fish' }, '물고기를 관찰하고 기록했어요!')}
+        >
+          낚시하기 · 관찰 {living?.fish.length ?? 0}/3
+        </button>
+      {/if}
+    {/if}
+    <button type="button" class="btn" onclick={rememberTravel}>오늘의 여행 추억 남기기</button>
+    <details class="stack">
+      <summary>생활 도감</summary>
+      <p>정원: {gardenNames[living?.garden ?? 'empty']}</p>
+      <p>물고기 관찰: {living?.fish.length ?? 0}/3</p>
+      <p>솔잎 주민: {living?.greeted ? '인사를 나눴어요' : '아직 만나지 않았어요'}</p>
+      {#if living === null}<p class="note">생활 기록을 읽지 못했어요. 덮어쓰지 않아요.</p>{/if}
+    </details>
+    <details class="stack">
+      <summary>여행 앨범 ({postcards?.length ?? 0}/{PLACES.length})</summary>
+      {#if postcards === null}
+        <p class="note">저장된 여행 기록을 읽을 수 없어요. 기존 값은 덮어쓰지 않아요.</p>
+      {/if}
+      <ul class="postcards">
+        {#each PLACES as item (item.id)}
+          <li class:collected={postcards?.includes(item.id)}>
+            <strong>{item.mark} {item.name}</strong>
+            <span class="cap">{postcards?.includes(item.id) ? '발견 완료' : '탐험할 장소'}</span>
+          </li>
+        {/each}
+      </ul>
+    </details>
+    <p class="cap muted">방향키·WASD 또는 이동 버튼으로 조작해요. 출석 벌점은 없어요.</p>
+    <p class="cap muted">엽서는 이 기기에만 저장되며 인사정보·보수·연가와는 무관해요.</p>
+  </div>
+</Modal>
+
+<style>
+  .world-map {
+    display: block;
+    position: relative;
+    width: 100%;
+    aspect-ratio: 12 / 8;
+    padding: 0;
+    border: 3px solid var(--shadow);
+    overflow: hidden;
+    background: #92ba73;
+    cursor: pointer;
+  }
+  .scene {
+    position: absolute;
+    inset: 0;
+    transform-origin: top left;
+  }
+  .scene[data-season='summer'] .tile {
+    background-color: #83bf69;
+  }
+  .scene[data-season='autumn'] .tile {
+    background-color: #d6b76d;
+  }
+  .scene[data-season='winter'] .tile {
+    background-color: #dce7e8;
+  }
+  .house,
+  .resident {
+    display: grid;
+    place-items: center;
+    width: 84%;
+    height: 78%;
+    color: #624a38;
+    background: #efc78d;
+    border: 2px solid #8a593d;
+    font-size: clamp(12px, 3vw, 24px);
+  }
+  .house[data-decor='lantern'] {
+    background: #ffe29a;
+  }
+  .house[data-decor='flowers'] {
+    background: #f4b3c6;
+  }
+  .house[data-decor='books'] {
+    background: #bfccd9;
+  }
+  .resident {
+    background: #bce2bc;
+  }
+  .tiles {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    grid-template-rows: repeat(8, minmax(0, 1fr));
+  }
+  .tile {
+    position: relative;
+    display: grid;
+    place-items: center;
+    background: #a1c77b;
+    box-shadow: inset 0 0 0 1px #00000008;
+  }
+  .tile:nth-child(3n) {
+    background: #add184;
+  }
+  .tile.tree {
+    background: #658d57;
+  }
+  .tree::before {
+    content: '';
+    width: 70%;
+    height: 75%;
+    background: #315b45;
+    clip-path: polygon(50% 0, 100% 60%, 75% 60%, 100% 90%, 0 90%, 25% 60%, 0 60%);
+  }
+  .tile.water {
+    background: #64a9bf;
+  }
+  .tile.path {
+    background: #dfc99b;
+  }
+  .tile.bridge {
+    background: repeating-linear-gradient(90deg, #b58a59 0 18%, #e2be84 18% 22%);
+  }
+  .landmark {
+    display: grid;
+    place-items: center;
+    width: 76%;
+    height: 76%;
+    background: #fff0b8;
+    color: #624a38;
+    border: 2px solid #907048;
+    font-size: clamp(12px, 3vw, 23px);
+    line-height: 1;
+  }
+  .night .tiles {
+    filter: brightness(0.58) saturate(0.8);
+  }
+  .traveler {
+    position: absolute;
+    display: grid;
+    place-items: center;
+    pointer-events: none;
+    transform: translate(-50%, -72%);
+    transition: left 90ms linear, top 90ms linear;
+  }
+  .traveler.flying {
+    transform: translate(-50%, -110%);
+    filter: drop-shadow(0 15px 1px #293a3640);
+  }
+  .traveler.resting {
+    transform: translate(-50%, -65%);
+  }
+  .world-status {
+    justify-content: space-between;
+  }
+  .world-controls {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 9px;
+    align-items: center;
+  }
+  .directions {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 4px;
+  }
+  .directions .up {
+    grid-column: 2 / 3;
+  }
+  .directions button:nth-child(2) {
+    grid-column: 1;
+  }
+  .directions button {
+    min-height: 44px;
+    padding-inline: 2px;
+  }
+  .postcards {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+    padding: 0;
+    list-style: none;
+  }
+  .postcards li {
+    display: grid;
+    gap: 4px;
+    padding: 8px;
+    border: 1px solid var(--shadow);
+  }
+  .postcards .collected {
+    border-color: var(--good);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .traveler {
+      transition: none;
+    }
+  }
+  :global(html[data-motion='reduced']) .traveler {
+    transition: none;
+  }
+</style>

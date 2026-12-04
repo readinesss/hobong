@@ -28,6 +28,7 @@
   import { formatKorean } from '../../lib/calc/date.ts';
   import Hobong360Dialog from '../../lib/ui/Hobong360Dialog.svelte';
   import GameDialog from './GameDialog.svelte';
+  import WorldDialog from './WorldDialog.svelte';
   import Icon from '../../lib/ui/Icon.svelte';
   import Progress from '../../lib/ui/Progress.svelte';
   import Sprite from '../../lib/ui/Sprite.svelte';
@@ -44,6 +45,7 @@
   let turning = $state(false);
   /** 쉬어 가기 미니게임(#55) 창 */
   let playing = $state(false);
+  let exploring = $state(false);
   let seniorPreview = $state(false);
   let nesting = $state(false);
   let idleAction = $state<IdleAction | null>(null);
@@ -292,6 +294,9 @@
           >
             <Icon name="icon-coffee" /> 미니게임 시작
           </button>
+          <button type="button" class="btn" onclick={() => (exploring = true)}>
+            호봉월드 입장
+          </button>
         </div>
         {#if view.senior.applicable && !view.retired}
           <button
@@ -407,6 +412,9 @@
 
 {#if playing}
   <GameDialog look={view.look} onclose={() => (playing = false)} />
+{/if}
+{#if exploring}
+  <WorldDialog {look} onclose={() => (exploring = false)} />
 {/if}
 
 <style>
