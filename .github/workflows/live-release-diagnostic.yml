@@ -1,0 +1,35 @@
+name: Live release verification (diagnostic only)
+on:
+  push:
+    branches: ['codex/chatgpt-live-verify-20261204']
+permissions:
+  contents: read
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Verify published release bytes
+        shell: bash
+        run: |
+          set -euo pipefail
+          expected=4a6401c87718f4e22ac72f185993ba9066e0914ff3d126e1fd9fc3ad21fb539b
+          base=https://readinesss.github.io/hobong
+          for i in $(seq 1 24); do
+            if curl -fsSL --max-time 12 -H 'Cache-Control: no-cache' "$base/?verify=9b924dae-$i" -o /tmp/live.html &&
+               curl -fsSL --max-time 12 -H 'Cache-Control: no-cache' "$base/hobong.html?verify=9b924dae-$i" -o /tmp/download.html; then
+              live=$(sha256sum /tmp/live.html | cut -d ' ' -f 1)
+              downloadable=$(sha256sum /tmp/download.html | cut -d ' ' -f 1)
+              echo "attempt=$i index=$live download=$downloadable"
+              if [ "$live" = "$expected" ] && [ "$downloadable" = "$expected" ]; then
+                grep -Fq "호봉이의 둥지" /tmp/live.html
+                grep -Fq "부화시키기" /tmp/live.html
+                grep -Fq "connect-src 'none'" /tmp/live.html
+                echo "LIVE VERIFIED: both public files match verified CI artifact; CSP and nest present"
+                exit 0
+              fi
+            fi
+            sleep 5
+          done
+          echo "::error::Published bytes did not match candidate within verification window"
+          exit 1
