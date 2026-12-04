@@ -14,8 +14,9 @@
   interface Props {
     d: ProfileDraft;
     error?: string;
+    prefix?: string;
   }
-  let { d, error }: Props = $props();
+  let { d, error, prefix = 'pf' }: Props = $props();
 
   const H = TALK.questions.step.helper;
   type Choice = PriorServiceKind | 'none';
@@ -38,23 +39,23 @@
   });
 </script>
 
-<fieldset class="field" id="pf-prior" aria-describedby="pf-prior-hint">
-  <legend id="pf-prior-legend">임용 전 군 복무 <span class="cap muted">선택</span></legend>
+<fieldset class="field" id={`${prefix}-prior`} aria-describedby={`${prefix}-prior-hint`}>
+  <legend id={`${prefix}-prior-legend`}>임용 전 군 복무 <span class="cap muted">선택</span></legend>
   <ChipRadio
-    labelledby="pf-prior-legend"
+    labelledby={`${prefix}-prior-legend`}
     {options}
     value={d.priorKind ?? 'none'}
     onchange={(v) => (d.priorKind = v === 'none' ? null : v)}
   />
   {#if d.priorKind}
     {#if d.priorKind === 'cadre'}
-      <p class="cap" id="pf-prior-cadre">{H.cadreNote}</p>
+      <p class="cap" id={`${prefix}-prior-cadre`}>{H.cadreNote}</p>
     {/if}
-    <div class="dur" role="group" aria-labelledby="pf-prior-dur">
-      <span class="label" id="pf-prior-dur">{H.durationLabel}</span>
+    <div class="dur" role="group" aria-labelledby={`${prefix}-prior-dur`}>
+      <span class="label" id={`${prefix}-prior-dur`}>{H.durationLabel}</span>
       <div class="steps">
         <Stepper
-          id="pf-prior-years"
+          id={`${prefix}-prior-years`}
           label="년"
           bind:value={d.priorYears}
           min={0}
@@ -62,14 +63,14 @@
           {error}
         />
         <Stepper
-          id="pf-prior-months"
+          id={`${prefix}-prior-months`}
           label="개월"
           bind:value={d.priorMonths}
           min={0}
           max={monthsMax}
         />
         {#if showDays || d.priorDays > 0}
-          <Stepper id="pf-prior-days" label="일" bind:value={d.priorDays} min={0} max={29} />
+          <Stepper id={`${prefix}-prior-days`} label="일" bind:value={d.priorDays} min={0} max={29} />
         {/if}
       </div>
       {#if !showDays && d.priorDays === 0}
@@ -80,7 +81,7 @@
       {/if}
     </div>
   {/if}
-  <span class="hint cap stack" id="pf-prior-hint">
+  <span class="hint cap stack" id={`${prefix}-prior-hint`}>
     {#if d.priorKind}
       <span>병적증명서의 복무 기간을 넣어 주세요. {H.onLeave}</span>
       {#if d.priorDays > 0}
@@ -95,7 +96,7 @@
     </span>
   </span>
   {#if d.priorKind}
-    <details class="cap" id="pf-prior-usage">
+    <details class="cap" id={`${prefix}-prior-usage`}>
       <summary>이 기간을 어디에 쓰나요?</summary>
       <ul class="stack well">
         {#each usage as row (row.key)}

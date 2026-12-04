@@ -19,6 +19,7 @@ export const QUESTION_IDS = [
   'series',
   'prop',
   'rank',
+  'military',
   'step',
   'nextStepDate',
   'payday',
@@ -27,7 +28,7 @@ export const QUESTION_IDS = [
 export type QuestionId = (typeof QUESTION_IDS)[number];
 
 /** 건너뛸 수 있는(선택) 질문 */
-export const OPTIONAL_QUESTIONS: readonly QuestionId[] = ['series', 'prop'];
+export const OPTIONAL_QUESTIONS: readonly QuestionId[] = ['series', 'prop', 'military'];
 
 export function isOptional(id: QuestionId): boolean {
   return OPTIONAL_QUESTIONS.includes(id);
@@ -43,7 +44,8 @@ export const QUESTION_KEYS: Readonly<Record<QuestionId, readonly (keyof ProfileE
   series: ['series'],
   prop: [],
   rank: ['rank', 'rankDate'],
-  // 호봉 어림 도우미가 넣은 임용 전 군 복무(#34)도 이 질문이 맡는다
+  military: ['priorService'],
+  // 기존 호봉 어림 도우미에서도 군 복무를 수정할 수 있다.
   step: ['step', 'priorService'],
   nextStepDate: ['nextStepDate', 'longServiceDate', 'seniorDate', 'rankLimitDate'],
   payday: [],

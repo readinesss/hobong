@@ -50,6 +50,8 @@ async function talkToStep(page: Page): Promise<void> {
   await page.getByRole('button', { name: '건너뛰기' }).click();
   await expect(bubble(page)).toContainText('골라 주세요');
   await next(page).click();
+  await expect(bubble(page)).toContainText('임용 전에 군 복무를 한 적이 있어요?');
+  await page.getByRole('button', { name: '건너뛰기' }).click();
   await expect(bubble(page)).toContainText('지금 몇 호봉이에요?');
 }
 

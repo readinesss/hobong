@@ -48,6 +48,8 @@ async function fromTrackToSeries(page: Page): Promise<void> {
 async function fromRankToSummary(page: Page): Promise<void> {
   await expect(bubble(page)).toContainText('골라 주세요');
   await next(page).click();
+  await expect(bubble(page)).toContainText('임용 전에 군 복무를 한 적이 있어요?');
+  await page.getByRole('button', { name: '건너뛰기' }).click();
   await page.getByLabel('현재 호봉', { exact: true }).fill('3');
   await next(page).click();
   await fillDate(page, '다음 승급일', '2027-03-01');
@@ -66,6 +68,8 @@ test.describe('말을 거는 첫 입력', () => {
     await next(page).click();
     await expect(bubble(page)).toContainText('골라 주세요');
     await next(page).click();
+    await expect(bubble(page)).toContainText('임용 전에 군 복무를 한 적이 있어요?');
+    await page.getByRole('button', { name: '건너뛰기' }).click();
     // 호봉 질문: 입력 칸의 설명으로 이어져 낭독된다
     const step = page.getByLabel('현재 호봉', { exact: true });
     await expect(step).toBeVisible();
@@ -210,6 +214,9 @@ test.describe('말을 거는 첫 입력', () => {
     ).toBeVisible();
     await expect(page.getByRole('button', { name: '건너뛰기' })).toHaveCount(0);
     await next(page).click();
+
+    await expect(bubble(page)).toContainText('임용 전에 군 복무를 한 적이 있어요?');
+    await page.getByRole('button', { name: '건너뛰기' }).click();
 
     // 호봉: 든 숫자('1')가 모두 골라져 있어, 그대로 치면 바뀐다('13'이 되지 않는다)
     const stepBox = page.getByLabel('현재 호봉', { exact: true });
@@ -513,6 +520,8 @@ test.describe('말을 거는 첫 입력', () => {
     await next(page).click();
     // 소품(작은 칠판)은 건너뛴다
     await page.getByRole('button', { name: '나중에' }).click();
+    await expect(bubble(page)).toContainText('임용 전에 군 복무를 한 적이 있어요?');
+    await page.getByRole('button', { name: '건너뛰기' }).click();
     await expect(bubble(page)).toContainText('지금 몇 호봉이에요?');
   });
 

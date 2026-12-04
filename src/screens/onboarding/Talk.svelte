@@ -78,6 +78,7 @@
   import LookEditor from '../customize/LookEditor.svelte';
   import SeriesPicker from '../profile/SeriesPicker.svelte';
   import StepHelper from '../profile/StepHelper.svelte';
+  import PriorServiceField from '../profile/PriorServiceField.svelte';
   import { priorSummary } from '../../lib/app/military-copy.ts';
   import EggPoke from './EggPoke.svelte';
   import EggStage, { REACTION_MOVE, type EggReaction } from './EggStage.svelte';
@@ -379,6 +380,7 @@
     series: 'tag',
     prop: 'star',
     rank: 'badge',
+    military: 'tag',
     step: 'feather',
     nextStepDate: 'calendar',
     payday: 'coin',
@@ -424,7 +426,13 @@
     /** 이 답으로 금 단계가 올랐는지(그림이 실제로 바뀐 때에만 '금' 대사와 흔들림을 쓴다) */
     const rose = after > before;
     ack = skipped
-      ? say(id === 'prop' ? TALK.questions.prop.skip : TALK.questions.series.skip)
+      ? say(
+          id === 'military'
+            ? TALK.questions.military.skip
+            : id === 'prop'
+              ? TALK.questions.prop.skip
+              : TALK.questions.series.skip,
+        )
       : ackOf(id, rose ? after : null);
     const nowReady = now.left === 0;
     // 알이 화면 밖이면 반응을 보여 주기 전에 한 번만 맞춘다
@@ -550,6 +558,7 @@
     if (at === 'greeting' || at === 'summary' || holding || !isOptional(at)) return;
     if (at === 'series') setSeries(null);
     if (at === 'prop') declineProp();
+    if (at === 'military') d.setPriorService(null);
     accept(at, true);
   }
 
@@ -645,8 +654,9 @@
       else if (id === 'rank') {
         const name = d.ranks.find((r) => r.key === d.rank)?.label ?? '';
         value = d.promoted && d.rankDate ? `${name} · 승진일 ${day(d.rankDate)}` : name;
-      } else if (id === 'step')
-        value = `${d.step}호봉${d.priorService ? ` · 임용 전 군 복무 ${priorSummary(d.priorService)}` : ''}`;
+      } else if (id === 'military')
+        value = d.priorService ? priorSummary(d.priorService) : '없음·말하지 않음';
+      else if (id === 'step') value = `${d.step}호봉`;
       else if (id === 'nextStepDate')
         value = d.nextStepDate ? `${d.atMax ? '최고호봉이 된 날 ' : ''}${day(d.nextStepDate)}` : '';
       else if (id === 'payday') value = `${d.payday}일`;
@@ -1048,6 +1058,9 @@
               error={shown.rankDate}
             />
           {/if}
+        {:else if at === 'military'}
+          <PriorServiceField {d} error={shown.priorService} prefix="tk" />
+          <p class="cap muted">{TALK.questions.military.hint}</p>
         {:else if at === 'step'}
           <Stepper
             id="tk-step"

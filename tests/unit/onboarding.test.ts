@@ -45,6 +45,7 @@ describe('질문 차례', () => {
       'payTable',
       'series',
       'rank',
+      'military',
       'step',
       'nextStepDate',
       'payday',
@@ -70,8 +71,8 @@ describe('질문 차례', () => {
     expect(list).toContain('step');
   });
 
-  it('건너뛸 수 있는 것은 직렬·소품뿐이다(직종은 꼭 고른다)', () => {
-    expect(QUESTION_IDS.filter(isOptional)).toEqual(['series', 'prop']);
+  it('건너뛸 수 있는 것은 직렬·소품·군 복무다(직종은 꼭 고른다)', () => {
+    expect(QUESTION_IDS.filter(isOptional)).toEqual(['series', 'prop', 'military']);
     expect(isOptional('track')).toBe(false);
   });
 
