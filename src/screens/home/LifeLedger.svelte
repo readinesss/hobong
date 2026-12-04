@@ -124,7 +124,9 @@
   <p class="cap muted">최근 입력 20건 · 전체 {work.ledger.length}건은 생활 기록에 보관해요.</p>
   {#each work.ledger.slice(-20).reverse() as entry, i (i)}
     <p>
-      {entry.voided ? '[취소] ' : ''}{entry.day > clock.today ? '[미래 기록] ' : ''}{entry.day} · {labels[entry.kind]}
+      {entry.voided ? '[취소] ' : ''}{entry.day > clock.today ? '[미래 기록] ' : ''}{entry.day} · {labels[
+        entry.kind
+      ]}
       · {entry.amount.toLocaleString()}{entry.kind === 'pay' ? '원' : '분'}
       {entry.note}
     </p>
