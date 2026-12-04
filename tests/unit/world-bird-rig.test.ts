@@ -95,6 +95,17 @@ describe('접지·깃털·메시 토폴로지', () => {
       const c = rig.indices[i + 2]!;
       if (a === b || b === c || a === c) throw new Error('degenerate index');
     }
+    const edges = new Map<string, number>();
+    for (let i = 0; i < rig.torsoIndexCount; i += 3) {
+      const tri = [rig.indices[i]!, rig.indices[i + 1]!, rig.indices[i + 2]!];
+      for (let k = 0; k < 3; k += 1) {
+        const a = tri[k]!;
+        const b = tri[(k + 1) % 3]!;
+        const key = Math.min(a, b) + ':' + Math.max(a, b);
+        edges.set(key, (edges.get(key) ?? 0) + 1);
+      }
+    }
+    expect([...edges.values()].every((count) => count === 2)).toBe(true);
     const a = boneTransforms(rig, { clip: 'fly', time: 0.1 });
     const b = boneTransforms(rig, { clip: 'fly', time: 0.3 });
     expect(a[JOINTS.indexOf('featherL2')]?.r).not.toEqual(b[JOINTS.indexOf('featherL2')]?.r);
