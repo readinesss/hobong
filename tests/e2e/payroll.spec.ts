@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { collectErrors, fixture, openApp, storedData } from './helpers.ts';
+import { APP_URL, collectErrors, fixture, openApp, storedData } from './helpers.ts';
 
 test('개인별 보수명세: 실제 항목과 공제 합계, 정정 원문 및 개인 정보 분리', async ({ page }) => {
   const errors = collectErrors(page);
@@ -25,4 +25,27 @@ test('개인별 보수명세: 실제 항목과 공제 합계, 정정 원문 및 
   expect(JSON.parse(raw ?? '{}').payroll).toHaveLength(2);
   expect((await storedData(page))?.profile).toEqual(before);
   expect(errors).toEqual([]);
+});
+
+test('시작 화면은 기본 홈이며 설정한 화면과 명시 해시를 구분한다', async ({ page }) => {
+  await openApp(page, { seed: fixture('backup-v7.json') });
+  const tabs = page.getByRole('navigation', { name: '화면 이동' });
+  await expect(tabs.getByRole('link', { name: '홈', exact: true })).toHaveAttribute(
+    'aria-current',
+    'page',
+  );
+  await tabs.getByRole('link', { name: '설정', exact: true }).click();
+  await page.getByLabel('시작 화면', { exact: true }).selectOption('leave');
+  await page.goto(APP_URL);
+  await page.reload();
+  await expect(tabs.getByRole('link', { name: '연가', exact: true })).toHaveAttribute(
+    'aria-current',
+    'page',
+  );
+  await page.goto(APP_URL + '#home');
+  await page.reload();
+  await expect(tabs.getByRole('link', { name: '홈', exact: true })).toHaveAttribute(
+    'aria-current',
+    'page',
+  );
 });
