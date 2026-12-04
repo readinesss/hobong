@@ -7,6 +7,7 @@
   import { mainPlayStyle } from '../../lib/character/family-profile.ts';
   import { playReply } from '../../lib/character/play-style.ts';
   import { bond } from '../../lib/character/life.ts';
+  import { companionWelcome } from '../../lib/character/companion-context.ts';
   import PlayStylePanel from './PlayStylePanel.svelte';
   import LifeAlbumPanel from './LifeAlbumPanel.svelte';
 
@@ -14,6 +15,7 @@
   let album = $state<ReturnType<typeof LifeAlbumPanel>>();
   const savedToday = $derived(life.status === 'saved' && life.value.days.includes(clock.today));
   let careReply = $state('');
+  const welcome = $derived(companionWelcome(life.value.days, clock.today));
   const style = $derived(
     mainPlayStyle(
       prefs.value.nest?.playStyle,
@@ -64,7 +66,7 @@
       <button type="button" class="btn" onclick={onlife}>나의 생활 성장</button>
     </div>
   </div>
-  {#if careReply}<p class="cap reply" role="status">{careReply}</p>{/if}
+  {#if careReply}<p class="cap reply" role="status">{careReply}</p>{:else if life.status === 'saved'}<p class="cap reply">{welcome}</p>{/if}
   <div class="companion-details">
     <PlayStylePanel compact />
     <LifeAlbumPanel
