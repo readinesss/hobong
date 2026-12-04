@@ -11,8 +11,8 @@
 <details class="stack">
   <summary>법정 연차 발생량 참고 계산</summary>
   <p class="cap muted">
-    근로기준법 제60조 적용 대상인 통상근로자 기준이에요. 단시간근로자의 시간 환산,
-    기관별 회계연도와 실제 연차 잔액은 별도로 확인해요.
+    근로기준법 제60조 적용 대상인 통상근로자 기준이에요. 단시간근로자의 시간 환산, 기관별 회계연도와
+    실제 연차 잔액은 별도로 확인해요.
   </p>
   <label>
     <input type="checkbox" bind:checked={confirmed} />

@@ -310,7 +310,11 @@ test.describe('말을 거는 첫 입력', () => {
     expect(data?.settings.payday).toBe(25);
     expect(data?.settings.identity.showSeriesHome).toBe(true);
     expect(data?.character.look.prop).toBe('auto');
-    expect(await prefsOf(page)).toEqual({ onboardMode: 'talk', packageGuide: 'pending' });
+    expect(await prefsOf(page)).toEqual({
+      onboardMode: 'talk',
+      packageGuide: 'pending',
+      tutorial: 'pending',
+    });
     expect(errors).toEqual([]);
   });
 
@@ -774,7 +778,7 @@ test.describe('진동', () => {
     await stubVibrate(page);
     await openApp(page);
     await page.getByRole('button', { name: '새로 시작' }).click();
-    await page.getByRole('button', { name: '시작할게요' }).click();
+    await page.getByRole('button', { name: '시작할게요' }).press('Enter');
     // 화면을 연 것만으로는 울리지 않는다
     expect(await vibes(page)).toEqual([]);
 
