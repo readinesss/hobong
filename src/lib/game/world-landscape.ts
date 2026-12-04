@@ -20,8 +20,7 @@ export function landscapeBlocks(season: Season): Block[] {
       const outside = x < -1 || y < -1 || x >= WORLD_WIDTH || y >= WORLD_HEIGHT;
       if (!outside) continue;
       const n = Math.abs((x * 37 + y * 67 + x * y * 11) % 17);
-      const far =
-        x < -6 || y < -6 || x >= WORLD_WIDTH + 5 || y >= WORLD_HEIGHT + 5;
+      const far = x < -6 || y < -6 || x >= WORLD_WIDTH + 5 || y >= WORLD_HEIGHT + 5;
       const rise = far ? 0.7 + (n % 4) * 0.65 : 0.2 + (n % 3) * 0.15;
       box(x, y, -0.5, 2.9, 2.9, rise, far ? hill : meadow);
       if (n % 3 === 0) {
