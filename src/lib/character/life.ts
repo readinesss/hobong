@@ -191,7 +191,7 @@ const hm = (v: unknown): v is string => typeof v === 'string' && (v === '' || pa
 export function workMinutes(record: WorkRecord): number | null {
   const a = parseHm(record.workStart);
   const b = parseHm(record.workEnd);
-  if (a === null || b === null || a === b || record.rest === null) return null;
+  if (a === null || b === null || a === b || !integer(record.rest, 1440) || record.rest === null) return null;
   const duration = (b - a + 1440) % 1440;
   return record.rest <= duration ? duration - record.rest : null;
 }
@@ -199,13 +199,13 @@ export function workMinutes(record: WorkRecord): number | null {
 /** 계약에 기재된 일정만 환산한다. 법정 소정근로·주휴·가산수당 산정이 아니다. */
 export function weeklyWorkMinutes(work: WorkRecord): number | null {
   const minutes = workMinutes(work);
-  if (minutes === null || work.weeklyDays === null) return null;
+  if (minutes === null || !integer(work.weeklyDays, 7) || work.weeklyDays === null) return null;
   return minutes * work.weeklyDays;
 }
 
 /** 입력한 기간의 단순 계약급여 참고값. 실제 지급·세금·가산수당과 별개. */
 export function contractPayEstimate(work: WorkRecord, days: number | null): number | null {
-  if (work.pay === null) return null;
+  if (!integer(work.pay, 1_000_000_000) || work.pay === null) return null;
   if (work.payUnit === 'month') return work.pay;
   if (work.payUnit === 'year') return Math.round(work.pay / 12);
   if (days === null || !Number.isInteger(days) || days < 0 || days > 31) return null;
@@ -458,6 +458,7 @@ export function readLife(raw: string): LifeData | null {
 export function recordWork(data: LifeData, work: WorkRecord): LifeData | null {
   const current = readWork(work);
   if (!current) return null;
+  if (JSON.stringify(current) === JSON.stringify(data.current)) return data;
   if (data.current && data.history.length >= 100) return null;
   return {
     ...data,
