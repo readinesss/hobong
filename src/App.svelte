@@ -30,6 +30,7 @@
   import CardMaker from './screens/CardMaker.svelte';
   import Celebration from './screens/Celebration.svelte';
   import Home from './screens/Home.svelte';
+  import WorldDialog from './screens/home/WorldDialog.svelte';
   import Leave from './screens/Leave.svelte';
   import Notices from './screens/Notices.svelte';
   import Settings from './screens/Settings.svelte';
@@ -306,6 +307,7 @@
     badges: '업적 · 호봉',
     card: '카드 · 호봉',
     settings: '설정 · 호봉',
+    world: '호봉월드 · 호봉',
   };
   $effect(() => {
     const data = app.data;
@@ -442,6 +444,8 @@
         <Badges />
       {:else if nav.tab === 'card'}
         <CardMaker />
+      {:else if nav.tab === 'world'}
+        <WorldDialog look={view.look} standalone onclose={() => go('home')} />
       {:else}
         <Settings />
       {/if}
@@ -610,7 +614,7 @@
   }
   .tabs ul {
     display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-template-columns: repeat(6, minmax(0, 1fr));
   }
   .tab {
     position: relative;
@@ -629,6 +633,10 @@
     font-family: var(--font-cap);
     font-size: 12px;
     line-height: 18px;
+  }
+  .tab[href='#world'] .tab-label {
+    font-size: 11px;
+    white-space: nowrap;
   }
   .tab[aria-current='page'] {
     color: var(--ink);
