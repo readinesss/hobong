@@ -198,6 +198,10 @@ for (const [role, label] of [
       await dialog.getByLabel('발생 기준일 현재 완료한 계속근로 연수').fill('3');
       await dialog.getByLabel('확인한 발생 유형').selectOption('annual');
       await expect(dialog.getByText('발생량 참고: 16일')).toBeVisible();
+      await dialog.getByLabel('단시간근로자의 시간 단위로 환산해요.').check();
+      await dialog.getByLabel('나의 평균 주 소정근로시간 (분)').fill('1200');
+      await dialog.getByLabel('비교 통상근로자의 주 소정근로시간 (분)').fill('2400');
+      await expect(dialog.getByText('시간 환산 참고: 64시간')).toBeVisible();
     }
     expect(await storedData(page)).toBeNull();
   });
