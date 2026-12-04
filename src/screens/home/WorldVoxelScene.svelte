@@ -65,8 +65,12 @@
         .filter((face) => {
           const xs = face.points.map((v) => v.x);
           const ys = face.points.map((v) => v.y);
-          return Math.max(...xs) >= 0 && Math.min(...xs) <= VIEW_W &&
-            Math.max(...ys) >= 0 && Math.min(...ys) <= VIEW_H;
+          return (
+            Math.max(...xs) >= 0 &&
+            Math.min(...xs) <= VIEW_W &&
+            Math.max(...ys) >= 0 &&
+            Math.min(...ys) <= VIEW_H
+          );
         })
         .sort((a, b) => a.depth - b.depth);
       for (const face of faces) {
@@ -123,7 +127,9 @@
       ctx.fill();
       const size = magnification > 1 ? 2 : 1;
       const pose = poseOf(appearance, { smile: happy, tick: Math.floor(elapsed * 4) });
-      paintPose(ctx, pose, Math.round(actor.x - 24 * size), Math.round(actor.y - 36 * size), size);
+      if (pose) {
+        paintPose(ctx, pose, Math.round(actor.x - 24 * size), Math.round(actor.y - 36 * size), size);
+      }
       if (elapsed < 1) frame = requestAnimationFrame(render);
     }
 
