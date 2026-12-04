@@ -121,3 +121,16 @@ export function companionEventIdle(event: CompanionEvent, previous: IdleAction |
         : 'sway';
   return action === previous ? (action === 'peek' ? 'sway' : 'peek') : action;
 }
+
+/** A welcome based only on saved care dates; absence never reduces growth or creates debt. */
+export function companionWelcome(days: readonly string[], today: string): string {
+  if (!isValidYmd(today)) return '';
+  let last = '';
+  for (const day of days) {
+    if (isValidYmd(day) && day <= today && day > last) last = day;
+  }
+  if (!last) return '오늘부터 우리만의 추억을 천천히 만들어 봐요.';
+  if (last === today) return '오늘도 함께해서 좋아요. 편하게 쉬어 가요.';
+  if (diffDays(last, today) >= 7) return '다시 만나서 반가워요! 우리 이야기는 계속돼요.';
+  return '또 만났네요! 오늘은 어떤 이야기를 남길까요?';
+}
