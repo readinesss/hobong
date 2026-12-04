@@ -334,9 +334,9 @@
       if (!event.repeat) yaw = (yaw + 1) % 4;
       return;
     }
-    if (air && (key === 'r' || key === 'v')) {
+    if (air && (key === 'r' || key === 'v' || key === 'ㄱ' || key === 'ㅍ')) {
       event.preventDefault();
-      climb = key === 'r' ? 1 : -1;
+      climb = key === 'r' || key === 'ㄱ' ? 1 : -1;
       if (!event.repeat) advanceAir([], 0.05, climb);
       return;
     }
@@ -353,7 +353,7 @@
     const key = event.key.toLowerCase();
     const direction = directionForKey(key) ?? directionForKey(event.key);
     if (direction) release(direction);
-    if (key === 'r' || key === 'v') climb = 0;
+    if (key === 'r' || key === 'v' || key === 'ㄱ' || key === 'ㅍ') climb = 0;
   }
   function miniColor(tile: string) {
     if (tile === '~') return '#71bed5';
@@ -414,6 +414,8 @@
   }
 
   function home() {
+    clearTimeout(affectionTimer);
+    affection = 0;
     target = null;
     point = { ...SPAWN };
     flight = null;
@@ -565,8 +567,24 @@
       <p class="cap muted">고도 2.8m 이상이면 마을 안의 나무 위를 날 수 있어요. 경계 밖으로는 나갈 수 없어요.</p>
       <div class="row wrap">
         <strong>고도 {air.altitude.toFixed(1)}m</strong>
-        <button type="button" class="btn" onclick={() => advanceAir([], 0.05, 5)}>상승 (R)</button>
-        <button type="button" class="btn" onclick={() => advanceAir([], 0.05, -5)}>하강 (V)</button>
+        {#each [{ label: '상승 (R)', sign: 1 }, { label: '하강 (V)', sign: -1 }] as control (control.sign)}
+          <button
+            type="button"
+            class="btn"
+            onpointerdown={(event) => {
+              event.currentTarget.focus({ preventScroll: true });
+              event.currentTarget.setPointerCapture(event.pointerId);
+              climb = control.sign;
+            }}
+            onpointerup={() => (climb = 0)}
+            onpointercancel={() => (climb = 0)}
+            onlostpointercapture={() => (climb = 0)}
+            onblur={() => (climb = 0)}
+            onclick={() => advanceAir([], 0.05, control.sign * 5)}
+          >
+            {control.label}
+          </button>
+        {/each}
       </div>
     {/if}
     <div class="world-controls">
