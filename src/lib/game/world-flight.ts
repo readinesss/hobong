@@ -1,4 +1,11 @@
-import { WORLD_MAP, walkable, type Point, type Direction } from './world.ts';
+import {
+  WORLD_MAP,
+  WORLD_WIDTH,
+  WORLD_HEIGHT,
+  walkable,
+  type Point,
+  type Direction,
+} from './world.ts';
 
 export type AirState = Point & { altitude: number; lastLand: Point; vx?: number; vy?: number };
 export const AIR_SPEED = 3.6;
@@ -13,11 +20,6 @@ export function airStart(point: Point): AirState {
 }
 export function airTile(point: Point): Point {
   return { x: Math.round(point.x), y: Math.round(point.y) };
-}
-function passable(point: Point): boolean {
-  const tile = airTile(point);
-  const cell = WORLD_MAP[tile.y]?.[tile.x];
-  return cell !== undefined && cell !== '#';
 }
 /** Fixed-step integration, axis sliding, bounded dt; never skip a cell even after a stalled tab. */
 export function airAdvance(
@@ -35,17 +37,30 @@ export function airAdvance(
   }
   const length = Math.hypot(dx, dy) || 1;
   const scale = (seconds * AIR_SPEED) / length;
+  const tileBefore = airTile(state);
+  const requested = Math.max(1.2, Math.min(5, state.altitude + rise * seconds * 2));
+  const altitude =
+    WORLD_MAP[tileBefore.y]?.[tileBefore.x] === '#'
+      ? Math.max(CANOPY_CLEARANCE, requested)
+      : requested;
   let x = state.x;
   let y = state.y;
-  if (passable({ x: x + dx * scale, y })) x += dx * scale;
-  if (passable({ x, y: y + dy * scale })) y += dy * scale;
+  if (airPassable({ x: x + dx * scale, y }, altitude)) x += dx * scale;
+  if (airPassable({ x, y: y + dy * scale }, altitude)) y += dy * scale;
   const tile = airTile({ x, y });
   return {
     x,
     y,
-    altitude: Math.max(1.2, Math.min(5, state.altitude + rise * seconds * 2)),
+    altitude,
     lastLand: walkable(tile) ? tile : state.lastLand,
   };
+}
+export const CANOPY_CLEARANCE = 2.8;
+export function airPassable(point: Point, altitude: number): boolean {
+  const { x, y } = airTile(point);
+  if (x <= 0 || y <= 0 || x >= WORLD_WIDTH - 1 || y >= WORLD_HEIGHT - 1) return false;
+  const cell = WORLD_MAP[y]?.[x];
+  return cell !== undefined && (cell !== '#' || altitude >= CANOPY_CLEARANCE);
 }
 export function airLand(state: AirState): Point {
   const tile = airTile(state);
@@ -72,11 +87,17 @@ export function airCruise(
   let vy = (state.vy ?? 0) + ((dy / length) * AIR_SPEED - (state.vy ?? 0)) * ease;
   if (Math.abs(vx) < 0.035) vx = 0;
   if (Math.abs(vy) < 0.035) vy = 0;
+  const requestedAltitude = Math.max(1.2, Math.min(5, state.altitude + rise * seconds * 2));
+  const current = airTile(state);
+  const altitude =
+    WORLD_MAP[current.y]?.[current.x] === '#'
+      ? Math.max(CANOPY_CLEARANCE, requestedAltitude)
+      : requestedAltitude;
   let x = state.x;
   let y = state.y;
-  if (passable({ x: x + vx * seconds, y })) x += vx * seconds;
+  if (airPassable({ x: x + vx * seconds, y }, altitude)) x += vx * seconds;
   else vx = 0;
-  if (passable({ x, y: y + vy * seconds })) y += vy * seconds;
+  if (airPassable({ x, y: y + vy * seconds }, altitude)) y += vy * seconds;
   else vy = 0;
   const tile = airTile({ x, y });
   return {
@@ -84,7 +105,7 @@ export function airCruise(
     y,
     vx,
     vy,
-    altitude: Math.max(1.2, Math.min(5, state.altitude + rise * seconds * 2)),
+    altitude,
     lastLand: walkable(tile) ? tile : state.lastLand,
   };
 }

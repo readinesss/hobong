@@ -12,6 +12,7 @@
   } from '../../lib/game/world.ts';
   import type { Season, WorldLife } from '../../lib/game/world-life.ts';
   import { worldBlocks } from '../../lib/game/world-voxel.ts';
+  import { natureMesh } from '../../lib/game/world-nature.ts';
   import { landscapeBlocks } from '../../lib/game/world-landscape.ts';
   import { meshBlocks } from '../../lib/game/world-mesh.ts';
   import { newPlant, stepPlant, type FootPlant, type Vec } from '../../lib/game/world-leg-ik.ts';
@@ -37,6 +38,7 @@
     zoom: number;
     altitude: number;
     residentPoint: Point;
+    affection?: number;
   }
   let {
     look,
@@ -50,14 +52,16 @@
     zoom,
     altitude,
     residentPoint,
+    affection = 0,
   }: Props = $props();
   let canvas = $state<HTMLCanvasElement>();
   let renderer = $state<WorldRenderer | null>(null);
   let fallback = $state(false);
   let visible = $state(true);
   const terrain = $derived(
-    meshBlocks([...landscapeBlocks(season), ...worldBlocks(season, living, residentPoint)]),
+    meshBlocks([...landscapeBlocks(season), ...worldBlocks(season, living, residentPoint, true)]),
   );
+  const nature = $derived(natureMesh(season));
   const companion = $derived(createBirdRig(look, characterRules.palette));
 
   let displayed: Point | undefined;
@@ -68,6 +72,7 @@
   let lastFrame = 0;
   let previousGoal: Point | undefined;
   let uploadedTerrain: Float32Array | undefined;
+  let uploadedNature: Float32Array | undefined;
   let clip: Clip = 'idle';
   let previousClip: Clip = 'idle';
   let clipStarted = 0;
@@ -120,9 +125,15 @@
       engine.terrain(terrain);
       uploadedTerrain = terrain;
     }
+    if (uploadedNature !== nature) {
+      engine.nature(nature);
+      uploadedNature = nature;
+    }
     const rig = companion;
     const isResting = resting;
     const mood = look.mood;
+    const pleased = affection > 0;
+    const pleasedStart = performance.now();
     const goal = { x: point.x, y: point.y };
     displayed ??= goal;
     const dx = goal.x - (previousGoal?.x ?? goal.x);
@@ -189,6 +200,13 @@
         clipStarted = now;
       }
       const time = reduced ? 0 : now / 1000;
+      const delight = pleased
+        ? Math.min(
+            1,
+            Math.max(0, (now - pleasedStart) / 120),
+            Math.max(0, (1500 - (now - pleasedStart)) / 250),
+          )
+        : 0;
       let feet: [Vec, Vec] | undefined;
       if (inFlight || height > ground + 0.15 || rig.egg || reduced) {
         plants = null;
@@ -235,6 +253,7 @@
           feet,
           bank,
           mood,
+          delight: reduced ? (pleased ? 1 : 0) : delight,
         }),
       );
       engine.draw(
@@ -253,6 +272,7 @@
           heading,
         },
         dark,
+        time,
       );
       const unsettled =
         moving ||

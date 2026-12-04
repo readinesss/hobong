@@ -137,3 +137,20 @@ test('3D 그래픽과 연속 비행 조작은 화면 전환 후에도 정상 동
   await page.getByRole('button', { name: '2D 지도 보기' }).click();
   await expect(map).toHaveAttribute('data-voxel', 'false');
 });
+
+test('계절 풍경 수첩과 쓰다듬기 반응이 기존 인사기록을 바꾸지 않는다', async ({ page }) => {
+  await openApp(page, { seed: fixture('backup-v7.json'), hash: 'world' });
+  const before = (await storedData(page))?.profile;
+  await page.getByRole('button', { name: '호봉이 쓰다듬기' }).click();
+  await expect(page.getByRole('status').filter({ hasText: '기분 좋게' })).toBeVisible();
+  await page.getByRole('button', { name: '함께 풍경 감상' }).click();
+  await expect(page.getByText('계절 풍경 1/28', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: '함께 풍경 감상' }).click();
+  await expect(page.getByText('계절 풍경 1/28', { exact: true })).toBeVisible();
+  await page.getByLabel('계절').selectOption('winter');
+  await page.getByRole('button', { name: '함께 풍경 감상' }).click();
+  await expect(page.getByText('계절 풍경 2/28', { exact: true })).toBeVisible();
+  await page.reload();
+  await expect(page.getByText('계절 풍경 2/28', { exact: true })).toBeVisible();
+  expect((await storedData(page))?.profile).toEqual(before);
+});
