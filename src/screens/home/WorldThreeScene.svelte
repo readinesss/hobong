@@ -197,7 +197,8 @@
       linear-gradient(#86b7d3, #d9e8d8 75%, #c8dbc1);
   }
   canvas.night {
-    background: radial-gradient(circle at 18% 14%, #e8ebd4 0 1.8%, transparent 2%),
+    background:
+      radial-gradient(circle at 18% 14%, #e8ebd4 0 1.8%, transparent 2%),
       linear-gradient(#172642, #516c87);
   }
 </style>
