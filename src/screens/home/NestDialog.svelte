@@ -53,9 +53,7 @@
         <p>오늘도 편하게 쉬어 가요.</p>
       {/if}
     </div>
-    <p class="cap muted">
-      이 기기 전용 놀이예요. 패키지에 담기지 않아요.
-    </p>
+    <p class="cap muted">이 기기 전용 놀이예요. 패키지에 담기지 않아요.</p>
     <p class="cap muted">저장소를 지우면 사라질 수 있어요.</p>
     <fieldset class="stack">
       <legend>호봉이의 성격</legend>
@@ -135,7 +133,7 @@
     display: grid;
     justify-items: center;
     background: var(--stage);
-    color: #1a1c2c;
+    color: var(--ink);
     padding: 8px;
     box-shadow: var(--frame);
   }
