@@ -3,12 +3,13 @@
   import { env } from '../../lib/fx/core.ts';
   import type { Look } from '../../lib/character/look.ts';
   import { characterRules } from '../../lib/character/rules.ts';
-  import { WORLD_HEIGHT, WORLD_WIDTH, type Point } from '../../lib/game/world.ts';
+  import { WORLD_HEIGHT, WORLD_WIDTH, WORLD_MAP, walkable, type Point } from '../../lib/game/world.ts';
   import type { Season, WorldLife } from '../../lib/game/world-life.ts';
   import { worldBlocks } from '../../lib/game/world-voxel.ts';
   import { landscapeBlocks } from '../../lib/game/world-landscape.ts';
   import { meshBlocks } from '../../lib/game/world-mesh.ts';
-  import { createBirdRig, skinBird, type Clip } from '../../lib/game/world-bird-rig.ts';
+  import { newPlant, stepPlant, type FootPlant, type Vec } from '../../lib/game/world-leg-ik.ts';
+  import { createBirdRig, skinBird, type Clip, type BirdRig, JOINTS } from '../../lib/game/world-bird-rig.ts';
   import { createWorldRenderer, type WorldRenderer } from '../../lib/game/world-webgl.ts';
   import WorldVoxelScene from './WorldVoxelScene.svelte';
 
@@ -59,6 +60,9 @@
   let previousClip: Clip = 'idle';
   let clipStarted = 0;
   let lastRender = 0;
+  let plants: [FootPlant, FootPlant] | null = null;
+  let plantRig: BirdRig | null = null;
+  let bank = 0;
 
   onMount(() => {
     let active: WorldRenderer | null = null;
@@ -106,6 +110,7 @@
     }
     const rig = companion;
     const isResting = resting;
+    const mood = look.mood;
     const goal = { x: point.x, y: point.y };
     displayed ??= goal;
     const dx = goal.x - (previousGoal?.x ?? goal.x);
@@ -114,7 +119,8 @@
     previousGoal = goal;
     const wanted = ((yaw % 4) * Math.PI) / 2 + Math.PI / 4;
     const facing = moved ? Math.atan2(dx, dy) : heading;
-    const targetHeight = flying ? altitude : 0.04;
+    const ground = WORLD_MAP[Math.round(goal.y)]?.[Math.round(goal.x)] === '+' ? 0.16 : 0;
+    const targetHeight = flying ? altitude : ground + 0.02;
     const distance = zoom === 1 ? 34 : zoom > 2 ? 3.7 : flying ? 10.3 : 8.8;
     const dark = night;
     const inFlight = flying;
@@ -140,7 +146,10 @@
       displayed = { x, y };
       height += (targetHeight - height) * t;
       cameraYaw = angleStep(cameraYaw, wanted, t);
+      const oldHeading = heading;
       heading = angleStep(heading, facing, t);
+      const turn = Math.atan2(Math.sin(heading - oldHeading), Math.cos(heading - oldHeading));
+      bank += ((inFlight ? Math.max(-0.4, Math.min(0.4, -turn * 2.5)) : 0) - bank) * t;
       cameraDistance += (distance - cameraDistance) * t;
       const moving = Math.hypot(goal.x - x, goal.y - y) > 0.015;
       const desired: Clip = inFlight
@@ -160,6 +169,38 @@
         clipStarted = now;
       }
       const time = reduced ? 0 : now / 1000;
+      let feet: [Vec, Vec] | undefined;
+      if (inFlight || height > ground + 0.15 || rig.egg || reduced) {
+        plants = null;
+      } else {
+        const cx = x + 0.5;
+        const cy = y + 0.5;
+        const cos = Math.cos(heading);
+        const sin = Math.sin(heading);
+        const desired = (['footL', 'footR'] as const).map((name): Vec => {
+          const bind = rig.bones[JOINTS.indexOf(name)]!.bind;
+          let wx = cx + bind[0] * cos + bind[1] * sin;
+          let wy = cy - bind[0] * sin + bind[1] * cos;
+          if (!walkable({ x: Math.floor(wx), y: Math.floor(wy) })) {
+            wx = cx;
+            wy = cy;
+          }
+          const floor = WORLD_MAP[Math.floor(wy)]?.[Math.floor(wx)] === '+' ? 0.16 : 0;
+          return [wx, wy, floor + 0.055];
+        }) as [Vec, Vec];
+        if (!plants || plantRig !== rig || plants.some((p) => Math.hypot(p.anchor[0] - cx, p.anchor[1] - cy) > 0.65)) {
+          plants = [newPlant(desired[0]), newPlant(desired[1])];
+          plantRig = rig;
+        }
+        const local = (v: Vec): Vec => {
+          const dx = v[0] - cx;
+          const dy = v[1] - cy;
+          return [dx * cos - dy * sin, dx * sin + dy * cos, v[2] - height];
+        };
+        const left = stepPlant(plants[0], desired[0], dt, 0.08, !plants[1].swingTo);
+        const right = stepPlant(plants[1], desired[1], dt, 0.08, !plants[0].swingTo);
+        feet = [local(left), local(right)];
+      }
       engine.companion(
         skinBird(rig, {
           clip,
@@ -167,6 +208,9 @@
           previous: previousClip,
           blend: reduced ? 1 : Math.min(1, (now - clipStarted) / 220),
           blink: !reduced && time % 4.7 > 4.55,
+          feet,
+          bank,
+          mood,
         }),
       );
       engine.draw(
@@ -220,6 +264,7 @@
     class:night
     data-renderer={renderer ? 'webgl' : 'loading'}
     data-rig-joints={companion.bones.length}
+    data-rig-accessories={companion.accessoryCount}
     aria-hidden="true"
   ></canvas>
 {/if}
