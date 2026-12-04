@@ -381,8 +381,12 @@
         <div class="note stack">
           <p>처음 만났어요! 호봉이의 주요 기능을 함께 알아볼까요?</p>
           <div class="btn-row wrap">
-            <button type="button" class="btn" onclick={() => (tutorialOpen = true)}>첫 사용 안내 시작</button>
-            <button type="button" class="btn" onclick={() => prefs.set({ tutorial: 'skipped' })}>나중에 보기</button>
+            <button type="button" class="btn" onclick={() => (tutorialOpen = true)}>
+              첫 사용 안내 시작
+            </button>
+            <button type="button" class="btn" onclick={() => prefs.set({ tutorial: 'skipped' })}>
+              나중에 보기
+            </button>
           </div>
         </div>
       {/if}

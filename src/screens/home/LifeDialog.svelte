@@ -297,7 +297,9 @@
       <p class="note">오늘도 함께해요!</p>
     </div>
     <p class="cap muted">직업과 관계없이 같은 생활 성장 기회를 누려요. 실제 인사계산과 별도예요.</p>
-    <button type="button" class="btn small" onclick={() => (tutorialOpen = true)}>{prefs.value.tutorial ? '사용 안내 다시 보기' : '첫 사용 안내 시작'}</button>
+    <button type="button" class="btn small" onclick={() => (tutorialOpen = true)}>
+      {prefs.value.tutorial ? '사용 안내 다시 보기' : '첫 사용 안내 시작'}
+    </button>
     <div class="row wrap">
       <span class="tag blue">생활의 깃 · {data.days.length}일</span>
       <span>{commonLook.form.name}</span>

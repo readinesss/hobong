@@ -736,7 +736,9 @@
       </Win>
 
       <Win title="화면" icon="icon-sun" id="set-display">
-        <button type="button" class="btn" onclick={() => (tutorialOpen = true)}>사용 안내 다시 보기</button>
+        <button type="button" class="btn" onclick={() => (tutorialOpen = true)}>
+          사용 안내 다시 보기
+        </button>
         <div class="stack">
           <label class="stack">
             시작 화면

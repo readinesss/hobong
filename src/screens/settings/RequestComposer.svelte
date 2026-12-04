@@ -15,7 +15,9 @@
   const href = $derived(CONTACT_EMAIL && valid ? mailtoHref(CONTACT_EMAIL, subject, body) : null);
 
   async function copy(value: string) {
-    message = (await copyText(value)) ? '복사했어요.' : '복사하지 못했어요. 직접 선택해 복사해 주세요.';
+    message = (await copyText(value))
+      ? '복사했어요.'
+      : '복사하지 못했어요. 직접 선택해 복사해 주세요.';
   }
 </script>
 
@@ -41,7 +43,9 @@
     <label class="row">
       <input type="checkbox" bind:checked={includeVersion} /> 앱 버전 첨부
     </label>
-    <p class="cap muted">인사·급여·소속 정보와 명세서는 자동 첨부하지 않아요. 개인정보는 적지 않아도 돼요.</p>
+    <p class="cap muted">
+      인사·급여·소속 정보와 명세서는 자동 첨부하지 않아요. 개인정보는 적지 않아도 돼요.
+    </p>
     <details>
       <summary>메일 미리보기</summary>
       <p>{subject}</p>
@@ -51,12 +55,21 @@
       {#if href}
         <a class="btn primary" {href}>메일 앱에서 작성</a>
       {/if}
-      <button type="button" class="btn" disabled={!valid} onclick={() => copy(subject + '\n\n' + body)}>
+      <button
+        type="button"
+        class="btn"
+        disabled={!valid}
+        onclick={() => copy(subject + '\n\n' + body)}
+      >
         제목·내용 복사
       </button>
-      <button type="button" class="btn" onclick={() => copy(CONTACT_EMAIL ?? '')}>문의 주소 복사</button>
+      <button type="button" class="btn" onclick={() => copy(CONTACT_EMAIL ?? '')}>
+        문의 주소 복사
+      </button>
     </div>
-    <p class="cap muted">직접 메일 앱에서 확인하고 보내 주세요. 호봉이가 자동으로 발송하거나 요청을 저장하지 않아요.</p>
+    <p class="cap muted">
+      직접 메일 앱에서 확인하고 보내 주세요. 호봉이가 자동으로 발송하거나 요청을 저장하지 않아요.
+    </p>
     <p role="status">{message}</p>
   {:else}
     <p>문의 주소를 준비하고 있어요.</p>
@@ -64,6 +77,12 @@
 </div>
 
 <style>
-  .address { overflow-wrap: anywhere; user-select: all; }
-  pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+  .address {
+    overflow-wrap: anywhere;
+    user-select: all;
+  }
+  pre {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
 </style>
