@@ -24,7 +24,9 @@
     personality,
   }: { look: Look; onclose: () => void; personality?: Personality } = $props();
   const nest = $derived(prefs.value.nest ?? newNest());
-  const activePersonality = $derived(nest.followMemory ? personality ?? nest.personality : nest.personality);
+  const activePersonality = $derived(
+    nest.followMemory ? (personality ?? nest.personality) : nest.personality,
+  );
   let selected = $state<EggTheme>('sun');
   let message = $state('');
   let revealed = $state<EggTheme | null>(null);

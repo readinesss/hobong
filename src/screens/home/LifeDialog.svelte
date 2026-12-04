@@ -42,7 +42,10 @@
   import { poseOf } from '../../lib/character/draw.ts';
   import { toRgba } from '../../lib/character/compose.ts';
   import { nextIdle, PERSONALITY_NAMES, type IdleAction } from '../../lib/character/nest.ts';
-  import { memoryPersonality, effectivePersonality } from '../../lib/character/memory-personality.ts';
+  import {
+    memoryPersonality,
+    effectivePersonality,
+  } from '../../lib/character/memory-personality.ts';
   import { env } from '../../lib/fx/core.ts';
   import { emitCue } from '../../lib/fx/cues.ts';
   import { workMeeting } from '../../lib/onboarding/meeting.ts';

@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { memoryPersonality, effectivePersonality } from '../../src/lib/character/memory-personality.ts';
+import {
+  memoryPersonality,
+  effectivePersonality,
+} from '../../src/lib/character/memory-personality.ts';
 import { newNest } from '../../src/lib/character/nest.ts';
 import type { CareAction, Memory } from '../../src/lib/character/life.ts';
 
