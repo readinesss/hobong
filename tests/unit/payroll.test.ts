@@ -1,0 +1,39 @@
+import { describe, expect, it } from 'vitest';
+import { appendStatement, emptyStatement, latestStatements, parsePayTsv, readStatement, seniorAllowanceCap, summarizeStatement } from '../../src/lib/store/payroll.ts';
+import { emptyLife, readLife } from '../../src/lib/character/life.ts';
+
+describe('개인별 명세', () => {
+  const rows = parsePayTsv('지급\t기본급\t2,000,000\n지급\t가상수당\t100,000\n공제\t가상공제\t200,000') ?? [];
+  const statement = { ...emptyStatement('2026-06'), rows, complete: true, declaredNet: 1900000 };
+  it('지급·공제 합계와 실수령액, 미확인 및 불완전 상태를 구분한다', () => {
+    expect(summarizeStatement(statement)).toEqual({ gross: 2100000, deduction: 200000, net: 1900000, checks: [null, null, true] });
+    expect(summarizeStatement({ ...statement, complete: false }).net).toBeNull();
+    expect(summarizeStatement({ ...statement, declaredNet: 1 }).checks).toContain(false);
+    expect(summarizeStatement({ ...statement, rows: [{ side: 'pay', name: '미확인', amount: null, basis: '' }] }).net).toBeNull();
+  });
+  it('실제와 가상, 이전 정정 원문을 분리한다', () => {
+    const a = appendStatement([], statement);
+    if (!a) throw new Error('record');
+    const b = appendStatement(a, { ...statement, kind: 'scenario' });
+    if (!b) throw new Error('record');
+    const c = appendStatement(b, { ...statement, declaredNet: null });
+    if (!c) throw new Error('record');
+    expect(c.length).toBe(3);
+    expect(latestStatements(c)).toHaveLength(2);
+    expect(appendStatement(c, c[2]!)).toBe(c);
+    expect(readLife(JSON.stringify({ ...emptyLife(), payroll: c }))?.payroll).toEqual(c);
+  });
+  it('합계 행과 잘못된 숫자를 거부하고 음수 정산과 0을 보존한다', () => {
+    expect(parsePayTsv('지급\t보 수 계\t100')).toBeNull();
+    expect(parsePayTsv('공제\t<일반공제 계>\t100')).toBeNull();
+    expect(parsePayTsv('지급\t수당\t1,00')).toBeNull();
+    expect(parsePayTsv('공제\t환급\t-100')?.[0]?.amount).toBe(-100);
+    expect(parsePayTsv('공제\t수당\t0')?.[0]?.amount).toBe(0);
+    expect(readStatement({ ...statement, month: '2026-13' })).toBeNull();
+  });
+  it('대우수당 상한만 계산하고 미확인 값을 거부한다', () => {
+    expect(seniorAllowanceCap(2000000, 2050000)).toBe(50000);
+    expect(seniorAllowanceCap(2000000, 2200000)).toBe(82000);
+    expect(seniorAllowanceCap(2000000, 1900000)).toBeNull();
+  });
+});

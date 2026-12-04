@@ -15,6 +15,7 @@
   import RecapHint from './home/RecapHint.svelte';
   import StatusWindow from './home/StatusWindow.svelte';
   import LifeDialog from './home/LifeDialog.svelte';
+  import PayrollDialog from './home/PayrollDialog.svelte';
   import TodayWindow from './home/TodayWindow.svelte';
   import UpcomingWindow from './home/UpcomingWindow.svelte';
   import PackageCard from './home/PackageCard.svelte';
@@ -41,6 +42,7 @@
   let order = $state<HomePanel[]>([...DEFAULT_HOME_ORDER]);
   let editing = $state(false);
   let living = $state(false);
+  let payrollOpen = $state(false);
   let selected = $state<number | null>(null);
   let storageWarning = $state(false);
   let announcement = $state('');
@@ -224,6 +226,7 @@
 <RecapHint />
 <div class="row wrap layout-controls">
   <button type="button" class="btn" onclick={() => (living = true)}>나의 생활 성장</button>
+  <button type="button" class="btn" onclick={() => (payrollOpen = true)}>개인별 보수명세</button>
   <button
     type="button"
     class="btn"
@@ -338,6 +341,9 @@
   </div>
 </div>
 
+{#if payrollOpen}
+  <PayrollDialog onclose={() => (payrollOpen = false)} />
+{/if}
 {#if living}
   <LifeDialog careerLook={view.look} onclose={() => (living = false)} />
 {/if}

@@ -49,6 +49,7 @@
   import GameDialog from './GameDialog.svelte';
   import LifeLedger from './LifeLedger.svelte';
   import RecoveryArchivePanel from './RecoveryArchivePanel.svelte';
+  import PayrollDialog from './PayrollDialog.svelte';
 
   let { onclose, careerLook }: { onclose: () => void; careerLook?: Look } = $props();
   let work = $state<WorkRecord>(emptyWork());
@@ -57,6 +58,7 @@
   let step = $state(0);
   let message = $state('');
   let nesting = $state(false);
+  let payrollOpen = $state(false);
   let playing = $state(false);
   let showCareer = $state(true);
   let showDetails = $state(false);
@@ -327,6 +329,7 @@
       <button type="button" class="btn" onclick={() => care('play', '즐거운 추억이에요!')}>
         놀이
       </button>
+      <button type="button" class="btn" onclick={() => (payrollOpen = true)}>개인별 보수명세</button>
       <button type="button" class="btn" onclick={() => (nesting = true)}>둥지와 도감</button>
       <button type="button" class="btn" onclick={() => (playing = true)}>미니게임</button>
     </div>
@@ -712,6 +715,9 @@
     </details>
   </div>
 </Modal>
+{#if payrollOpen}
+  <PayrollDialog onclose={() => (payrollOpen = false)} />
+{/if}
 {#if nesting}
   <NestDialog {look} onclose={() => (nesting = false)} />
 {/if}

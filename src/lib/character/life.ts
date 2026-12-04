@@ -1,5 +1,6 @@
 /** 법정 인사계산과 분리한 사용자 기록 및 공통 생활 성장. */
 import { isValidYmd, parseHm } from '../calc/date.ts';
+import { readPayroll, type PayStatement } from '../store/payroll.ts';
 
 export const ROLES = ['civil', 'worker', 'intern', 'rest', 'other'] as const;
 export type LifeRole = (typeof ROLES)[number];
@@ -132,6 +133,7 @@ export interface LifeData {
   decorations: Decoration[];
   placements: Partial<Record<Decoration, Placement>>;
   memories: Memory[];
+  payroll: PayStatement[];
 }
 export const emptyLife = (): LifeData => ({
   version: 1,
@@ -142,6 +144,7 @@ export const emptyLife = (): LifeData => ({
   decorations: [],
   placements: {},
   memories: [],
+  payroll: [],
 });
 export const emptyWork = (): WorkRecord => ({
   role: 'other',
@@ -366,6 +369,8 @@ export function readLife(raw: string): LifeData | null {
         return null;
       placements[id] = { x: point.x, y: point.y };
     }
+    const payroll = readPayroll(v.payroll ?? []);
+    if (!payroll) return null;
     const memoryMap = new Map<string, Memory>();
     const daySet = new Set(days);
     for (const item of memories) {
@@ -389,6 +394,7 @@ export function readLife(raw: string): LifeData | null {
       decorations: DECORATIONS.filter((id) => decorations.includes(id)),
       placements,
       memories: [...memoryMap.values()].sort((a, b) => a.day.localeCompare(b.day)),
+      payroll,
     };
   } catch {
     return null;

@@ -83,6 +83,7 @@ export function mergeCompanion(
   incoming: Companion,
 ): Companion | null {
   const other = incoming.life;
+  if (life.payroll.length && other.payroll.length && !same(life.payroll, other.payroll)) return null;
   const pristine = same(life, emptyLife());
   const incomingEmpty = same(other, emptyLife());
   if (
@@ -120,6 +121,7 @@ export function mergeCompanion(
       ...(pristine ? other : life),
       days: [...new Set([...life.days, ...other.days])].sort(),
       memories: [...memories.values()],
+      payroll: life.payroll.length ? life.payroll : other.payroll,
     }),
   );
   if (!mergedLife) return null;
