@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { airAdvance, airLand, airStart, airTile } from '../../src/lib/game/world-flight.ts';
+import { airAdvance, airCruise, airLand, airStart, airTile } from '../../src/lib/game/world-flight.ts';
 import { walkable } from '../../src/lib/game/world.ts';
 
 describe('연속 자유 비행', () => {
@@ -22,6 +22,20 @@ describe('연속 자유 비행', () => {
     expect(air.altitude).toBe(5);
     for (let i = 0; i < 100; i += 1) air = airAdvance(air, [], 0.05, -1);
     expect(air.altitude).toBe(1.2);
+    expect(walkable(airLand(air))).toBe(true);
+  });
+  it('연속 비행의 가속·감속은 유한하며 정지와 충돌을 보장한다', () => {
+    let air = airStart({ x: 1, y: 1 });
+    air = airCruise(air, ['right'], 0.05);
+    expect(air.vx).toBeGreaterThan(0);
+    expect(air.vx).toBeLessThan(3.6);
+    for (let i = 0; i < 15; i += 1) air = airCruise(air, ['right'], 0.05);
+    expect(air.x).toBeGreaterThan(2);
+    for (let i = 0; i < 40; i += 1) air = airCruise(air, [], 0.05);
+    expect(air.vx).toBe(0);
+    expect(air.vy).toBe(0);
+    for (let i = 0; i < 120; i += 1) air = airCruise(air, ['left'], 0.05);
+    expect(airTile(air).x).toBe(1);
     expect(walkable(airLand(air))).toBe(true);
   });
 });
