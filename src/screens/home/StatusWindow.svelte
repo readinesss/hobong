@@ -12,6 +12,7 @@
   import { companionMoment, companionEventIdle } from '../../lib/character/companion-context.ts';
   import { companionHobby } from '../../lib/character/life-album.ts';
   import { nextIdle, type IdleAction } from '../../lib/character/nest.ts';
+  import { departWorld } from '../../lib/fx/world-departure.ts';
   import { env } from '../../lib/fx/core.ts';
   import NestDialog from './NestDialog.svelte';
   import { LINES } from '../../lib/lines.ts';
@@ -46,6 +47,17 @@
   /** 쉬어 가기 미니게임(#55) 창 */
   let playing = $state(false);
   let exploring = $state(false);
+  let departing = $state(false);
+  let cancelDeparture: (() => void) | undefined;
+  function enterWorld() {
+    if (departing || exploring) return;
+    departing = true;
+    cancelDeparture = departWorld(petEl?.querySelector('canvas') ?? null, look, () => {
+      departing = false;
+      exploring = true;
+    });
+  }
+  onMount(() => () => cancelDeparture?.());
   let seniorPreview = $state(false);
   let nesting = $state(false);
   let idleAction = $state<IdleAction | null>(null);
@@ -294,8 +306,8 @@
           >
             <Icon name="icon-coffee" /> 미니게임 시작
           </button>
-          <button type="button" class="btn" onclick={() => (exploring = true)}>
-            호봉월드 입장
+          <button type="button" class="btn" disabled={departing} onclick={enterWorld}>
+            {departing ? '호봉이 출발 중…' : '호봉월드 입장'}
           </button>
         </div>
         {#if view.senior.applicable && !view.retired}
