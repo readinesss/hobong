@@ -119,7 +119,8 @@ export interface WorldRenderer {
   terrain(mesh: Mesh): void;
   nature(mesh: Mesh): void;
   companion(mesh: Mesh): void;
-  draw(camera: Camera3D, actor: Actor3D, night: boolean, time?: number): void;
+  resident(mesh: Mesh): void;
+  draw(camera: Camera3D, actor: Actor3D, night: boolean, time?: number, resident?: Actor3D): void;
   dispose(): void;
 }
 /** One terrain batch and one character batch, depth-tested in actual perspective. */
@@ -131,11 +132,13 @@ export function createWorldRenderer(canvas: HTMLCanvasElement): WorldRenderer | 
   const terrainBuffer = gl.createBuffer();
   const actorBuffer = gl.createBuffer();
   const natureBuffer = gl.createBuffer();
-  if (!terrainBuffer || !actorBuffer || !natureBuffer) {
+  const residentBuffer = gl.createBuffer();
+  if (!terrainBuffer || !actorBuffer || !natureBuffer || !residentBuffer) {
     gl.deleteProgram(program);
     if (terrainBuffer) gl.deleteBuffer(terrainBuffer);
     if (actorBuffer) gl.deleteBuffer(actorBuffer);
     if (natureBuffer) gl.deleteBuffer(natureBuffer);
+    if (residentBuffer) gl.deleteBuffer(residentBuffer);
     return null;
   }
   const position = gl.getAttribLocation(program, 'aPosition');
@@ -157,6 +160,7 @@ export function createWorldRenderer(canvas: HTMLCanvasElement): WorldRenderer | 
   let terrainCount = 0;
   let actorCount = 0;
   let natureCount = 0;
+  let residentCount = 0;
   let disposed = false;
   function upload(buffer: WebGLBuffer, mesh: Mesh, dynamic = false) {
     gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
@@ -185,7 +189,10 @@ export function createWorldRenderer(canvas: HTMLCanvasElement): WorldRenderer | 
     companion(mesh) {
       if (!disposed) actorCount = upload(actorBuffer, mesh, true);
     },
-    draw(camera, actor, night, time = 0) {
+    resident(mesh) {
+      if (!disposed) residentCount = upload(residentBuffer, mesh, true);
+    },
+    draw(camera, actor, night, time = 0, resident) {
       if (disposed || gl.isContextLost()) return;
       const tint: [number, number, number] = night ? [0.13, 0.19, 0.31] : [0.62, 0.78, 0.82];
       gl.viewport(0, 0, canvas.width, canvas.height);
@@ -211,6 +218,11 @@ export function createWorldRenderer(canvas: HTMLCanvasElement): WorldRenderer | 
       gl.uniform3f(offset, actor.x, actor.y, actor.z);
       gl.uniform2f(heading, Math.cos(actor.heading), Math.sin(actor.heading));
       batch(actorBuffer, actorCount);
+      if (resident) {
+        gl.uniform3f(offset, resident.x, resident.y, resident.z);
+        gl.uniform2f(heading, Math.cos(resident.heading), Math.sin(resident.heading));
+        batch(residentBuffer, residentCount);
+      }
     },
     dispose() {
       if (disposed) return;
@@ -218,6 +230,7 @@ export function createWorldRenderer(canvas: HTMLCanvasElement): WorldRenderer | 
       gl.deleteBuffer(terrainBuffer);
       gl.deleteBuffer(actorBuffer);
       gl.deleteBuffer(natureBuffer);
+      gl.deleteBuffer(residentBuffer);
       gl.deleteProgram(program);
     },
   };
