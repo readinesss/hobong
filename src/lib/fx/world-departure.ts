@@ -12,13 +12,11 @@ export function departWorld(
   enter: () => void,
   cancelled: () => void = () => {},
 ) {
-  const bounds = source?.getBoundingClientRect();
+  let bounds = source?.getBoundingClientRect();
   if (
     !source ||
     !bounds ||
     !bounds.width ||
-    bounds.bottom <= 0 ||
-    bounds.top >= window.innerHeight ||
     document.hidden ||
     env.reduced ||
     window.matchMedia('(prefers-reduced-motion: reduce)').matches ||
@@ -26,6 +24,11 @@ export function departWorld(
   ) {
     enter();
     return () => {};
+  }
+  // On a narrow screen the entry button may be just below the portrait.
+  if (bounds.bottom <= 0 || bounds.top >= window.innerHeight) {
+    source.scrollIntoView({ block: 'center', behavior: 'instant' });
+    bounds = source.getBoundingClientRect();
   }
   const flyer = document.createElement('canvas');
   const scale = Math.max(1, Math.round(bounds.width / 48));
