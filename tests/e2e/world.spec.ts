@@ -167,18 +167,16 @@ test('카메라를 회전하면 같은 오른쪽 키가 화면 오른쪽으로 �
   await expect(map).toHaveAttribute('data-world-x', '4');
   await expect(map).toHaveAttribute('data-world-y', '3');
   await page.getByRole('button', { name: '입체 월드 보기' }).click();
-  await expect.poll(async () => Number(await map.getAttribute('data-camera-angle'))).toBeCloseTo(
-    Math.PI / 4,
-    2,
-  );
+  await expect
+    .poll(async () => Number(await map.getAttribute('data-camera-angle')))
+    .toBeCloseTo(Math.PI / 4, 2);
   await map.press('ArrowRight');
   await expect(map).toHaveAttribute('data-world-x', '5');
   await expect(map).toHaveAttribute('data-world-y', '2');
   await page.getByRole('button', { name: '카메라 회전' }).click();
-  await expect.poll(async () => Number(await map.getAttribute('data-camera-angle'))).toBeCloseTo(
-    (Math.PI * 3) / 4,
-    2,
-  );
+  await expect
+    .poll(async () => Number(await map.getAttribute('data-camera-angle')))
+    .toBeCloseTo((Math.PI * 3) / 4, 2);
   await page.getByRole('button', { name: '오른쪽 이동' }).click();
   await expect(map).toHaveAttribute('data-world-x', '4');
   await expect(map).toHaveAttribute('data-world-y', '1');
