@@ -21,7 +21,19 @@
     onCameraAngle?: (angle: number) => void;
   }
 
-  let { look, point, season, living, night, flying, resting, yaw, zoom, residentPoint, onCameraAngle }: Props = $props();
+  let {
+    look,
+    point,
+    season,
+    living,
+    night,
+    flying,
+    resting,
+    yaw,
+    zoom,
+    residentPoint,
+    onCameraAngle,
+  }: Props = $props();
   let canvas = $state<HTMLCanvasElement>();
   const blocks = $derived(worldBlocks(season, living, residentPoint));
 
