@@ -24,7 +24,9 @@ describe('호봉월드 복셀 투영', () => {
     const spring = worldBlocks('spring', initial);
     expect(spring.length).toBeGreaterThan(384);
     const winter = worldBlocks('winter', { ...initial, garden: 'bloom', decoration: 'lantern' });
-    expect(winter.length).toBeGreaterThan(spring.length);
+    const winterBare = worldBlocks('winter', initial);
+    expect(winter.length).toBeGreaterThan(winterBare.length);
+    expect(winterBare.length).toBeLessThan(spring.length);
     expect(spring[0]?.color).not.toBe(winter[0]?.color);
     for (let yaw = 0; yaw < 4; yaw += 1) {
       const faces = winter.flatMap((b) => blockFaces(b, yaw, 1, { x: 11.5, y: 7.5 }));
