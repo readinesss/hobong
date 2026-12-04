@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { monthlyRecordedPay, nextRegularPayday, workPeriod } from '../../src/lib/character/work-period.ts';
+import {
+  monthlyRecordedPay,
+  nextRegularPayday,
+  workPeriod,
+} from '../../src/lib/character/work-period.ts';
 
 import { emptyWork } from '../../src/lib/character/life.ts';
 
@@ -19,7 +23,9 @@ describe('생활 계약 기간', () => {
       progress: null,
     });
     expect(workPeriod({ start: '', end: '' }, '2026-11-25').elapsed).toBeNull();
-    expect(workPeriod({ start: '2026-12-01', end: '2026-11-01' }, '2026-11-25').progress).toBeNull();
+    expect(
+      workPeriod({ start: '2026-12-01', end: '2026-11-01' }, '2026-11-25').progress,
+    ).toBeNull();
   });
 });
 

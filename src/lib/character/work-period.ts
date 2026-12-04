@@ -21,7 +21,10 @@ export function workPeriod(work: Pick<WorkRecord, 'start' | 'end'>, today: strin
  * 입력한 월 지급일의 달력상 참고값. 휴일 조정과 퇴직 정산은 별도 확인한다.
  * https://www.law.go.kr/lsLinkCommonInfo.do?chrClsCd=010202&lsJoLnkSeq=1027161983
  */
-export function nextRegularPayday(work: Pick<WorkRecord, 'payday' | 'start' | 'end'>, today: string) {
+export function nextRegularPayday(
+  work: Pick<WorkRecord, 'payday' | 'start' | 'end'>,
+  today: string,
+) {
   const day = work.payday;
   if (!isValidYmd(today) || day === null || !Number.isInteger(day) || day < 1 || day > 31)
     return null;

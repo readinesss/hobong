@@ -40,7 +40,9 @@
 </script>
 
 <fieldset class="field" id={`${prefix}-prior`} aria-describedby={`${prefix}-prior-hint`}>
-  <legend id={`${prefix}-prior-legend`}>임용 전 군 복무 <span class="cap muted">선택</span></legend>
+  <legend id={`${prefix}-prior-legend`}>
+    임용 전 군 복무 <span class="cap muted">선택</span>
+  </legend>
   <ChipRadio
     labelledby={`${prefix}-prior-legend`}
     {options}
@@ -70,7 +72,13 @@
           max={monthsMax}
         />
         {#if showDays || d.priorDays > 0}
-          <Stepper id={`${prefix}-prior-days`} label="일" bind:value={d.priorDays} min={0} max={29} />
+          <Stepper
+            id={`${prefix}-prior-days`}
+            label="일"
+            bind:value={d.priorDays}
+            min={0}
+            max={29}
+          />
         {/if}
       </div>
       {#if !showDays && d.priorDays === 0}

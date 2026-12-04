@@ -1,6 +1,10 @@
 <script lang="ts">
   import { manualLeaveBalance, type WorkRecord } from '../../lib/character/life.ts';
-  import { monthlyRecordedPay, nextRegularPayday, workPeriod } from '../../lib/character/work-period.ts';
+  import {
+    monthlyRecordedPay,
+    nextRegularPayday,
+    workPeriod,
+  } from '../../lib/character/work-period.ts';
 
   let { work, today }: { work: WorkRecord; today: string } = $props();
   const period = $derived(workPeriod(work, today));

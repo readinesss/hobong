@@ -33,7 +33,7 @@ async function shot(page: Page, name: string): Promise<void> {
 }
 
 /** 말을 거는 첫 입력에서 호봉 질문까지(일반직 별표 3·9급, 임용 2026-03-02) */
-async function talkToStep(page: Page): Promise<void> {
+async function talkToStep(page: Page, enterMilitary = false): Promise<void> {
   await page.getByRole('button', { name: '새로 시작' }).click();
   await page.getByRole('button', { name: '시작할게요' }).click();
   await page.getByRole('textbox', { name: '뭐라고 불러 드릴까요?' }).fill('김주무관');
@@ -51,7 +51,15 @@ async function talkToStep(page: Page): Promise<void> {
   await expect(bubble(page)).toContainText('골라 주세요');
   await next(page).click();
   await expect(bubble(page)).toContainText('임용 전에 군 복무를 한 적이 있어요?');
-  await page.getByRole('button', { name: '건너뛰기' }).click();
+  if (enterMilitary) {
+    const field = page.locator('#tk-prior');
+    await field.getByRole('radio', { name: '현역병·상근예비역' }).click();
+    await field.getByLabel('년', { exact: true }).fill('1');
+    await field.getByLabel('개월', { exact: true }).fill('9');
+    await next(page).click();
+  } else {
+    await page.getByRole('button', { name: '건너뛰기' }).click();
+  }
   await expect(bubble(page)).toContainText('지금 몇 호봉이에요?');
 }
 
@@ -78,6 +86,27 @@ async function openSettingsEdit(page: Page): Promise<void> {
 }
 
 test.describe('호봉 어림 도우미(#34)', () => {
+  test('독립 군 복무 질문에서 기록한 기간과 직접 입력한 호봉을 중복 산입하지 않는다', async ({
+    page,
+  }) => {
+    await openApp(page, { time: TIME });
+    await talkToStep(page, true);
+    await page.getByRole('button', { name: '이전 질문' }).click();
+    const field = page.locator('#tk-prior');
+    await expect(field.getByLabel('년', { exact: true })).toHaveValue('1');
+    await expect(field.getByLabel('개월', { exact: true })).toHaveValue('9');
+    await next(page).click();
+    await page.getByLabel('현재 호봉', { exact: true }).fill('3');
+    await next(page).click();
+    await fillDate(page, '다음 승급일', '2027-07-01');
+    await talkFinish(page);
+    expect((await storedData(page))?.profile).toMatchObject({
+      step: 3,
+      nextStepDate: '2027-07-01',
+      priorService: { kind: 'enlisted', months: 21, days: 0 },
+    });
+  });
+
   test('군 복무 신규 9급: 말을 거는 첫 입력에서 어림해 넣으면 3호봉·다음 승급 2027. 7. 1.이고, 연가·정근에도 반영된다', async ({
     page,
   }) => {

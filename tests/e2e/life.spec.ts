@@ -178,7 +178,7 @@ for (const [role, label] of [
     await page.getByRole('button', { name: '나의 생활 기록 이어하기' }).click();
     await expect(dialog.getByText(`${label} · 호칭 미정`)).toBeVisible();
     await dialog.getByRole('button', { name: '근무조건 보기' }).click();
-    await expect(dialog.getByText('시급: 12,000원')).toBeVisible();
+    await expect(dialog.getByText('시급: 12,000원', { exact: true })).toBeVisible();
     expect(await storedData(page)).toBeNull();
   });
 }
