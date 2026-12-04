@@ -1,6 +1,6 @@
 /** 동반자 패키지: 기존 법정 인사정보 패키지와 분리. 충돌 시 자동 덮어쓰기 금지. */
 import { emptyLife, readLife, type LifeData } from '../character/life.ts';
-import { newNest, PERSONALITIES, THEMES, type NestState } from '../character/nest.ts';
+import { newNest, PERSONALITIES, THEMES, KEEPSAKE_TRAITS, type NestState } from '../character/nest.ts';
 import type { Prefs } from '../app/prefs.svelte.ts';
 
 export interface Companion {
@@ -37,9 +37,23 @@ function strictNest(value: unknown): NestState | null {
     const raw = v.egg as Record<string, unknown>;
     const theme = THEMES.find((id) => id === raw.theme);
     if (!theme || (raw.stage !== 0 && raw.stage !== 1 && raw.stage !== 2)) return null;
-    egg = { theme, stage: raw.stage };
+    const inherited = PERSONALITIES.find((id) => id === raw.inherited);
+    if (raw.inherited !== undefined && !inherited) return null;
+    egg = { theme, stage: raw.stage, ...(inherited ? { inherited } : {}) };
   }
+  const traits = v.traits;
+  if (
+    traits !== undefined &&
+    (!Array.isArray(traits) ||
+      !traits.every(
+        (id) =>
+          KEEPSAKE_TRAITS.some((trait) => trait === id) &&
+          THEMES.some((theme) => collection.includes(theme) && String(id).startsWith(theme + ':')),
+      ))
+  )
+    return null;
   return {
+    ...(Array.isArray(traits) ? { traits: KEEPSAKE_TRAITS.filter((id) => traits.includes(id)) } : {}),
     personality: v.personality as NestState['personality'],
     ...(typeof v.followMemory === 'boolean' ? { followMemory: v.followMemory } : {}),
     autonomous: v.autonomous,
@@ -132,6 +146,13 @@ export function mergeCompanion(
   const nest: NestState = {
     ...(prefs.nest ? localNest : remoteNest),
     egg: localNest.egg ?? remoteNest.egg,
+    ...(localNest.traits || remoteNest.traits
+      ? {
+          traits: KEEPSAKE_TRAITS.filter(
+            (id) => localNest.traits?.includes(id) || remoteNest.traits?.includes(id),
+          ),
+        }
+      : {}),
     collection: THEMES.filter(
       (id) => localNest.collection.includes(id) || remoteNest.collection.includes(id),
     ),

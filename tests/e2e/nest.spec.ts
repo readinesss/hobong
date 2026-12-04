@@ -20,6 +20,8 @@ test('둥지: 명시적 부화, 중복 없는 도감, 인사정보 불변', asyn
     await dialog.getByRole('button', { name: '부화시키기' }).click();
     await expect(dialog.getByText('기념 도감 (1/3)', { exact: true })).toBeVisible();
     await expect(dialog.getByTestId('nest-reveal')).toBeVisible();
+    await expect(dialog.getByText('이어받은 성격: 활발해요')).toBeVisible();
+    await expect(dialog.getByText('성격 계승 도감 (1/9)')).toBeVisible();
     await dialog.getByRole('button', { name: '둥지로' }).click();
   }
   await dialog.getByRole('button', { name: '닫기' }).click();

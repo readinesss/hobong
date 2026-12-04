@@ -28,12 +28,18 @@ export const PERSONALITY_NAMES: Record<Personality, string> = {
   curious: '호기심이 많아요',
 };
 
+export type KeepsakeTrait = `${EggTheme}:${Personality}`;
+export const KEEPSAKE_TRAITS: readonly KeepsakeTrait[] = THEMES.flatMap((theme) =>
+  PERSONALITIES.map((personality): KeepsakeTrait => `${theme}:${personality}`),
+);
+
 export interface NestState {
   personality: Personality;
   followMemory?: boolean;
   autonomous: boolean;
-  egg: { theme: EggTheme; stage: 0 | 1 | 2 } | null;
+  egg: { theme: EggTheme; stage: 0 | 1 | 2; inherited?: Personality } | null;
   collection: EggTheme[];
+  traits?: KeepsakeTrait[];
 }
 
 export const newNest = (): NestState => ({
@@ -62,10 +68,16 @@ export function readNest(value: unknown): NestState {
     const collection = raw.collection;
     out.collection = THEMES.filter((theme) => collection.includes(theme));
   }
+  if (Array.isArray(raw.traits)) {
+    const traits = raw.traits;
+    out.traits = KEEPSAKE_TRAITS.filter(
+      (id) => traits.includes(id) && out.collection.some((theme) => id.startsWith(theme + ':')),
+    );
+  }
   if (raw.egg && typeof raw.egg === 'object' && !Array.isArray(raw.egg)) {
-    const { theme, stage } = raw.egg as Record<string, unknown>;
+    const { theme, stage, inherited } = raw.egg as Record<string, unknown>;
     if (isTheme(theme) && (stage === 0 || stage === 1 || stage === 2)) {
-      out.egg = { theme, stage };
+      out.egg = { theme, stage, ...(isPersonality(inherited) ? { inherited } : {}) };
     }
   }
   return out;
@@ -75,7 +87,7 @@ export type NestAction =
   | { kind: 'personality'; value: Personality }
   | { kind: 'autonomous'; value: boolean }
   | { kind: 'followMemory'; value: boolean }
-  | { kind: 'lay'; theme: EggTheme }
+  | { kind: 'lay'; theme: EggTheme; inherited?: Personality }
   | { kind: 'warm' }
   | { kind: 'hatch' }
   | { kind: 'cancel' }
@@ -90,7 +102,9 @@ export function changeNest(
   // 다른 탭에서 달라진 알에 화면의 옛 버튼을 적용하지 않는다.
   if (
     expectedEgg !== undefined &&
-    (expectedEgg?.theme !== state.egg?.theme || expectedEgg?.stage !== state.egg?.stage)
+    (expectedEgg?.theme !== state.egg?.theme ||
+      expectedEgg?.stage !== state.egg?.stage ||
+      expectedEgg?.inherited !== state.egg?.inherited)
   ) {
     return state;
   }
@@ -106,17 +120,33 @@ export function changeNest(
     case 'autonomous':
       return { ...state, autonomous: action.value };
     case 'lay':
-      return state.egg ? state : { ...state, egg: { theme: action.theme, stage: 0 } };
+      return state.egg
+        ? state
+        : {
+            ...state,
+            egg: {
+              theme: action.theme,
+              stage: 0,
+              ...(isPersonality(action.inherited) ? { inherited: action.inherited } : {}),
+            },
+          };
     case 'warm':
       if (!state.egg || state.egg.stage === 2) return state;
       return { ...state, egg: { ...state.egg, stage: state.egg.stage === 0 ? 1 : 2 } };
     case 'hatch': {
       if (state.egg?.stage !== 2) return state;
-      const theme = state.egg.theme;
+      const { theme, inherited } = state.egg;
       return {
         ...state,
         egg: null,
         collection: THEMES.filter((id) => id === theme || state.collection.includes(id)),
+        ...(inherited
+          ? {
+              traits: KEEPSAKE_TRAITS.filter(
+                (id) => id === `${theme}:${inherited}` || state.traits?.includes(id),
+              ),
+            }
+          : {}),
       };
     }
     case 'cancel':

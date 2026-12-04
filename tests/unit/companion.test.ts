@@ -31,6 +31,20 @@ describe('동반자 패키지', () => {
     expect(inspectCompanion(JSON.stringify(pack))).toBeNull();
   });
 
+  it('계승 도감을 복원·합집합하고 없는 기본 도감의 변형은 거부한다', () => {
+    const local = { ...newNest(), collection: ['leaf' as const], traits: ['leaf:calm' as const] };
+    const remote = { ...local, traits: ['leaf:curious' as const] };
+    const incoming = inspectCompanion(exportCompanion(emptyLife(), { nest: remote }));
+    if (!incoming) throw new Error('invalid');
+    expect(mergeCompanion(emptyLife(), { nest: local }, incoming)?.prefs.nest?.traits).toEqual([
+      'leaf:calm',
+      'leaf:curious',
+    ]);
+    const pack = JSON.parse(exportCompanion(emptyLife(), { nest: remote }));
+    pack.prefs.nest.traits = ['star:curious'];
+    expect(inspectCompanion(JSON.stringify(pack))).toBeNull();
+  });
+
   it('서로 다른 일터 또는 알을 자동 덮어쓰지 않는다', () => {
     const a = recordWork(emptyLife(), { ...emptyWork(), role: 'civil' });
     const b = recordWork(emptyLife(), { ...emptyWork(), role: 'intern' });

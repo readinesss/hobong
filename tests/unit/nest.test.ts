@@ -25,6 +25,25 @@ describe('둥지', () => {
     expect(changeNest(state, { kind: 'reset' })).toEqual(newNest());
   });
 
+  it('알을 낳은 때의 성격을 고정하고 부화 변형만 수집한다', () => {
+    let state = changeNest(newNest(), { kind: 'lay', theme: 'leaf', inherited: 'curious' });
+    state = changeNest(state, { kind: 'personality', value: 'lively' });
+    expect(state.egg?.inherited).toBe('curious');
+    state = changeNest(state, { kind: 'warm' });
+    state = changeNest(state, { kind: 'warm' });
+    expect(readNest(JSON.parse(JSON.stringify(state)))).toEqual(state);
+    const wrong = { ...state.egg!, inherited: 'lively' as const };
+    expect(changeNest(state, { kind: 'hatch' }, wrong)).toBe(state);
+    state = changeNest(state, { kind: 'hatch' }, state.egg);
+    expect(state.collection).toEqual(['leaf']);
+    expect(state.traits).toEqual(['leaf:curious']);
+    state = changeNest(state, { kind: 'lay', theme: 'leaf', inherited: 'lively' });
+    state = changeNest(changeNest(state, { kind: 'warm' }), { kind: 'warm' });
+    state = changeNest(state, { kind: 'hatch' });
+    expect(state.collection).toEqual(['leaf']);
+    expect(state.traits).toEqual(['leaf:lively', 'leaf:curious']);
+  });
+
   it('손상된 알과 중복 값을 정리한다', () => {
     expect(
       readNest({

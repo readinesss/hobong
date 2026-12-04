@@ -4,6 +4,7 @@
   import {
     NAMES,
     THEMES,
+    KEEPSAKE_TRAITS,
     newNest,
     PERSONALITIES,
     PERSONALITY_NAMES,
@@ -27,6 +28,7 @@
   let selected = $state<EggTheme>('sun');
   let message = $state('');
   let revealed = $state<EggTheme | null>(null);
+  let revealedTrait = $state<Personality>();
   let demo = $state(0);
 
   function toggleMotion(event: Event) {
@@ -45,7 +47,10 @@
   }
 
   function lay() {
-    const result = prefs.changeNest({ kind: 'lay', theme: selected }, null);
+    const result = prefs.changeNest(
+      { kind: 'lay', theme: selected, inherited: activePersonality },
+      null,
+    );
     revealed = null;
     message = result.applied ? '새 기념 알이 생겼어요.' : '이미 품고 있는 알이 있어요.';
   }
@@ -59,6 +64,7 @@
       return;
     }
     revealed = egg.theme;
+    revealedTrait = egg.inherited;
     message = `${NAMES[egg.theme]}의 기념을 도감에서 확인해 보세요!`;
   }
 </script>
@@ -74,6 +80,9 @@
           </div>
         {/key}
         <p>{NAMES[nest.egg.theme]}의 알 · {nest.egg.stage}/2</p>
+        {#if nest.egg.inherited}
+          <p class="cap">이어받은 성격: {PERSONALITY_NAMES[nest.egg.inherited]}</p>
+        {/if}
         <progress max="2" value={nest.egg.stage} aria-label="알 품기 진행률"></progress>
       {:else if revealed && nest.collection.includes(revealed)}
         <div class="reveal" data-testid="nest-reveal">
@@ -81,6 +90,9 @@
         </div>
         <p>{NAMES[revealed]}의 기념이 태어났어요!</p>
         <p class="cap">{THEME_STORIES[revealed]}</p>
+        {#if revealedTrait}
+          <p class="cap">이어받은 성격: {PERSONALITY_NAMES[revealedTrait]}</p>
+        {/if}
         <button type="button" class="btn small" onclick={() => (revealed = null)}>둥지로</button>
       {:else}
         {#key demo}
@@ -91,7 +103,7 @@
         <p>오늘도 편하게 쉬어 가요.</p>
       {/if}
     </div>
-    <p class="cap muted">이 기기 전용 놀이예요. 패키지에 담기지 않아요.</p>
+    <p class="cap muted">이 기기에서 즐기는 놀이예요. 동반자 패키지로 옮길 수 있어요.</p>
     <p class="cap muted">저장소를 지우면 사라질 수 있어요.</p>
     {#if prefs.saveState !== 'saved'}
       <div class="stack" role="status">
@@ -188,7 +200,19 @@
           </li>
         {/each}
       </ul>
-      <p class="cap muted">같은 알은 도감 한 칸만 채워요.</p>
+      <p class="cap muted">같은 알은 기본 도감 한 칸만 채워요.</p>
+      <p>성격 계승 도감 ({nest.traits?.length ?? 0}/{KEEPSAKE_TRAITS.length})</p>
+      <ul class="collection">
+        {#each THEMES as theme (theme)}
+          <li data-theme={theme}>
+            <p>{NAMES[theme]}</p>
+            {#each PERSONALITIES as trait (trait)}
+              <p class="cap">{PERSONALITY_NAMES[trait]} · {nest.traits?.includes(`${theme}:${trait}`) ? '모았어요' : '아직'}</p>
+            {/each}
+          </li>
+        {/each}
+      </ul>
+      <p class="cap muted">새 알은 낳을 때의 호봉이 성격을 이어받아요. 기존 알과 도감은 그대로예요.</p>
     </fieldset>
   </div>
 </Modal>
