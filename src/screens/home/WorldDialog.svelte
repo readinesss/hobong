@@ -91,7 +91,10 @@
     audioPending = true;
     try {
       await ambience.start();
-      if (!mounted) { ambience.dispose(); return; }
+      if (!mounted) {
+        ambience.dispose();
+        return;
+      }
       sound = true;
       if (document.hidden) ambience.pause();
     } catch {
@@ -102,7 +105,11 @@
   }
   function audioVisibility() {
     if (document.hidden) ambience.pause();
-    else if (sound) void ambience.resume().catch(() => { sound = false; ambience.dispose(); });
+    else if (sound)
+      void ambience.resume().catch(() => {
+        sound = false;
+        ambience.dispose();
+      });
   }
   function toggleRoom() {
     if (!indoors && (flight || place?.id !== 'home' || !voxel)) return;
@@ -384,7 +391,10 @@
     message = line;
   }
   function interact() {
-    if (indoors) { pet(); return; }
+    if (indoors) {
+      pet();
+      return;
+    }
     automatic = false;
     target = null;
     if (flight) {
@@ -641,35 +651,37 @@
         </span>
       {/if}
       <span class="scene-hud" aria-hidden="true">
-        <span class="scene-location">{indoors ? '우리 집 안' : (place?.name ?? '바람의 마을')}</span>
+        <span class="scene-location">
+          {indoors ? '우리 집 안' : (place?.name ?? '바람의 마을')}
+        </span>
         <span class="scene-mode">
           {flight ? '비행 중' : resting ? '휴식 중' : '탐험 중'}
           {air ? ' · ' + air.altitude.toFixed(1) + 'm' : ''}
         </span>
       </span>
       {#if !indoors}
-      <span class="mini-map" aria-hidden="true">
-        <span class="map-compass"><span class="compass-arrow">▲</span> N</span>
-        <svg viewBox="0 0 {WORLD_WIDTH} {WORLD_HEIGHT}">
-          {#each WORLD_MAP as row, y (y)}
-            {#each [...row] as tile, x (x)}
-              <rect {x} {y} width="1" height="1" fill={miniColor(tile)} />
+        <span class="mini-map" aria-hidden="true">
+          <span class="map-compass"><span class="compass-arrow">▲</span> N</span>
+          <svg viewBox="0 0 {WORLD_WIDTH} {WORLD_HEIGHT}">
+            {#each WORLD_MAP as row, y (y)}
+              {#each [...row] as tile, x (x)}
+                <rect {x} {y} width="1" height="1" fill={miniColor(tile)} />
+              {/each}
             {/each}
-          {/each}
-          <circle cx={residentPoint.x + 0.5} cy={residentPoint.y + 0.5} r="0.38" fill="#f6b986" />
-          {#each PLACES as item (item.id)}
-            <circle cx={item.x + 0.5} cy={item.y + 0.5} r="0.32" fill="#fff1bc" />
-          {/each}
-          <circle
-            cx={(air?.x ?? point.x) + 0.5}
-            cy={(air?.y ?? point.y) + 0.5}
-            r="0.56"
-            fill="#fff"
-            stroke="#503b31"
-            stroke-width="0.22"
-          />
-        </svg>
-      </span>
+            <circle cx={residentPoint.x + 0.5} cy={residentPoint.y + 0.5} r="0.38" fill="#f6b986" />
+            {#each PLACES as item (item.id)}
+              <circle cx={item.x + 0.5} cy={item.y + 0.5} r="0.32" fill="#fff1bc" />
+            {/each}
+            <circle
+              cx={(air?.x ?? point.x) + 0.5}
+              cy={(air?.y ?? point.y) + 0.5}
+              r="0.56"
+              fill="#fff"
+              stroke="#503b31"
+              stroke-width="0.22"
+            />
+          </svg>
+        </span>
       {/if}
     </button>
     <div class="row wrap world-status">
@@ -681,9 +693,19 @@
     </div>
     <p class="note" role="status">{message}</p>
     <div class="row wrap world-quiet">
-      <button type="button" class="btn" disabled={audioPending} aria-pressed={sound} onclick={toggleSound}>{sound ? '환경음 끄기' : '환경음 켜기'}</button>
+      <button
+        type="button"
+        class="btn"
+        disabled={audioPending}
+        aria-pressed={sound}
+        onclick={toggleSound}
+      >
+        {sound ? '환경음 끄기' : '환경음 켜기'}
+      </button>
       {#if voxel && place?.id === 'home' && !flight}
-        <button type="button" class="btn" onclick={toggleRoom}>{indoors ? '집 밖으로 나가기' : '집 안으로 들어가기'}</button>
+        <button type="button" class="btn" onclick={toggleRoom}>
+          {indoors ? '집 밖으로 나가기' : '집 안으로 들어가기'}
+        </button>
       {/if}
       <button type="button" class="btn" disabled={flight !== null} onclick={pet}>
         호봉이 쓰다듬기
@@ -807,7 +829,9 @@
         {flight ? '착지' : '활공 시작'}
       </button>
       {#if !flight}
-        <button type="button" class="btn" disabled={indoors} onclick={() => toggleFlight(true)}>자유 비행</button>
+        <button type="button" class="btn" disabled={indoors} onclick={() => toggleFlight(true)}>
+          자유 비행
+        </button>
       {/if}
       <button
         type="button"
@@ -884,7 +908,9 @@
       <summary>생활 도감</summary>
       <p>정원: {gardenNames[living?.garden ?? 'empty']}</p>
       <p>물고기 관찰: {living?.fish.length ?? 0}/3</p>
-      <p>솔잎 주민: {living?.greeted ? '인사를 나눴어요' : '아직 만나지 않았어요'} · {residentActivity}</p>
+      <p>
+        솔잎 주민: {living?.greeted ? '인사를 나눴어요' : '아직 만나지 않았어요'} · {residentActivity}
+      </p>
       {#if living === null}<p class="note">생활 기록을 읽지 못했어요. 덮어쓰지 않아요.</p>{/if}
     </details>
     <details class="stack">
@@ -1162,12 +1188,29 @@
     border-color: var(--good);
   }
   @media (max-width: 600px) {
-    .world-controls { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-    .directions button { min-height: 52px; }
-    .scene-hud { top: 6px; left: 6px; padding: 5px 8px; }
-    .mini-map { top: 6px; right: 6px; }
-    .world-quiet { display: flex; flex-wrap: wrap; }
-    .world-quiet button { flex: 1 1 auto; min-height: 44px; }
+    .world-controls {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    }
+    .directions button {
+      min-height: 52px;
+    }
+    .scene-hud {
+      top: 6px;
+      left: 6px;
+      padding: 5px 8px;
+    }
+    .mini-map {
+      top: 6px;
+      right: 6px;
+    }
+    .world-quiet {
+      display: flex;
+      flex-wrap: wrap;
+    }
+    .world-quiet button {
+      flex: 1 1 auto;
+      min-height: 44px;
+    }
   }
   @media (prefers-reduced-motion: reduce) {
     .traveler {
