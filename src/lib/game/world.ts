@@ -15,10 +15,38 @@ export type Point = { x: number; y: number };
 export type Direction = 'up' | 'down' | 'left' | 'right';
 export const SPAWN: Point = { x: 1, y: 1 };
 export const PLACES = [
-  { id: 'home', x: 1, y: 1, name: '바람의 둥지', mark: '⌂', line: '우리의 작은 여행이 시작되는 곳.' },
-  { id: 'garden', x: 5, y: 2, name: '새싹 정원', mark: '✿', line: '꽃 사이에서 잠시 쉬어 가요.' },
-  { id: 'bridge', x: 7, y: 3, name: '물결 다리', mark: '◇', line: '강을 건너며 바람 소리를 들어요.' },
-  { id: 'shore', x: 10, y: 6, name: '별빛 강변', mark: '★', line: '물에 비친 하늘을 기억해요.' },
+  {
+    id: 'home',
+    x: 1,
+    y: 1,
+    name: '바람의 둥지',
+    mark: '⌂',
+    line: '우리의 작은 여행이 시작되는 곳.',
+  },
+  {
+    id: 'garden',
+    x: 5,
+    y: 2,
+    name: '새싹 정원',
+    mark: '✿',
+    line: '꽃 사이에서 잠시 쉬어 가요.',
+  },
+  {
+    id: 'bridge',
+    x: 7,
+    y: 3,
+    name: '물결 다리',
+    mark: '◇',
+    line: '강을 건너며 바람 소리를 들어요.',
+  },
+  {
+    id: 'shore',
+    x: 10,
+    y: 6,
+    name: '별빛 강변',
+    mark: '★',
+    line: '물에 비친 하늘을 기억해요.',
+  },
 ] as const;
 export type PlaceId = (typeof PLACES)[number]['id'];
 const DELTA: Record<Direction, Point> = {
