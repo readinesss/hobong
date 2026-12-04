@@ -1,0 +1,30 @@
+name: Diagnostic lifelong album and worker insurance
+on:
+  push:
+    branches: ['codex/diagnostic-album-insurance-94c9017']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Actual formatter patch
+        run: |
+          npx prettier --write src/lib/character/companion-context.ts src/lib/character/family-profile.ts src/lib/character/life-album.ts src/lib/character/play-style.ts src/lib/calc/worker-insurance-reference.ts src/screens/home/LifeAlbumPanel.svelte src/screens/home/WorkerInsuranceReference.svelte src/screens/home/LifeDialog.svelte src/screens/home/StatusWindow.svelte src/screens/home/WorkOverview.svelte tests/unit/life-album.test.ts tests/unit/worker-insurance-reference.test.ts tests/unit/companion-context.test.ts tests/e2e/life.spec.ts
+          git diff
+          npm run format:check
+      - run: npm run lint
+      - run: npm run check
+      - run: npx vitest run tests/unit/companion-context.test.ts tests/unit/nest.test.ts tests/unit/companion.test.ts tests/unit/family-profile.test.ts tests/unit/play-style.test.ts tests/unit/work-period.test.ts tests/unit/life-album.test.ts tests/unit/worker-insurance-reference.test.ts
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: npx playwright test tests/e2e/nest.spec.ts tests/e2e/life.spec.ts tests/e2e/talk.spec.ts tests/e2e/military.spec.ts
+        env:
+          E2E_BROWSERS: chromium
