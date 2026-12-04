@@ -1,0 +1,26 @@
+name: Tutorial contact diagnostic
+on:
+  push:
+    branches: ['codex/tutorial-contact-diagnostic-20261204']
+permissions:
+  contents: read
+jobs:
+  diagnose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: |
+          npx prettier --write src/screens/home/PayrollDialog.svelte src/screens/settings/ContactWindow.svelte src/lib/app/prefs.svelte.ts src/screens/Welcome.svelte src/App.svelte src/screens/Settings.svelte src/screens/home/LifeDialog.svelte src/screens/settings/RequestComposer.svelte src/screens/onboarding/TutorialDialog.svelte
+          git diff -- src/screens/home/PayrollDialog.svelte src/screens/settings/ContactWindow.svelte src/lib/app/prefs.svelte.ts src/screens/Welcome.svelte src/App.svelte src/screens/Settings.svelte src/screens/home/LifeDialog.svelte src/screens/settings/RequestComposer.svelte src/screens/onboarding/TutorialDialog.svelte
+      - run: npm run verify
+      - run: npm audit --json
+      - run: npx playwright install --with-deps chromium
+      - run: npx playwright test payroll.spec.ts life.spec.ts nest.spec.ts offline.spec.ts --project=desktop
+        env:
+          E2E_BROWSERS: chromium
