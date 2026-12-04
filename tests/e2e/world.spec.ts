@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { fixture, openApp, storedData } from './helpers.ts';
+import { fixture, openApp, storedData, tick } from './helpers.ts';
 
 test('호봉월드 이동·엽서·재입장과 인사 데이터 분리', async ({ page }) => {
   await openApp(page, { seed: fixture('backup-v7.json'), hash: 'home' });
@@ -107,4 +107,33 @@ test('확장된 세계에서 목적지 길 안내와 수동 조작이 함께 작
   await expect(map).toHaveAttribute('data-flight', 'true');
   await map.press('f');
   await expect(map).toHaveAttribute('data-flight', 'false');
+});
+
+test('3D 그래픽과 연속 비행 조작은 화면 전환 후에도 정상 동작한다', async ({ page }) => {
+  await openApp(page, { seed: fixture('backup-v7.json'), hash: 'world' });
+  const map = page.getByRole('button', { name: /^탐험 지도/ });
+  const canvas = map.locator('canvas');
+  await expect(canvas).toHaveAttribute('data-renderer', /^(webgl|canvas)$/);
+  if ((await canvas.getAttribute('data-renderer')) === 'webgl') {
+    const ok = await canvas.evaluate((element: HTMLCanvasElement) => {
+      const gl = element.getContext('webgl');
+      return !!gl && !gl.isContextLost() && gl.getError() === gl.NO_ERROR;
+    });
+    expect(ok).toBe(true);
+  }
+  await map.press('f');
+  await expect(map).toHaveAttribute('data-flight', 'true');
+  await page.keyboard.down('ArrowRight');
+  await tick(page, 700);
+  await page.keyboard.up('ArrowRight');
+  await expect.poll(async () => Number(await map.getAttribute('data-world-x'))).toBeGreaterThan(2);
+  await page.keyboard.down('r');
+  await tick(page, 600);
+  await page.keyboard.up('r');
+  await map.press('f');
+  await expect(map).toHaveAttribute('data-flight', 'false');
+  await page.getByRole('button', { name: '둥지로 돌아가기' }).click();
+  await expect(map).toHaveAttribute('data-world-x', '1');
+  await page.getByRole('button', { name: '2D 지도 보기' }).click();
+  await expect(map).toHaveAttribute('data-voxel', 'false');
 });
