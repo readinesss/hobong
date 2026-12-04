@@ -65,6 +65,7 @@ export interface BirdRig {
   mesh: Mesh;
   egg: boolean;
   accessoryCount: number;
+  torsoIndexCount: number;
 }
 const I: M = [1, 0, 0, 0, 1, 0, 0, 0, 1];
 const add = (a: V, b: V): V => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
@@ -243,12 +244,62 @@ export function createBirdRig(look: Look, palette: readonly string[]): BirdRig {
       }
     }
   }
-  ellipsoid([0, 0, bodyZ], [0.29 * size, 0.25 * size, 0.29 * size], body, 'body', {
-    joint: 'head',
-    axis: 2,
-    sign: 1,
-  });
-  ellipsoid([0, 0.025, headZ], [0.255 * size, 0.235 * size, 0.24 * size], body, 'head');
+  // Single connected body/head surface, rather than two intersecting ellipsoids.
+  // The neck uses continuous weights and shared rings, and the head retains its face anchors.
+  const rings = 24;
+  const slices = 20;
+  const bottom = bodyZ - 0.29 * size;
+  const top = headZ + 0.24 * size;
+  function profile(z: number) {
+    const rBody = Math.sqrt(Math.max(0, 1 - ((z - bodyZ) / (0.29 * size)) ** 2));
+    const rHead = Math.sqrt(Math.max(0, 1 - ((z - headZ) / (0.24 * size)) ** 2));
+    const h = smooth(Math.max(0, Math.min(1, (z - bodyZ - 0.09 * size) / (0.22 * size))));
+    const blend = (1 - Math.abs(2 * h - 1)) * 0.012 * size;
+    return {
+      rx: Math.max(rBody * 0.29, rHead * 0.255) * size + blend,
+      ry: Math.max(rBody * 0.25, rHead * 0.235) * size + blend,
+      cy: 0.025 * h,
+      h,
+    };
+  }
+  function torsoVertex(row: number, col: number): Vertex {
+    const z = bottom + (top - bottom) * (row / rings);
+    const p = profile(z);
+    const a = (col / slices) * Math.PI * 2;
+    const ca = Math.cos(a);
+    const sa = Math.sin(a);
+    const pole = row === 0 || row === rings;
+    const v: V = pole ? [0, p.cy, z] : [p.rx * ca, p.cy + p.ry * sa, z];
+    const before = profile(Math.max(bottom, z - 0.002));
+    const after = profile(Math.min(top, z + 0.002));
+    const tangent: V = [-p.rx * sa, p.ry * ca, 0];
+    const vertical: V = [(after.rx - before.rx) * ca, after.cy - before.cy + (after.ry - before.ry) * sa, Math.min(top, z + 0.002) - Math.max(bottom, z - 0.002)];
+    const n: V = pole ? [0, 0, row === 0 ? -1 : 1] : unit(cross(tangent, vertical));
+    return { p: v, n, c: body, a: index('body'), b: index('head'), weight: p.h };
+  }
+  const first = vertices.length;
+  vertices.push(torsoVertex(0, 0));
+  for (let row = 1; row < rings; row += 1) {
+    for (let col = 0; col < slices; col += 1) vertices.push(torsoVertex(row, col));
+  }
+  const topIndex = vertices.length;
+  vertices.push(torsoVertex(rings, 0));
+  function ringIndex(row: number, col: number) {
+    if (row === 0) return first;
+    if (row === rings) return topIndex;
+    return first + 1 + (row - 1) * slices + (col % slices);
+  }
+  for (let row = 0; row < rings; row += 1) {
+    for (let col = 0; col < slices; col += 1) {
+      const a = ringIndex(row, col);
+      const b = ringIndex(row, col + 1);
+      const c = ringIndex(row + 1, col);
+      const d = ringIndex(row + 1, col + 1);
+      if (row > 0) indices.push(a, b, c);
+      if (row < rings - 1) indices.push(b, d, c);
+    }
+  }
+  const torsoIndexCount = indices.length;
   if (stage >= 3)
     ellipsoid(
       [0, 0.205 * size, bodyZ - 0.045],
@@ -388,6 +439,7 @@ export function createBirdRig(look: Look, palette: readonly string[]): BirdRig {
     mesh: new Float32Array(indices.length * 6),
     egg,
     accessoryCount: props.length,
+    torsoIndexCount,
   };
 }
 
