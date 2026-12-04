@@ -1,0 +1,24 @@
+name: Windows widget prototype build
+on:
+  pull_request:
+    paths:
+      - 'desktop/Hobong.Widget/**'
+      - '.github/workflows/widget-build.yml'
+  push:
+    branches:
+      - 'codex/integrated-release-20261204'
+    paths:
+      - 'desktop/Hobong.Widget/**'
+      - '.github/workflows/widget-build.yml'
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - name: Installed SDKs
+        run: dotnet --list-sdks
+      - name: Build Windows-only prototype
+        run: dotnet build desktop/Hobong.Widget/Hobong.Widget.csproj --configuration Release

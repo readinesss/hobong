@@ -28,6 +28,10 @@
   } from '../../lib/character/life.ts';
   import { resolveLook, type Look } from '../../lib/character/look.ts';
   import { characterRules } from '../../lib/character/rules.ts';
+  import { poseOf } from '../../lib/character/draw.ts';
+  import { toRgba } from '../../lib/character/compose.ts';
+  import { nextIdle, type IdleAction } from '../../lib/character/nest.ts';
+  import { env } from '../../lib/fx/core.ts';
   import Modal from '../../lib/ui/Modal.svelte';
   import LifeCatalogPicker from '../../lib/ui/LifeCatalogPicker.svelte';
   import PixelNestBackground from '../../lib/ui/PixelNestBackground.svelte';
@@ -45,6 +49,8 @@
   let showCareer = $state(true);
   let showDetails = $state(false);
   let reaction = $state(false);
+  let idle = $state<IdleAction | null>(null);
+  let sceneEl = $state<HTMLElement>();
   let replacement = $state<string | null>(null);
   let companion = $state<Companion | null>(null);
   const memoryLabels: Record<CareAction, string> = {
@@ -61,6 +67,68 @@
   const todayDone = $derived(data.days.includes(clock.today));
 
   onMount(() => life.load());
+
+  $effect(() => {
+    const nest = prefs.value.nest;
+    if (!nest?.autonomous) return;
+    let timer: ReturnType<typeof setTimeout>;
+    let previous: IdleAction | null = null;
+    const quiet = () => {
+      clearTimeout(timer);
+      idle = null;
+      if (!document.hidden) timer = setTimeout(act, 90_000 + Math.random() * 150_000);
+    };
+    function act() {
+      const bounds = sceneEl?.getBoundingClientRect();
+      if (
+        document.hidden ||
+        !bounds ||
+        bounds.bottom <= 0 ||
+        bounds.top >= window.innerHeight ||
+        env.reduced ||
+        editing ||
+        nesting ||
+        playing ||
+        document.activeElement?.matches('input, textarea, select, [contenteditable]')
+      ) {
+        quiet();
+        return;
+      }
+      idle = nextIdle(nest?.personality ?? 'calm', previous);
+      previous = idle;
+      timer = setTimeout(quiet, 2000);
+    }
+    quiet();
+    document.addEventListener('visibilitychange', quiet);
+    document.addEventListener('pointerdown', quiet);
+    document.addEventListener('keydown', quiet);
+    return () => {
+      clearTimeout(timer);
+      idle = null;
+      document.removeEventListener('visibilitychange', quiet);
+      document.removeEventListener('pointerdown', quiet);
+      document.removeEventListener('keydown', quiet);
+    };
+  });
+
+  function exportWidget() {
+    const comp = poseOf(look, { plain: true, tick: 0 });
+    if (!comp) {
+      message = '모습을 만들지 못했어요.';
+      return;
+    }
+    const rgba = toRgba(comp, characterRules.palette);
+    const raw = JSON.stringify({
+      format: 'hobong-widget-raster',
+      version: 1,
+      width: 48,
+      height: 48,
+      rgba: btoa(String.fromCharCode(...rgba)),
+    });
+    message = downloadText(raw, 'hobong-widget.json')
+      ? '외형 전용 파일을 내려받기 시작했어요. 인사정보나 생활 기록은 포함하지 않아요.'
+      : '내려받지 못했어요.';
+  }
 
   function structuredWork(): WorkRecord {
     const current = data.current ?? emptyWork();
@@ -168,9 +236,11 @@
 
 <Modal title="호봉이와 나의 생활" icon="icon-heart" {onclose} wide>
   <div class="stack wide life">
-    <div class="scene">
+    <div class="scene" bind:this={sceneEl}>
       <PixelNestBackground room={data.room} decorations={data.decorations} />
-      <Sprite {look} scale={3} animate={false} pose={{ smile: reaction }} label="나의 호봉이" />
+      <div class="pet-pose" data-idle={idle}>
+        <Sprite {look} scale={3} animate={false} pose={{ smile: reaction }} label="나의 호봉이" />
+      </div>
       <p class="note">오늘도 함께해요!</p>
     </div>
     <p class="cap muted">직업과 관계없이 같은 생활 성장 기회를 누려요. 실제 인사계산과 별도예요.</p>
@@ -466,6 +536,8 @@
     <p role="status">{message}</p>
     <details>
       <summary>생활 기록 백업·관리</summary>
+      <button type="button" class="btn" onclick={exportWidget}>위젯용 외형 파일 내보내기</button>
+      <p class="cap muted">Windows 외형 위젯 시제품용이에요. 연결·자동 동기화는 아직 지원하지 않아요.</p>
       <p class="cap muted">동반자 패키지는 생활·둥지·알·도감·미니게임 기록을 포함해요. 공무원 인사정보·기존 외형은 기존 임용정보 패키지로 별도 보관해 주세요. 암호화되지 않으니 안전하게 보관해 주세요.</p>
       <button type="button" class="btn" onclick={backupCompanion}>동반자 패키지 내려받기</button>
       <label class="stack">
@@ -547,6 +619,31 @@
     padding: 12px;
     background: var(--stage);
     box-shadow: var(--frame);
+  }
+  .pet-pose[data-idle='hop'] {
+    animation: life-hop 2s steps(2, end);
+  }
+  .pet-pose[data-idle='peek'] {
+    animation: life-peek 2s steps(2, end);
+  }
+  .pet-pose[data-idle='sway'] {
+    animation: life-peek 2s steps(3, end);
+  }
+  :global(html[data-motion='reduced']) .pet-pose {
+    animation: none;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .pet-pose {
+      animation: none;
+    }
+  }
+  @keyframes life-hop {
+    0%, 100% { transform: none; }
+    50% { transform: translateY(-6px); }
+  }
+  @keyframes life-peek {
+    0%, 100% { transform: none; }
+    50% { transform: translateX(3px); }
   }
   fieldset {
     min-width: 0;
