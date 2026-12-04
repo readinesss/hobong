@@ -162,6 +162,17 @@ describe('업적', () => {
     expect(evaluateAchievements(inputOf(data))['leave-full-2026']).toEqual({ at: TODAY });
   });
 
+  it('예정 8분을 빼도 이미 사용한 8시간의 업적 경계가 정확하다', () => {
+    const data = makeData();
+    data.leave.records = [rec('2026-11-06'), rec('2026-12-24', 8 / 60, 'hours')];
+    data.leave.grantOverrideHours = { '2026': 8 };
+    expect(evaluateAchievements(inputOf(data))['leave-full-2026']).toEqual({ at: TODAY });
+    data.leave.grantOverrideHours = { '2026': 16 };
+    expect(evaluateAchievements(inputOf(data))['leave-half-2026']).toEqual({ at: TODAY });
+    data.leave.records[0] = rec('2026-11-06', 479 / 60, 'hours');
+    expect(evaluateAchievements(inputOf(data))['leave-half-2026']).toBeUndefined();
+  });
+
   it('지각·조퇴·외출은 첫 연가나 연속 휴식이 아니다', () => {
     const data = makeData();
     data.leave.records = [

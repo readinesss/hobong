@@ -13,6 +13,7 @@ import {
   type Ymd,
 } from './calc/date.ts';
 import type { Calendar } from './calc/calendar.ts';
+import { minutesOf } from './calc/duration.ts';
 import type { LeaveSummary } from './calc/leave.ts';
 import type { Milestone } from './calc/milestones.ts';
 import { dateReachedStep, type StepAnchor } from './calc/step.ts';
@@ -196,10 +197,11 @@ export function evaluateAchievements(input: AchievementInput): Record<string, { 
     if (isStickyId(id)) out[id] = value;
   }
   const year = yearOf(today);
-  const takenHours = leave.usedHours - leave.plannedHours;
-  if (leave.grantedHours > 0) {
-    sticky(`leave-half-${year}`, takenHours * 2 >= leave.grantedHours ? today : null);
-    sticky(`leave-full-${year}`, takenHours >= leave.grantedHours ? today : null);
+  const takenMinutes = minutesOf(leave.usedHours) - minutesOf(leave.plannedHours);
+  const grantedMinutes = minutesOf(leave.grantedHours);
+  if (grantedMinutes > 0) {
+    sticky(`leave-half-${year}`, takenMinutes * 2 >= grantedMinutes ? today : null);
+    sticky(`leave-full-${year}`, takenMinutes >= grantedMinutes ? today : null);
   }
   sticky('long-rest', longRestEnd(cal, data.leave.records, leave.hoursPerDay, today));
   for (const badge of VISIT_BADGES) {
@@ -300,22 +302,22 @@ export function achievementViews(
     views.push({
       id: `leave-half-${y}`,
       title: `절반의 쉼표 ${y}`,
-      desc: `${y}년 연가의 절반을 썼어요.`,
+      desc: `${y}년 연가의 사용·공제 합계가 부여량의 절반 이상이에요.`,
       icon: 'icon-palm',
       tier: 'silver',
       group: 'leave',
       at: at(`leave-half-${y}`),
-      hint: at(`leave-half-${y}`) ? null : granted ? '올해 연가의 절반을 쓰면' : null,
+      hint: at(`leave-half-${y}`) ? null : granted ? '올해 연가의 사용·공제 합계가 절반에 이르면' : null,
     });
     views.push({
       id: `leave-full-${y}`,
       title: `연가 완주 ${y}`,
-      desc: `${y}년 연가를 모두 썼어요. 잘 쉬는 것도 실력이에요.`,
+      desc: `${y}년 연가의 사용·공제 합계가 부여량에 도달했어요.`,
       icon: 'icon-trophy',
       tier: 'gold',
       group: 'leave',
       at: at(`leave-full-${y}`),
-      hint: at(`leave-full-${y}`) ? null : granted ? '올해 연가를 모두 쓰면' : null,
+      hint: at(`leave-full-${y}`) ? null : granted ? '올해 연가의 사용·공제 합계가 부여량에 이르면' : null,
     });
   }
   views.push({
