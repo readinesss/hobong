@@ -9,21 +9,34 @@ export function readScores(raw: string | null): Scores {
     const value = JSON.parse(raw ?? '{}');
     for (const id of GAME_IDS) {
       const values = value?.[id];
-      if (Array.isArray(values)) out[id] = values.filter((n: unknown): n is number => typeof n === 'number' && Number.isSafeInteger(n) && n >= 0 && n <= 999999).sort((a: number,b: number) => b-a).slice(0,5);
+      if (Array.isArray(values))
+        out[id] = values
+          .filter(
+            (n: unknown): n is number =>
+              typeof n === 'number' && Number.isSafeInteger(n) && n >= 0 && n <= 999999,
+          )
+          .sort((a: number, b: number) => b - a)
+          .slice(0, 5);
     }
-  } catch { /* damaged convenience records are ignored */ }
+  } catch {
+    /* damaged convenience records are ignored */
+  }
   return out;
 }
 export function addScore(scores: Scores, id: GameId, score: number): Scores {
   if (!Number.isSafeInteger(score) || score < 0 || score > 999999) return scores;
-  return { ...scores, [id]: [...scores[id], score].sort((a,b)=>b-a).slice(0,5) };
+  return { ...scores, [id]: [...scores[id], score].sort((a, b) => b - a).slice(0, 5) };
 }
 export function loadScores(): Scores {
-  try { return readScores(localStorage.getItem(RECORD_KEY)); } catch { return readScores(null); }
+  try {
+    return readScores(localStorage.getItem(RECORD_KEY));
+  } catch {
+    return readScores(null);
+  }
 }
 export function saveScore(id: GameId, score: number) {
   const before = loadScores();
-  const next = addScore(before,id,score);
+  const next = addScore(before, id, score);
   try {
     localStorage.setItem(RECORD_KEY, JSON.stringify(next));
     return { scores: next, saved: true, previous: before[id][0] ?? null };

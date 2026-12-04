@@ -111,23 +111,38 @@
   function directDown(event: PointerEvent) {
     if (event.pointerType !== 'mouse' || event.button !== 0 || !event.isPrimary) return;
     const target = event.target;
-    if (!(target instanceof Element) || target.closest('button, a, input, select, textarea, summary')) return;
+    if (
+      !(target instanceof Element) ||
+      target.closest('button, a, input, select, textarea, summary')
+    )
+      return;
     const title = target.closest('.win-title');
     const slot = title?.closest('[data-home-slot]');
     if (!slot || !dash?.contains(slot)) return;
     direct = true;
-    pointer = { index: Number(slot.getAttribute('data-home-slot')), x: event.clientX, y: event.clientY, id: event.pointerId };
+    pointer = {
+      index: Number(slot.getAttribute('data-home-slot')),
+      x: event.clientX,
+      y: event.clientY,
+      id: event.pointerId,
+    };
     event.preventDefault();
   }
   function directMove(event: PointerEvent) {
-    if (!direct || !pointer || pointer.id !== event.pointerId || event.pointerType !== 'mouse') return;
-    if (Math.hypot(event.clientX - pointer.x, event.clientY - pointer.y) < 8 && dragFrom === null) return;
+    if (!direct || !pointer || pointer.id !== event.pointerId || event.pointerType !== 'mouse')
+      return;
+    if (Math.hypot(event.clientX - pointer.x, event.clientY - pointer.y) < 8 && dragFrom === null)
+      return;
     dragFrom = pointer.index;
-    const target = document.elementFromPoint(event.clientX, event.clientY)?.closest('[data-home-slot]');
-    dragOver = target && dash?.contains(target) ? Number(target.getAttribute('data-home-slot')) : null;
+    const target = document
+      .elementFromPoint(event.clientX, event.clientY)
+      ?.closest('[data-home-slot]');
+    dragOver =
+      target && dash?.contains(target) ? Number(target.getAttribute('data-home-slot')) : null;
   }
   function directUp(event: PointerEvent) {
-    if (!direct || !pointer || pointer.id !== event.pointerId || event.pointerType !== 'mouse') return;
+    if (!direct || !pointer || pointer.id !== event.pointerId || event.pointerType !== 'mouse')
+      return;
     if (dragFrom !== null && dragOver !== null) exchange(dragFrom, dragOver);
     pointer = null;
     direct = false;
@@ -357,7 +372,12 @@
   </div>
 {/snippet}
 
-<svelte:window onpointermove={directMove} onpointerup={directUp} onpointercancel={cancelDrag} onblur={cancelDrag} />
+<svelte:window
+  onpointermove={directMove}
+  onpointerup={directUp}
+  onpointercancel={cancelDrag}
+  onblur={cancelDrag}
+/>
 <div class="dash" class:entering bind:this={dash} onpointerdown={directDown}>
   <div class="col c1">
     <div class="col c1a">
@@ -425,8 +445,13 @@
     cursor: grab;
     user-select: none;
   }
-  .drag-source { opacity: 0.65; }
-  .drag-target { outline: 3px dashed var(--focus); outline-offset: 3px; }
+  .drag-source {
+    opacity: 0.65;
+  }
+  .drag-target {
+    outline: 3px dashed var(--focus);
+    outline-offset: 3px;
+  }
   .move-panel {
     min-height: 44px;
     cursor: grab;

@@ -354,7 +354,12 @@ export function drawScene(ctx: CanvasRenderingContext2D, scene: Scene): void {
   if (state?.phase === 'play') {
     ctx.strokeStyle = col(scene.dark ? 4 : 0);
     ctx.setLineDash([3, 3]);
-    ctx.strokeRect(Math.round(x - CATCH_HALF_W) + 0.5, CATCH_Y + 0.5, CATCH_HALF_W * 2, CATCH_BOTTOM - CATCH_Y);
+    ctx.strokeRect(
+      Math.round(x - CATCH_HALF_W) + 0.5,
+      CATCH_Y + 0.5,
+      CATCH_HALF_W * 2,
+      CATCH_BOTTOM - CATCH_Y,
+    );
     ctx.setLineDash([]);
   }
   // 물건

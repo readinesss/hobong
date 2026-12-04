@@ -263,7 +263,11 @@
     best = prefs.gameBest;
     const local = saveScore('catch', game.score);
     personalScores = local.scores;
-    recordNotice = local.saved ? (local.previous === null ? '첫 개인 기록이에요.' : '이전 최고 ' + local.previous + '점과 비교해요.') : '이번 개인 기록을 저장하지 못했어요.';
+    recordNotice = local.saved
+      ? local.previous === null
+        ? '첫 개인 기록이에요.'
+        : '이전 최고 ' + local.previous + '점과 비교해요.'
+      : '이번 개인 기록을 저장하지 못했어요.';
     const summary: EndSummary = {
       score: game.score,
       stars: game.stars,
@@ -409,169 +413,201 @@
 
 <Modal title={GAME_TITLE} icon="icon-coffee" {wide} {onclose}>
   {#if alternative}
-    <CompanionGames mode={alternative} onback={() => { alternative = null; void tick().then(draw); }} />
+    <CompanionGames
+      mode={alternative}
+      onback={() => {
+        alternative = null;
+        void tick().then(draw);
+      }}
+    />
   {:else}
-  <div class="game" data-fx-off>
-    <p class="sr-only" role="status" aria-live="polite" id="game-say">{say}</p>
-    <div class="hud" class:rush={hud.rush}>
-      <span class="score" id="game-score"><strong class="num">{hud.score}</strong>점</span>
-      <span class="combo num" aria-label="연속 {hud.combo}개, 배수 {mult}">
-        연속 {hud.combo}{#if mult > 1}<b class="mult">×{mult}</b>{/if}
-      </span>
-      <span class="time num" id="game-time" aria-label="남은 시간 {hud.secs}초">
-        <Icon name="icon-hourglass" />{hud.secs}초
-      </span>
-      <span class="hearts" role="img" aria-label="하트 {hud.hearts}개 / {HEARTS}개">
-        {#each { length: HEARTS } as _, i (i)}
-          <span class="heart" class:off={i >= hud.hearts}><Icon name="icon-heart" /></span>
-        {/each}
-      </span>
-    </div>
-
-    <div
-      class="stage"
-      bind:this={stageEl}
-      tabindex="-1"
-      role="group"
-      aria-label="놀이판. {GAME_KEYS}"
-      data-phase={phase}
-      data-x={hud.x}
-      style="width:{cssW}px;height:{cssH}px"
-    >
-      <canvas
-        bind:this={canvas}
-        style="width:{cssW}px;height:{cssH}px"
-        aria-hidden="true"
-        onpointerdown={dragStart}
-        onpointermove={dragMove}
-        onpointerup={dragEnd}
-        onpointercancel={dragEnd}
-      ></canvas>
-
-      {#if phase === 'ready'}
-        <div class="card" id="game-intro">
-          <p class="lead">결재함이 열렸어요!</p>
-          <ul class="howto">
-            {#each GAME_HOWTO as line (line)}<li>{line}</li>{/each}
-          </ul>
-          {#if best > 0}<p class="cap">
-              이 기기 최고 기록 <strong class="num">{best}</strong>점
-            </p>{/if}
-          <button type="button" class="btn primary" id="game-start" onclick={start} data-autofocus>
-            시작하기
-          </button>
-        </div>
-      {:else if phase === 'paused'}
-        <div class="card" id="game-paused">
-          <p class="lead">잠깐 쉬는 중</p>
-          <p class="cap">지금 {hud.score}점 · 남은 시간 {hud.secs}초</p>
-          <div class="btn-row">
-            <button type="button" class="btn primary" id="game-resume" onclick={resume}>
-              이어 하기
-            </button>
-            <button type="button" class="btn" onclick={onclose}>그만하기</button>
-          </div>
-        </div>
-      {:else if phase === 'over' && result}
-        <div class="card" id="game-over">
-          <p class="lead">{result.reason === 'time' ? '칼퇴 시간이에요!' : '오늘은 여기까지!'}</p>
-          <p class="final"><strong class="num" id="game-final">{result.score}</strong>점</p>
-          <ul class="stats">
-            <li><Icon name="icon-star" /> 승급 별 <strong class="num">{result.stars}</strong>개</li>
-            <li>최고 연속 <strong class="num">{result.bestCombo}</strong>개</li>
-            {#if result.bonus > 0}<li>
-                칼퇴 보너스 <strong class="num">+{result.bonus}</strong>점
-              </li>{/if}
-            <li>
-              {#if result.newBest}<span class="tag gold">새 기록</span>{:else}최고 기록 <strong
-                  class="num"
-                >
-                  {best}
-                </strong>점{/if}
-            </li>
-          </ul>
-          <p class="bubble" id="game-line">{result.line}</p>
-          {#if hobby}
-            <p class="cap">호봉이가 요즘 좋아하는 것: {HOBBY_NAMES[hobby]}</p>
-          {/if}
-          <button type="button" class="btn small" onclick={rememberPlay}>
-            오늘의 놀이 추억 남기기
-          </button>
-          {#if memoryNotice}<p class="cap" role="status">{memoryNotice}</p>{/if}
-          <p class="cap muted">점수나 승패와 무관해요. 하루 한 번의 교감만 기록해요.</p>
-          <div class="btn-row">
-            <button type="button" class="btn primary" id="game-retry" onclick={start}>
-              다시 하기
-            </button>
-            <button type="button" class="btn" onclick={onclose}>닫기</button>
-          </div>
-        </div>
-      {/if}
-    </div>
-
-    <!-- 놀이 중에만 단추가 있다(멈춤·끝 카드의 단추와 포커스 순서가 섞이지 않게). 자리는 늘 같은 높이로 둔다 -->
-    <div class="pad">
-      {#if phase === 'play'}
-        <button
-          type="button"
-          class="btn side"
-          tabindex="-1"
-          aria-label="왼쪽으로"
-          data-fx-quiet
-          onpointerdown={(e) => holdSide('touchLeft', true, e)}
-          onpointerup={() => holdSide('touchLeft', false)}
-          onpointercancel={() => holdSide('touchLeft', false)}
-          onlostpointercapture={() => holdSide('touchLeft', false)}
-          oncontextmenu={(e) => e.preventDefault()}
-          onclick={(e) => nudge(e, -1)}
-        >
-          <Icon name="icon-chevron-left" scale={2} />
-        </button>
-        <button
-          type="button"
-          class="btn blast"
-          id="game-blast"
-          data-fx-quiet
-          disabled={hud.stamps === 0}
-          aria-label="도장 쾅, {hud.stamps}개 / {STAMP_MAX}개"
-          onclick={() => (pendingBlast = true)}
-        >
-          <Icon name="icon-stamp" /> 쾅 <span class="num">{hud.stamps}/{STAMP_MAX}</span>
-        </button>
-        <button type="button" class="btn pause" id="game-pause" onclick={pause} aria-label="멈춤">
-          Ⅱ
-        </button>
-        <button
-          type="button"
-          class="btn side"
-          tabindex="-1"
-          aria-label="오른쪽으로"
-          data-fx-quiet
-          onpointerdown={(e) => holdSide('touchRight', true, e)}
-          onpointerup={() => holdSide('touchRight', false)}
-          onpointercancel={() => holdSide('touchRight', false)}
-          onlostpointercapture={() => holdSide('touchRight', false)}
-          oncontextmenu={(e) => e.preventDefault()}
-          onclick={(e) => nudge(e, 1)}
-        >
-          <Icon name="icon-chevron-right" scale={2} />
-        </button>
-      {/if}
-    </div>
-    <p class="cap muted keys">{GAME_KEYS}. 점수는 놀이 점수예요(봉급·연가와 관계없어요).</p>
-    {#if phase === 'ready' || phase === 'over'}
-      <div class="btn-row wrap">
-        <button type="button" class="btn" onclick={() => { alternative = 'memory'; }}>추억 짝 맞추기</button>
-        <button type="button" class="btn" onclick={() => { alternative = 'sorting'; }}>책상 정리 퍼즐</button>
+    <div class="game" data-fx-off>
+      <p class="sr-only" role="status" aria-live="polite" id="game-say">{say}</p>
+      <div class="hud" class:rush={hud.rush}>
+        <span class="score" id="game-score"><strong class="num">{hud.score}</strong>점</span>
+        <span class="combo num" aria-label="연속 {hud.combo}개, 배수 {mult}">
+          연속 {hud.combo}{#if mult > 1}<b class="mult">×{mult}</b>{/if}
+        </span>
+        <span class="time num" id="game-time" aria-label="남은 시간 {hud.secs}초">
+          <Icon name="icon-hourglass" />{hud.secs}초
+        </span>
+        <span class="hearts" role="img" aria-label="하트 {hud.hearts}개 / {HEARTS}개">
+          {#each { length: HEARTS } as _, i (i)}
+            <span class="heart" class:off={i >= hud.hearts}><Icon name="icon-heart" /></span>
+          {/each}
+        </span>
       </div>
-      <details class="stack">
-        <summary>서류 받기 나의 상위 기록 5개</summary>
-        {#if best > 0}<p>기존 최고 기록 {best}점</p>{/if}
-        {#if personalScores.catch.length}<ol>{#each personalScores.catch as score,i (i)}<li>{score}점</li>{/each}</ol>{:else}<p>아직 새 기록이 없어요.</p>{/if}
-        {#if recordNotice}<p>{recordNotice}</p>{/if}
-      </details>
-    {/if}
-  </div>
+
+      <div
+        class="stage"
+        bind:this={stageEl}
+        tabindex="-1"
+        role="group"
+        aria-label="놀이판. {GAME_KEYS}"
+        data-phase={phase}
+        data-x={hud.x}
+        style="width:{cssW}px;height:{cssH}px"
+      >
+        <canvas
+          bind:this={canvas}
+          style="width:{cssW}px;height:{cssH}px"
+          aria-hidden="true"
+          onpointerdown={dragStart}
+          onpointermove={dragMove}
+          onpointerup={dragEnd}
+          onpointercancel={dragEnd}
+        ></canvas>
+
+        {#if phase === 'ready'}
+          <div class="card" id="game-intro">
+            <p class="lead">결재함이 열렸어요!</p>
+            <ul class="howto">
+              {#each GAME_HOWTO as line (line)}<li>{line}</li>{/each}
+            </ul>
+            {#if best > 0}<p class="cap">
+                이 기기 최고 기록 <strong class="num">{best}</strong>점
+              </p>{/if}
+            <button
+              type="button"
+              class="btn primary"
+              id="game-start"
+              onclick={start}
+              data-autofocus
+            >
+              시작하기
+            </button>
+          </div>
+        {:else if phase === 'paused'}
+          <div class="card" id="game-paused">
+            <p class="lead">잠깐 쉬는 중</p>
+            <p class="cap">지금 {hud.score}점 · 남은 시간 {hud.secs}초</p>
+            <div class="btn-row">
+              <button type="button" class="btn primary" id="game-resume" onclick={resume}>
+                이어 하기
+              </button>
+              <button type="button" class="btn" onclick={onclose}>그만하기</button>
+            </div>
+          </div>
+        {:else if phase === 'over' && result}
+          <div class="card" id="game-over">
+            <p class="lead">{result.reason === 'time' ? '칼퇴 시간이에요!' : '오늘은 여기까지!'}</p>
+            <p class="final"><strong class="num" id="game-final">{result.score}</strong>점</p>
+            <ul class="stats">
+              <li>
+                <Icon name="icon-star" /> 승급 별 <strong class="num">{result.stars}</strong>개
+              </li>
+              <li>최고 연속 <strong class="num">{result.bestCombo}</strong>개</li>
+              {#if result.bonus > 0}<li>
+                  칼퇴 보너스 <strong class="num">+{result.bonus}</strong>점
+                </li>{/if}
+              <li>
+                {#if result.newBest}<span class="tag gold">새 기록</span>{:else}최고 기록 <strong
+                    class="num"
+                  >
+                    {best}
+                  </strong>점{/if}
+              </li>
+            </ul>
+            <p class="bubble" id="game-line">{result.line}</p>
+            {#if hobby}
+              <p class="cap">호봉이가 요즘 좋아하는 것: {HOBBY_NAMES[hobby]}</p>
+            {/if}
+            <button type="button" class="btn small" onclick={rememberPlay}>
+              오늘의 놀이 추억 남기기
+            </button>
+            {#if memoryNotice}<p class="cap" role="status">{memoryNotice}</p>{/if}
+            <p class="cap muted">점수나 승패와 무관해요. 하루 한 번의 교감만 기록해요.</p>
+            <div class="btn-row">
+              <button type="button" class="btn primary" id="game-retry" onclick={start}>
+                다시 하기
+              </button>
+              <button type="button" class="btn" onclick={onclose}>닫기</button>
+            </div>
+          </div>
+        {/if}
+      </div>
+
+      <!-- 놀이 중에만 단추가 있다(멈춤·끝 카드의 단추와 포커스 순서가 섞이지 않게). 자리는 늘 같은 높이로 둔다 -->
+      <div class="pad">
+        {#if phase === 'play'}
+          <button
+            type="button"
+            class="btn side"
+            tabindex="-1"
+            aria-label="왼쪽으로"
+            data-fx-quiet
+            onpointerdown={(e) => holdSide('touchLeft', true, e)}
+            onpointerup={() => holdSide('touchLeft', false)}
+            onpointercancel={() => holdSide('touchLeft', false)}
+            onlostpointercapture={() => holdSide('touchLeft', false)}
+            oncontextmenu={(e) => e.preventDefault()}
+            onclick={(e) => nudge(e, -1)}
+          >
+            <Icon name="icon-chevron-left" scale={2} />
+          </button>
+          <button
+            type="button"
+            class="btn blast"
+            id="game-blast"
+            data-fx-quiet
+            disabled={hud.stamps === 0}
+            aria-label="도장 쾅, {hud.stamps}개 / {STAMP_MAX}개"
+            onclick={() => (pendingBlast = true)}
+          >
+            <Icon name="icon-stamp" /> 쾅 <span class="num">{hud.stamps}/{STAMP_MAX}</span>
+          </button>
+          <button type="button" class="btn pause" id="game-pause" onclick={pause} aria-label="멈춤">
+            Ⅱ
+          </button>
+          <button
+            type="button"
+            class="btn side"
+            tabindex="-1"
+            aria-label="오른쪽으로"
+            data-fx-quiet
+            onpointerdown={(e) => holdSide('touchRight', true, e)}
+            onpointerup={() => holdSide('touchRight', false)}
+            onpointercancel={() => holdSide('touchRight', false)}
+            onlostpointercapture={() => holdSide('touchRight', false)}
+            oncontextmenu={(e) => e.preventDefault()}
+            onclick={(e) => nudge(e, 1)}
+          >
+            <Icon name="icon-chevron-right" scale={2} />
+          </button>
+        {/if}
+      </div>
+      <p class="cap muted keys">{GAME_KEYS}. 점수는 놀이 점수예요(봉급·연가와 관계없어요).</p>
+      {#if phase === 'ready' || phase === 'over'}
+        <div class="btn-row wrap">
+          <button
+            type="button"
+            class="btn"
+            onclick={() => {
+              alternative = 'memory';
+            }}
+          >
+            추억 짝 맞추기
+          </button>
+          <button
+            type="button"
+            class="btn"
+            onclick={() => {
+              alternative = 'sorting';
+            }}
+          >
+            책상 정리 퍼즐
+          </button>
+        </div>
+        <details class="stack">
+          <summary>서류 받기 나의 상위 기록 5개</summary>
+          {#if best > 0}<p>기존 최고 기록 {best}점</p>{/if}
+          {#if personalScores.catch.length}<ol>
+              {#each personalScores.catch as score, i (i)}<li>{score}점</li>{/each}
+            </ol>{:else}<p>아직 새 기록이 없어요.</p>{/if}
+          {#if recordNotice}<p>{recordNotice}</p>{/if}
+        </details>
+      {/if}
+    </div>
   {/if}
 </Modal>
 

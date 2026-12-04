@@ -322,7 +322,8 @@ export function step(state: GameState, input: Input = NO_INPUT): GameEvent[] {
     }
     // Swept item/receiver overlap: edges count and late entry within the visible zone counts.
     const overlapsY = item.y + ITEM_SIZE / 2 >= CATCH_Y && prevY - ITEM_SIZE / 2 <= CATCH_BOTTOM;
-    const overlapsX = item.x + ITEM_SIZE / 2 >= Math.min(previousX, state.x) - CATCH_HALF_W &&
+    const overlapsX =
+      item.x + ITEM_SIZE / 2 >= Math.min(previousX, state.x) - CATCH_HALF_W &&
       item.x - ITEM_SIZE / 2 <= Math.max(previousX, state.x) + CATCH_HALF_W;
     if (overlapsY && overlapsX && item.y < FLOOR_Y) {
       const before = multiplier(state.combo);
