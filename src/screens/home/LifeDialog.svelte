@@ -3,7 +3,12 @@
   import { clock } from '../../lib/app/clock.svelte.ts';
   import { prefs } from '../../lib/app/prefs.svelte.ts';
   import { life } from '../../lib/app/life.svelte.ts';
-  import { exportCompanion, inspectCompanion, mergeCompanion, type Companion } from '../../lib/store/companion.ts';
+  import {
+    exportCompanion,
+    inspectCompanion,
+    mergeCompanion,
+    type Companion,
+  } from '../../lib/store/companion.ts';
   import { downloadText } from '../../lib/app/files.ts';
   import {
     bond,
@@ -207,7 +212,8 @@
     const currentPrefs = prefs.transferSnapshot();
     const merged = mergeCompanion(data, currentPrefs, companion);
     if (!merged) {
-      message = '서로 다른 일터·둥지 기록이 있어 자동으로 합치지 않았어요. 두 파일을 보관해 주세요.';
+      message =
+        '서로 다른 일터·둥지 기록이 있어 자동으로 합치지 않았어요. 두 파일을 보관해 주세요.';
       return;
     }
     if (!life.set(merged.life)) {
@@ -284,15 +290,23 @@
       <button type="button" class="btn" onclick={() => care('care', '따뜻한 마음을 나눴어요!')}>
         교감
       </button>
-      <button type="button" class="btn" onclick={() => care('rest', '함께 쉬어 가요!')}>휴식</button>
-      <button type="button" class="btn" onclick={() => care('learn', '함께 배웠어요!')}>학습</button>
-      <button type="button" class="btn" onclick={() => care('play', '즐거운 추억이에요!')}>놀이</button>
+      <button type="button" class="btn" onclick={() => care('rest', '함께 쉬어 가요!')}>
+        휴식
+      </button>
+      <button type="button" class="btn" onclick={() => care('learn', '함께 배웠어요!')}>
+        학습
+      </button>
+      <button type="button" class="btn" onclick={() => care('play', '즐거운 추억이에요!')}>
+        놀이
+      </button>
       <button type="button" class="btn" onclick={() => (nesting = true)}>둥지와 도감</button>
       <button type="button" class="btn" onclick={() => (playing = true)}>미니게임</button>
     </div>
     <details>
       <summary>추억 장식과 생활 도감</summary>
-      <p class="cap muted">교감 1·7·30·60일에 장식을 얻어요. 직업과 무관하며 쉬어도 사라지지 않아요.</p>
+      <p class="cap muted">
+        교감 1·7·30·60일에 장식을 얻어요. 직업과 무관하며 쉬어도 사라지지 않아요.
+      </p>
       <div class="btn-row wrap">
         {#each DECORATIONS as item (item)}
           <button
@@ -359,7 +373,12 @@
           {#if work.role === 'civil'}
             <label class="stack">
               분류 범위 (사용자 기록)
-              <select class="input" bind:value={work.scope} aria-label="분류 범위" onchange={() => (work.catalogNote = '')}>
+              <select
+                class="input"
+                bind:value={work.scope}
+                aria-label="분류 범위"
+                onchange={() => (work.catalogNote = '')}
+              >
                 {#each SCOPES as scope (scope)}
                   <option value={scope}>{scope}</option>
                 {/each}
@@ -551,14 +570,22 @@
     <details>
       <summary>생활 기록 백업·관리</summary>
       <button type="button" class="btn" onclick={exportWidget}>위젯용 외형 파일 내보내기</button>
-      <p class="cap muted">Windows 외형 위젯 시제품용이에요. 연결·자동 동기화는 아직 지원하지 않아요.</p>
-      <p class="cap muted">동반자 패키지는 생활·둥지·알·도감·미니게임 기록을 포함해요. 공무원 인사정보·기존 외형은 기존 임용정보 패키지로 별도 보관해 주세요. 암호화되지 않으니 안전하게 보관해 주세요.</p>
+      <p class="cap muted">
+        Windows 외형 위젯 시제품용이에요. 연결·자동 동기화는 아직 지원하지 않아요.
+      </p>
+      <p class="cap muted">
+        동반자 패키지는 생활·둥지·알·도감·미니게임 기록을 포함해요. 공무원 인사정보·기존 외형은 기존
+        임용정보 패키지로 별도 보관해 주세요. 암호화되지 않으니 안전하게 보관해 주세요.
+      </p>
       <button type="button" class="btn" onclick={backupCompanion}>동반자 패키지 내려받기</button>
       <label class="stack">
         동반자 패키지 불러오기 <input type="file" accept=".json" onchange={loadCompanion} />
       </label>
       {#if companion}
-        <p>교감 {companion.life.days.length}일 · 이전 일터 {companion.life.history.length}건 · 둥지 도감 {companion.prefs.nest?.collection.length ?? 0}개</p>
+        <p>
+          교감 {companion.life.days.length}일 · 이전 일터 {companion.life.history.length}건 · 둥지
+          도감 {companion.prefs.nest?.collection.length ?? 0}개
+        </p>
         <button type="button" class="btn" onclick={applyCompanion}>동반자 기록 합치기</button>
         <button type="button" class="btn" onclick={() => (companion = null)}>취소</button>
       {/if}
@@ -652,12 +679,22 @@
     }
   }
   @keyframes life-hop {
-    0%, 100% { transform: none; }
-    50% { transform: translateY(-6px); }
+    0%,
+    100% {
+      transform: none;
+    }
+    50% {
+      transform: translateY(-6px);
+    }
   }
   @keyframes life-peek {
-    0%, 100% { transform: none; }
-    50% { transform: translateX(3px); }
+    0%,
+    100% {
+      transform: none;
+    }
+    50% {
+      transform: translateX(3px);
+    }
   }
   fieldset {
     min-width: 0;

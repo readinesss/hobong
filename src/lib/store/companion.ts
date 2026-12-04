@@ -22,8 +22,12 @@ export function exportCompanion(life: LifeData, prefs: Prefs): string {
 function strictNest(value: unknown): NestState | null {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
   const v = value as Record<string, unknown>;
-  if (!PERSONALITIES.some((id) => id === v.personality) ||
-    typeof v.autonomous !== 'boolean' || !Array.isArray(v.collection)) return null;
+  if (
+    !PERSONALITIES.some((id) => id === v.personality) ||
+    typeof v.autonomous !== 'boolean' ||
+    !Array.isArray(v.collection)
+  )
+    return null;
   const collection = v.collection;
   if (!collection.every((id) => THEMES.some((theme) => id === theme))) return null;
   let egg: NestState['egg'] = null;
@@ -54,7 +58,10 @@ export function inspectCompanion(raw: string): Companion | null {
     const nest = p.nest === undefined ? undefined : strictNest(p.nest);
     if (nest === null) return null;
     const best = p.gameBest;
-    if (best !== undefined && (typeof best !== 'number' || !Number.isInteger(best) || best < 0 || best > 999_999))
+    if (
+      best !== undefined &&
+      (typeof best !== 'number' || !Number.isInteger(best) || best < 0 || best > 999_999)
+    )
       return null;
     return {
       format: 'hobong-companion',
@@ -70,36 +77,57 @@ export function inspectCompanion(raw: string): Companion | null {
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
 /** 자동 병합은 공집합/동일 기록 또는 추억·도감 합집합만 허용. 일터·배치·활성 알 충돌은 거부. */
-export function mergeCompanion(life: LifeData, prefs: Prefs, incoming: Companion): Companion | null {
+export function mergeCompanion(
+  life: LifeData,
+  prefs: Prefs,
+  incoming: Companion,
+): Companion | null {
   const other = incoming.life;
   const pristine = same(life, emptyLife());
   const incomingEmpty = same(other, emptyLife());
-  if (!pristine && !incomingEmpty &&
-    (!same(life.current, other.current) || !same(life.history, other.history) ||
-      life.room !== other.room || !same(life.decorations, other.decorations))) return null;
+  if (
+    !pristine &&
+    !incomingEmpty &&
+    (!same(life.current, other.current) ||
+      !same(life.history, other.history) ||
+      life.room !== other.room ||
+      !same(life.decorations, other.decorations))
+  )
+    return null;
   const localNest = prefs.nest ?? newNest();
   const remoteNest = incoming.prefs.nest ?? newNest();
   if (localNest.egg && remoteNest.egg && !same(localNest.egg, remoteNest.egg)) return null;
-  if (localNest.egg && !remoteNest.egg && remoteNest.collection.includes(localNest.egg.theme)) return null;
-  if (remoteNest.egg && !localNest.egg && localNest.collection.includes(remoteNest.egg.theme)) return null;
-  if (prefs.nest && incoming.prefs.nest &&
-    (localNest.personality !== remoteNest.personality || localNest.autonomous !== remoteNest.autonomous)) return null;
+  if (localNest.egg && !remoteNest.egg && remoteNest.collection.includes(localNest.egg.theme))
+    return null;
+  if (remoteNest.egg && !localNest.egg && localNest.collection.includes(remoteNest.egg.theme))
+    return null;
+  if (
+    prefs.nest &&
+    incoming.prefs.nest &&
+    (localNest.personality !== remoteNest.personality ||
+      localNest.autonomous !== remoteNest.autonomous)
+  )
+    return null;
   const memories = new Map(life.memories.map((item) => [item.day, item]));
   for (const item of other.memories) {
     const existing = memories.get(item.day);
     if (existing && existing.action !== item.action) return null;
     memories.set(item.day, item);
   }
-  const mergedLife = readLife(JSON.stringify({
-    ...(pristine ? other : life),
-    days: [...new Set([...life.days, ...other.days])].sort(),
-    memories: [...memories.values()],
-  }));
+  const mergedLife = readLife(
+    JSON.stringify({
+      ...(pristine ? other : life),
+      days: [...new Set([...life.days, ...other.days])].sort(),
+      memories: [...memories.values()],
+    }),
+  );
   if (!mergedLife) return null;
   const nest: NestState = {
     ...(prefs.nest ? localNest : remoteNest),
     egg: localNest.egg ?? remoteNest.egg,
-    collection: THEMES.filter((id) => localNest.collection.includes(id) || remoteNest.collection.includes(id)),
+    collection: THEMES.filter(
+      (id) => localNest.collection.includes(id) || remoteNest.collection.includes(id),
+    ),
   };
   return {
     format: 'hobong-companion',

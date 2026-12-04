@@ -49,7 +49,10 @@ test('공통 생활 장식·추억·외형 파일을 실제로 생성한다', as
   await expect(dialog.getByText('생활의 깃 · 1일')).toBeVisible();
   await dialog.getByText('추억 장식과 생활 도감', { exact: true }).click();
   await dialog.getByRole('button', { name: '작은 화분' }).click();
-  await expect(dialog.getByRole('button', { name: '작은 화분' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(dialog.getByRole('button', { name: '작은 화분' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
   await expect(dialog.getByRole('button', { name: '별빛 장식' })).toBeDisabled();
   const raw = await page.evaluate(() => localStorage.getItem('hobong.life.v1'));
   expect(JSON.parse(raw ?? '{}').memories).toHaveLength(1);

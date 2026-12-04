@@ -237,8 +237,14 @@ export function readLife(raw: string): LifeData | null {
     const daySet = new Set(days);
     for (const item of memories) {
       const entry = object(item);
-      if (!entry || !isValidYmd(entry.day) || !daySet.has(entry.day) ||
-        !CARE_ACTIONS.some((id) => id === entry.action) || memoryMap.has(entry.day)) return null;
+      if (
+        !entry ||
+        !isValidYmd(entry.day) ||
+        !daySet.has(entry.day) ||
+        !CARE_ACTIONS.some((id) => id === entry.action) ||
+        memoryMap.has(entry.day)
+      )
+        return null;
       memoryMap.set(entry.day, { day: entry.day, action: entry.action as CareAction });
     }
     return {
