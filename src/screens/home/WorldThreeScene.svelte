@@ -13,6 +13,7 @@
   import type { Season, WorldLife } from '../../lib/game/world-life.ts';
   import { worldBlocks } from '../../lib/game/world-voxel.ts';
   import { cameraAngle } from '../../lib/game/world-controls.ts';
+  import { cabinMesh, combineMeshes } from '../../lib/game/world-architecture.ts';
   import { natureMesh } from '../../lib/game/world-nature.ts';
   import { landscapeBlocks } from '../../lib/game/world-landscape.ts';
   import { meshBlocks } from '../../lib/game/world-mesh.ts';
@@ -62,7 +63,10 @@
   let fallback = $state(false);
   let visible = $state(true);
   const terrain = $derived(
-    meshBlocks([...landscapeBlocks(season), ...worldBlocks(season, living, residentPoint, true)]),
+    combineMeshes(
+      meshBlocks([...landscapeBlocks(season), ...worldBlocks(season, living, residentPoint, true)]),
+      cabinMesh(season),
+    ),
   );
   const nature = $derived(natureMesh(season));
   const companion = $derived(createBirdRig(look, characterRules.palette));
@@ -178,7 +182,7 @@
       const length = Math.hypot(dx, dy);
       // Keep walking speed compatible with stride length; large jumps are teleports.
       const step =
-        reduced || inFlight || length > 2.5 ? t : Math.min(t, (dt * 1.6) / (length || 1));
+        reduced || inFlight || length > 2.5 ? t : Math.min(t, (dt * 3.8) / (length || 1));
       if (length > 2.5) plants = null;
       const x = displayed.x + dx * step;
       const y = displayed.y + dy * step;
