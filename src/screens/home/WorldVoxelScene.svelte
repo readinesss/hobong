@@ -143,7 +143,13 @@
   });
 </script>
 
-<canvas bind:this={canvas} width={VIEW_W} height={VIEW_H} data-renderer="canvas" aria-hidden="true"></canvas>
+<canvas
+  bind:this={canvas}
+  width={VIEW_W}
+  height={VIEW_H}
+  data-renderer="canvas"
+  aria-hidden="true"
+></canvas>
 
 <style>
   canvas {
