@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { airAdvance, airCruise, airLand, airStart, airTile } from '../../src/lib/game/world-flight.ts';
+import {
+  airAdvance,
+  airCruise,
+  airLand,
+  airStart,
+  airTile,
+} from '../../src/lib/game/world-flight.ts';
 import { walkable } from '../../src/lib/game/world.ts';
 
 describe('연속 자유 비행', () => {
