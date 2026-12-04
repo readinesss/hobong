@@ -1,0 +1,37 @@
+name: Diagnostic UX privacy followup
+on:
+  push:
+    branches: ['codex/diagnostic-ux-fix-8b981a7']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Actual formatter patch
+        run: |
+          npx prettier --write src/screens/home/TodayWindow.svelte src/screens/home/LifeDialog.svelte src/screens/home/WorkerInsuranceReference.svelte src/screens/home/PayrollReference.svelte tests/unit/tab-sync.test.ts tests/e2e/home-layout.spec.ts
+          git diff
+          npm run format:check
+      - run: npm run lint
+      - run: npm run check
+      - run: npm test
+      - run: npm run rules:check
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - name: Focused new interactions
+        run: npx playwright test tests/e2e/home-layout.spec.ts tests/e2e/contact.spec.ts tests/e2e/minigame.spec.ts tests/e2e/offline.spec.ts
+        env:
+          E2E_BROWSERS: chromium
+      - name: Existing responsive and payroll regression
+        if: always()
+        run: npx playwright test tests/e2e/responsive.spec.ts tests/e2e/payroll.spec.ts tests/e2e/life.spec.ts
+        env:
+          E2E_BROWSERS: chromium
