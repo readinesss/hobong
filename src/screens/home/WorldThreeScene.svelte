@@ -63,15 +63,24 @@
   onMount(() => {
     let active: WorldRenderer | null = null;
     const element = canvas;
+    let inView = true;
+    let observer: IntersectionObserver | undefined;
     function lose() {
       fallback = true;
       renderer = null;
     }
     function visibility() {
-      visible = !document.hidden;
+      visible = !document.hidden && inView;
     }
     document.addEventListener('visibilitychange', visibility);
     visibility();
+    if (element && typeof IntersectionObserver !== 'undefined') {
+      observer = new IntersectionObserver(([entry]) => {
+        inView = entry?.isIntersecting ?? true;
+        visibility();
+      });
+      observer.observe(element);
+    }
     try {
       if (element) active = createWorldRenderer(element);
       renderer = active;
@@ -81,6 +90,7 @@
     }
     element?.addEventListener('webglcontextlost', lose);
     return () => {
+      observer?.disconnect();
       document.removeEventListener('visibilitychange', visibility);
       element?.removeEventListener('webglcontextlost', lose);
       active?.dispose();
@@ -116,7 +126,8 @@
     }
     function draw(now: number) {
       if (!engine || document.hidden || !displayed) return;
-      if (!reduced && now - lastRender < 32) {
+      const frameInterval = inFlight || clip !== 'idle' || zoom > 2 ? 32 : 80;
+      if (!reduced && now - lastRender < frameInterval) {
         frame = requestAnimationFrame(draw);
         return;
       }
@@ -171,7 +182,7 @@
         Math.abs(cameraDistance - distance) > 0.02 ||
         Math.abs(Math.sin((cameraYaw - wanted) / 2)) > 0.005 ||
         Math.abs(Math.sin((heading - facing) / 2)) > 0.005;
-      if (!reduced && (unsettled || inFlight || zoom > 2)) frame = requestAnimationFrame(draw);
+      if (!reduced && (unsettled || inFlight || !overview)) frame = requestAnimationFrame(draw);
     }
     draw(performance.now());
     return () => cancelAnimationFrame(frame);
