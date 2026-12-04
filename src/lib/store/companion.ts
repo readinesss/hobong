@@ -8,6 +8,7 @@ import {
   type NestState,
 } from '../character/nest.ts';
 import { mergeLineage, readHatchling, readLineage } from '../character/lineage.ts';
+import { isPlayStyle } from '../character/play-style.ts';
 import type { Prefs } from '../app/prefs.svelte.ts';
 
 export interface Companion {
@@ -33,6 +34,7 @@ function strictNest(value: unknown): NestState | null {
     !PERSONALITIES.some((id) => id === v.personality) ||
     typeof v.autonomous !== 'boolean' ||
     (v.followMemory !== undefined && typeof v.followMemory !== 'boolean') ||
+    (v.playStyle !== undefined && !isPlayStyle(v.playStyle)) ||
     !Array.isArray(v.collection)
   )
     return null;
@@ -72,6 +74,7 @@ function strictNest(value: unknown): NestState | null {
       ? { traits: KEEPSAKE_TRAITS.filter((id) => traits.includes(id)) }
       : {}),
     personality: v.personality as NestState['personality'],
+    ...(isPlayStyle(v.playStyle) ? { playStyle: v.playStyle } : {}),
     ...(typeof v.followMemory === 'boolean' ? { followMemory: v.followMemory } : {}),
     autonomous: v.autonomous,
     collection: THEMES.filter((id) => collection.includes(id)),
@@ -132,6 +135,8 @@ export function mergeCompanion(
     return null;
   const localNest = prefs.nest ?? newNest();
   const remoteNest = incoming.prefs.nest ?? newNest();
+  if (localNest.playStyle && remoteNest.playStyle && localNest.playStyle !== remoteNest.playStyle)
+    return null;
   const lineage = mergeLineage(localNest.lineage ?? [], remoteNest.lineage ?? []);
   if (!lineage) return null;
   if (localNest.egg && remoteNest.egg && !same(localNest.egg, remoteNest.egg)) return null;
@@ -167,6 +172,9 @@ export function mergeCompanion(
   const nest: NestState = {
     ...(prefs.nest ? localNest : remoteNest),
     egg: activeEgg,
+    ...(localNest.playStyle || remoteNest.playStyle
+      ? { playStyle: localNest.playStyle ?? remoteNest.playStyle }
+      : {}),
     ...(localNest.lineage || remoteNest.lineage ? { lineage } : {}),
     ...(localNest.traits || remoteNest.traits
       ? {

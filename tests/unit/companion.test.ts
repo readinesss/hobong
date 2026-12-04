@@ -58,6 +58,17 @@ describe('동반자 패키지', () => {
     expect(inspectCompanion(JSON.stringify(pack))).toBeNull();
   });
 
+  it('놀이 성향을 복원하고 서로 다른 선택은 자동 덮지 않는다', () => {
+    const nest = { ...newNest(), playStyle: 'INTJ' as const };
+    const incoming = inspectCompanion(exportCompanion(emptyLife(), { nest }));
+    if (!incoming) throw new Error('invalid');
+    expect(mergeCompanion(emptyLife(), {}, incoming)?.prefs.nest?.playStyle).toBe('INTJ');
+    expect(mergeCompanion(emptyLife(), { nest: { ...nest, playStyle: 'ENFP' } }, incoming)).toBeNull();
+    const pack = JSON.parse(exportCompanion(emptyLife(), { nest }));
+    pack.prefs.nest.playStyle = 'XXXX';
+    expect(inspectCompanion(JSON.stringify(pack))).toBeNull();
+  });
+
   it('서로 다른 일터 또는 알을 자동 덮어쓰지 않는다', () => {
     const a = recordWork(emptyLife(), { ...emptyWork(), role: 'civil' });
     const b = recordWork(emptyLife(), { ...emptyWork(), role: 'intern' });

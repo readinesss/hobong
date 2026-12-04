@@ -59,6 +59,9 @@
   import GameDialog from './GameDialog.svelte';
   import LifeLedger from './LifeLedger.svelte';
   import WorkOverview from './WorkOverview.svelte';
+  import { playIdle, playMoment, playReply } from '../../lib/character/play-style.ts';
+  import PlayStylePanel from './PlayStylePanel.svelte';
+  import FamilyHome from './FamilyHome.svelte';
   import { recordedCareer } from '../../lib/character/work-period.ts';
   import RecoveryArchivePanel from './RecoveryArchivePanel.svelte';
   import PayrollDialog from './PayrollDialog.svelte';
@@ -111,6 +114,9 @@
   const career = $derived(recordedCareer(data.history, data.current, clock.today));
   const discovered = $derived(memoryPersonality(data.memories));
   const personality = $derived(effectivePersonality(prefs.value.nest, discovered));
+  const style = $derived(prefs.value.nest?.playStyle);
+  const hour = $derived(clock.now.getHours());
+  const moment = $derived(style ? playMoment(style, hour) : null);
   const payUnitNames: Record<WorkRecord['payUnit'], string> = {
     month: '월급',
     hour: '시급',
@@ -152,7 +158,7 @@
         quiet();
         return;
       }
-      idle = nextIdle(personality, previous);
+      idle = style ? playIdle(style, previous, hour) : nextIdle(personality, previous);
       previous = idle;
       timer = setTimeout(quiet, 2000);
     }
@@ -309,7 +315,9 @@
       message = '기록을 남기지 못했어요.';
       return;
     }
-    message = already ? '오늘의 추억은 이미 있어요. 함께하는 시간은 언제나 좋아요!' : action;
+    message = already
+      ? '오늘의 추억은 이미 있어요. 함께하는 시간은 언제나 좋아요!'
+      : style ? playReply(style, kind) : action;
   }
 
   function backupCompanion() {
@@ -393,10 +401,12 @@
         placements={data.placements}
       />
       <div class="pet-pose" data-idle={idle}>
-        <Sprite {look} scale={3} animate={false} pose={{ smile: reaction }} label="나의 호봉이" />
+        <Sprite {look} scale={3} animate={false} pose={{ smile: reaction || moment?.smile }} label="나의 호봉이" />
       </div>
-      <p class="note">오늘도 함께해요!</p>
+      <p class="note">{moment?.line ?? '오늘도 함께해요!'}</p>
+      {#if moment}<p class="cap">현재 일과: {moment.activity}</p>{/if}
     </div>
+    <FamilyHome />
     <p class="cap muted">직업과 관계없이 같은 생활 성장 기회를 누려요. 실제 인사계산과 별도예요.</p>
     <button type="button" class="btn small" onclick={() => (tutorialOpen = true)}>
       {prefs.value.tutorial ? '사용 안내 다시 보기' : '첫 사용 안내 시작'}
@@ -411,6 +421,7 @@
       {/if}
     </div>
     <p class="cap">교감한 날마다 한 칸씩 성장해요. 1·7·30·60일에 새로운 모습이 열려요.</p>
+    <PlayStylePanel />
     <fieldset class="stack">
       <legend>추억으로 자라는 성격</legend>
       <p>현재 성격: {PERSONALITY_NAMES[personality]}</p>

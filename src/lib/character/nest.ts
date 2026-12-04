@@ -1,5 +1,6 @@
 /** 인사 기록과 분리한 기기 전용 놀이 상태. */
 import { nextHatchling, readHatchling, readLineage, type Hatchling } from './lineage.ts';
+import { isPlayStyle, type PlayStyle } from './play-style.ts';
 export const PERSONALITIES = ['calm', 'lively', 'curious'] as const;
 export type Personality = (typeof PERSONALITIES)[number];
 export const THEMES = ['sun', 'leaf', 'star'] as const;
@@ -37,6 +38,7 @@ export const KEEPSAKE_TRAITS: readonly KeepsakeTrait[] = THEMES.flatMap((theme) 
 export interface NestState {
   personality: Personality;
   followMemory?: boolean;
+  playStyle?: PlayStyle;
   autonomous: boolean;
   egg: { theme: EggTheme; stage: 0 | 1 | 2; inherited?: Personality; child?: Hatchling } | null;
   lineage?: Hatchling[];
@@ -66,6 +68,7 @@ export function readNest(value: unknown): NestState {
   if (isPersonality(raw.personality)) out.personality = raw.personality;
   out.autonomous = raw.autonomous === true;
   if (typeof raw.followMemory === 'boolean') out.followMemory = raw.followMemory;
+  if (isPlayStyle(raw.playStyle)) out.playStyle = raw.playStyle;
   if (Array.isArray(raw.collection)) {
     const collection = raw.collection;
     out.collection = THEMES.filter((theme) => collection.includes(theme));
@@ -101,6 +104,7 @@ export type NestAction =
   | { kind: 'personality'; value: Personality }
   | { kind: 'autonomous'; value: boolean }
   | { kind: 'followMemory'; value: boolean }
+  | { kind: 'playStyle'; value: PlayStyle | null }
   | { kind: 'lay'; theme: EggTheme; inherited?: Personality; id?: string; parent?: string | null }
   | { kind: 'warm' }
   | { kind: 'hatch' }
@@ -132,6 +136,13 @@ export function changeNest(
       };
     case 'followMemory':
       return { ...state, followMemory: action.value };
+    case 'playStyle': {
+      if (action.value !== null && !isPlayStyle(action.value)) return state;
+      const next = { ...state };
+      if (action.value === null) delete next.playStyle;
+      else next.playStyle = action.value;
+      return next;
+    }
     case 'autonomous':
       return { ...state, autonomous: action.value };
     case 'lay': {

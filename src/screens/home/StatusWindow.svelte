@@ -1,6 +1,10 @@
 <script lang="ts">
   import { onMount, type Snippet } from 'svelte';
   import { prefs } from '../../lib/app/prefs.svelte.ts';
+  import { clock } from '../../lib/app/clock.svelte.ts';
+  import { playIdle, playMoment } from '../../lib/character/play-style.ts';
+  import FamilyHome from './FamilyHome.svelte';
+  import PlayStylePanel from './PlayStylePanel.svelte';
   import { nextIdle, type IdleAction } from '../../lib/character/nest.ts';
   import { env } from '../../lib/fx/core.ts';
   import NestDialog from './NestDialog.svelte';
@@ -37,6 +41,9 @@
   let seniorPreview = $state(false);
   let nesting = $state(false);
   let idleAction = $state<IdleAction | null>(null);
+  const style = $derived(prefs.value.nest?.playStyle);
+  const hour = $derived(clock.now.getHours());
+  const moment = $derived(style ? playMoment(style, hour) : null);
 
   // 선택형 동작, 타이머 하나. 입력과 숨김 상태에서는 중단하고 재생을 몰아서 하지 않는다.
   $effect(() => {
@@ -64,7 +71,7 @@
         quiet();
         return;
       }
-      idleAction = nextIdle(personality, previous);
+      idleAction = style ? playIdle(style, previous, hour) : nextIdle(personality, previous);
       previous = idleAction;
       timer = setTimeout(quiet, 2000);
     }
@@ -186,7 +193,7 @@
   {/snippet}
   <div class="status">
     <div class="stage" bind:this={stageEl}>
-      <p class="bubble" aria-live="polite">{petLine ?? view.line}</p>
+      <p class="bubble" aria-live="polite">{petLine ?? moment?.line ?? view.line}</p>
       <!-- 쓰다듬기(#25): 누르면(탭·Enter·Space) 폴짝 뛰고 하트와 한마디. 마우스를 올리면 웃고 눈이 따라온다.
            press 신호는 내지 않고(data-fx-quiet) 자기 신호 'pet' 을 낸다 -->
       <button
@@ -201,7 +208,7 @@
         <Sprite
           {look}
           {scale}
-          pose={pet ?? undefined}
+          pose={pet ?? (moment ? { smile: moment.smile } : undefined)}
           label="호봉이. {lookName(characterRules, look)}, {look.moodLabel}"
         />
         {#if seniorPreview && view.senior.applicable && !view.retired}
@@ -217,6 +224,9 @@
       </button>
     </div>
 
+    {#if moment}<p class="cap">{style} · {moment.activity}</p>{/if}
+    <FamilyHome />
+    <PlayStylePanel compact />
     {#if nudge}{@render nudge()}{/if}
 
     <div class="stack wide info">
