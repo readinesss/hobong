@@ -49,6 +49,8 @@
     present,
     stepFx,
   } from '../../lib/game/render.ts';
+  import { loadScores, saveScore } from '../../lib/game/records.ts';
+  import CompanionGames from './CompanionGames.svelte';
   import Icon from '../../lib/ui/Icon.svelte';
   import Modal from '../../lib/ui/Modal.svelte';
 
@@ -61,6 +63,9 @@
 
   type Phase = 'ready' | 'play' | 'paused' | 'over';
   let phase = $state<Phase>('ready');
+  let alternative = $state<'memory' | 'sorting' | null>(null);
+  let personalScores = $state(loadScores());
+  let recordNotice = $state('');
   let hud = $state({
     score: 0,
     combo: 0,
@@ -256,6 +261,9 @@
     if (!game) return;
     const newBest = prefs.recordGame(game.score);
     best = prefs.gameBest;
+    const local = saveScore('catch', game.score);
+    personalScores = local.scores;
+    recordNotice = local.saved ? (local.previous === null ? '첫 개인 기록이에요.' : '이전 최고 ' + local.previous + '점과 비교해요.') : '이번 개인 기록을 저장하지 못했어요.';
     const summary: EndSummary = {
       score: game.score,
       stars: game.stars,
@@ -278,7 +286,7 @@
 
   /** 창 전체의 키(창이 열려 있는 동안만, 대화상자보다 먼저 듣는다: 놀이 중 Esc 는 닫기가 아니라 멈춤) */
   function onkeydown(e: KeyboardEvent): void {
-    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (alternative || e.ctrlKey || e.metaKey || e.altKey) return;
     const k = e.key;
     if (phase === 'play') {
       if (LEFT.has(k)) held.left = true;
@@ -394,11 +402,15 @@
     void devicePixels;
     void theme.dark;
     void look;
+    void canvas;
     draw();
   });
 </script>
 
 <Modal title={GAME_TITLE} icon="icon-coffee" {wide} {onclose}>
+  {#if alternative}
+    <CompanionGames mode={alternative} onback={() => { alternative = null; void tick().then(draw); }} />
+  {:else}
   <div class="game" data-fx-off>
     <p class="sr-only" role="status" aria-live="polite" id="game-say">{say}</p>
     <div class="hud" class:rush={hud.rush}>
@@ -547,7 +559,20 @@
       {/if}
     </div>
     <p class="cap muted keys">{GAME_KEYS}. 점수는 놀이 점수예요(봉급·연가와 관계없어요).</p>
+    {#if phase === 'ready' || phase === 'over'}
+      <div class="btn-row wrap">
+        <button type="button" class="btn" onclick={() => { alternative = 'memory'; }}>추억 짝 맞추기</button>
+        <button type="button" class="btn" onclick={() => { alternative = 'sorting'; }}>책상 정리 퍼즐</button>
+      </div>
+      <details class="stack">
+        <summary>서류 받기 나의 상위 기록 5개</summary>
+        {#if best > 0}<p>기존 최고 기록 {best}점</p>{/if}
+        {#if personalScores.catch.length}<ol>{#each personalScores.catch as score,i (i)}<li>{score}점</li>{/each}</ol>{:else}<p>아직 새 기록이 없어요.</p>{/if}
+        {#if recordNotice}<p>{recordNotice}</p>{/if}
+      </details>
+    {/if}
   </div>
+  {/if}
 </Modal>
 
 <style>
