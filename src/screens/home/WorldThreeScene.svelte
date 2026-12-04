@@ -123,7 +123,8 @@
 
   $effect(() => {
     const engine = renderer;
-    if (!engine || !visible) return;
+    if (!engine) return;
+    const inView = visible;
     if (uploadedTerrain !== terrain) {
       engine.terrain(terrain);
       uploadedTerrain = terrain;
@@ -152,7 +153,10 @@
     const dark = night;
     const inFlight = flying;
     const overview = zoom === 1;
-    const reduced = env.reduced || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    // Commit a single frame even when the camera controls scroll the canvas offscreen.
+    // Keep continuous animation suspended until the scene is visible again.
+    const reduced =
+      !inView || env.reduced || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     let frame = 0;
     function angleStep(from: number, to: number, t: number) {
       return from + Math.atan2(Math.sin(to - from), Math.cos(to - from)) * t;
