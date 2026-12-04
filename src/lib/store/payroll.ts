@@ -309,14 +309,17 @@ export function monthlyActual(records: PayStatement[], month: string, confirmedS
   });
   const ready = confirmedSeparate && actuals.length > 0 && complete.length === actuals.length;
   const totals = ready
-    ? complete.reduce((sum, item) => {
-        const value = summarizeStatement(item);
-        return {
-          gross: sum.gross + (value.gross ?? 0),
-          deduction: sum.deduction + (value.deduction ?? 0),
-          net: sum.net + (value.net ?? 0),
-        };
-      }, { gross: 0, deduction: 0, net: 0 })
+    ? complete.reduce(
+        (sum, item) => {
+          const value = summarizeStatement(item);
+          return {
+            gross: sum.gross + (value.gross ?? 0),
+            deduction: sum.deduction + (value.deduction ?? 0),
+            net: sum.net + (value.net ?? 0),
+          };
+        },
+        { gross: 0, deduction: 0, net: 0 },
+      )
     : null;
   return { count: actuals.length, incomplete: actuals.length - complete.length, totals };
 }

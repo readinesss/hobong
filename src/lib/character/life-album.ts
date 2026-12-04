@@ -105,7 +105,9 @@ export function companionHobby(data: LifeData, today: string) {
   const memories = data.memories
     .filter((memory) => isValidYmd(memory.day) && memory.day <= today)
     .sort((a, b) => a.day.localeCompare(b.day));
-  const recordedDays = [...new Set(data.days.filter((day) => isValidYmd(day) && day <= today))].sort();
+  const recordedDays = [
+    ...new Set(data.days.filter((day) => isValidYmd(day) && day <= today)),
+  ].sort();
   const days = recordedDays.length;
   const counts: Record<CareAction, number> = { care: 0, rest: 0, learn: 0, play: 0 };
   const seen = new Set<string>();

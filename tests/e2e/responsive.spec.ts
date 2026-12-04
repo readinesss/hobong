@@ -73,13 +73,17 @@ test.describe('반응형과 조작', () => {
     await page.setViewportSize({ width: 360, height: 760 });
     const requests: string[] = [];
     page.on('request', (request) => {
-      if (!request.url().startsWith('file:') && !request.url().startsWith('data:')) requests.push(request.url());
+      if (!request.url().startsWith('file:') && !request.url().startsWith('data:'))
+        requests.push(request.url());
     });
     await openApp(page);
     await page.getByRole('button', { name: '인턴으로 시작' }).click();
     const home = page.getByRole('main', { name: '호봉이와 나의 생활' });
     await expect(home.getByRole('heading', { name: '호봉이와 나의 생활' })).toBeFocused();
-    const overflow = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    const overflow = () =>
+      page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      );
     expect(await overflow()).toBeLessThanOrEqual(0);
     await home.getByRole('button', { name: '다음·건너뛰기' }).click();
     await home.getByRole('button', { name: '다음·건너뛰기' }).click();

@@ -310,7 +310,9 @@
           </select>
         </label>
         {#if monthlyMonth}
-          <p>최신 실제 명세 {monthSummary.count}건 · 불완전 또는 불일치 {monthSummary.incomplete}건</p>
+          <p>
+            최신 실제 명세 {monthSummary.count}건 · 불완전 또는 불일치 {monthSummary.incomplete}건
+          </p>
           <label>
             <input type="checkbox" bind:checked={confirmedSeparate} />
             각 명세가 서로 다른 지급분이며 중복 합산이 아님을 확인했어요.
@@ -319,7 +321,10 @@
           <p>월 공제 합계: {fmt(monthSummary.totals?.deduction ?? null)}</p>
           <p>월 실수령 합계: {fmt(monthSummary.totals?.net ?? null)}</p>
         {/if}
-        <p class="cap muted">지급월 기준 최신 실제 명세만 합산해요. 예상·가상·근무 원장은 제외하고 정정 전 명세는 합산하지 않아요. 누락된 명세가 없는지는 직접 확인해요.</p>
+        <p class="cap muted">
+          지급월 기준 최신 실제 명세만 합산해요. 예상·가상·근무 원장은 제외하고 정정 전 명세는
+          합산하지 않아요. 누락된 명세가 없는지는 직접 확인해요.
+        </p>
       </details>
       <details class="stack">
         <summary>실제 명세 두 달 비교</summary>

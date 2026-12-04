@@ -45,12 +45,36 @@ describe('개인별 명세', () => {
   });
   it('월별 실제 명세는 정정 전·예상·가상을 제외하며 중복 확인과 완전성이 필요하다', () => {
     const original = { ...statement, paidOn: '2026-06-25' };
-    const corrected = { ...original, declaredNet: null, rows: [{ side: 'pay' as const, name: '기본급', amount: 100, basis: '' }] };
-    const bonus = { ...corrected, label: '별도 지급', rows: [{ side: 'pay' as const, name: '추가지급', amount: 20, basis: '' }] };
-    const records = [original, corrected, bonus, { ...bonus, kind: 'estimate' as const }, { ...bonus, kind: 'scenario' as const }];
-    expect(monthlyActual(records, '2026-06', false)).toEqual({ count: 2, incomplete: 0, totals: null });
-    expect(monthlyActual(records, '2026-06', true)).toEqual({ count: 2, incomplete: 0, totals: { gross: 120, deduction: 0, net: 120 } });
-    expect(monthlyActual([...records, { ...bonus, complete: false }], '2026-06', true).totals).toBeNull();
+    const corrected = {
+      ...original,
+      declaredNet: null,
+      rows: [{ side: 'pay' as const, name: '기본급', amount: 100, basis: '' }],
+    };
+    const bonus = {
+      ...corrected,
+      label: '별도 지급',
+      rows: [{ side: 'pay' as const, name: '추가지급', amount: 20, basis: '' }],
+    };
+    const records = [
+      original,
+      corrected,
+      bonus,
+      { ...bonus, kind: 'estimate' as const },
+      { ...bonus, kind: 'scenario' as const },
+    ];
+    expect(monthlyActual(records, '2026-06', false)).toEqual({
+      count: 2,
+      incomplete: 0,
+      totals: null,
+    });
+    expect(monthlyActual(records, '2026-06', true)).toEqual({
+      count: 2,
+      incomplete: 0,
+      totals: { gross: 120, deduction: 0, net: 120 },
+    });
+    expect(
+      monthlyActual([...records, { ...bonus, complete: false }], '2026-06', true).totals,
+    ).toBeNull();
     expect(monthlyActual(records, '2026-07', true).totals).toBeNull();
   });
   it('합계 행과 잘못된 숫자를 거부하고 음수 정산과 0을 보존한다', () => {
