@@ -63,8 +63,7 @@ const text = (v: unknown, max: number): v is string => typeof v === 'string' && 
 const integer = (v: unknown, max: number, min = 0): v is number | null =>
   v === null || (typeof v === 'number' && Number.isInteger(v) && v >= min && v <= max);
 const date = (v: unknown): v is string => v === '' || isValidYmd(v);
-const hm = (v: unknown): v is string =>
-  typeof v === 'string' && (v === '' || parseHm(v) !== null);
+const hm = (v: unknown): v is string => typeof v === 'string' && (v === '' || parseHm(v) !== null);
 
 export function workMinutes(record: WorkRecord): number | null {
   const a = parseHm(record.workStart);

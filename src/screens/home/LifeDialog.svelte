@@ -116,7 +116,9 @@
     </div>
     <p class="cap">교감한 날마다 한 칸씩 성장해요. 1·7·30·60일에 새로운 모습이 열려요.</p>
     <div class="btn-row wrap">
-      <button type="button" class="btn" onclick={() => care('따뜻한 마음을 나눴어요!')}>교감</button>
+      <button type="button" class="btn" onclick={() => care('따뜻한 마음을 나눴어요!')}>
+        교감
+      </button>
       <button type="button" class="btn" onclick={() => care('함께 쉬어 가요!')}>휴식</button>
       <button type="button" class="btn" onclick={() => care('함께 배웠어요!')}>학습</button>
       <button type="button" class="btn" onclick={() => care('즐거운 추억이에요!')}>놀이</button>
@@ -132,7 +134,9 @@
               ? '다른 탭의 기록과 달라 저장하지 않았어요. 현재 탭의 기록을 내려받아 주세요.'
               : '이 탭에만 남아 있어요. 닫기 전에 저장하거나 내려받아 주세요.'}
         </p>
-        <button type="button" class="btn small" onclick={() => life.retry()}>생활 기록 다시 저장</button>
+        <button type="button" class="btn small" onclick={() => life.retry()}>
+          생활 기록 다시 저장
+        </button>
       </div>
     {/if}
     {#if editing}
@@ -157,14 +161,20 @@
               </select>
             </label>
           {/if}
-          <label class="stack">호칭 <input class="input" bind:value={work.title} maxlength="40" /></label>
+          <label class="stack">
+            호칭 <input class="input" bind:value={work.title} maxlength="40" />
+          </label>
           <label class="stack">
             직렬·직류·담당 직무 (직접 기록)
             <input class="input" bind:value={work.field} maxlength="80" />
           </label>
         {:else if step === 1}
-          <label class="stack">시작일 <input class="input" type="date" bind:value={work.start} /></label>
-          <label class="stack">종료일 <input class="input" type="date" bind:value={work.end} /></label>
+          <label class="stack">
+            시작일 <input class="input" type="date" bind:value={work.start} />
+          </label>
+          <label class="stack">
+            종료일 <input class="input" type="date" bind:value={work.end} />
+          </label>
           <label class="stack">
             출근 <input class="input" type="time" bind:value={work.workStart} />
           </label>
@@ -176,7 +186,9 @@
             <input class="input" type="number" min="0" max="1440" bind:value={work.rest} />
           </label>
           <p>순 근무시간: {minutes === null ? '미확인' : `${minutes}분`}</p>
-          <p class="cap muted">퇴근이 출근보다 이르면 다음 날로 계산해요. 실제 근로시간의 판정은 아니에요.</p>
+          <p class="cap muted">
+            퇴근이 출근보다 이르면 다음 날로 계산해요. 실제 근로시간의 판정은 아니에요.
+          </p>
         {:else}
           <label class="stack">
             급여 단위
@@ -199,14 +211,18 @@
             실제 남은 휴가 (분)
             <input class="input" type="number" min="0" max="10000000" bind:value={work.leave} />
           </label>
-          <p class="cap muted">사용자 기록이에요. 법정 권리 또는 기존 공무원 연가를 변경하지 않아요.</p>
+          <p class="cap muted">
+            사용자 기록이에요. 법정 권리 또는 기존 공무원 연가를 변경하지 않아요.
+          </p>
         {/if}
         <div class="btn-row wrap">
           {#if step > 0}
             <button type="button" class="btn" onclick={() => (step -= 1)}>이전</button>
           {/if}
           {#if step < 2}
-            <button type="button" class="btn primary" onclick={() => (step += 1)}>다음·건너뛰기</button>
+            <button type="button" class="btn primary" onclick={() => (step += 1)}>
+              다음·건너뛰기
+            </button>
           {:else}
             <button type="button" class="btn primary" onclick={save}>기록 확인 및 적용</button>
           {/if}
@@ -223,13 +239,17 @@
             <p>{ROUTE_NAMES[data.current.route]}</p>
           {/if}
           <p>{data.current.start || '시작일 미확인'} ~ {data.current.end || '종료일 미확인'}</p>
-          <p>급여: {data.current.pay === null ? '미확인' : data.current.pay.toLocaleString() + '원'}</p>
+          <p>
+            급여: {data.current.pay === null ? '미확인' : data.current.pay.toLocaleString() + '원'}
+          </p>
           <p>휴가: {data.current.leave === null ? '미확인' : data.current.leave + '분'}</p>
         {:else}
           <p>아직 정하지 않았어요. 먼저 놀아도 좋아요.</p>
         {/if}
         <div class="btn-row wrap">
-          <button type="button" class="btn primary" onclick={() => begin(false)}>근무조건 설정</button>
+          <button type="button" class="btn primary" onclick={() => begin(false)}>
+            근무조건 설정
+          </button>
           <button type="button" class="btn" onclick={() => begin(true)}>새로운 일터</button>
         </div>
       </fieldset>
@@ -237,7 +257,9 @@
         <details>
           <summary>이전 일터·조건 기록 ({data.history.length})</summary>
           {#each data.history as record, i (i)}
-            <p>{ROLE_NAMES[record.role]} · {record.title || '호칭 미정'} · {record.start || '미확인'}</p>
+            <p>
+              {ROLE_NAMES[record.role]} · {record.title || '호칭 미정'} · {record.start || '미확인'}
+            </p>
           {/each}
         </details>
       {/if}
@@ -245,7 +267,9 @@
     <p role="status">{message}</p>
     <details>
       <summary>생활 기록 백업·관리</summary>
-      <p class="cap muted">이 기록은 임용정보 패키지와 별도예요. 급여 등 입력한 값이 포함된 로컬 파일이에요.</p>
+      <p class="cap muted">
+        이 기록은 임용정보 패키지와 별도예요. 급여 등 입력한 값이 포함된 로컬 파일이에요.
+      </p>
       <div class="btn-row wrap">
         <button
           type="button"
@@ -255,9 +279,13 @@
               ? '생활 기록을 내려받았어요.'
               : '내려받지 못했어요.';
           }}
-        >생활 기록 내려받기</button>
+        >
+          생활 기록 내려받기
+        </button>
       </div>
-      <label class="stack">생활 기록 불러오기 <input type="file" accept=".json" onchange={restore} /></label>
+      <label class="stack">
+        생활 기록 불러오기 <input type="file" accept=".json" onchange={restore} />
+      </label>
       {#if replacement !== null}
         <p class="note warn">현재 생활 기록을 대체해요. 먼저 백업해 주세요.</p>
         <button
@@ -267,8 +295,12 @@
             const next = replacement === null ? null : readLife(replacement);
             if (next && life.set(next)) replacement = null;
           }}
-        >확인 후 불러오기</button>
-        <button type="button" class="btn" onclick={() => (replacement = null)}>불러오기 취소</button>
+        >
+          확인 후 불러오기
+        </button>
+        <button type="button" class="btn" onclick={() => (replacement = null)}>
+          불러오기 취소
+        </button>
       {/if}
       <button type="button" class="btn" onclick={() => (erase = !erase)}>생활 기록 삭제</button>
       {#if erase}
@@ -279,7 +311,9 @@
           onclick={() => {
             if (life.set(emptyLife())) erase = false;
           }}
-        >생활 기록 삭제 확인</button>
+        >
+          생활 기록 삭제 확인
+        </button>
       {/if}
     </details>
   </div>
