@@ -132,7 +132,8 @@
     }
     function draw(now: number) {
       if (!engine || document.hidden || !displayed) return;
-      const frameInterval = inFlight || clip !== 'idle' || zoom > 2 ? 32 : 80;
+      const pendingMove = Math.hypot(goal.x - displayed.x, goal.y - displayed.y) > 0.015;
+      const frameInterval = inFlight || clip !== 'idle' || zoom > 2 || pendingMove ? 32 : 80;
       if (!reduced && now - lastRender < frameInterval) {
         frame = requestAnimationFrame(draw);
         return;
@@ -141,8 +142,14 @@
       const dt = Math.max(0.016, Math.min(0.08, (now - lastFrame) / 1000));
       lastFrame = now;
       const t = reduced ? 1 : 1 - Math.exp(-dt * 14);
-      const x = displayed.x + (goal.x - displayed.x) * t;
-      const y = displayed.y + (goal.y - displayed.y) * t;
+      const dx = goal.x - displayed.x;
+      const dy = goal.y - displayed.y;
+      const length = Math.hypot(dx, dy);
+      // Keep walking speed compatible with stride length; large jumps are teleports.
+      const step = reduced || inFlight || length > 2.5 ? t : Math.min(t, (dt * 1.6) / (length || 1));
+      if (length > 2.5) plants = null;
+      const x = displayed.x + dx * step;
+      const y = displayed.y + dy * step;
       displayed = { x, y };
       height += (targetHeight - height) * t;
       cameraYaw = angleStep(cameraYaw, wanted, t);
