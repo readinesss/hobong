@@ -603,8 +603,8 @@
       <span class="cap muted">계절 풍경 {scenery?.length ?? 0}/{SCENERY_IDS.length}</span>
     </div>
     <p class="cap muted">
-      {voxel ? '화면 기준 이동' : '지도 기준 이동'} · WASD·방향키 / F 비행·착지 / E 교감 / Q 또는
-      마우스 드래그 회전
+      {voxel ? '화면 기준 이동' : '지도 기준 이동'} · WASD·방향키 / F 비행·착지 / E 교감 / Q 또는 마우스
+      드래그 회전
     </p>
     {#if air}
       <p class="cap muted">
