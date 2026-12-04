@@ -256,7 +256,10 @@ test.describe('승급과 시간의 흐름', () => {
 
   test('"오늘 번 돈"이 초 단위로 오르고, 금액 가리기가 한 번에 모두 가린다', async ({ page }) => {
     await openApp(page, { seed: makeSeed() });
-    const earn = page.locator('#today .earn');
+    const today = page.locator('#today');
+    const reveal = today.getByRole('button', { name: '금액 보기', exact: true });
+    if (await reveal.count()) await reveal.click();
+    const earn = today.locator('.earn');
     const read = async () => Number((await earn.innerText()).replace(/[^\d]/g, ''));
     const first = await read();
     await tick(page, 5000);
@@ -265,13 +268,12 @@ test.describe('승급과 시간의 흐름', () => {
     expect(second - first).toBeGreaterThanOrEqual(14);
     expect(second - first).toBeLessThanOrEqual(23);
 
-    const hide = page.locator('#today').getByRole('button', { name: '금액 가리기' });
-    await expect(hide).toHaveAttribute('aria-pressed', 'false');
-    await hide.click();
-    // 눌러도 이름은 같고 눌림 상태만 바뀐다
+    const hide = today.getByRole('button', { name: '금액 다시 가리기', exact: true });
     await expect(hide).toHaveAttribute('aria-pressed', 'true');
+    await hide.click();
+    await expect(reveal).toHaveAttribute('aria-pressed', 'false');
     await expect(
-      page.locator('#wallet').getByRole('img', { name: '금액 가려짐' }).first(),
+      page.locator('#wallet').getByRole('button', { name: '금액 가려짐, 클릭하면 금액 보기' }).first(),
     ).toBeVisible();
     await expect(page.locator('#today')).not.toContainText('2,226,100');
     await expect(page.locator('#wallet')).not.toContainText('2,226,100원');
