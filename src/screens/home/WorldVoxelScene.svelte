@@ -16,11 +16,13 @@
     resting: boolean;
     yaw: number;
     zoom: number;
+    residentPoint: Point;
   }
 
-  let { look, point, season, living, night, flying, resting, yaw, zoom }: Props = $props();
+  let { look, point, season, living, night, flying, resting, yaw, zoom, residentPoint }: Props =
+    $props();
   let canvas = $state<HTMLCanvasElement>();
-  const blocks = $derived(worldBlocks(season, living));
+  const blocks = $derived(worldBlocks(season, living, residentPoint));
 
   let displayed: Point | undefined;
   let height = 0;
