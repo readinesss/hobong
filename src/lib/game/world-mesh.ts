@@ -36,7 +36,10 @@ export function meshBlocks(blocks: readonly Block[]): Mesh {
       for (const index of [0, 1, 2, 0, 2, 3]) {
         const v = corners[face.indices[index]!]!;
         data.set(v, offset);
-        data.set(rgb.map((c) => c * face.light), offset + 3);
+        data.set(
+          rgb.map((c) => c * face.light),
+          offset + 3,
+        );
         offset += 6;
       }
     }
