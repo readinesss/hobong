@@ -1,0 +1,31 @@
+name: Diagnostic direct drag and personal games
+on:
+  push:
+    branches: ['codex/diagnostic-mouse-games-6ebc5ff']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Actual formatter patch
+        run: |
+          npx prettier --write src/screens/Home.svelte src/lib/game/catch.ts src/lib/game/render.ts src/lib/game/copy.ts src/lib/game/records.ts src/lib/game/companion-games.ts src/screens/home/GameDialog.svelte src/screens/home/CompanionGames.svelte tests/unit/minigame.test.ts tests/unit/companion-games.test.ts tests/e2e/home-layout.spec.ts tests/e2e/minigame.spec.ts
+          git diff
+          npm run format:check
+      - run: npm run lint
+      - run: npm run check
+      - run: npm test
+      - run: npm run rules:check
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: npx playwright test tests/e2e/home-layout.spec.ts tests/e2e/minigame.spec.ts tests/e2e/offline.spec.ts
+        env:
+          E2E_BROWSERS: chromium
