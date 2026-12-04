@@ -12,6 +12,7 @@
   } from '../../lib/game/world.ts';
   import type { Season, WorldLife } from '../../lib/game/world-life.ts';
   import { worldBlocks } from '../../lib/game/world-voxel.ts';
+  import { cameraAngle } from '../../lib/game/world-controls.ts';
   import { natureMesh } from '../../lib/game/world-nature.ts';
   import { landscapeBlocks } from '../../lib/game/world-landscape.ts';
   import { meshBlocks } from '../../lib/game/world-mesh.ts';
@@ -39,6 +40,7 @@
     altitude: number;
     residentPoint: Point;
     affection?: number;
+    onCameraAngle?: (angle: number) => void;
   }
   let {
     look,
@@ -53,6 +55,7 @@
     altitude,
     residentPoint,
     affection = 0,
+    onCameraAngle,
   }: Props = $props();
   let canvas = $state<HTMLCanvasElement>();
   let renderer = $state<WorldRenderer | null>(null);
@@ -140,7 +143,8 @@
     const dy = goal.y - (previousGoal?.y ?? goal.y);
     const moved = Math.hypot(dx, dy) > 0.005;
     previousGoal = goal;
-    const wanted = ((yaw % 4) * Math.PI) / 2 + Math.PI / 4;
+    const wanted = cameraAngle(yaw);
+    const reportAngle = onCameraAngle;
     const facing = moved ? Math.atan2(dx, dy) : heading;
     const ground = WORLD_MAP[Math.round(goal.y)]?.[Math.round(goal.x)] === '+' ? 0.16 : 0;
     const targetHeight = flying ? altitude : ground + 0.02;
@@ -274,6 +278,7 @@
         dark,
         time,
       );
+      reportAngle?.(cameraYaw);
       const unsettled =
         moving ||
         Math.abs(height - targetHeight) > 0.01 ||
@@ -299,6 +304,7 @@
     {yaw}
     {zoom}
     {residentPoint}
+    {onCameraAngle}
   />
 {:else}
   <canvas

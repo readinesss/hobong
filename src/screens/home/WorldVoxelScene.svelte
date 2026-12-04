@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { cameraAngle } from '../../lib/game/world-controls.ts';
   import { env } from '../../lib/fx/core.ts';
   import type { Look } from '../../lib/character/look.ts';
   import { paintPose, poseOf } from '../../lib/character/draw.ts';
@@ -17,10 +18,22 @@
     yaw: number;
     zoom: number;
     residentPoint: Point;
+    onCameraAngle?: (angle: number) => void;
   }
 
-  let { look, point, season, living, night, flying, resting, yaw, zoom, residentPoint }: Props =
-    $props();
+  let {
+    look,
+    point,
+    season,
+    living,
+    night,
+    flying,
+    resting,
+    yaw,
+    zoom,
+    residentPoint,
+    onCameraAngle,
+  }: Props = $props();
   let canvas = $state<HTMLCanvasElement>();
   const blocks = $derived(worldBlocks(season, living, residentPoint));
 
@@ -35,6 +48,7 @@
     const fromHeight = height;
     const toHeight = flying ? 1.7 : 0.1;
     const rotation = yaw;
+    const reportAngle = onCameraAngle;
     const magnification = zoom;
     const scenery = blocks;
     const dark = night;
@@ -141,6 +155,7 @@
     }
 
     render(started);
+    reportAngle?.(cameraAngle(rotation));
     return () => cancelAnimationFrame(frame);
   });
 </script>

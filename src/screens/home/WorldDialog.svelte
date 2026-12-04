@@ -7,6 +7,7 @@
   import type { Look } from '../../lib/character/look.ts';
   import Sprite from '../../lib/ui/Sprite.svelte';
   import Modal from '../../lib/ui/Modal.svelte';
+  import { cameraAngle, relativeTileStep } from '../../lib/game/world-controls.ts';
   import WorldThreeScene from './WorldThreeScene.svelte';
   import WorldFishing from './WorldFishing.svelte';
   import {
@@ -31,6 +32,7 @@
     SPAWN,
     PLACES,
     WORLD_KEY,
+    walkable,
     worldMove,
     placeAt,
     directionForKey,
@@ -48,6 +50,7 @@
     saveWorldActivity,
     takeOff,
     flyStep,
+    flyTo,
     land,
     cameraOffset,
     walkToward,
@@ -80,6 +83,18 @@
   let target = $state<Point | null>(null);
   let voxel = $state(true);
   let yaw = $state(0);
+  let renderedAngle = cameraAngle(0);
+  function reportCameraAngle(angle: number) {
+    renderedAngle = angle;
+    mapButton?.setAttribute('data-camera-angle', String(angle));
+  }
+  function inputAngle() {
+    return voxel ? renderedAngle : 0;
+  }
+  function glidePassable(p: Point) {
+    const tile = WORLD_MAP[p.y]?.[p.x];
+    return !!tile && tile !== '#';
+  }
   let drag: { x: number; yaw: number; pointer: number } | null = null;
   let skipClick = false;
   let automatic = $state(false);
@@ -200,11 +215,12 @@
     if (!air) return;
     let next = air;
     let remaining = Math.min(0.15, dt);
+    const angle = inputAngle();
     while (remaining > 0.000001) {
       const step = Math.min(0.05, remaining);
       next = smooth
-        ? airCruise(next, directions, step, rise)
-        : airAdvance(next, directions, step, rise);
+        ? airCruise(next, directions, step, rise, angle)
+        : airAdvance(next, directions, step, rise, angle);
       remaining -= step;
     }
     air = next;
@@ -220,7 +236,9 @@
       return;
     }
     if (flight) {
-      const next = flyStep(flight, direction);
+      const next = voxel
+        ? flyTo(flight, relativeTileStep(point, direction, inputAngle(), glidePassable))
+        : flyStep(flight, direction);
       if (next === flight) {
         message = '나무와 마을 경계는 날아서도 넘지 않아요.';
         return;
@@ -233,7 +251,9 @@
       } else message = '하늘을 자유롭게 여행하고 있어요.';
       return;
     }
-    const next = worldMove(point, direction);
+    const next = voxel
+      ? relativeTileStep(point, direction, inputAngle(), walkable)
+      : worldMove(point, direction);
     if (next === point) {
       message = '이쪽은 지나갈 수 없어요.';
       return;
@@ -481,6 +501,7 @@
           flying={flight !== null}
           {resting}
           {yaw}
+          onCameraAngle={reportCameraAngle}
           {zoom}
         />
       {:else}
@@ -581,7 +602,10 @@
       </button>
       <span class="cap muted">계절 풍경 {scenery?.length ?? 0}/{SCENERY_IDS.length}</span>
     </div>
-    <p class="cap muted">WASD·방향키 이동 / F 비행·착지 / E 교감 / Q 또는 마우스 드래그 회전</p>
+    <p class="cap muted">
+      {voxel ? '화면 기준 이동' : '지도 기준 이동'} · WASD·방향키 / F 비행·착지 / E 교감 / Q 또는 마우스
+      드래그 회전
+    </p>
     {#if air}
       <p class="cap muted">
         고도 2.8m 이상이면 마을 안의 나무 위를 날 수 있어요. 경계 밖으로는 나갈 수 없어요.
@@ -659,7 +683,16 @@
       </select>
     </label>
     <div class="row wrap">
-      <button type="button" class="btn" aria-pressed={voxel} onclick={() => (voxel = !voxel)}>
+      <button
+        type="button"
+        class="btn"
+        aria-pressed={voxel}
+        onclick={() => {
+          clearInput();
+          renderedAngle = cameraAngle(0);
+          voxel = !voxel;
+        }}
+      >
         {voxel ? '2D 지도 보기' : '입체 월드 보기'}
       </button>
       {#if voxel}

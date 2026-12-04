@@ -9,6 +9,7 @@ test('호봉월드 이동·엽서·재입장과 인사 데이터 분리', async 
   const dialog = page.getByRole('dialog', { name: '호봉월드 · 첫 번째 강변' });
   const map = dialog.getByRole('button', { name: /^탐험 지도/ });
   await expect(map).toBeFocused();
+  await dialog.getByRole('button', { name: '2D 지도 보기' }).click();
   await map.press('ArrowUp');
   await expect(map).toHaveAttribute('data-world-y', '1');
   await map.press('Enter');
@@ -38,6 +39,7 @@ test('호봉월드 활공과 생활 도감은 재입장 후에도 보존된다',
   await dialog.getByLabel('집 꾸미기').selectOption('lantern');
   await dialog.getByLabel('계절').selectOption('winter');
   await expect(map).toHaveAttribute('data-season', 'winter');
+  await dialog.getByRole('button', { name: '2D 지도 보기' }).click();
   for (let i = 0; i < 4; i += 1) await map.press('ArrowRight');
   await map.press('ArrowDown');
   await dialog.getByRole('button', { name: '씨앗 심기' }).click();
@@ -69,9 +71,9 @@ test('입체 월드와 평면 지도 전환은 위치와 조작을 보존한다'
   const map = dialog.getByRole('button', { name: /^탐험 지도/ });
   await expect(map).toHaveAttribute('data-voxel', 'true');
   await expect(map.locator('canvas')).toBeVisible();
-  await dialog.getByRole('button', { name: '카메라 회전' }).click();
   await map.press('ArrowRight');
   await expect(map).toHaveAttribute('data-world-x', '2');
+  await dialog.getByRole('button', { name: '카메라 회전' }).click();
   await dialog.getByRole('button', { name: '2D 지도 보기' }).click();
   await expect(map).toHaveAttribute('data-voxel', 'false');
   await expect(map).toHaveAttribute('data-world-x', '2');
@@ -153,4 +155,33 @@ test('계절 풍경 수첩과 쓰다듬기 반응이 기존 인사기록을 바�
   await page.reload();
   await expect(page.getByText('계절 풍경 2/28', { exact: true })).toBeVisible();
   expect((await storedData(page))?.profile).toEqual(before);
+});
+
+test('카메라를 회전하면 같은 오른쪽 키가 화면 오른쪽으로 이동한다', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await openApp(page, { seed: fixture('backup-v7.json'), hash: 'world' });
+  const map = page.getByRole('button', { name: /^탐험 지도/ });
+  await page.getByRole('button', { name: '2D 지도 보기' }).click();
+  for (let i = 0; i < 3; i += 1) await map.press('ArrowRight');
+  for (let i = 0; i < 2; i += 1) await map.press('ArrowDown');
+  await expect(map).toHaveAttribute('data-world-x', '4');
+  await expect(map).toHaveAttribute('data-world-y', '3');
+  await page.getByRole('button', { name: '입체 월드 보기' }).click();
+  await expect
+    .poll(async () => Number(await map.getAttribute('data-camera-angle')))
+    .toBeCloseTo(Math.PI / 4, 2);
+  await map.press('ArrowRight');
+  await expect(map).toHaveAttribute('data-world-x', '5');
+  await expect(map).toHaveAttribute('data-world-y', '2');
+  await page.getByRole('button', { name: '카메라 회전' }).click();
+  await expect
+    .poll(async () => Number(await map.getAttribute('data-camera-angle')))
+    .toBeCloseTo((Math.PI * 3) / 4, 2);
+  await page.getByRole('button', { name: '오른쪽 이동' }).click();
+  await expect(map).toHaveAttribute('data-world-x', '4');
+  await expect(map).toHaveAttribute('data-world-y', '1');
+  await page.getByRole('button', { name: '2D 지도 보기' }).click();
+  await map.press('ArrowRight');
+  await expect(map).toHaveAttribute('data-world-x', '5');
+  await expect(map).toHaveAttribute('data-world-y', '1');
 });

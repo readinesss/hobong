@@ -1,5 +1,6 @@
 import { WORLD_MAP, WORLD_WIDTH, WORLD_HEIGHT, type Point } from './world.ts';
 import type { Season, WorldLife } from './world-life.ts';
+import { cameraAngle } from './world-controls.ts';
 
 export type Vec3 = { x: number; y: number; z: number };
 export type Block = Vec3 & { w: number; d: number; h: number; color: string };
@@ -7,7 +8,7 @@ export const VIEW_W = 800;
 export const VIEW_H = 480;
 
 export function project(v: Vec3, yaw: number, zoom: number, focus: Point): Vec3 {
-  const a = ((yaw % 4) * Math.PI) / 2 + Math.PI / 4;
+  const a = cameraAngle(yaw);
   const x = v.x - focus.x - 0.5;
   const y = v.y - focus.y - 0.5;
   const u = x * Math.cos(a) - y * Math.sin(a);
@@ -165,7 +166,7 @@ export function blockFaces(block: Block, yaw: number, zoom: number, focus: Point
     [2, 3, 7, 6],
     [3, 0, 4, 7],
   ];
-  const a = ((yaw % 4) * Math.PI) / 2 + Math.PI / 4;
+  const a = cameraAngle(yaw);
   const visible = [Math.cos(a) < 0, Math.sin(a) > 0, Math.cos(a) > 0, Math.sin(a) < 0];
   function face(indices: number[], shade: number): Face {
     const points = indices.map((i) => corners[i]!);
