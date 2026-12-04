@@ -36,8 +36,8 @@ export function relativeTileStep(
 ): Point {
   const v = screenVector([direction], angle);
   const octant = Math.round(Math.atan2(v.y, v.x) / (Math.PI / 4));
-  const dx = Math.round(Math.cos(octant * Math.PI / 4));
-  const dy = Math.round(Math.sin(octant * Math.PI / 4));
+  const dx = Math.round(Math.cos((octant * Math.PI) / 4));
+  const dy = Math.round(Math.sin((octant * Math.PI) / 4));
   const next = { x: point.x + dx, y: point.y + dy };
   const horizontal = { x: point.x + dx, y: point.y };
   const vertical = { x: point.x, y: point.y + dy };
@@ -45,9 +45,8 @@ export function relativeTileStep(
     return next;
   }
   if (dx && dy) {
-    const candidates = Math.abs(v.x) + 1e-9 >= Math.abs(v.y)
-      ? [horizontal, vertical]
-      : [vertical, horizontal];
+    const candidates =
+      Math.abs(v.x) + 1e-9 >= Math.abs(v.y) ? [horizontal, vertical] : [vertical, horizontal];
     return candidates.find(allowed) ?? point;
   }
   return point;
