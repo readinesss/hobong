@@ -29,9 +29,10 @@ describe('호봉월드 3D 리깅', () => {
       expect(rig.vertices.every((v) => v.weight >= 0 && v.weight <= 1)).toBe(true);
       expect(rig.vertices.some((v) => v.a !== v.b && v.weight > 0 && v.weight < 1)).toBe(true);
       const bind = skinBird(rig, { clip: 'idle', time: 0, bind: true });
-      expect(
-        rig.vertices.every((v, i) => v.p.every((p, k) => Math.abs(p - bind[i * 6 + k]!) < 0.000001)),
-      ).toBe(true);
+      const matchesBind = rig.vertices.every((v, i) => {
+        return v.p.every((p, k) => Math.abs(p - bind[i * 6 + k]!) < 0.000001);
+      });
+      expect(matchesBind).toBe(true);
       const height = rig.vertices.reduce((max, v) => Math.max(max, v.p[2]), 0);
       expect(height).toBeGreaterThan(previousHeight);
       previousHeight = height;
