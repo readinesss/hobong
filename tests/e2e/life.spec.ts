@@ -47,6 +47,11 @@ test('공통 생활 장식·추억·외형 파일을 실제로 생성한다', as
   await dialog.getByRole('button', { name: '학습', exact: true }).click();
   await dialog.getByRole('button', { name: '놀이', exact: true }).click();
   await expect(dialog.getByText('생활의 깃 · 1일')).toBeVisible();
+  await dialog.getByText('호봉이와 나의 인생 앨범', { exact: true }).click();
+  await expect(dialog.getByText('우리의 첫 교감', { exact: false })).toBeVisible();
+  await dialog.getByLabel('앨범 종류').selectOption('work');
+  await expect(dialog.getByText('아직 남겨진 기록이 없어요.')).toBeVisible();
+  await dialog.getByText('호봉이와 나의 인생 앨범', { exact: true }).click();
   await dialog.getByText('추억 장식과 생활 도감', { exact: true }).click();
   await dialog.getByRole('button', { name: '작은 화분' }).click();
   await expect(dialog.getByRole('button', { name: '작은 화분' })).toHaveAttribute(
@@ -216,6 +221,15 @@ for (const [role, label] of [
       await dialog.getByLabel('확인된 1일 평균임금 (원)').fill('100000');
       await dialog.getByLabel('확인된 1일 통상임금 (원)').fill('120000');
       await expect(dialog.getByText('퇴직금 세전 참고액: 7,200,000원')).toBeVisible();
+      await dialog.getByText('근로자 4대 보험·실수령 참고 계산', { exact: true }).click();
+      await dialog.getByLabel('일반 근로자이며 각 보험의 적용 여부와 산정기준을 확인했어요.').check();
+      await dialog.getByLabel('국민연금 확정 기준소득월액 (원)').fill('2000000');
+      await dialog.getByLabel('건강보험 확정 보수월액 (원)').fill('2000000');
+      await dialog.getByLabel('고용보험 확정 산정 보수 (원)').fill('2000000');
+      await dialog.getByLabel('월 세전 총지급액 (원)').fill('2000000');
+      await expect(dialog.getByText('실수령 참고액: 미확인')).toBeVisible();
+      await dialog.getByLabel('확인된 세금·보험 외 기타 공제 합계 (원)').fill('30000');
+      await expect(dialog.getByText('실수령 참고액: 1,775,652원')).toBeVisible();
     }
     expect(await storedData(page)).toBeNull();
   });
