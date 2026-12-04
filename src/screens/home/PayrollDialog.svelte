@@ -7,6 +7,7 @@
   import { downloadText } from '../../lib/app/files.ts';
   import {
     appendStatement,
+    compareActual,
     emptyStatement,
     latestStatements,
     parsePayTsv,
@@ -21,6 +22,7 @@
     type PayStatement,
   } from '../../lib/store/payroll.ts';
   import Modal from '../../lib/ui/Modal.svelte';
+  import PayrollReference from './PayrollReference.svelte';
 
   let { onclose }: { onclose: () => void } = $props();
   let draft = $state<PayStatement>(emptyStatement(''));
@@ -31,6 +33,14 @@
   let currentPay = $state<number | undefined>();
   let promotedPay = $state<number | undefined>();
   let selected = $state<PayStatement | null>(null);
+  let compareFrom = $state('');
+  let compareTo = $state('');
+  const actuals = $derived(latestStatements(records).filter((item) => item.kind === 'actual'));
+  const comparison = $derived.by(() => {
+    const a = actuals.find((item) => statementKey(item) === compareFrom);
+    const b = actuals.find((item) => statementKey(item) === compareTo);
+    return a && b ? compareActual(a, b) : null;
+  });
   const records = $derived(life.value.payroll);
   const latest = $derived(latestStatements(records));
   const summary = $derived(summarizeStatement(draft));
@@ -57,6 +67,33 @@
     draft.complete = false;
     paste = '';
     message = '초안에 추가했어요. 원본과 금액을 대조해 주세요.';
+  }
+  async function importFile(event: Event) {
+    const input = event.currentTarget as HTMLInputElement;
+    const file = input.files?.[0];
+    const before = JSON.stringify(draft);
+    input.value = '';
+    if (!file || file.size > 96000 || !/\.(tsv|txt)$/i.test(file.name)) {
+      message = '96KB 이하의 탭 구분 텍스트 파일을 선택해 주세요.';
+      return;
+    }
+    try {
+      const raw = await file.text();
+      if (before !== JSON.stringify(draft)) {
+        message = '초안이 바뀌었어요. 파일을 다시 선택해 주세요.';
+        return;
+      }
+      const rows = parsePayTsv(raw.replace(/^\uFEFF/, ''));
+      if (!rows || draft.rows.length + rows.length > 80) {
+        message = '형식 또는 항목 수를 확인해 주세요. 기존 초안은 유지했어요.';
+        return;
+      }
+      draft.rows = [...draft.rows, ...rows];
+      draft.complete = false;
+      message = '기기 안에서 읽었어요. 원본과 대조한 뒤 저장해 주세요.';
+    } catch {
+      message = '파일을 읽지 못했어요.';
+    }
   }
   function open(s: PayStatement) {
     life.load();
@@ -209,6 +246,8 @@
         <textarea class="input" aria-label="명세 표 붙여넣기" rows="4" bind:value={paste}
         ></textarea>
         <button type="button" class="btn" onclick={importRows}>표를 초안에 추가</button>
+        <label class="stack">명세 텍스트 파일 선택 <input type="file" accept=".tsv,.txt" onchange={importFile} /></label>
+        <p class="cap muted">PDF 원본의 자동 분석은 아직 지원하지 않아요. 표를 복사해 탭 구분 텍스트로 정리해 주세요.</p>
       </details>
       <label class="stack">
         명세서 지급 합계 (선택) <input
@@ -245,6 +284,36 @@
           초안 내려받기
         </button>
       </div>
+      <details class="stack">
+        <summary>실제 명세 두 달 비교</summary>
+        <p class="cap muted">선택한 두 명세만 비교해요. 같은 달 여러 명세를 임의로 합산하지 않아요.</p>
+        <label class="stack">
+          비교 기준 명세
+          <select class="input" bind:value={compareFrom}>
+            <option value="">선택</option>
+            {#each actuals as item (statementKey(item))}
+              <option value={statementKey(item)}>{item.month} · {item.paidOn || '지급일 미정'} · {item.label}</option>
+            {/each}
+          </select>
+        </label>
+        <label class="stack">
+          비교 대상 명세
+          <select class="input" bind:value={compareTo}>
+            <option value="">선택</option>
+            {#each actuals as item (statementKey(item))}
+              <option value={statementKey(item)}>{item.month} · {item.paidOn || '지급일 미정'} · {item.label}</option>
+            {/each}
+          </select>
+        </label>
+        {#if comparison}
+          <p>지급 변화: {fmt(comparison.gross)}</p>
+          <p>공제 변화: {fmt(comparison.deduction)}</p>
+          <p>실수령 변화: {fmt(comparison.net)}</p>
+        {:else}
+          <p class="cap muted">서로 다른 달의 확인된 실제 명세를 골라 주세요.</p>
+        {/if}
+      </details>
+      <PayrollReference />
       <details class="stack">
         <summary>대우공무원수당 상한 참고</summary>
         <p class="cap muted">

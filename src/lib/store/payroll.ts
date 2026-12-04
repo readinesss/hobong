@@ -231,3 +231,55 @@ export function seniorAllowanceCap(base: number, promoted: number): number | nul
     return null;
   return Math.min((base * 41) / 1000, promoted - base);
 }
+
+/** Verified reference ceilings only; never assign an entitlement or a paid amount. */
+export const TECH_ALLOWANCE_SOURCE = { law: 'allowance', article: '별표 11 제1호' } as const;
+export const CERT_LEVELS = ['unknown', 'none', 'professional', 'masterEngineer', 'engineer', 'industrial'] as const;
+export type CertLevel = (typeof CERT_LEVELS)[number];
+export type Eligibility = 'unknown' | 'yes' | 'no';
+
+export function technologyCeiling(
+  rank: number,
+  eligible: Eligibility,
+  certificate: CertLevel,
+): { base: number | null; addition: number | null } {
+  if (eligible === 'no') return { base: 0, addition: 0 };
+  if (eligible !== 'yes' || !Number.isInteger(rank) || rank < 1 || rank > 9)
+    return { base: null, addition: null };
+  const limits: Record<CertLevel, number | null> = {
+    unknown: null,
+    none: 0,
+    professional: 50000,
+    masterEngineer: 30000,
+    engineer: 30000,
+    industrial: 20000,
+  };
+  return { base: rank <= 5 ? 50000 : rank <= 7 ? 30000 : 20000, addition: limits[certificate] ?? null };
+}
+
+const referenceBase = (n: number | null): n is number =>
+  n !== null && Number.isSafeInteger(n) && n > 0 && n <= 1_000_000_000;
+
+/** 2026 employee rates, raw mathematical amounts before caps, rounding, reductions and settlement. */
+export function insuranceReference(year: number, pensionBase: number | null, healthBase: number | null) {
+  if (year !== 2026) return { pension: null, health: null, care: null };
+  return {
+    pension: referenceBase(pensionBase) ? pensionBase * 9 / 100 : null,
+    health: referenceBase(healthBase) ? healthBase * 3595 / 100000 : null,
+    care: referenceBase(healthBase) ? healthBase * 9448 / 2000000 : null,
+  };
+}
+
+/** Compare two distinct confirmed actual statements, not an inferred monthly total. */
+export function compareActual(a: PayStatement, b: PayStatement) {
+  if (a.kind !== 'actual' || b.kind !== 'actual' || a.month === b.month) return null;
+  const x = summarizeStatement(a);
+  const y = summarizeStatement(b);
+  if (x.net === null || y.net === null || x.checks.includes(false) || y.checks.includes(false))
+    return null;
+  return {
+    gross: (y.gross ?? 0) - (x.gross ?? 0),
+    deduction: (y.deduction ?? 0) - (x.deduction ?? 0),
+    net: y.net - x.net,
+  };
+}
