@@ -78,3 +78,19 @@ test('입체 월드와 평면 지도 전환은 위치와 조작을 보존한다'
   await dialog.getByRole('button', { name: '입체 월드 보기' }).click();
   await expect(map).toHaveAttribute('data-world-x', '2');
 });
+
+test('독립 호봉월드 메뉴에서 입장하고 새로고침해도 세계 화면을 유지한다', async ({ page }) => {
+  await openApp(page, { seed: fixture('backup-v7.json'), hash: 'home' });
+  await page.getByRole('link', { name: '호봉월드', exact: true }).click();
+  await expect(page).toHaveURL(/#world$/);
+  await expect(page.getByRole('heading', { name: '호봉월드 · 첫 번째 강변' })).toBeVisible();
+  const map = page.getByRole('button', { name: /^탐험 지도/ });
+  await expect(map).toBeVisible();
+  await map.press('ArrowRight');
+  await expect(map).toHaveAttribute('data-world-x', '2');
+  await page.reload();
+  await expect(map).toBeVisible();
+  await page.getByRole('link', { name: '홈', exact: true }).click();
+  await expect(page).toHaveURL(/#home$/);
+  await expect(page.locator('#status')).toBeVisible();
+});
