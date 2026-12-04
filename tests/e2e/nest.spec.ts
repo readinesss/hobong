@@ -1,0 +1,30 @@
+import { expect, test } from '@playwright/test';
+import { collectErrors, fixture, openApp, storedData } from './helpers.ts';
+
+test('둥지: 명시적 부화, 중복 없는 도감, 인사정보 불변', async ({ page }) => {
+  const errors = collectErrors(page);
+  await openApp(page, { seed: fixture('backup-v7.json'), hash: 'home' });
+  const before = (await storedData(page))?.profile;
+  await page.getByRole('button', { name: '호봉이의 둥지' }).click();
+  const dialog = page.getByRole('dialog', { name: '호봉이의 둥지' });
+  await dialog.getByRole('button', { name: '활발해요' }).click();
+  await expect(dialog.getByRole('button', { name: '활발해요' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  for (let i = 0; i < 2; i += 1) {
+    await dialog.getByRole('button', { name: '새잎', exact: true }).click();
+    await dialog.getByRole('button', { name: '알 낳기' }).click();
+    await dialog.getByRole('button', { name: '알 품기' }).click();
+    await dialog.getByRole('button', { name: '알 품기' }).click();
+    await dialog.getByRole('button', { name: '부화시키기' }).click();
+    await expect(dialog.getByText('기념 도감 (1/3)', { exact: true })).toBeVisible();
+    await expect(dialog.getByTestId('nest-reveal')).toBeVisible();
+    await dialog.getByRole('button', { name: '둥지로' }).click();
+  }
+  await dialog.getByRole('button', { name: '닫기' }).click();
+  await page.getByRole('button', { name: '호봉이의 둥지' }).click();
+  await expect(dialog.getByText('새잎 · 모았어요', { exact: true })).toBeVisible();
+  expect((await storedData(page))?.profile).toEqual(before);
+  expect(errors).toEqual([]);
+});

@@ -1,0 +1,317 @@
+<script lang="ts">
+  import { prefs } from '../../lib/app/prefs.svelte.ts';
+  import type { Look } from '../../lib/character/look.ts';
+  import {
+    NAMES,
+    THEMES,
+    newNest,
+    PERSONALITIES,
+    PERSONALITY_NAMES,
+    PERSONALITY_STORIES,
+    THEME_STORIES,
+    type EggTheme,
+  } from '../../lib/character/nest.ts';
+  import { characterRules } from '../../lib/character/rules.ts';
+  import Modal from '../../lib/ui/Modal.svelte';
+  import Sprite from '../../lib/ui/Sprite.svelte';
+
+  let { look, onclose }: { look: Look; onclose: () => void } = $props();
+  const nest = $derived(prefs.value.nest ?? newNest());
+  let selected = $state<EggTheme>('sun');
+  let message = $state('');
+  let revealed = $state<EggTheme | null>(null);
+  let demo = $state(0);
+
+  function toggleMotion(event: Event) {
+    const input = event.currentTarget as HTMLInputElement;
+    prefs.changeNest({ kind: 'autonomous', value: input.checked });
+  }
+
+  function warm() {
+    const result = prefs.changeNest({ kind: 'warm' }, nest.egg);
+    message = result.applied ? '알이 따뜻해졌어요.' : '알 상태가 바뀌었어요. 다시 확인해 주세요.';
+  }
+
+  function cancel() {
+    const result = prefs.changeNest({ kind: 'cancel' }, nest.egg);
+    message = result.applied ? '알을 내려놓았어요.' : '알 상태가 바뀌었어요.';
+  }
+
+  function lay() {
+    const result = prefs.changeNest({ kind: 'lay', theme: selected }, null);
+    revealed = null;
+    message = result.applied ? '새 기념 알이 생겼어요.' : '이미 품고 있는 알이 있어요.';
+  }
+
+  function hatch() {
+    const egg = nest.egg;
+    if (!egg || egg.stage !== 2) return;
+    const result = prefs.changeNest({ kind: 'hatch' }, egg);
+    if (!result.applied) {
+      message = '알 상태가 바뀌었어요. 다시 확인해 주세요.';
+      return;
+    }
+    revealed = egg.theme;
+    message = `${NAMES[egg.theme]}의 기념을 도감에서 확인해 보세요!`;
+  }
+</script>
+
+<Modal title="호봉이의 둥지" icon="icon-feather" {onclose}>
+  <div class="stack wide" id="hobong-nest">
+    <div class="nest-stage" data-theme={nest.egg?.theme ?? revealed ?? selected}>
+      <div class="sky" aria-hidden="true"><i></i><i></i><i></i></div>
+      {#if nest.egg}
+        {#key nest.egg.stage}
+          <div class="shell">
+            <Sprite sprite={characterRules.egg} frame={nest.egg.stage} scale={3} animate={false} />
+          </div>
+        {/key}
+        <p>{NAMES[nest.egg.theme]}의 알 · {nest.egg.stage}/2</p>
+        <progress max="2" value={nest.egg.stage} aria-label="알 품기 진행률"></progress>
+      {:else if revealed && nest.collection.includes(revealed)}
+        <div class="reveal" data-testid="nest-reveal">
+          <Sprite sprite={characterRules.egg} frame={3} scale={3} animate={false} />
+        </div>
+        <p>{NAMES[revealed]}의 기념이 태어났어요!</p>
+        <p class="cap">{THEME_STORIES[revealed]}</p>
+        <button type="button" class="btn small" onclick={() => (revealed = null)}>둥지로</button>
+      {:else}
+        {#key demo}
+          <div class="friend" class:demo={demo > 0} data-personality={nest.personality}>
+            <Sprite {look} scale={3} animate={false} label="둥지의 호봉이" />
+          </div>
+        {/key}
+        <p>오늘도 편하게 쉬어 가요.</p>
+      {/if}
+    </div>
+    <p class="cap muted">이 기기 전용 놀이예요. 패키지에 담기지 않아요.</p>
+    <p class="cap muted">저장소를 지우면 사라질 수 있어요.</p>
+    <fieldset class="stack">
+      <legend>호봉이의 성격</legend>
+      <div class="btn-row wrap">
+        {#each PERSONALITIES as personality (personality)}
+          <button
+            type="button"
+            class="btn"
+            aria-pressed={nest.personality === personality}
+            onclick={() => prefs.changeNest({ kind: 'personality', value: personality })}
+          >
+            {PERSONALITY_NAMES[personality]}
+          </button>
+        {/each}
+      </div>
+      <label class="row">
+        <input type="checkbox" checked={nest.autonomous} onchange={toggleMotion} />
+        가끔 스스로 움직이기
+      </label>
+      <p class="cap">{PERSONALITY_STORIES[nest.personality]}</p>
+      <button
+        type="button"
+        class="btn small"
+        disabled={nest.egg !== null}
+        onclick={() => {
+          revealed = null;
+          demo += 1;
+          message = PERSONALITY_STORIES[nest.personality];
+        }}
+      >
+        호봉이와 놀기
+      </button>
+      <p class="cap muted">성격은 몸짓만 바꿔요.</p>
+      <p class="cap muted">움직임 줄이기에서는 가만히 있어요.</p>
+    </fieldset>
+    <fieldset class="stack">
+      <legend>기념 알</legend>
+      {#if nest.egg}
+        <p class="cap">시간 제한도, 돌보지 않을 때의 불이익도 없어요.</p>
+        <div class="btn-row wrap">
+          {#if nest.egg.stage < 2}
+            <button type="button" class="btn primary" onclick={warm}>알 품기</button>
+          {:else}
+            <button type="button" class="btn primary" onclick={hatch}>부화시키기</button>
+          {/if}
+          <button type="button" class="btn" onclick={cancel}>알 내려놓기</button>
+        </div>
+      {:else}
+        <div class="btn-row wrap">
+          {#each THEMES as theme (theme)}
+            <button
+              type="button"
+              class="btn"
+              aria-pressed={selected === theme}
+              onclick={() => (selected = theme)}
+            >
+              {NAMES[theme]}
+            </button>
+          {/each}
+        </div>
+        <p class="cap">{THEME_STORIES[selected]}</p>
+        <button type="button" class="btn primary" onclick={lay}>알 낳기</button>
+      {/if}
+      <p role="status">{message}</p>
+    </fieldset>
+    <fieldset class="stack">
+      <legend>기념 도감 ({nest.collection.length}/{THEMES.length})</legend>
+      <ul class="collection">
+        {#each THEMES as theme (theme)}
+          <li data-theme={theme} class:collected={nest.collection.includes(theme)}>
+            <div class="keepsake" aria-hidden="true">
+              <Sprite
+                sprite={characterRules.egg}
+                frame={nest.collection.includes(theme) ? 3 : 0}
+                scale={1}
+                animate={false}
+              />
+            </div>
+            <p>{NAMES[theme]} · {nest.collection.includes(theme) ? '모았어요' : '아직'}</p>
+          </li>
+        {/each}
+      </ul>
+      <p class="cap muted">같은 알은 도감 한 칸만 채워요.</p>
+    </fieldset>
+  </div>
+</Modal>
+
+<style>
+  .nest-stage {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    display: grid;
+    justify-items: center;
+    gap: 6px;
+    background: linear-gradient(var(--stage) 0 67%, var(--panel-2) 67% 100%);
+    color: var(--ink);
+    padding: 12px;
+    box-shadow: var(--frame);
+    text-align: center;
+  }
+  [data-theme='sun'] {
+    --nest-accent: #ef7d57;
+  }
+  [data-theme='leaf'] {
+    --nest-accent: #38b764;
+  }
+  [data-theme='star'] {
+    --nest-accent: #6b9de3;
+  }
+  .sky {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+  }
+  .sky i {
+    position: absolute;
+    top: 15%;
+    left: 12%;
+    width: 12px;
+    height: 12px;
+    background: var(--nest-accent);
+    box-shadow: 16px 12px 0 -3px var(--nest-accent);
+    opacity: 0.65;
+  }
+  .sky i:nth-child(2) {
+    top: 24%;
+    left: 78%;
+    width: 8px;
+    height: 8px;
+  }
+  .sky i:nth-child(3) {
+    top: 48%;
+    left: 17%;
+    width: 6px;
+    height: 6px;
+  }
+  .shell,
+  .friend,
+  .reveal {
+    border-bottom: 4px solid var(--nest-accent);
+  }
+  .shell {
+    animation: cradle 320ms ease-out;
+  }
+  .reveal {
+    animation: reveal 540ms ease-out;
+  }
+  .friend.demo[data-personality='calm'] {
+    animation: cradle 700ms ease-in-out;
+  }
+  .friend.demo[data-personality='lively'] {
+    animation: reveal 540ms ease-out;
+  }
+  .friend.demo[data-personality='curious'] {
+    animation: peek 700ms ease-in-out;
+  }
+  progress {
+    max-width: 100%;
+    accent-color: var(--nest-accent);
+  }
+  fieldset {
+    min-width: 0;
+    border: 1px solid var(--ink-2);
+    padding: 8px;
+  }
+  .collection {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .collection li {
+    display: grid;
+    justify-items: center;
+    text-align: center;
+    padding: 6px 2px;
+    border-bottom: 4px solid var(--nest-accent);
+    overflow-wrap: anywhere;
+  }
+  .collection li:not(.collected) .keepsake {
+    opacity: 0.65;
+  }
+  .collected {
+    background: var(--panel-2);
+    font-weight: bold;
+  }
+  button[aria-pressed='true'] {
+    box-shadow: inset 0 0 0 2px currentColor;
+  }
+  @keyframes cradle {
+    0%,
+    100% {
+      transform: none;
+    }
+    50% {
+      transform: rotate(-4deg);
+    }
+  }
+  @keyframes reveal {
+    0%,
+    100% {
+      transform: none;
+    }
+    40% {
+      transform: translateY(-12px);
+    }
+  }
+  @keyframes peek {
+    0%,
+    100% {
+      transform: none;
+    }
+    50% {
+      transform: translateX(8px);
+    }
+  }
+  :global(html[data-motion='reduced']) .shell,
+  :global(html[data-motion='reduced']) .reveal,
+  :global(html[data-motion='reduced']) .friend.demo {
+    animation: none !important;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .shell,
+    .reveal,
+    .friend.demo {
+      animation: none !important;
+    }
+  }
+</style>

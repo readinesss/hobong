@@ -13,6 +13,7 @@ import {
   type Ymd,
 } from './calc/date.ts';
 import type { Calendar } from './calc/calendar.ts';
+import { minutesOf } from './calc/duration.ts';
 import type { LeaveSummary } from './calc/leave.ts';
 import type { Milestone } from './calc/milestones.ts';
 import { dateReachedStep, type StepAnchor } from './calc/step.ts';
@@ -84,7 +85,7 @@ export const EVENT_BADGES = {
   },
   'evt-night': {
     title: '야근 모드',
-    desc: '어두운 화면을 켰어요. 오늘도 수고 많으셨어요.',
+    desc: '어두운 화면을 켠 기록이에요. 실제 야근 여부와는 관계없어요.',
     icon: 'icon-moon',
     tier: 'bronze',
   },
@@ -107,10 +108,24 @@ function groupOfMilestone(m: Milestone): AchievementGroup {
   return m.kind === 'leave' ? 'leave' : 'career';
 }
 
-/** 하루를 통째로 쉰 연가 날짜 */
+/** 실제 연가 기록만 쉼으로 본다. 지각·조퇴·외출의 연가 공제와 구분한다. */
+function isRestLeave(record: LeaveRecord): boolean {
+  return (
+    (record.kind === 'day' ||
+      record.kind === 'am' ||
+      record.kind === 'pm' ||
+      record.kind === 'hours') &&
+    Number.isFinite(record.hours) &&
+    record.hours > 0
+  );
+}
+
+/** 하루를 통째로 쉰 것으로 기록된 연가 날짜(저축연가 포함) */
 export function fullDayLeaveDates(records: readonly LeaveRecord[], hoursPerDay: number): Set<Ymd> {
   const hours = new Map<Ymd, number>();
-  for (const r of records) hours.set(r.date, (hours.get(r.date) ?? 0) + Math.round(r.hours * 60));
+  for (const r of records) {
+    if (isRestLeave(r)) hours.set(r.date, (hours.get(r.date) ?? 0) + Math.round(r.hours * 60));
+  }
   return new Set([...hours].filter(([, h]) => h >= hoursPerDay * 60).map(([d]) => d));
 }
 
@@ -167,7 +182,7 @@ export function evaluateAchievements(input: AchievementInput): Record<string, { 
   }
   // 첫 연가
   const taken = data.leave.records
-    .filter((r) => r.date <= today)
+    .filter((r) => r.date <= today && isRestLeave(r))
     .map((r) => r.date)
     .sort();
   if (taken[0]) out['leave-first'] = { at: taken[0] };
@@ -182,10 +197,11 @@ export function evaluateAchievements(input: AchievementInput): Record<string, { 
     if (isStickyId(id)) out[id] = value;
   }
   const year = yearOf(today);
-  const takenHours = leave.usedHours - leave.plannedHours;
-  if (leave.grantedHours > 0) {
-    sticky(`leave-half-${year}`, takenHours * 2 >= leave.grantedHours ? today : null);
-    sticky(`leave-full-${year}`, takenHours >= leave.grantedHours ? today : null);
+  const takenMinutes = minutesOf(leave.usedHours) - minutesOf(leave.plannedHours);
+  const grantedMinutes = minutesOf(leave.grantedHours);
+  if (grantedMinutes > 0) {
+    sticky(`leave-half-${year}`, takenMinutes * 2 >= grantedMinutes ? today : null);
+    sticky(`leave-full-${year}`, takenMinutes >= grantedMinutes ? today : null);
   }
   sticky('long-rest', longRestEnd(cal, data.leave.records, leave.hoursPerDay, today));
   for (const badge of VISIT_BADGES) {
@@ -286,28 +302,28 @@ export function achievementViews(
     views.push({
       id: `leave-half-${y}`,
       title: `절반의 쉼표 ${y}`,
-      desc: `${y}년 연가의 절반을 썼어요.`,
+      desc: `${y}년 연가의 사용·공제 합계가 부여량의 절반 이상이에요.`,
       icon: 'icon-palm',
       tier: 'silver',
       group: 'leave',
       at: at(`leave-half-${y}`),
-      hint: at(`leave-half-${y}`) ? null : granted ? '올해 연가의 절반을 쓰면' : null,
+      hint: at(`leave-half-${y}`) ? null : granted ? '사용·공제 합계가 절반에 이르면' : null,
     });
     views.push({
       id: `leave-full-${y}`,
       title: `연가 완주 ${y}`,
-      desc: `${y}년 연가를 모두 썼어요. 잘 쉬는 것도 실력이에요.`,
+      desc: `${y}년 연가의 사용·공제 합계가 부여량에 도달했어요.`,
       icon: 'icon-trophy',
       tier: 'gold',
       group: 'leave',
       at: at(`leave-full-${y}`),
-      hint: at(`leave-full-${y}`) ? null : granted ? '올해 연가를 모두 쓰면' : null,
+      hint: at(`leave-full-${y}`) ? null : granted ? '사용·공제 합계가 부여량에 이르면' : null,
     });
   }
   views.push({
     id: 'long-rest',
     title: '긴 숨 고르기',
-    desc: '연가를 붙여 닷새 이상 이어 쉬었어요.',
+    desc: '입력한 연가와 휴일이 닷새 이상 이어진 기록이에요.',
     icon: 'icon-plane',
     tier: 'silver',
     group: 'leave',
@@ -340,7 +356,7 @@ export function achievementViews(
   views.push({
     id: 'evt-backup',
     title: '꼼꼼한 백업',
-    desc: '임용정보 패키지를 내려받았어요.',
+    desc: '임용정보 패키지 내려받기 또는 복사를 기록했어요. 파일 보관은 직접 확인해 주세요.',
     icon: 'icon-save',
     tier: 'bronze',
     group: 'habit',

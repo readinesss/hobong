@@ -15,6 +15,14 @@
  *
  * 저장소를 쓸 수 없으면(사생활 보호 창·정책) 이 탭의 메모리에만 둔다. 읽기·쓰기 실패는 조용히 넘긴다.
  */
+import {
+  changeNest,
+  newNest,
+  readNest,
+  type NestAction,
+  type NestState,
+} from '../character/nest.ts';
+
 export const PREFS_KEY = 'hobong.prefs';
 
 export type OnboardMode = 'talk' | 'form';
@@ -29,6 +37,7 @@ export interface Prefs {
   soundMemo?: { sfx: boolean; bgm: boolean };
   leavePace?: LeavePacePref;
   gameBest?: number;
+  nest?: NestState;
 }
 
 /** 미니게임 최고 점수로 받아 줄 가장 큰 값(한 판 45초로는 닿을 수 없는 넉넉한 값) */
@@ -69,6 +78,7 @@ export function parsePrefs(raw: string | null): Prefs {
       dict.gameBest <= GAME_BEST_MAX
     )
       out.gameBest = dict.gameBest;
+    if (dict.nest !== undefined) out.nest = readNest(dict.nest);
     return out;
   } catch {
     return {};
@@ -147,6 +157,19 @@ class PrefsStore {
     }
     this.set({ gameBest: next });
     return true;
+  }
+
+  changeNest(
+    action: NestAction,
+    expectedEgg?: NestState['egg'],
+  ): { nest: NestState; applied: boolean } {
+    const fresh = this.#fresh();
+    const before = fresh.nest ?? newNest();
+    const nest = changeNest(before, action, expectedEgg);
+    const applied = nest !== before;
+    this.value = { ...fresh, nest };
+    if (applied) this.#save();
+    return { nest, applied };
   }
 
   set(patch: Prefs): void {
