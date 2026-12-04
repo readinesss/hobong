@@ -3,13 +3,25 @@
   import { env } from '../../lib/fx/core.ts';
   import type { Look } from '../../lib/character/look.ts';
   import { characterRules } from '../../lib/character/rules.ts';
-  import { WORLD_HEIGHT, WORLD_WIDTH, WORLD_MAP, walkable, type Point } from '../../lib/game/world.ts';
+  import {
+    WORLD_HEIGHT,
+    WORLD_WIDTH,
+    WORLD_MAP,
+    walkable,
+    type Point,
+  } from '../../lib/game/world.ts';
   import type { Season, WorldLife } from '../../lib/game/world-life.ts';
   import { worldBlocks } from '../../lib/game/world-voxel.ts';
   import { landscapeBlocks } from '../../lib/game/world-landscape.ts';
   import { meshBlocks } from '../../lib/game/world-mesh.ts';
   import { newPlant, stepPlant, type FootPlant, type Vec } from '../../lib/game/world-leg-ik.ts';
-  import { createBirdRig, skinBird, type Clip, type BirdRig, JOINTS } from '../../lib/game/world-bird-rig.ts';
+  import {
+    createBirdRig,
+    skinBird,
+    type Clip,
+    type BirdRig,
+    JOINTS,
+  } from '../../lib/game/world-bird-rig.ts';
   import { createWorldRenderer, type WorldRenderer } from '../../lib/game/world-webgl.ts';
   import WorldVoxelScene from './WorldVoxelScene.svelte';
 
@@ -195,7 +207,11 @@
           const floor = WORLD_MAP[Math.floor(wy)]?.[Math.floor(wx)] === '+' ? 0.16 : 0;
           return [wx, wy, floor + 0.055];
         }) as [Vec, Vec];
-        if (!plants || plantRig !== rig || plants.some((p) => Math.hypot(p.anchor[0] - cx, p.anchor[1] - cy) > 0.65)) {
+        if (
+          !plants ||
+          plantRig !== rig ||
+          plants.some((p) => Math.hypot(p.anchor[0] - cx, p.anchor[1] - cy) > 0.65)
+        ) {
           plants = [newPlant(desired[0]), newPlant(desired[1])];
           plantRig = rig;
         }
