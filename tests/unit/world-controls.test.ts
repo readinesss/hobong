@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { cameraAngle, relativeHeldStep, relativeTileStep, screenVector } from '../../src/lib/game/world-controls.ts';
+import {
+  cameraAngle,
+  relativeHeldStep,
+  relativeTileStep,
+  screenVector,
+} from '../../src/lib/game/world-controls.ts';
 import { airAdvance, airCruise, airStart } from '../../src/lib/game/world-flight.ts';
 import { flyTo, takeOff } from '../../src/lib/game/world-life.ts';
 import { walkable, type Direction, type Point } from '../../src/lib/game/world.ts';
