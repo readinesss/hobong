@@ -64,6 +64,7 @@
     onCameraAngle,
   }: Props = $props();
   let canvas = $state<HTMLCanvasElement>();
+  let surfaceSize = $state({ width: 960, height: 576 });
   let renderer = $state<WorldRenderer | null>(null);
   let fallback = $state(false);
   let visible = $state(true);
@@ -108,6 +109,19 @@
     const element = canvas;
     let inView = true;
     let observer: IntersectionObserver | undefined;
+    let resize: ResizeObserver | undefined;
+    if (element && typeof ResizeObserver !== 'undefined') {
+      resize = new ResizeObserver(([entry]) => {
+        const w = entry?.contentRect.width ?? 0;
+        const h = entry?.contentRect.height ?? 0;
+        if (w < 2 || h < 2) return;
+        const ratio = Math.min(window.devicePixelRatio || 1, 1.5, 1600 / w, 1200 / h);
+        const width = Math.max(2, Math.round(w * ratio));
+        const height = Math.max(2, Math.round(h * ratio));
+        if (surfaceSize.width !== width || surfaceSize.height !== height) surfaceSize = { width, height };
+      });
+      resize.observe(element);
+    }
     function lose() {
       fallback = true;
       renderer = null;
@@ -134,6 +148,7 @@
     element?.addEventListener('webglcontextlost', lose);
     return () => {
       observer?.disconnect();
+      resize?.disconnect();
       document.removeEventListener('visibilitychange', visibility);
       element?.removeEventListener('webglcontextlost', lose);
       active?.dispose();
@@ -142,6 +157,8 @@
 
   $effect(() => {
     const engine = renderer;
+    // ResizeObserver's buffer-size update needs a fresh draw, including reduced-motion mode.
+    if (surfaceSize.width < 2 || surfaceSize.height < 2) return;
     if (!engine) return;
     const inView = visible;
     if (uploadedTerrain !== terrain) {
@@ -375,8 +392,8 @@
 {:else}
   <canvas
     bind:this={canvas}
-    width="960"
-    height="576"
+    width={surfaceSize.width}
+    height={surfaceSize.height}
     class:night
     data-renderer={renderer ? 'webgl' : 'loading'}
     data-rig-joints={companion.bones.length}
