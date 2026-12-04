@@ -20,7 +20,7 @@ function look(form: (typeof forms)[number]): Look {
 
 describe('호봉월드 3D 리깅', () => {
   it('다섯 성장 단계가 별도 체형을 가지며 모든 관절은 유효한 부모에 연결된다', () => {
-    const lengths = new Set<number>();
+    let previousHeight = 0;
     for (const form of forms) {
       const rig = createBirdRig(look(form), characterRules.palette);
       expect(rig.bones.length).toBe(20);
@@ -28,14 +28,15 @@ describe('호봉월드 3D 리깅', () => {
       expect(rig.bones.slice(1).every((b, i) => b.parent >= 0 && b.parent <= i)).toBe(true);
       expect(rig.vertices.every((v) => v.weight >= 0 && v.weight <= 1)).toBe(true);
       expect(rig.vertices.some((v) => v.a !== v.b && v.weight > 0 && v.weight < 1)).toBe(true);
-      lengths.add(rig.vertices.length);
+      const height = rig.vertices.reduce((max, v) => Math.max(max, v.p[2]), 0);
+      expect(height).toBeGreaterThan(previousHeight);
+      previousHeight = height;
       for (const clip of ['idle', 'walk', 'takeoff', 'fly', 'land', 'rest'] as Clip[]) {
         const mesh = skinBird(rig, { clip, time: 1.25, blink: true });
         expect(mesh.length).toBe(rig.vertices.length * 6);
         expect(mesh.every(Number.isFinite)).toBe(true);
       }
     }
-    expect(lengths.size).toBe(5);
   });
 
   it('관절 회전이 자식 관절로 전달되고 클립 혼합의 양 끝이 일치한다', () => {
