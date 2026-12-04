@@ -185,8 +185,12 @@
     newEpisode = newRecord;
     leaveMode = work.initialGrant === null ? 'balance' : 'initial';
     dayMinutes = work.initialDayMinutes ?? undefined;
-    grantDays = work.initialGrant !== null && dayMinutes ? work.initialGrant / dayMinutes : undefined;
-    usedDays = work.initialUsed !== null && dayMinutes ? Math.floor(work.initialUsed / dayMinutes) : undefined;
+    grantDays =
+      work.initialGrant !== null && dayMinutes ? work.initialGrant / dayMinutes : undefined;
+    usedDays =
+      work.initialUsed !== null && dayMinutes
+        ? Math.floor(work.initialUsed / dayMinutes)
+        : undefined;
     usedExtra = work.initialUsed !== null && dayMinutes ? work.initialUsed % dayMinutes : undefined;
     editing = true;
     step = 0;
@@ -215,13 +219,23 @@
       const unit = dayMinutes ?? 0;
       const grant = (grantDays ?? NaN) * unit;
       const used = (usedDays ?? NaN) * unit + (usedExtra ?? 0);
-      if (!Number.isInteger(unit) || unit < 1 || unit > 1440 || !Number.isInteger(usedDays) ||
-        !Number.isInteger(usedExtra ?? 0) || (usedExtra ?? 0) < 0 || (usedExtra ?? 0) >= unit) {
+      if (
+        !Number.isInteger(unit) ||
+        unit < 1 ||
+        unit > 1440 ||
+        !Number.isInteger(usedDays) ||
+        !Number.isInteger(usedExtra ?? 0) ||
+        (usedExtra ?? 0) < 0 ||
+        (usedExtra ?? 0) >= unit
+      ) {
         message = '하루 기준 시간과 이미 사용한 일수·분을 확인해 주세요.';
         return;
       }
       const initialized = initialLeave(draft, grant, used, unit);
-      if (!initialized) { message = '부여·사용 시간과 확인일을 확인해 주세요.'; return; }
+      if (!initialized) {
+        message = '부여·사용 시간과 확인일을 확인해 주세요.';
+        return;
+      }
       draft = initialized;
     } else {
       draft = { ...draft, initialGrant: null, initialUsed: null, initialDayMinutes: null };
@@ -553,7 +567,11 @@
             동일 일정의 주 근무일수 (선택)
             <input class="input" type="number" min="0" max="7" bind:value={work.weeklyDays} />
           </label>
-          <p>주 근무시간 참고: {weeklyWorkMinutes(work) ?? '미확인'}{weeklyWorkMinutes(work) === null ? '' : '분'}</p>
+          <p>
+            주 근무시간 참고: {weeklyWorkMinutes(work) ?? '미확인'}{weeklyWorkMinutes(work) === null
+              ? ''
+              : '분'}
+          </p>
           <p>순 근무시간: {minutes === null ? '미확인' : `${minutes}분`}</p>
           <p class="cap muted">
             퇴근이 출근보다 이르면 다음 날로 계산해요. 실제 근로시간의 판정은 아니에요.
@@ -586,22 +604,35 @@
           {#if leaveMode === 'balance'}
             <label class="stack">
               확인한 휴가 잔액 (분)
-              <input class="input" type="number" min="-10000000" max="10000000" bind:value={work.leave} />
+              <input
+                class="input"
+                type="number"
+                min="-10000000"
+                max="10000000"
+                bind:value={work.leave}
+              />
             </label>
           {:else}
-            <label class="stack">하루 휴가 기준 (분)
+            <label class="stack">
+              하루 휴가 기준 (분)
               <input class="input" type="number" min="1" max="1440" bind:value={dayMinutes} />
             </label>
-            <label class="stack">총 부여 휴가 (일)
+            <label class="stack">
+              총 부여 휴가 (일)
               <input class="input" type="number" min="0" step="any" bind:value={grantDays} />
             </label>
-            <label class="stack">이미 사용한 휴가 (일)
+            <label class="stack">
+              이미 사용한 휴가 (일)
               <input class="input" type="number" min="0" step="1" bind:value={usedDays} />
             </label>
-            <label class="stack">추가 사용 시간 (분)
+            <label class="stack">
+              추가 사용 시간 (분)
               <input class="input" type="number" min="0" step="1" bind:value={usedExtra} />
             </label>
-            <p class="cap muted">기관에서 확인한 값만 넣어요. 확인일까지의 사용은 잔액에 포함하며 과거 날짜별 기록을 만들지 않아요.</p>
+            <p class="cap muted">
+              기관에서 확인한 값만 넣어요. 확인일까지의 사용은 잔액에 포함하며 과거 날짜별 기록을
+              만들지 않아요.
+            </p>
           {/if}
           <label class="stack">
             휴가 잔액 확인일 (그날 종료 기준)

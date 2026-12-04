@@ -88,7 +88,12 @@ describe('공통 생활 성장과 근무 기록', () => {
 
 describe('직군 공통 초기 휴가와 계약 급여 참고', () => {
   it('이미 사용한 휴가는 기준일까지 중복 차감하지 않고 원문을 보존한다', () => {
-    const work = initialLeave({ ...emptyWork(), role: 'intern', leaveAt: '2026-06-30' }, 1200, 430, 360);
+    const work = initialLeave(
+      { ...emptyWork(), role: 'intern', leaveAt: '2026-06-30' },
+      1200,
+      430,
+      360,
+    );
     if (!work) throw new Error('initial');
     const a = appendLedger(work, { day: '2026-06-30', kind: 'leave', amount: 30, note: '' });
     if (!a) throw new Error('ledger');
@@ -100,7 +105,15 @@ describe('직군 공통 초기 휴가와 계약 급여 참고', () => {
     expect(initialLeave({ ...emptyWork(), leaveAt: '2026-06-30' }, 0, 0, 360)?.leave).toBe(0);
   });
   it('야간 일정과 시급·일급·월급·연봉을 실제 지급액과 분리한다', () => {
-    const work = { ...emptyWork(), workStart: '22:00', workEnd: '06:00', rest: 60, weeklyDays: 3, pay: 10000, payUnit: 'hour' as const };
+    const work = {
+      ...emptyWork(),
+      workStart: '22:00',
+      workEnd: '06:00',
+      rest: 60,
+      weeklyDays: 3,
+      pay: 10000,
+      payUnit: 'hour' as const,
+    };
     expect(weeklyWorkMinutes(work)).toBe(1260);
     expect(contractPayEstimate(work, 12)).toBe(840000);
     expect(contractPayEstimate(work, null)).toBeNull();

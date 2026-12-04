@@ -191,7 +191,8 @@ const hm = (v: unknown): v is string => typeof v === 'string' && (v === '' || pa
 export function workMinutes(record: WorkRecord): number | null {
   const a = parseHm(record.workStart);
   const b = parseHm(record.workEnd);
-  if (a === null || b === null || a === b || !integer(record.rest, 1440) || record.rest === null) return null;
+  if (a === null || b === null || a === b || !integer(record.rest, 1440) || record.rest === null)
+    return null;
   const duration = (b - a + 1440) % 1440;
   return record.rest <= duration ? duration - record.rest : null;
 }
@@ -221,10 +222,22 @@ export function initialLeave(
   used: number | null,
   dayMinutes: number | null,
 ): WorkRecord | null {
-  if (!integer(grant, 10_000_000) || !integer(used, 10_000_000) ||
-    !integer(dayMinutes, 1440, 1) || grant === null || used === null || !isValidYmd(work.leaveAt))
+  if (
+    !integer(grant, 10_000_000) ||
+    !integer(used, 10_000_000) ||
+    !integer(dayMinutes, 1440, 1) ||
+    grant === null ||
+    used === null ||
+    !isValidYmd(work.leaveAt)
+  )
     return null;
-  return { ...work, initialGrant: grant, initialUsed: used, initialDayMinutes: dayMinutes, leave: grant - used };
+  return {
+    ...work,
+    initialGrant: grant,
+    initialUsed: used,
+    initialDayMinutes: dayMinutes,
+    leave: grant - used,
+  };
 }
 
 function readLedgerEntry(value: unknown): LedgerEntry | null {
@@ -328,8 +341,9 @@ export function readWork(value: unknown): WorkRecord | null {
     !integer(initialGrant, 10_000_000) ||
     !integer(initialUsed, 10_000_000) ||
     !integer(initialDayMinutes, 1440, 1) ||
-    ((initialGrant === null) !== (initialUsed === null)) ||
-    (initialGrant !== null && (!isValidYmd(leaveAt) || v.leave !== initialGrant - (initialUsed ?? 0))) ||
+    (initialGrant === null) !== (initialUsed === null) ||
+    (initialGrant !== null &&
+      (!isValidYmd(leaveAt) || v.leave !== initialGrant - (initialUsed ?? 0))) ||
     (initialGrant === null && initialDayMinutes !== null) ||
     !Array.isArray(rawLedger) ||
     rawLedger.length > 2000 ||
