@@ -307,7 +307,7 @@ export function achievementViews(
       tier: 'silver',
       group: 'leave',
       at: at(`leave-half-${y}`),
-      hint: at(`leave-half-${y}`) ? null : granted ? '올해 연가의 사용·공제 합계가 절반에 이르면' : null,
+      hint: at(`leave-half-${y}`) ? null : granted ? '사용·공제 합계가 절반에 이르면' : null,
     });
     views.push({
       id: `leave-full-${y}`,
@@ -317,7 +317,7 @@ export function achievementViews(
       tier: 'gold',
       group: 'leave',
       at: at(`leave-full-${y}`),
-      hint: at(`leave-full-${y}`) ? null : granted ? '올해 연가의 사용·공제 합계가 부여량에 이르면' : null,
+      hint: at(`leave-full-${y}`) ? null : granted ? '사용·공제 합계가 부여량에 이르면' : null,
     });
   }
   views.push({
