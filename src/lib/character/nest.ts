@@ -1,6 +1,9 @@
 /** 인사 기록과 분리한 기기 전용 놀이 상태. */
 import { nextHatchling, readHatchling, readLineage, type Hatchling } from './lineage.ts';
 import { isPlayStyle, type PlayStyle } from './play-style.ts';
+import { cleanName, readFamilyProfiles, FAMILY_MEMORY_LIMIT, type FamilyProfiles } from './family-profile.ts';
+import { isValidYmd } from '../calc/date.ts';
+import type { CareAction } from './life.ts';
 export const PERSONALITIES = ['calm', 'lively', 'curious'] as const;
 export type Personality = (typeof PERSONALITIES)[number];
 export const THEMES = ['sun', 'leaf', 'star'] as const;
@@ -42,6 +45,8 @@ export interface NestState {
   autonomous: boolean;
   egg: { theme: EggTheme; stage: 0 | 1 | 2; inherited?: Personality; child?: Hatchling } | null;
   lineage?: Hatchling[];
+  familyProfiles?: FamilyProfiles;
+  featuredChild?: string;
   collection: EggTheme[];
   traits?: KeepsakeTrait[];
 }
@@ -83,6 +88,12 @@ export function readNest(value: unknown): NestState {
     const history = readLineage(raw.lineage);
     if (history) out.lineage = history;
   }
+  if (raw.familyProfiles !== undefined) {
+    const profiles = readFamilyProfiles(raw.familyProfiles, out.lineage ?? []);
+    if (profiles) out.familyProfiles = profiles;
+  }
+  if (typeof raw.featuredChild === 'string' && out.lineage?.some((child) => child.id === raw.featuredChild))
+    out.featuredChild = raw.featuredChild;
   if (raw.egg && typeof raw.egg === 'object' && !Array.isArray(raw.egg)) {
     const { theme, stage, inherited, child } = raw.egg as Record<string, unknown>;
     if (isTheme(theme) && (stage === 0 || stage === 1 || stage === 2)) {
@@ -105,6 +116,10 @@ export type NestAction =
   | { kind: 'autonomous'; value: boolean }
   | { kind: 'followMemory'; value: boolean }
   | { kind: 'playStyle'; value: PlayStyle | null }
+  | { kind: 'familyName'; id: string; name: string }
+  | { kind: 'familyStyle'; id: string; value: PlayStyle | null }
+  | { kind: 'familyCare'; id: string; day: string; action: CareAction }
+  | { kind: 'featureChild'; id: string | null }
   | { kind: 'lay'; theme: EggTheme; inherited?: Personality; id?: string; parent?: string | null }
   | { kind: 'warm' }
   | { kind: 'hatch' }
@@ -142,6 +157,34 @@ export function changeNest(
       if (action.value === null) delete next.playStyle;
       else next.playStyle = action.value;
       return next;
+    }
+    case 'featureChild': {
+      if (action.id !== null && !state.lineage?.some((child) => child.id === action.id)) return state;
+      const next = { ...state };
+      if (action.id === null) delete next.featuredChild;
+      else next.featuredChild = action.id;
+      return next;
+    }
+    case 'familyName':
+    case 'familyStyle':
+    case 'familyCare': {
+      if (!state.lineage?.some((child) => child.id === action.id)) return state;
+      const old = state.familyProfiles?.[action.id] ?? { name: '', memories: [] };
+      const profile = { ...old };
+      if (action.kind === 'familyName') {
+        const name = cleanName(action.name);
+        if (name === null || name === old.name) return state;
+        profile.name = name;
+      } else if (action.kind === 'familyStyle') {
+        if (action.value !== null && !isPlayStyle(action.value)) return state;
+        if (action.value === null) delete profile.style;
+        else profile.style = action.value;
+      } else {
+        if (!isValidYmd(action.day) || !['care','rest','learn','play'].includes(action.action) ||
+          old.memories.length >= FAMILY_MEMORY_LIMIT || old.memories.some((item) => item.day === action.day)) return state;
+        profile.memories = [...old.memories, { day: action.day, action: action.action }].sort((a,b) => a.day.localeCompare(b.day));
+      }
+      return { ...state, familyProfiles: { ...state.familyProfiles, [action.id]: profile } };
     }
     case 'autonomous':
       return { ...state, autonomous: action.value };

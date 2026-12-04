@@ -8,6 +8,7 @@ import {
   type NestState,
 } from '../character/nest.ts';
 import { mergeLineage, readHatchling, readLineage } from '../character/lineage.ts';
+import { readFamilyProfiles, mergeFamilyProfiles } from '../character/family-profile.ts';
 import { isPlayStyle } from '../character/play-style.ts';
 import type { Prefs } from '../app/prefs.svelte.ts';
 
@@ -42,6 +43,10 @@ function strictNest(value: unknown): NestState | null {
   if (!collection.every((id) => THEMES.some((theme) => id === theme))) return null;
   const lineage = v.lineage === undefined ? undefined : readLineage(v.lineage);
   if (lineage === null) return null;
+  const familyProfiles = v.familyProfiles === undefined ? undefined : readFamilyProfiles(v.familyProfiles, lineage ?? []);
+  if (familyProfiles === null) return null;
+  if (v.featuredChild !== undefined && (typeof v.featuredChild !== 'string' || !lineage?.some((child) => child.id === v.featuredChild)))
+    return null;
   let egg: NestState['egg'] = null;
   if (v.egg !== null) {
     if (!v.egg || typeof v.egg !== 'object') return null;
@@ -82,6 +87,8 @@ function strictNest(value: unknown): NestState | null {
     return null;
   return {
     ...(lineage ? { lineage } : {}),
+    ...(familyProfiles ? { familyProfiles } : {}),
+    ...(typeof v.featuredChild === 'string' ? { featuredChild: v.featuredChild } : {}),
     ...(Array.isArray(traits)
       ? { traits: KEEPSAKE_TRAITS.filter((id) => traits.includes(id)) }
       : {}),
@@ -151,6 +158,9 @@ export function mergeCompanion(
     return null;
   const lineage = mergeLineage(localNest.lineage ?? [], remoteNest.lineage ?? []);
   if (!lineage) return null;
+  const familyProfiles = mergeFamilyProfiles(localNest.familyProfiles ?? {}, remoteNest.familyProfiles ?? {});
+  if (!familyProfiles) return null;
+  if (localNest.featuredChild && remoteNest.featuredChild && localNest.featuredChild !== remoteNest.featuredChild) return null;
   if (localNest.egg && remoteNest.egg && !same(localNest.egg, remoteNest.egg)) return null;
   if (localNest.egg && !remoteNest.egg && remoteNest.collection.includes(localNest.egg.theme))
     return null;
@@ -188,6 +198,8 @@ export function mergeCompanion(
       ? { playStyle: localNest.playStyle ?? remoteNest.playStyle }
       : {}),
     ...(localNest.lineage || remoteNest.lineage ? { lineage } : {}),
+    ...(localNest.familyProfiles || remoteNest.familyProfiles ? { familyProfiles } : {}),
+    ...(localNest.featuredChild || remoteNest.featuredChild ? { featuredChild: localNest.featuredChild ?? remoteNest.featuredChild } : {}),
     ...(localNest.traits || remoteNest.traits
       ? {
           traits: KEEPSAKE_TRAITS.filter(
