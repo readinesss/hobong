@@ -30,7 +30,12 @@ test.describe('첫 화면과 입력 폼', () => {
     expect(stored?.leave.records).toEqual([]);
     expect(stored?.leave.years['2026']?.compDays).toBe(0);
     expect(stored?.leave.savings).toHaveLength(1);
-    expect(stored?.leave.savings[0]).toMatchObject({ kind: 'carry', year: 2026, month: null, hours: 485 / 60 });
+    expect(stored?.leave.savings[0]).toMatchObject({
+      kind: 'carry',
+      year: 2026,
+      month: null,
+      hours: 485 / 60,
+    });
     await page.reload();
     expect((await storedData(page))?.leave).toEqual(stored?.leave);
   });

@@ -325,7 +325,11 @@ export function monthlyActual(records: PayStatement[], month: string, confirmedS
 }
 
 /** Keep original item labels and distinguish payments from deductions, even if their names match. */
-export function monthlyActualItems(records: PayStatement[], month: string, confirmedSeparate: boolean) {
+export function monthlyActualItems(
+  records: PayStatement[],
+  month: string,
+  confirmedSeparate: boolean,
+) {
   if (!monthlyActual(records, month, confirmedSeparate).totals) return null;
   const entries = new Map<string, { side: PaySide; name: string; amount: number; rows: number }>();
   for (const statement of latestStatements(records)) {
@@ -341,5 +345,7 @@ export function monthlyActualItems(records: PayStatement[], month: string, confi
       });
     }
   }
-  return [...entries.values()].sort((a, b) => (a.side === b.side ? a.name.localeCompare(b.name, 'ko') : a.side === 'pay' ? -1 : 1));
+  return [...entries.values()].sort((a, b) =>
+    a.side === b.side ? a.name.localeCompare(b.name, 'ko') : a.side === 'pay' ? -1 : 1,
+  );
 }

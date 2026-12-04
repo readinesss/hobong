@@ -79,16 +79,26 @@ describe('개인별 명세', () => {
     expect(monthlyActual(records, '2026-07', true).totals).toBeNull();
   });
   it('월별 항목은 원래 명칭과 지급·공제 및 정산 부호를 유지한다', () => {
-    const base = { ...emptyStatement('2026-06'), complete: true, rows: [
-      { side: 'pay' as const, name: '기관 수당', amount: 100, basis: '' },
-      { side: 'deduction' as const, name: '기관 수당', amount: 20, basis: '' },
-    ] };
-    const additional = { ...base, label: '추가', rows: [
-      { side: 'pay' as const, name: '기관 수당', amount: 50, basis: '' },
-      { side: 'deduction' as const, name: '기관 수당', amount: -5, basis: '' },
-    ] };
+    const base = {
+      ...emptyStatement('2026-06'),
+      complete: true,
+      rows: [
+        { side: 'pay' as const, name: '기관 수당', amount: 100, basis: '' },
+        { side: 'deduction' as const, name: '기관 수당', amount: 20, basis: '' },
+      ],
+    };
+    const additional = {
+      ...base,
+      label: '추가',
+      rows: [
+        { side: 'pay' as const, name: '기관 수당', amount: 50, basis: '' },
+        { side: 'deduction' as const, name: '기관 수당', amount: -5, basis: '' },
+      ],
+    };
     expect(monthlyActualItems([base, additional], '2026-06', false)).toBeNull();
-    expect(monthlyActualItems([base, additional, { ...additional, kind: 'estimate' }], '2026-06', true)).toEqual([
+    expect(
+      monthlyActualItems([base, additional, { ...additional, kind: 'estimate' }], '2026-06', true),
+    ).toEqual([
       { side: 'pay', name: '기관 수당', amount: 150, rows: 2 },
       { side: 'deduction', name: '기관 수당', amount: 15, rows: 2 },
     ]);

@@ -660,15 +660,26 @@ class AppStore {
     if (typeof grant === 'number' && Number.isFinite(grant))
       data.leave.grantOverrideHours[String(yearOf(today))] = Math.max(0, Math.round(grant));
     const allocation = options.initialAllocation;
-    if (allocation && (allocation.compDays !== undefined || allocation.carryMinutes !== undefined)) {
+    if (
+      allocation &&
+      (allocation.compDays !== undefined || allocation.carryMinutes !== undefined)
+    ) {
       const year = yearOf(today);
       const career = careerOf(rulesFor, profile, year);
       const compDays = allocation.compDays;
       const carryMinutes = allocation.carryMinutes;
       if (
         allocation.year !== year ||
-        (compDays !== undefined && (!isAvailable(career.leave.compensation) || !Number.isInteger(compDays) || compDays < 0 || compDays > LIMITS.maxLeaveYearDays)) ||
-        (carryMinutes !== undefined && (!isAvailable(career.leave.saving) || !Number.isInteger(carryMinutes) || carryMinutes < 0 || carryMinutes > LIMITS.maxSavingHours * 60))
+        (compDays !== undefined &&
+          (!isAvailable(career.leave.compensation) ||
+            !Number.isInteger(compDays) ||
+            compDays < 0 ||
+            compDays > LIMITS.maxLeaveYearDays)) ||
+        (carryMinutes !== undefined &&
+          (!isAvailable(career.leave.saving) ||
+            !Number.isInteger(carryMinutes) ||
+            carryMinutes < 0 ||
+            carryMinutes > LIMITS.maxSavingHours * 60))
       ) {
         this.toast('올해 연가 배정값과 적용 직종을 다시 확인해 주세요.', 'warn', 'icon-warn');
         return false;
@@ -676,7 +687,14 @@ class AppStore {
       const plan = leaveYearOf(undefined, { compDays: compDays ?? null });
       if (plan) putLeaveYear(data.leave.years, year, plan);
       if (carryMinutes !== undefined && carryMinutes > 0) {
-        data.leave.savings.push({ id: newId(), kind: 'carry', year, month: null, hours: carryMinutes / 60, memo: '최초 입력에서 확인한 올해 저축 배정' });
+        data.leave.savings.push({
+          id: newId(),
+          kind: 'carry',
+          year,
+          month: null,
+          hours: carryMinutes / 60,
+          memo: '최초 입력에서 확인한 올해 저축 배정',
+        });
       }
     }
     this.hatching = options.hatch === true;

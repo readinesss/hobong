@@ -254,8 +254,12 @@
         leaveGrantHours: draft.leaveGrantHours,
         initialAllocation: {
           year: yearOf(draft.today),
-          compDays: isAvailable(draft.career.leave.compensation) ? draft.initialCompDays : undefined,
-          carryMinutes: isAvailable(draft.career.leave.saving) ? draft.initialCarryMinutes : undefined,
+          compDays: isAvailable(draft.career.leave.compensation)
+            ? draft.initialCompDays
+            : undefined,
+          carryMinutes: isAvailable(draft.career.leave.saving)
+            ? draft.initialCarryMinutes
+            : undefined,
         },
       },
     );

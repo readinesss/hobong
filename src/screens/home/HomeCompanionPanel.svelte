@@ -11,7 +11,12 @@
 
   let careReply = $state('');
   const style = $derived(
-    mainPlayStyle(prefs.value.nest?.playStyle, prefs.value.nest?.followMemory, life.value.memories, clock.today),
+    mainPlayStyle(
+      prefs.value.nest?.playStyle,
+      prefs.value.nest?.followMemory,
+      life.value.memories,
+      clock.today,
+    ),
   );
   function recordCare() {
     life.load();
@@ -37,20 +42,20 @@
 
 <section class="stack wide companion-tools" aria-label="호봉이와 함께하는 생활">
   <h2>호봉이와 함께하는 생활</h2>
-    <div class="row wrap">
-      <button type="button" class="btn small" onclick={recordCare}>오늘의 교감 남기기</button>
-      <span class="cap">함께한 교감 {life.value.days.length}일</span>
-    </div>
-    {#if careReply}<p class="cap" role="status">{careReply}</p>{/if}
-    <PlayStylePanel compact />
-    <LifeAlbumPanel
-      civil={{
-        hireDate: view.profile.hireDate,
-        rankDate: view.profile.rankDate,
-        retirementDate: view.retireDate,
-        leaves: view.data.leave.records,
-      }}
-    />
+  <div class="row wrap">
+    <button type="button" class="btn small" onclick={recordCare}>오늘의 교감 남기기</button>
+    <span class="cap">함께한 교감 {life.value.days.length}일</span>
+  </div>
+  {#if careReply}<p class="cap" role="status">{careReply}</p>{/if}
+  <PlayStylePanel compact />
+  <LifeAlbumPanel
+    civil={{
+      hireDate: view.profile.hireDate,
+      rankDate: view.profile.rankDate,
+      retirementDate: view.retireDate,
+      leaves: view.data.leave.records,
+    }}
+  />
 </section>
 
 <style>
