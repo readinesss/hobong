@@ -36,6 +36,7 @@
   import Welcome from './screens/Welcome.svelte';
   import TutorialDialog from './screens/onboarding/TutorialDialog.svelte';
   import WelcomeBack from './screens/WelcomeBack.svelte';
+  import DeveloperContact from './screens/settings/DeveloperContact.svelte';
 
   let tutorialOpen = $state(false);
   let systemDark = $state(false);
@@ -424,6 +425,7 @@
     <WelcomeBack info={app.welcomeBack} />
   {/if}
 {/if}
+{#if app.ready}<DeveloperContact />{/if}
 
 <style>
   .boot {
