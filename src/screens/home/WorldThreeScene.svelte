@@ -12,6 +12,7 @@
   } from '../../lib/game/world.ts';
   import type { Season, WorldLife } from '../../lib/game/world-life.ts';
   import { worldBlocks } from '../../lib/game/world-voxel.ts';
+  import { safeCameraDistance } from '../../lib/game/world-camera.ts';
   import { cameraAngle } from '../../lib/game/world-controls.ts';
   import { cabinMesh, combineMeshes } from '../../lib/game/world-architecture.ts';
   import { natureMesh } from '../../lib/game/world-nature.ts';
@@ -193,7 +194,16 @@
       heading = angleStep(heading, facing, t);
       const turn = Math.atan2(Math.sin(heading - oldHeading), Math.cos(heading - oldHeading));
       bank += ((inFlight ? Math.max(-0.4, Math.min(0.4, -turn * 2.5)) : 0) - bank) * t;
-      cameraDistance += (distance - cameraDistance) * t;
+      const focus = {
+        x: overview ? WORLD_WIDTH / 2 : x + 0.5,
+        y: overview ? WORLD_HEIGHT / 2 : y + 0.5,
+        z: overview ? 0 : zoom > 2 ? height + 0.55 : height * 0.65 + 0.15,
+        yaw: cameraYaw,
+        pitch: zoom > 2 ? 0.35 : inFlight ? 0.7 : 0.79,
+        distance,
+      };
+      const clearDistance = overview ? distance : safeCameraDistance(focus);
+      cameraDistance = Math.min(clearDistance, cameraDistance + (clearDistance - cameraDistance) * t);
       const moving = Math.hypot(goal.x - x, goal.y - y) > 0.015;
       const desired: Clip = inFlight
         ? height < targetHeight - 0.35
@@ -269,14 +279,7 @@
         }),
       );
       engine.draw(
-        {
-          x: overview ? WORLD_WIDTH / 2 : x + 0.5,
-          y: overview ? WORLD_HEIGHT / 2 : y + 0.5,
-          z: overview ? 0 : zoom > 2 ? height + 0.55 : height * 0.65 + 0.15,
-          yaw: cameraYaw,
-          distance: cameraDistance,
-          pitch: zoom > 2 ? 0.35 : inFlight ? 0.7 : 0.79,
-        },
+        { ...focus, distance: cameraDistance },
         {
           x: x + 0.5,
           y: y + 0.5,
@@ -290,7 +293,7 @@
       const unsettled =
         moving ||
         Math.abs(height - targetHeight) > 0.01 ||
-        Math.abs(cameraDistance - distance) > 0.02 ||
+        Math.abs(cameraDistance - clearDistance) > 0.02 ||
         Math.abs(Math.sin((cameraYaw - wanted) / 2)) > 0.005 ||
         Math.abs(Math.sin((heading - facing) / 2)) > 0.005;
       if (!reduced && (unsettled || inFlight || !overview)) frame = requestAnimationFrame(draw);
