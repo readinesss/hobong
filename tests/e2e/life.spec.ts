@@ -187,6 +187,17 @@ for (const [role, label] of [
       await dialog.getByLabel('휴일 제외 법정 연장근로 (분)').fill('60');
       await dialog.getByLabel('야간근로 (분, 22시~06시)').fill('60');
       await expect(dialog.getByText('가산분 참고액: 12,000원')).toBeVisible();
+      await dialog.getByText('주휴수당 참고 계산', { exact: true }).click();
+      await dialog.getByLabel('유급 주휴 적용과 해당 주 개근 요건을 확인했어요.').check();
+      await dialog.getByLabel('4주 소정근로시간 합계 (분)').fill('4800');
+      await dialog.getByLabel('비교 통상근로자의 4주 소정근로일수').fill('20');
+      await dialog.getByLabel('주휴 계산용 확인 시급 (원)').fill('12000');
+      await expect(dialog.getByText('1회 주휴 참고액: 48,000원')).toBeVisible();
+      await dialog.getByText('법정 연차 발생량 참고 계산', { exact: true }).click();
+      await dialog.getByLabel('적용 대상이며 발생 요건과 근로관계 존속을 확인했어요.').check();
+      await dialog.getByLabel('발생 기준일 현재 완료한 계속근로 연수').fill('3');
+      await dialog.getByLabel('확인한 발생 유형').selectOption('annual');
+      await expect(dialog.getByText('발생량 참고: 16일')).toBeVisible();
     }
     expect(await storedData(page)).toBeNull();
   });
