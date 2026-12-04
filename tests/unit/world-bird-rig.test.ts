@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Look } from '../../src/lib/character/look.ts';
 import { characterRules } from '../../src/lib/character/rules.ts';
+import { rigProps } from '../../src/lib/game/world-rig-props.ts';
 import {
   boneTransforms,
   createBirdRig,
@@ -107,5 +108,25 @@ describe('접지·깃털·메시 토폴로지', () => {
     const transforms = boneTransforms(rig, { clip: 'idle', time: 0, feet });
     expect(transforms[JOINTS.indexOf('footL')]!.p[2]).toBeCloseTo(0.065, 5);
     expect(transforms[JOINTS.indexOf('footR')]!.p[2]).toBeCloseTo(0.065, 5);
+  });
+});
+
+describe('3D 소품 카탈로그', () => {
+  it('기존 모든 정적 착용 아이템과 직렬 소품·장식·기분 소품의 입체 형상이 존재한다', () => {
+    const sprites = new Set([
+      ...characterRules.items.map((item) => item.sprite),
+      ...characterRules.custom.props.map((item) => item.sprite),
+      ...characterRules.custom.decos.map((item) => item.sprite),
+      ...Object.values(characterRules.moods).flatMap((mood) => mood.items),
+    ]);
+    const base = look(forms[3]!);
+    const result = rigProps(
+      { ...base, parts: [...sprites].map((sprite) => ({ sprite })) },
+      characterRules.palette,
+    );
+    expect(result.length).toBe(sprites.size);
+    expect(result.every((p) => p.blocks.length > 0 && p.blocks.every((b) => b.d > 0))).toBe(
+      true,
+    );
   });
 });
