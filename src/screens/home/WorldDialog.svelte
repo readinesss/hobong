@@ -1,6 +1,9 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { env } from '../../lib/fx/core.ts';
+  import { clock } from '../../lib/app/clock.svelte.ts';
+  import { life } from '../../lib/app/life.svelte.ts';
+  import { bond } from '../../lib/character/life.ts';
   import type { Look } from '../../lib/character/look.ts';
   import Sprite from '../../lib/ui/Sprite.svelte';
   import Modal from '../../lib/ui/Modal.svelte';
@@ -53,6 +56,19 @@
   const resident = $derived(point.x === 3 && point.y === 4);
   let message = $state('바람의 둥지에 도착했어요. 함께 산책해요!');
   const place = $derived(placeAt(point));
+  const cameraX = $derived(cameraOffset(point.x, WORLD_WIDTH, zoom));
+  const cameraY = $derived(cameraOffset(point.y, WORLD_HEIGHT, zoom));
+  const actionLabel = $derived(
+    flight
+      ? '착지하기'
+      : resident
+        ? '주민에게 인사'
+        : place
+          ? '여행 엽서 남기기'
+          : resting
+            ? '일어나기'
+            : '잠깐 쉬기',
+  );
   const controls = [
     { direction: 'up', label: '위', mark: '▲' },
     { direction: 'left', label: '왼쪽', mark: '◀' },
@@ -61,6 +77,7 @@
   ] as const;
 
   onMount(() => {
+    life.load();
     function sync(event: StorageEvent) {
       if (event.key === WORLD_KEY || event.key === null) postcards = loadPostcards();
       if (event.key === WORLD_LIFE_KEY || event.key === null) living = loadWorldLife();
@@ -68,6 +85,7 @@
     window.addEventListener('storage', sync);
     const timer = window.setInterval(() => {
       if (!automatic || document.hidden || env.reduced || flight) return;
+      if (document.activeElement?.matches('input, select, textarea')) return;
       point = stroll(point, turn++);
       resting = false;
       message = '호봉이가 천천히 주변을 둘러보고 있어요.';
@@ -160,6 +178,25 @@
     move(direction);
   }
 
+  function rememberTravel() {
+    automatic = false;
+    life.load();
+    if (life.status !== 'saved') {
+      message = '생활 기록의 저장 상태를 먼저 확인해 주세요.';
+      return;
+    }
+    if (life.value.days.includes(clock.today)) {
+      message = '오늘의 교감은 이미 남겼어요. 여행은 계속 즐길 수 있어요.';
+      return;
+    }
+    const before = life.value;
+    const next = bond(before, clock.today, 'play');
+    message =
+      next !== before && life.set(next) && life.status === 'saved'
+        ? '오늘의 여행을 호봉이 인생 앨범의 놀이 추억으로 남겼어요!'
+        : '추억을 저장하지 못했어요.';
+  }
+
   function home() {
     point = { ...SPAWN };
     flight = null;
@@ -188,43 +225,43 @@
       <span
         class="scene"
         data-season={season}
-        style:transform={`translate(${cameraOffset(point.x, WORLD_WIDTH, zoom)}%, ${cameraOffset(point.y, WORLD_HEIGHT, zoom)}%) scale(${zoom})`}
+        style:transform={`translate(${cameraX}%, ${cameraY}%) scale(${zoom})`}
         aria-hidden="true"
       >
-      <span class="tiles">
-        {#each WORLD_MAP as row, y (y)}
-          {#each [...row] as tile, x (x)}
-            {@const landmark = placeAt({ x, y })}
-            <span
-              class="tile"
-              class:tree={tile === '#'}
-              class:water={tile === '~'}
-              class:path={tile === '='}
-              class:bridge={tile === '+'}
-            >
-              {#if landmark?.id === 'home'}
-                <span class="house" data-decor={living?.decoration ?? 'plain'}>⌂</span>
-              {:else if landmark?.id === 'garden'}
-                <span class="landmark">{living?.garden === 'bloom' ? '❀' : '✿'}</span>
-              {:else if landmark}
-                <span class="landmark">{landmark.mark}</span>
-              {:else if x === 3 && y === 4}
-                <span class="resident">솔</span>
-              {/if}
-            </span>
+        <span class="tiles">
+          {#each WORLD_MAP as row, y (y)}
+            {#each [...row] as tile, x (x)}
+              {@const landmark = placeAt({ x, y })}
+              <span
+                class="tile"
+                class:tree={tile === '#'}
+                class:water={tile === '~'}
+                class:path={tile === '='}
+                class:bridge={tile === '+'}
+              >
+                {#if landmark?.id === 'home'}
+                  <span class="house" data-decor={living?.decoration ?? 'plain'}>⌂</span>
+                {:else if landmark?.id === 'garden'}
+                  <span class="landmark">{living?.garden === 'bloom' ? '❀' : '✿'}</span>
+                {:else if landmark}
+                  <span class="landmark">{landmark.mark}</span>
+                {:else if x === 3 && y === 4}
+                  <span class="resident">솔</span>
+                {/if}
+              </span>
+            {/each}
           {/each}
-        {/each}
-      </span>
-      <span
-        class="traveler"
-        class:resting
-        class:flying={flight !== null}
-        style:left={((point.x + 0.5) / WORLD_WIDTH) * 100 + '%'}
-        style:top={((point.y + 0.5) / WORLD_HEIGHT) * 100 + '%'}
-        aria-hidden="true"
-      >
-        <Sprite {look} scale={1} animate={false} pose={{ smile: resting || flight !== null }} />
-      </span>
+        </span>
+        <span
+          class="traveler"
+          class:resting
+          class:flying={flight !== null}
+          style:left={((point.x + 0.5) / WORLD_WIDTH) * 100 + '%'}
+          style:top={((point.y + 0.5) / WORLD_HEIGHT) * 100 + '%'}
+          aria-hidden="true"
+        >
+          <Sprite {look} scale={1} animate={false} pose={{ smile: resting || flight !== null }} />
+        </span>
       </span>
     </button>
     <div class="row wrap world-status">
@@ -248,7 +285,7 @@
       </div>
       <div class="stack">
         <button type="button" class="btn primary" onclick={interact}>
-          {flight ? '착지하기' : resident ? '주민에게 인사' : place ? '여행 엽서 남기기' : resting ? '일어나기' : '잠깐 쉬기'}
+          {actionLabel}
         </button>
         <button type="button" class="btn" onclick={home}>둥지로 돌아가기</button>
         <button type="button" class="btn" aria-pressed={night} onclick={() => (night = !night)}>
@@ -260,10 +297,21 @@
       <button type="button" class="btn" onclick={toggleFlight}>
         {flight ? '착지' : '활공 시작'}
       </button>
-      <button type="button" class="btn" aria-pressed={zoom > 1} onclick={() => (zoom = zoom > 1 ? 1 : 1.5)}>
+      <button
+        type="button"
+        class="btn"
+        aria-pressed={zoom > 1}
+        onclick={() => (zoom = zoom > 1 ? 1 : 1.5)}
+      >
         {zoom > 1 ? '전체 지도' : '카메라 확대'}
       </button>
-      <button type="button" class="btn" aria-pressed={automatic} disabled={flight !== null} onclick={() => (automatic = !automatic)}>
+      <button
+        type="button"
+        class="btn"
+        aria-pressed={automatic}
+        disabled={flight !== null}
+        onclick={() => (automatic = !automatic)}
+      >
         {automatic ? '직접 조작' : '자동 산책'}
       </button>
       <label class="row">
@@ -281,7 +329,15 @@
           <strong>우리의 작은 집</strong>
           <label class="stack">
             집 꾸미기
-            <select class="input" value={living?.decoration ?? 'plain'} onchange={(event) => activity({ type: 'decorate', value: event.currentTarget.value as Decoration }, '우리 집을 새롭게 꾸몄어요!')}>
+            <select
+              class="input"
+              value={living?.decoration ?? 'plain'}
+              onchange={(event) =>
+                activity(
+                  { type: 'decorate', value: event.currentTarget.value as Decoration },
+                  '우리 집을 새롭게 꾸몄어요!',
+                )}
+            >
               {#each DECORATIONS as item (item)}
                 <option value={item}>{decorationNames[item]}</option>
               {/each}
@@ -291,16 +347,27 @@
       {:else if place?.id === 'garden'}
         <div class="well stack">
           <strong>정원 · {gardenNames[living?.garden ?? 'empty']}</strong>
-          <button type="button" class="btn" disabled={living?.garden === 'bloom'} onclick={() => activity({ type: 'garden' }, '우리 정원을 함께 돌봤어요!')}>
+          <button
+            type="button"
+            class="btn"
+            disabled={living?.garden === 'bloom'}
+            onclick={() => activity({ type: 'garden' }, '우리 정원을 함께 돌봤어요!')}
+          >
             {living?.garden === 'empty' ? '씨앗 심기' : '물 주기'}
           </button>
         </div>
       {:else if place?.id === 'bridge' || place?.id === 'shore'}
-        <button type="button" class="btn" disabled={living?.fish.length === 3} onclick={() => activity({ type: 'fish' }, '물고기를 관찰하고 기록했어요!')}>
+        <button
+          type="button"
+          class="btn"
+          disabled={living?.fish.length === 3}
+          onclick={() => activity({ type: 'fish' }, '물고기를 관찰하고 기록했어요!')}
+        >
           낚시하기 · 관찰 {living?.fish.length ?? 0}/3
         </button>
       {/if}
     {/if}
+    <button type="button" class="btn" onclick={rememberTravel}>오늘의 여행 추억 남기기</button>
     <details class="stack">
       <summary>생활 도감</summary>
       <p>정원: {gardenNames[living?.garden ?? 'empty']}</p>
@@ -366,10 +433,18 @@
     border: 2px solid #8a593d;
     font-size: clamp(12px, 3vw, 24px);
   }
-  .house[data-decor='lantern'] { background: #ffe29a; }
-  .house[data-decor='flowers'] { background: #f4b3c6; }
-  .house[data-decor='books'] { background: #bfccd9; }
-  .resident { background: #bce2bc; }
+  .house[data-decor='lantern'] {
+    background: #ffe29a;
+  }
+  .house[data-decor='flowers'] {
+    background: #f4b3c6;
+  }
+  .house[data-decor='books'] {
+    background: #bfccd9;
+  }
+  .resident {
+    background: #bce2bc;
+  }
   .tiles {
     position: absolute;
     inset: 0;
