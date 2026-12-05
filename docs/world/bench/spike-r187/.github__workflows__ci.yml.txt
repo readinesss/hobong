@@ -1,0 +1,22 @@
+name: CI
+on:
+  push:
+    branches: ['**']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  spike:
+    name: W0-03 diagnostic only — WebGL2 r187 six runs
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      - run: npm ci
+      - run: npm install --no-save --package-lock=false --ignore-scripts three@0.187.0
+      - run: npx playwright install --with-deps chromium
+      - run: npx vite build --config vite.spike.config.mjs
+      - run: node scripts/world-three-spike.mjs
