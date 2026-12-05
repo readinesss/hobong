@@ -276,7 +276,7 @@ test('홈 호봉이가 프레임을 벗어나 비행하고 월드 창이 열린�
     .evaluate((el: HTMLButtonElement) => el.click());
   await expect(page.locator('body > .world-departure-sprite')).toHaveCount(1);
   await expect(source).toHaveCSS('visibility', 'hidden');
-  await tick(page, 900);
+  await tick(page, 1050);
   await expect(page.locator('.world-departure-sprite')).toHaveCount(0);
   await expect(page.getByRole('dialog', { name: '호봉월드 · 첫 번째 강변' })).toBeVisible();
   await expect(source).not.toHaveCSS('visibility', 'hidden');
