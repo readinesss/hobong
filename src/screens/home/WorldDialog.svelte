@@ -103,7 +103,7 @@
     stick = { x: x / scale, y: y / scale };
   }
   function startStick(event: PointerEvent) {
-    if (stickId !== null || indoors || menuOpen || (flight && !air)) return;
+    if (event.button !== 0 || stickId !== null || indoors || menuOpen || (flight && !air)) return;
     event.preventDefault();
     mapButton?.focus({ preventScroll: true });
     stickId = event.pointerId;
@@ -729,7 +729,7 @@
             type="button"
             class="btn"
             onpointerdown={(event) => {
-              event.currentTarget.focus({ preventScroll: true });
+              event.preventDefault();
               event.currentTarget.setPointerCapture(event.pointerId);
               climb = control.sign;
             }}
@@ -737,7 +737,7 @@
             onpointercancel={() => (climb = 0)}
             onlostpointercapture={() => (climb = 0)}
             onblur={() => (climb = 0)}
-            onclick={() => advanceAir([], 0.05, control.sign * 5)}
+            onclick={(event) => { if (event.detail === 0) advanceAir([], 0.05, control.sign * 5); }}
           >
             {control.label}
           </button>
@@ -769,7 +769,7 @@
       aria-label="탐험 지도. 위치 {point.x}, {point.y}. 방향키로 이동, Enter로 상호작용"
       onkeydown={keys}
       onkeyup={keyup}
-      onblur={clearInput}
+      onblur={() => { held = []; nextWalkAt = 0; }}
       onpointerdown={beginOrbit}
       onpointermove={orbit}
       onpointerup={endOrbit}
@@ -882,7 +882,7 @@
       <div class="game-name"><strong>호봉월드</strong><small>{indoors ? '우리 집' : (place?.name ?? '바람의 마을')}</small></div>
       <button type="button" class="game-chip" aria-expanded={menuOpen} onclick={toggleMenu}>{menuOpen ? '닫기 메뉴' : '메뉴 ☰'}</button>
     </div>
-    <button type="button" class="joystick" aria-label="이동 조이스틱" disabled={indoors || menuOpen}
+    <button type="button" class="joystick" aria-label="이동 조이스틱" disabled={indoors || menuOpen || (!!flight && !air)}
       onpointerdown={startStick} onpointermove={updateStick} onpointerup={stopStick}
       onpointercancel={stopStick} onlostpointercapture={stopStick}>
       <span class="stick-ring"></span>
@@ -892,6 +892,9 @@
       {#if air}{@render altitudeButtons(air.altitude)}{/if}
       <button type="button" class="game-action" disabled={indoors} onclick={() => toggleFlight(true)}>{flight ? '착지 (F)' : '비행 (F)'}</button>
       <button type="button" class="game-action action-main" onclick={interact}>{flight ? '내려가기' : '교감 (E)'}</button>
+      {#if voxel && place?.id === 'home' && !flight && !menuOpen}
+        <button type="button" class="game-chip" onclick={toggleRoom}>{indoors ? '집 밖으로' : '집 입장'}</button>
+      {/if}
       <button type="button" class="game-chip" onclick={resetCamera}>카메라 리셋</button>
     </div>
     <div class="game-toast" aria-hidden="true">{message}</div>
