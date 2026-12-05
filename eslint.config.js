@@ -49,6 +49,39 @@ export default ts.config(
     },
   },
   {
+    files: ['src/world/core/**/*.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            'svelte',
+            'svelte/*',
+            '**/*.svelte',
+            '**/render/**',
+            '**/ui/**',
+            '**/screens/**',
+            '**/lib/app/**',
+            '**/save/**',
+          ],
+        },
+      ],
+      'no-restricted-globals': [
+        'error',
+        'window',
+        'document',
+        'navigator',
+        'localStorage',
+        'sessionStorage',
+        'indexedDB',
+        'requestAnimationFrame',
+        'setTimeout',
+        'setInterval',
+        'performance',
+      ],
+    },
+  },
+  {
     files: ['scripts/**', 'tests/**', '*.config.*'],
     rules: { 'no-console': 'off' },
   },
