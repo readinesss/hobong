@@ -637,7 +637,7 @@
             {#if formGreeting}
               <p class="cap note center" id="form-meeting-reply" role="status">{formGreeting}</p>
             {/if}
-            <div class="win-body" onfocusout={onFormFocusOut}>
+            <div class="win-body" data-own-scroll onfocusout={onFormFocusOut}>
               <ProfileForm
                 {draft}
                 askPayday
