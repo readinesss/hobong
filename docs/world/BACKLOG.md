@@ -16,7 +16,7 @@
 - 손댈 곳: `src/App.svelte`, `src/screens/home/StatusWindow.svelte`, `src/screens/home/LifeDialog.svelte`, `src/lib/app/nav.svelte.ts`
 
 ### W0-02 · 월드 저장을 키 하나로
-- 상태: 대기 · 트랙: F · 크기: M · 의존: 없음
+- 상태: 완료(11b6ea7) · 트랙: F · 크기: M · 의존: 없음
 - 목표: `hobong.world-postcards.v1`·`world-scenery.v1`·`world-life.v1` 을 `hobong.world.v1` 한 키(구획별, WD-005)로 옮긴다. 여정 파일(`hobong-journey-v1.json`) 내보내기·불러오기를 넣는다.
 - 완료 기준:
   - 옛 키 세 개가 있는 저장으로 들어가면 값이 그대로 보이고 새 키에 쓰인다. 옛 키는 새 키 쓰기에 성공한 뒤에만 지운다.
