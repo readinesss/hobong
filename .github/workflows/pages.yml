@@ -1,6 +1,10 @@
-# 기본 브랜치의 CI(린트·단위·빌드·3엔진 e2e)가 성공하면, 바로 그 커밋의 단일 HTML을 GitHub Pages에 올린다.
+# 기본 브랜치의 CI(린트·단위·빌드·3엔진 e2e)가 성공하면, 그 CI가 검증하고 올린 단일 HTML을 GitHub Pages에 올린다.
 # CI가 실패하거나 취소된 커밋은 운영으로 나가지 않는다(docs/PLAN.md '방향 재설정' P0-2).
-# 손으로 돌리면(workflow_dispatch) 고른 브랜치가 기본 브랜치일 때만 그 커밋을 배포한다.
+# 손으로 돌리면(workflow_dispatch) 고른 브랜치가 기본 브랜치일 때만, 그 커밋의 성공한 CI 결과물을 배포한다.
+#
+# 이 워크플로는 코드를 체크아웃하거나 실행하지 않는다. 권한 있는 workflow_run 에서 커밋 코드를 다시 돌리면
+# 기본 브랜치의 캐시를 오염시킬 길이 생긴다(CodeQL 'Cache Poisoning via execution of untrusted code').
+# 받은 파일을 그대로 올리므로, 운영에 나가는 파일은 CI가 e2e 로 검증한 바로 그 파일이다.
 #
 # 처음 한 번은 저장소 관리자가 켜야 한다.
 #   Settings → Pages → Build and deployment → Source: "GitHub Actions"
@@ -57,32 +61,38 @@ jobs:
           fi
 
   build:
-    name: 빌드
+    name: CI 결과물 받기
     needs: probe
     if: ${{ needs.probe.outputs.ready == 'true' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 10
+    permissions:
+      actions: read
     steps:
-      # CI가 확인한 바로 그 커밋을 빌드한다(그 사이 기본 브랜치가 더 나아갔어도 섞지 않는다).
-      - uses: actions/checkout@v7
-        with:
-          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
-
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: .nvmrc
-          cache: npm
-
-      - run: npm ci
-
-      # 배포 전에 한 번 더 확인한다: 계산이 틀린 채로 나가면 안 된다.
-      - run: npm test
-
-      - run: npm run build
+      # CI의 'hobong-html' 결과물(dist/hobong.html)을 받는다. dist/index.html 은 빌드가 만드는 같은 파일의 사본이다
+      # (scripts/postbuild.mjs). 그 사이 기본 브랜치가 더 나아갔어도 CI가 검증한 커밋의 파일만 쓴다.
+      - name: CI가 검증한 단일 HTML 받기
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          SHA: ${{ github.sha }}
+        run: |
+          if [ -z "$RUN_ID" ]; then
+            # 손으로 돌릴 때: 이 커밋의 성공한 CI(push) 실행을 찾는다. 없으면 배포하지 않는다.
+            RUN_ID="$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/ci.yml/runs?head_sha=${SHA}&event=push&status=success&per_page=1" --jq '.workflow_runs[0].id // empty')"
+            if [ -z "$RUN_ID" ]; then
+              echo "::error title=배포하지 않습니다::${SHA} 커밋에 성공한 CI 실행이 없어요. CI가 끝난 뒤 다시 돌려 주세요."
+              exit 1
+            fi
+          fi
+          gh run download "$RUN_ID" --repo "$GITHUB_REPOSITORY" --name hobong-html --dir site
+          test -s site/hobong.html
+          cp site/hobong.html site/index.html
+          ls -l site
 
       - uses: actions/upload-pages-artifact@v5
         with:
-          path: dist
+          path: site
 
   deploy:
     name: 배포
