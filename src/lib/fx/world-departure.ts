@@ -61,24 +61,24 @@ export function departWorld(
   source.style.visibility = 'hidden';
   const cx = bounds.left + bounds.width / 2;
   const cy = bounds.top + bounds.height / 2;
-  const dx = Math.min(window.innerWidth * 0.65, window.innerWidth - cx + bounds.width * 0.35);
-  const dy = -Math.max(cy + bounds.height * 0.6, 220);
+  const dx = Math.max(100, window.innerWidth - cx + bounds.width * 0.4);
+  const dy = -Math.max(cy + bounds.height * 0.6, 260);
   const animation = flyer.animate(
     [
       { transform: 'translate(0,0) scale(1)', offset: 0 },
-      { transform: 'translate(0,9px) scale(1.08,.91)', offset: 0.14 },
-      { transform: 'translate(12px,-26px) rotate(-9deg) scale(.96,1.07)', offset: 0.28 },
+      { transform: 'translate(0,9px) scale(1.08,.91)', offset: 0.1 },
+      { transform: 'translate(12px,-46px) rotate(-9deg) scale(.96,1.07)', offset: 0.21 },
       {
-        transform: `translate(${dx * 0.34}px,${dy * 0.32}px) rotate(14deg) scale(1.06,.89)`,
-        offset: 0.46,
+        transform: `translate(${dx * 0.30}px,${dy * 0.40}px) rotate(14deg) scale(1.06,.89)`,
+        offset: 0.4,
       },
       {
-        transform: `translate(${dx * 0.62}px,${dy * 0.65}px) rotate(-7deg) scale(.91,1.04)`,
+        transform: `translate(${dx * 0.64}px,${dy * 0.71}px) rotate(-7deg) scale(.91,1.04)`,
         offset: 0.67,
       },
       { transform: `translate(${dx}px,${dy}px) rotate(13deg) scale(.75)`, opacity: 0, offset: 1 },
     ],
-    { duration: 760, easing: 'ease-in-out', fill: 'both' },
+    { duration: 900, easing: 'linear', fill: 'both' },
   );
   let active = true;
   let flap = 0;
@@ -88,12 +88,12 @@ export function departWorld(
   function drawFlying() {
     ctx!.clearRect(0, 0, flyer.width, flyer.height);
     // Pixel wings are drawn behind the real customized body; no generic replacement sprite.
-    const lift = [5, 0, -4, 0][flap % 4]!;
+    const lift = [8, 1, -7, 1][flap % 4]!;
     for (const side of [-1, 1]) {
-      for (let i = 0; i < 8; i += 1) {
-        const x = side < 0 ? 17 - i : 30 + i;
-        const y = 27 - Math.round((lift * i) / 7);
-        const h = 6 - Math.floor(i / 2);
+      for (let i = 0; i < 12; i += 1) {
+        const x = side < 0 ? 15 - i : 32 + i;
+        const y = 27 - Math.round((lift * i) / 11);
+        const h = 7 - Math.floor(i / 2);
         ctx!.fillStyle = feather;
         ctx!.fillRect(x * scale, y * scale, scale, h * scale);
         ctx!.fillStyle = wing;
@@ -106,7 +106,7 @@ export function departWorld(
   const lift = window.setTimeout(() => {
     drawFlying();
     flapping = window.setInterval(drawFlying, 85);
-  }, 120);
+  }, 90);
   function finish(navigate: boolean) {
     if (!active) return;
     active = false;
@@ -129,7 +129,7 @@ export function departWorld(
   }
   document.addEventListener('visibilitychange', visibility);
   window.addEventListener('hashchange', cancel);
-  const deadline = window.setTimeout(() => finish(true), 850);
+  const deadline = window.setTimeout(() => finish(true), 1000);
   void animation.finished.then(() => finish(true), cancel);
   return cancel;
 }
