@@ -206,51 +206,17 @@ for (const [role, label] of [
     const hourly = dialog.locator('p').filter({ hasText: /^시급:/ });
     await hourly.getByRole('button', { name: '금액 가려짐, 클릭하면 금액 보기' }).click();
     await expect(hourly).toContainText('12,000원');
-    if (role === 'worker') {
-      await dialog.getByText('연장·야간·휴일 가산임금 참고 계산', { exact: true }).click();
-      await expect(dialog.getByLabel('확인한 통상시급 (원)')).toHaveCount(0);
-      await dialog.getByLabel('제56조 적용 대상임을 확인했어요.').check();
-      await dialog.getByLabel('확인한 통상시급 (원)').fill('12000');
-      await dialog.getByLabel('휴일 제외 법정 연장근로 (분)').fill('60');
-      await dialog.getByLabel('야간근로 (분, 22시~06시)').fill('60');
-      await expect(dialog.getByText('가산분 참고액: 12,000원')).toBeVisible();
-      await dialog.getByText('주휴수당 참고 계산', { exact: true }).click();
-      await dialog.getByLabel('유급 주휴 적용과 해당 주 개근 요건을 확인했어요.').check();
-      await dialog.getByLabel('4주 소정근로시간 합계 (분)').fill('4800');
-      await dialog.getByLabel('비교 통상근로자의 4주 소정근로일수').fill('20');
-      await dialog.getByLabel('주휴 계산용 확인 시급 (원)').fill('12000');
-      await expect(dialog.getByText('1회 주휴 참고액: 48,000원')).toBeVisible();
-      await dialog.getByText('법정 연차 발생량 참고 계산', { exact: true }).click();
-      await dialog.getByLabel('적용 대상이며 발생 요건과 근로관계 존속을 확인했어요.').check();
-      await dialog.getByLabel('발생 기준일 현재 완료한 계속근로 연수').fill('3');
-      await dialog.getByLabel('확인한 발생 유형').selectOption('annual');
-      await expect(dialog.getByText('발생량 참고: 16일')).toBeVisible();
-      await dialog.getByLabel('단시간근로자의 시간 단위로 환산해요.').check();
-      await dialog.getByLabel('나의 평균 주 소정근로시간 (분)').fill('1200');
-      await dialog.getByLabel('비교 통상근로자의 주 소정근로시간 (분)').fill('2400');
-      await expect(dialog.getByText('시간 환산 참고: 64시간')).toBeVisible();
-      await dialog.getByText('퇴직금 참고 계산', { exact: true }).click();
-      await dialog
-        .getByLabel('퇴직금제도 적용, 계속근로 1년 이상 및 주 15시간 요건을 확인했어요.')
-        .check();
-      await dialog.getByLabel('확인된 퇴직금 산정용 계속근로일수').fill('730');
-      await dialog.getByLabel('확인된 1일 평균임금 (원)').fill('100000');
-      await dialog.getByLabel('확인된 1일 통상임금 (원)').fill('120000');
-      await expect(dialog.getByText('퇴직금 세전 참고액: 7,200,000원')).toBeVisible();
-      await dialog.getByText('근로자 4대 보험·실수령 참고 계산', { exact: true }).click();
-      await dialog
-        .getByLabel('일반 근로자이며 각 보험의 적용 여부와 산정기준을 확인했어요.')
-        .check();
-      await dialog.getByLabel('국민연금 확정 기준소득월액 (원)').fill('2000000');
-      await dialog.getByLabel('건강보험 확정 보수월액 (원)').fill('2000000');
-      await dialog.getByLabel('고용보험 확정 산정 보수 (원)').fill('2000000');
-      await dialog.getByLabel('월 세전 총지급액 (원)').fill('2000000');
-      await expect(dialog.getByText('실수령 참고액: 미확인')).toBeVisible();
-      await dialog.getByLabel('확인된 세금·보험 외 기타 공제 합계 (원)').fill('30000');
-      const net = dialog.locator('p').filter({ hasText: /^실수령 참고액:/ });
-      await net.getByRole('button', { name: '금액 가려짐, 클릭하면 금액 보기' }).click();
-      await expect(net).toContainText('1,775,652원');
-    }
+    // 근로기준법 참고 계산은 원문 대조 체계에 들어오기 전까지 준비 중이다(소유자 결정 D2,
+    // labor-reference-status.ts). 계산기는 열리지 않고 금액도 보이지 않는다
+    await expect(dialog.locator('#labor-reference-pending')).toContainText('준비 중');
+    for (const name of [
+      '연장·야간·휴일 가산임금 참고 계산',
+      '주휴수당 참고 계산',
+      '법정 연차 발생량 참고 계산',
+      '퇴직금 참고 계산',
+      '근로자 4대 보험·실수령 참고 계산',
+    ])
+      await expect(dialog.getByText(name, { exact: true })).toHaveCount(0);
     expect(await storedData(page)).toBeNull();
     await dialog.getByRole('button', { name: '시작 화면으로' }).click();
     await expect(page.getByRole('button', { name: '나의 생활 기록 이어하기' })).toBeFocused();

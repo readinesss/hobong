@@ -17,6 +17,12 @@
   import Sprite from '../../lib/ui/Sprite.svelte';
   import Win from '../../lib/ui/Win.svelte';
   import LookEditor from '../customize/LookEditor.svelte';
+  import { downloadText } from '../../lib/app/files.ts';
+  import {
+    APPEARANCE_FILE,
+    appearanceOf,
+    serializeAppearance,
+  } from '../../world/appearance/contract.ts';
 
   /** 카드처럼 기분·시간대와 상관없는 근무 중 모습 */
   const current = $derived(
@@ -45,6 +51,17 @@
       open();
     }
   });
+  /** 외형 파일(WD-003): 다른 출처의 호봉월드에서 불러온다. 외형 열거값만 담는다 */
+  function exportAppearance() {
+    const ok = downloadText(serializeAppearance(appearanceOf(current)), APPEARANCE_FILE);
+    app.toast(
+      ok
+        ? '외형 파일을 내려받기 시작했어요. 모습만 담기고 내 정보는 들어가지 않아요.'
+        : '외형 파일을 내려받지 못했어요.',
+      ok ? 'good' : 'warn',
+      ok ? 'icon-check' : 'icon-warn',
+    );
+  }
   function save() {
     // 고른 것이 저장값과 같으면 저장하지 않는다(백업 뒤 바뀐 횟수를 늘리지 않게)
     if (sameLook(draft, view.characterLook)) {
@@ -76,7 +93,12 @@
       <button type="button" class="btn" onclick={open}>
         <Icon name="icon-pencil" /> 꾸미기
       </button>
+      <button type="button" class="btn" onclick={exportAppearance}>외형 파일 내보내기</button>
     </div>
+    <p class="cap muted">
+      외형 파일({APPEARANCE_FILE})에는 형태·색·장식·소품만 담겨요. 호봉·직급·이름 같은 내 정보는
+      들어가지 않아요.
+    </p>
   </div>
 </Win>
 

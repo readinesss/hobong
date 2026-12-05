@@ -1,0 +1,531 @@
+{
+  "schema": "research-evidence-v2",
+  "date": "2026-12-04",
+  "status": "single-review visual transcription of specified annex versions; effective linkage, bytes/hash, second-review and product import not approved",
+  "annexes": [
+    {
+      "scope": "nationalResearchGuidance",
+      "law": "연구직 및 지도직공무원의 임용 등에 관한 규정",
+      "annex": "별표 1",
+      "annexRevision": "2024-12-31",
+      "bodyEffective": "2026-08-01",
+      "body": "https://www.law.go.kr/LSW/lsInfoR.do?ancYnChk=0&chrClsCd=010202&efYd=20260801&lsiSeq=287533",
+      "pdf": "https://www.law.go.kr/LSW/flDownload.do?flSeq=166399147",
+      "pageCount": 2,
+      "rankPrefix": "",
+      "counts": {
+        "series": 18,
+        "jikryu": 63
+      },
+      "rows": [
+        {
+          "group": "학예",
+          "kind": "research",
+          "series": "학예연구",
+          "jikryu": [
+            "학예일반",
+            "미술",
+            "국악",
+            "국어"
+          ],
+          "pages": [
+            1
+          ]
+        },
+        {
+          "group": "학예",
+          "kind": "research",
+          "series": "편사연구",
+          "jikryu": [
+            "편사"
+          ],
+          "pages": [
+            1
+          ]
+        },
+        {
+          "group": "학예",
+          "kind": "research",
+          "series": "기록연구",
+          "jikryu": [
+            "기록관리"
+          ],
+          "pages": [
+            1
+          ]
+        },
+        {
+          "group": "학예",
+          "kind": "research",
+          "series": "심리연구",
+          "jikryu": [
+            "심리"
+          ],
+          "pages": [
+            1
+          ]
+        },
+        {
+          "group": "학예",
+          "kind": "research",
+          "series": "인사연구",
+          "jikryu": [
+            "시험개발",
+            "인재개발",
+            "성과관리",
+            "재해예방보상",
+            "연금재정"
+          ],
+          "pages": [
+            1
+          ]
+        },
+        {
+          "group": "과학기술",
+          "kind": "research",
+          "series": "공업연구",
+          "jikryu": [
+            "기계",
+            "전기",
+            "전자",
+            "정보통신",
+            "금속",
+            "섬유",
+            "화공",
+            "화학",
+            "산업경영",
+            "물리"
+          ],
+          "pages": [
+            1
+          ]
+        },
+        {
+          "group": "과학기술",
+          "kind": "research",
+          "series": "농업연구",
+          "jikryu": [
+            "작물",
+            "농업환경",
+            "작물보호",
+            "농업경영",
+            "산업곤충",
+            "원예",
+            "생명유전",
+            "농촌생활",
+            "축산",
+            "농공",
+            "농식품개발"
+          ],
+          "pages": [
+            1,
+            2
+          ]
+        },
+        {
+          "group": "과학기술",
+          "kind": "research",
+          "series": "임업연구",
+          "jikryu": [
+            "임업",
+            "산림조경"
+          ],
+          "pages": [
+            2
+          ]
+        },
+        {
+          "group": "과학기술",
+          "kind": "research",
+          "series": "수의연구",
+          "jikryu": [
+            "수의"
+          ],
+          "pages": [
+            2
+          ]
+        },
+        {
+          "group": "과학기술",
+          "kind": "research",
+          "series": "해양수산연구",
+          "jikryu": [
+            "해양환경",
+            "수산자원",
+            "수산양식",
+            "수산공학",
+            "수산가공",
+            "수산경제"
+          ],
+          "pages": [
+            2
+          ]
+        },
+        {
+          "group": "과학기술",
+          "kind": "research",
+          "series": "기상연구",
+          "jikryu": [
+            "기상",
+            "지진"
+          ],
+          "pages": [
+            2
+          ]
+        },
+        {
+          "group": "과학기술",
+          "kind": "research",
+          "series": "보건연구",
+          "jikryu": [
+            "의학",
+            "약학",
+            "공중보건"
+          ],
+          "pages": [
+            2
+          ]
+        },
+        {
+          "group": "과학기술",
+          "kind": "research",
+          "series": "환경연구",
+          "jikryu": [
+            "환경"
+          ],
+          "pages": [
+            2
+          ]
+        },
+        {
+          "group": "과학기술",
+          "kind": "research",
+          "series": "시설연구",
+          "jikryu": [
+            "토목",
+            "건축"
+          ],
+          "pages": [
+            2
+          ]
+        },
+        {
+          "group": "과학기술",
+          "kind": "research",
+          "series": "안전연구",
+          "jikryu": [
+            "안전관리",
+            "재난관리",
+            "치안관리"
+          ],
+          "pages": [
+            2
+          ]
+        },
+        {
+          "group": "과학기술",
+          "kind": "research",
+          "series": "통계연구",
+          "jikryu": [
+            "통계"
+          ],
+          "pages": [
+            2
+          ]
+        },
+        {
+          "group": "과학기술",
+          "kind": "guidance",
+          "series": "농촌지도",
+          "jikryu": [
+            "작물",
+            "농업경영",
+            "산업곤충",
+            "원예",
+            "축산",
+            "농촌사회",
+            "농업공학",
+            "농촌생활"
+          ],
+          "pages": [
+            2
+          ]
+        },
+        {
+          "group": "과학기술",
+          "kind": "guidance",
+          "series": "어촌지도",
+          "jikryu": [
+            "어촌"
+          ],
+          "pages": [
+            2
+          ]
+        }
+      ]
+    },
+    {
+      "scope": "localResearchGuidance",
+      "law": "지방 연구직 및 지도직공무원의 임용 등에 관한 규정",
+      "annex": "별표 1",
+      "annexRevision": "2025-06-02",
+      "bodyEffective": "2026-03-17",
+      "body": "https://www.law.go.kr/LSW/lsInfoP.do?ancYnChk=0&chrClsCd=010202&efYd=20260317&lsiSeq=284503",
+      "pdf": "https://www.law.go.kr/LSW/flDownload.do?flSeq=162397083",
+      "pageCount": 2,
+      "rankPrefix": "지방",
+      "counts": {
+        "series": 14,
+        "jikryu": 55
+      },
+      "rows": [
+        {
+          "group": "학예",
+          "kind": "research",
+          "series": "학예연구",
+          "jikryu": [
+            "학예일반",
+            "미술",
+            "국악",
+            "국어"
+          ],
+          "pages": [
+            1
+          ]
+        },
+        {
+          "group": "학예",
+          "kind": "research",
+          "series": "편사연구",
+          "jikryu": [
+            "편사"
+          ],
+          "pages": [
+            1
+          ]
+        },
+        {
+          "group": "학예",
+          "kind": "research",
+          "series": "기록연구",
+          "jikryu": [
+            "기록관리"
+          ],
+          "pages": [
+            1
+          ]
+        },
+        {
+          "group": "과학기술",
+          "kind": "research",
+          "series": "공업연구",
+          "jikryu": [
+            "기계",
+            "전기",
+            "전자",
+            "금속",
+            "섬유",
+            "화공",
+            "화학",
+            "산업경영",
+            "물리"
+          ],
+          "pages": [
+            1
+          ]
+        },
+        {
+          "group": "과학기술",
+          "kind": "research",
+          "series": "농업연구",
+          "jikryu": [
+            "작물",
+            "농업환경",
+            "작물보호",
+            "농업경영",
+            "산업곤충",
+            "원예",
+            "생명유전",
+            "농촌생활",
+            "축산",
+            "농공",
+            "농식품개발"
+          ],
+          "pages": [
+            1
+          ]
+        },
+        {
+          "group": "과학기술",
+          "kind": "research",
+          "series": "녹지연구",
+          "jikryu": [
+            "임업",
+            "조경"
+          ],
+          "pages": [
+            1
+          ]
+        },
+        {
+          "group": "과학기술",
+          "kind": "research",
+          "series": "수의연구",
+          "jikryu": [
+            "수의"
+          ],
+          "pages": [
+            1
+          ]
+        },
+        {
+          "group": "과학기술",
+          "kind": "research",
+          "series": "해양수산연구",
+          "jikryu": [
+            "해양환경",
+            "수산자원",
+            "수산양식",
+            "수산공학",
+            "수산가공",
+            "수산경제"
+          ],
+          "pages": [
+            1
+          ]
+        },
+        {
+          "group": "과학기술",
+          "kind": "research",
+          "series": "보건연구",
+          "jikryu": [
+            "의학",
+            "약학",
+            "공중보건"
+          ],
+          "pages": [
+            2
+          ]
+        },
+        {
+          "group": "과학기술",
+          "kind": "research",
+          "series": "환경연구",
+          "jikryu": [
+            "환경"
+          ],
+          "pages": [
+            2
+          ]
+        },
+        {
+          "group": "과학기술",
+          "kind": "research",
+          "series": "시설연구",
+          "jikryu": [
+            "토목",
+            "건축"
+          ],
+          "pages": [
+            2
+          ]
+        },
+        {
+          "group": "과학기술",
+          "kind": "research",
+          "series": "방재안전연구",
+          "jikryu": [
+            "안전관리",
+            "재난관리"
+          ],
+          "pages": [
+            2
+          ]
+        },
+        {
+          "group": "과학기술",
+          "kind": "guidance",
+          "series": "농촌지도",
+          "jikryu": [
+            "작물",
+            "농업경영",
+            "임업",
+            "산업곤충",
+            "원예",
+            "축산",
+            "가축위생",
+            "농촌사회",
+            "농업공학",
+            "농업토목",
+            "농촌생활"
+          ],
+          "pages": [
+            2
+          ]
+        },
+        {
+          "group": "과학기술",
+          "kind": "guidance",
+          "series": "어촌지도",
+          "jikryu": [
+            "어촌"
+          ],
+          "pages": [
+            2
+          ]
+        }
+      ]
+    }
+  ],
+  "recruitment": [
+    {
+      "year": 2020,
+      "official": "https://www.mpm.go.kr/mpm/comm/newsPress/newsPressRelease/?boardId=bbs_0000000000000029&category=&cntId=3030&mode=view&pageIdx=123",
+      "state": "official-announcement-only",
+      "unit": null
+    },
+    {
+      "year": 2022,
+      "official": "https://www.mpm.go.kr/mpm/comm/newsPress/newsPressRelease//?boardId=bbs_0000000000000029&category=&cntId=3397&mode=view&pageIdx=65",
+      "mirror": "https://att.pmg.co.kr/EtcData/board/3406/2022%EB%85%84%EB%8F%84%20%EA%B5%AD%EA%B0%80%EA%B3%B5%EB%AC%B4%EC%9B%90%209%EA%B8%89%20%EA%B3%B5%EA%B0%9C%EA%B2%BD%EC%9F%81%EC%B1%84%EC%9A%A9%20%ED%95%84%EA%B8%B0%EC%8B%9C%ED%97%98%20%ED%95%A9%EA%B2%A9%EC%84%A0%28pdf%29.pdf",
+      "page": 2,
+      "state": "mirror-visual-row",
+      "unit": "행정(경찰청:일반)"
+    },
+    {
+      "year": 2023,
+      "official": "https://www.mpm.go.kr/mpm/comm/newsPress/newsPressRelease/?boardId=bbs_0000000000000029&category=&cntId=3634&mode=view&pageIdx=44",
+      "state": "official-mentions-unit",
+      "unit": "경찰청"
+    },
+    {
+      "year": 2024,
+      "official": "https://www.mpm.go.kr/mpm/comm/newsPress/newsPressRelease/?boardId=bbs_0000000000000029&category=null&cntId=3871&mode=view&pageIdx=",
+      "state": "official-mentions-unit",
+      "unit": "경찰청"
+    },
+    {
+      "year": 2025,
+      "official": "https://www.korea.kr/news/policyNewsView.do?newsId=148943756",
+      "mirror": "https://tip.moamoang.co.kr/wp-content/uploads/2025/07/2025%EB%85%84%EB%8F%84_%EA%B5%AD%EA%B0%80%EA%B3%B5%EB%AC%B4%EC%9B%90_9%EA%B8%89_%EA%B3%B5%EA%B0%9C%EA%B2%BD%EC%9F%81%EC%B1%84%EC%9A%A9_%ED%95%84%EA%B8%B0%EC%8B%9C%ED%97%98_%ED%95%A9%EA%B2%A9%EC%84%A0.pdf",
+      "page": 2,
+      "state": "mirror-visual-row",
+      "unit": "행정(경찰청 전국:일반)"
+    }
+  ],
+  "blocked": [
+    {
+      "scope": "militaryCivil",
+      "body": "https://www.law.go.kr/LSW/lsInfoP.do?ancYnChk=0&chrClsCd=010202&efYd=20260828&lsiSeq=288953",
+      "reason": "current annex endpoint inaccessible; 2017/2020 annex not used as current"
+    },
+    {
+      "scope": "nationalAssembly",
+      "reason": "latest annex not transcribed this turn"
+    },
+    {
+      "scope": "all recruitment units",
+      "reason": "not a complete official notice archive; exact row/date/revisions and original attachments pending"
+    }
+  ]
+}

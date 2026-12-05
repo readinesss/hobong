@@ -25,6 +25,8 @@ export const KEYS = {
   corrupt: 'hobong.corrupt',
   /** 처음 것이 이미 있을 때 그 뒤에 읽지 못한 저장본 */
   corruptLatest: 'hobong.corrupt.2',
+  /** 외형 DTO(호봉월드용, src/world/appearance). 데이터에서 다시 만들 수 있어 백업하지 않고, 모두 지우면 함께 지운다 */
+  appearance: 'hobong.appearance.v1',
 } as const;
 
 export function memoryStore(): KeyValueStore {
@@ -246,5 +248,6 @@ export function clearCorrupt(store: KeyValueStore): void {
 export function clearAll(store: KeyValueStore): void {
   remove(store, KEYS.data);
   remove(store, KEYS.undo);
+  remove(store, KEYS.appearance);
   clearCorrupt(store);
 }

@@ -1,15 +1,10 @@
+# Windows 위젯 시제품 빌드 — 보류(소유자 결정 D3, docs/REVIEW-2026-12-05.md).
+# 위젯은 웹앱(hobong.html)의 CI·검토 범위 밖이다. PR·push 로는 돌지 않고, 필요할 때만
+# Actions → "Windows widget prototype build" → Run workflow 로 손으로 돌린다.
+# 다시 개발하기로 하면 별도 저장소로 옮기는 것을 먼저 검토한다.
 name: Windows widget prototype build
 on:
-  pull_request:
-    paths:
-      - 'desktop/Hobong.Widget/**'
-      - '.github/workflows/widget-build.yml'
-  push:
-    branches:
-      - 'codex/integrated-release-20261204'
-    paths:
-      - 'desktop/Hobong.Widget/**'
-      - '.github/workflows/widget-build.yml'
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
