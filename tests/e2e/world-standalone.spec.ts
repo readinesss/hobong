@@ -94,6 +94,13 @@ test('독립 파일에서도 여정 적용, 재시작, 되돌리기가 보존된
   await menu();
   await page.getByLabel('집 꾸미기').selectOption('lantern');
   await expect(page.getByLabel('집 꾸미기')).toHaveValue('lantern');
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () => JSON.parse(localStorage.getItem('hobong.world.v1') ?? '{}').life?.decoration,
+      ),
+    )
+    .toBe('lantern');
   await page.getByLabel('여정 파일 불러오기').setInputFiles({
     name: 'hobong-journey-v1.json',
     mimeType: 'application/json',
@@ -109,6 +116,7 @@ test('독립 파일에서도 여정 적용, 재시작, 되돌리기가 보존된
   });
   await expect(page.getByText('엽서 0/7', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: '이 여정 적용' }).click();
+  await expect(page.getByText('파일의 여정을 적용했어요.')).toBeVisible();
   await expect(page.getByText('엽서 2/7', { exact: true })).toBeVisible();
   await expect(page.getByLabel('집 꾸미기')).toHaveValue('books');
   await page.reload();

@@ -44,7 +44,12 @@ function withDatabaseLock(run: () => WorldSnapshot): Promise<WorldSnapshot> {
     };
   });
 }
-export async function accessJourney(change?: JourneyChange): Promise<WorldSnapshot> {
+// Keep requests from this document in invocation order, including refreshes on focus.
+let tail: Promise<unknown> = Promise.resolve();
+
+export function accessJourney(change?: JourneyChange): Promise<WorldSnapshot> {
   const run = () => (change ? updateJourney(localStorage, change) : loadJourney(localStorage));
-  return withDatabaseLock(run);
+  const result = tail.then(() => withDatabaseLock(run));
+  tail = result.catch(() => undefined);
+  return result;
 }

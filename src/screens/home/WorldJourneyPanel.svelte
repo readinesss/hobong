@@ -34,11 +34,16 @@
     const input = event.currentTarget as HTMLInputElement;
     const file = input.files?.[0];
     input.value = '';
-    const expected = snapshot.data;
     const attempt = ++selection;
     pending = null;
-    if (!file || !expected) return;
+    if (!file) return;
     try {
+      // Finish earlier local edits before taking the import's comparison snapshot.
+      await refresh();
+      await tick();
+      if (attempt !== selection) return;
+      const expected = snapshot.data;
+      if (!expected || !snapshot.writable) throw new Error('unavailable');
       const incoming = parseJourney(await readFileText(file, MAX_JOURNEY_BYTES));
       if (attempt !== selection) return;
       if (!incoming) throw new Error('invalid');
