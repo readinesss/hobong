@@ -486,7 +486,9 @@ test('구버전 탭의 늦은 저장은 명시적으로 확인할 때까지 덮�
   const old = await context.newPage();
   try {
     await openApp(old, { hash: 'home' });
-    await old.evaluate(() => localStorage.setItem('hobong.world-postcards.v1', '["home","garden"]'));
+    await old.evaluate(() =>
+      localStorage.setItem('hobong.world-postcards.v1', '["home","garden"]'),
+    );
     await page.getByText('여정 파일 옮기기', { exact: true }).click();
     await expect(page.getByRole('button', { name: '이전 탭에서 바뀐 구획 적용' })).toBeVisible();
     await expect(page.getByLabel('집 꾸미기')).toBeDisabled();

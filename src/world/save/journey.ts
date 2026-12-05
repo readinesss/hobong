@@ -31,8 +31,7 @@ export interface WorldSnapshot {
   writable: boolean;
 }
 
-const recovered =
-  '읽을 수 없거나 이전 버전과 달라진 기록의 원문을 이 기기에 따로 보관했어요.';
+const recovered = '읽을 수 없거나 이전 버전과 달라진 기록의 원문을 이 기기에 따로 보관했어요.';
 const unknown = '이 버전에서 지원하지 않는 월드 기록이에요. 새 버전에서 열어 주세요.';
 function object(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -126,7 +125,8 @@ function readLegacy(store: KeyValueStore): LegacyRecords {
 }
 const emptyLegacy = (): LegacyRecords => ({ postcards: null, scenery: null, life: null });
 function legacyBaseline(value: unknown): LegacyRecords | null {
-  if (!object(value) || Object.keys(value).sort().join(',') !== 'life,postcards,scenery') return null;
+  if (!object(value) || Object.keys(value).sort().join(',') !== 'life,postcards,scenery')
+    return null;
   const { postcards, scenery, life } = value;
   if (
     (postcards !== null && typeof postcards !== 'string') ||

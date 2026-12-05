@@ -138,7 +138,8 @@ describe('월드 여정 저장', () => {
     const raw = journeyText(trip);
     expect(parseJourney(raw.slice(0, -1) + ',"version":1}')).toBeNull();
     expect(parseJourney(raw.slice(0, -1) + ',"ver\\u0073ion":1}')).toBeNull();
-    const nested = '{"format":"hobong-journey","version":1,"postcards":[],"scenery":[],' +
+    const nested =
+      '{"format":"hobong-journey","version":1,"postcards":[],"scenery":[],' +
       '"life":{"garden":"seed","garden":"empty","decoration":"plain","fish":[],"greeted":false}}';
     expect(parseJourney(nested)).toBeNull();
     expect(parseJourney(raw + '　'.repeat(6000))).toBeNull();
