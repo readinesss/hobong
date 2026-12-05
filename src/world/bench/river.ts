@@ -43,10 +43,13 @@ export function runRiverBench(target: HTMLElement, factory = createWorldRenderer
     engine.nature(nature);
     const actor = { x: 7.5, y: 3.5, z: 0.02, heading: 0 };
     const npc = { x: 5.5, y: 2.5, z: 0.02, heading: 0 };
-    const context = canvas.getContext('webgl');
+    const context = canvas.getContext('webgl2');
     const gpu = context ? String(context.getParameter(context.RENDERER)) : null;
     let visual: { pixels: string; opaque: number } | null = null;
     const samples: number[] = [];
+    const cpuSamples: number[] = [];
+    const skinSamples: number[] = [];
+    const submitSamples: number[] = [];
     let start: number | null = null;
     let last: number | null = null;
     let counts = meshCounts([]);
@@ -61,11 +64,19 @@ export function runRiverBench(target: HTMLElement, factory = createWorldRenderer
         const phase = Math.max(0, Math.min(1, (elapsed - warmup) / duration));
         if (elapsed >= warmup && last !== null) samples.push(now - last);
         last = now;
+        const cpuStart = performance.now();
         const bird = skinBird(rig, { clip: 'idle', time: phase * 10 });
         const neighbor = skinBird(resident, { clip: 'idle', time: phase * 10 });
+        const skinEnd = performance.now();
         engine!.companion(bird);
         engine!.resident(neighbor);
         engine!.draw(riverCamera(phase), actor, false, phase * 10, npc);
+        const submitEnd = performance.now();
+        if (elapsed >= warmup) {
+          skinSamples.push(Math.max(0.001, skinEnd - cpuStart));
+          submitSamples.push(Math.max(0.001, submitEnd - skinEnd));
+          cpuSamples.push(Math.max(0.001, submitEnd - cpuStart));
+        }
         counts = meshCounts([terrain.length, nature.length, bird.length, neighbor.length]);
         if (!visual && context) {
           const rgba = new Uint8Array(canvas.width * canvas.height * 4);
@@ -100,6 +111,9 @@ export function runRiverBench(target: HTMLElement, factory = createWorldRenderer
             durationMs: duration,
             ...counts,
             timing: frameStats(samples),
+            cpuSkin: frameStats(skinSamples),
+            cpuSubmit: frameStats(submitSamples),
+            cpuTotal: frameStats(cpuSamples),
           });
         }
       } catch {

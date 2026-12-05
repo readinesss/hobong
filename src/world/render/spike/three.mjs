@@ -3,7 +3,7 @@ import { VERTEX, FRAGMENT } from '../../../lib/game/world-webgl.ts';
 
 /** Experimental adapter: same shader, same mesh, same WebGL1 context; no new visual features. */
 export function threeRenderer(canvas) {
-  const gl = canvas.getContext('webgl', { alpha: true, antialias: true, depth: true, stencil: false });
+  const gl = canvas.getContext('webgl2', { alpha: true, antialias: true, depth: true, stencil: false });
   if (!gl) return null;
   const renderer = new T.WebGLRenderer({ canvas, context: gl, alpha: true, antialias: true });
   renderer.setPixelRatio(1);
@@ -19,7 +19,7 @@ export function threeRenderer(canvas) {
       uActor:i>=2?1:0, uSky:[0.62,0.78,0.82], uNight:0, uActorPosition:[0,0,0],
     }).map(([key,value])=>[key,{value}]));
     const material = new T.RawShaderMaterial({
-      vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms,
+      vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms, glslVersion:T.GLSL3,
       side: T.DoubleSide, depthTest:true, depthWrite:true, depthFunc:T.LessEqualDepth,
       toneMapped:false, transparent:false, blending:T.NoBlending,
     });

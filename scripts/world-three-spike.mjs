@@ -42,5 +42,5 @@ for(const mode of ['custom','three']){
 const size=statSync(fileURLToPath(new URL('../dist-spike/spike.html',import.meta.url))).size;
 const html=readFileSync(new URL('../dist-spike/spike.html',import.meta.url),'utf8');
 const networkTokens=['fetch','XMLHttpRequest','WebSocket','Worker','importScripts'].filter(token=>new RegExp('\\b'+token+'\\b').test(html));
-const out={commit,threeVersion:'0.160.1',softwareRendering:true,scene:'river-v1',order:runs.map(r=>r.mode),summary,visualParity:runs.filter(r=>r.mode==='three').map(r=>compare(runs[0],r)),spikeBytes:size,networkTokens,runs:runs.map(({visual,...r})=>({...r,opaqueSamples:visual.opaque}))};
+const out={commit,threeVersion:'0.187.0',softwareRendering:true,scene:'river-v1',order:runs.map(r=>r.mode),summary,visualParity:runs.filter(r=>r.mode==='three').map(r=>compare(runs[0],r)),spikeBytes:size,networkTokens,runs:runs.map(({visual,...r})=>({...r,opaqueSamples:visual.opaque}))};
 console.log('COMPARISON_JSON '+JSON.stringify(out));

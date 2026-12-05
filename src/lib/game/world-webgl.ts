@@ -15,8 +15,8 @@ export interface Actor3D {
   heading: number;
 }
 export const VERTEX = `
-attribute vec3 aPosition;
-attribute vec3 aColor;
+in vec3 aPosition;
+in vec3 aColor;
 uniform vec3 uFocus;
 uniform vec3 uOffset;
 uniform vec2 uAngle;
@@ -27,9 +27,9 @@ uniform mediump float uTime;
 uniform float uDistance;
 uniform float uAspect;
 uniform mediump float uActor;
-varying vec3 vColor;
-varying float vDepth;
-varying mediump vec3 vWorld;
+out vec3 vColor;
+out float vDepth;
+out mediump vec3 vWorld;
 void main() {
   vec3 p = aPosition;
   if (uNature > 0.5) {
@@ -62,9 +62,10 @@ uniform float uNight;
 uniform mediump float uTime;
 uniform mediump float uActor;
 uniform vec3 uActorPosition;
-varying vec3 vColor;
-varying float vDepth;
-varying mediump vec3 vWorld;
+in vec3 vColor;
+in float vDepth;
+in mediump vec3 vWorld;
+out vec4 fragmentColor;
 void main() {
   vec3 light = mix(vec3(1.0, 0.98, 0.94), vec3(0.51, 0.63, 0.89), uNight);
   float fog = smoothstep(15.0, 60.0, vDepth);
@@ -86,13 +87,13 @@ void main() {
   float radius = 0.37 + uActorPosition.z * 0.10;
   float shadow = (1.0-smoothstep(radius*0.22,radius,length(vWorld.xy-uActorPosition.xy))) *
     (1.0-uActor) * (1.0-smoothstep(0.16,0.48,vWorld.z)) * 0.28;
-  gl_FragColor = vec4(mix(warm*(1.0-shadow), uSky, fog * 0.92), 1.0);
+  fragmentColor = vec4(mix(warm*(1.0-shadow), uSky, fog * 0.92), 1.0);
 }
 `;
 function shader(gl: WebGLRenderingContext, type: number, source: string): WebGLShader {
   const s = gl.createShader(type);
   if (!s) throw new Error('shader allocation');
-  gl.shaderSource(s, source);
+  gl.shaderSource(s, '#version 300 es\n' + source);
   gl.compileShader(s);
   if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) {
     const message = gl.getShaderInfoLog(s);
@@ -132,7 +133,7 @@ export interface WorldRenderer {
 }
 /** One terrain batch and one character batch, depth-tested in actual perspective. */
 export function createWorldRenderer(canvas: HTMLCanvasElement): WorldRenderer | null {
-  const context = canvas.getContext('webgl', { alpha: true, antialias: true, depth: true });
+  const context = canvas.getContext('webgl2', { alpha: true, antialias: true, depth: true });
   if (!context) return null;
   const gl: WebGLRenderingContext = context;
   const program = programOf(gl);
