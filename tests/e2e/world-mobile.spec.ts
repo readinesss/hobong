@@ -37,8 +37,28 @@ test('모바일 전체 화면 API 제한 시에도 몰입 모드와 종료 버�
   expect(Math.abs(rect.y)).toBeLessThan(2);
   const map = page.getByRole('button', { name: /^탐험 지도/ });
   await expect(map).toBeVisible();
+  const inViewport = async (name: string) => {
+    const b = (await page.getByRole('button', { name, exact: true }).boundingBox())!;
+    const size = page.viewportSize()!;
+    expect(b.x).toBeGreaterThanOrEqual(-1);
+    expect(b.y).toBeGreaterThanOrEqual(-1);
+    expect(b.x + b.width).toBeLessThanOrEqual(size.width + 1);
+    expect(b.y + b.height).toBeLessThanOrEqual(size.height + 1);
+  };
+  for (const label of ['위 이동', '아래 이동', '오른쪽 이동', '비행 (F)', '전체 화면 종료']) {
+    await inViewport(label);
+  }
   await page.getByRole('button', { name: '오른쪽 이동' }).click();
   await expect(map).toHaveAttribute('data-world-x', '2');
+  await page.getByRole('button', { name: '비행 (F)', exact: true }).click();
+  await inViewport('상승 (R)');
+  await inViewport('하강 (V)');
+  await page.setViewportSize({ width: 844, height: 390 });
+  await inViewport('오른쪽 이동');
+  await inViewport('착지 (F)');
+  await inViewport('상승 (R)');
+  await inViewport('전체 화면 종료');
+  await page.getByRole('button', { name: '착지 (F)', exact: true }).click();
   await page.getByRole('button', { name: '전체 화면 종료' }).click();
   await expect(world).toHaveAttribute('data-world-fullscreen', 'false');
 });
