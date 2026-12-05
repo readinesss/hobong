@@ -112,7 +112,7 @@
   let groundPosition = $state<Point | null>(null);
   let stick = $state<Point>({ x: 0, y: 0 });
   let stickId: number | null = null;
-  const captures = new Map<number, HTMLElement>();
+  const captures = new SvelteMap<number, HTMLElement>();
   function capture(event: PointerEvent) {
     const element = event.currentTarget as HTMLElement;
     element.setPointerCapture(event.pointerId);
