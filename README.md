@@ -178,7 +178,7 @@ tests/           단위 테스트, 종단 테스트
 | 워크플로 | 언제 | 하는 일 |
 |---|---|---|
 | [CI](.github/workflows/ci.yml) | 푸시·PR | 린트·포맷·타입·단위 테스트·빌드 뒤 Chromium·Firefox·WebKit에서 종단 테스트. `hobong.html` 을 Artifacts로 |
-| [Pages 배포](.github/workflows/pages.yml) | 기본 브랜치 푸시 | 단일 HTML을 GitHub Pages로 (Settings → Pages → Source: GitHub Actions 를 켠 뒤부터) |
+| [Pages 배포](.github/workflows/pages.yml) | 기본 브랜치의 CI 성공 뒤 | CI가 확인한 그 커밋의 단일 HTML을 GitHub Pages로 (Settings → Pages → Source: GitHub Actions 를 켠 뒤부터) |
 | [릴리스](.github/workflows/release.yml) | 태그 `v*.*.*` 또는 수동 | `hobong.html` 과 체크섬을 Release에 첨부 |
 | [규정 데이터 점검](.github/workflows/rules-watch.yml) | 매달 | 새 봉급표·다음 해 공휴일 등 손봐야 할 것을 이슈로 |
 | [CodeQL](.github/workflows/codeql.yml) | 푸시·PR·매주 | 코드 보안 점검 |
@@ -188,7 +188,8 @@ tests/           단위 테스트, 종단 테스트
 
 ## 문서
 
-- [`docs/PLAN.md`](docs/PLAN.md) — 프로젝트 브리프와 결정 기록
+- [`docs/PLAN.md`](docs/PLAN.md) — 프로젝트 브리프와 결정 기록, 지금의 우선순위([방향 재설정](docs/PLAN.md#방향-재설정-2026-12-05-전체-검토))
+- [`docs/REVIEW-2026-12-05.md`](docs/REVIEW-2026-12-05.md) — 전체 검토(근거와 소유자 결정 사항)
 - [`docs/IDEAS.md`](docs/IDEAS.md) — 기획 조사와 아이디어(채택·보류와 그 근거)
 - [`docs/DATA.md`](docs/DATA.md) — 규정 데이터 갱신 가이드
 - [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) — 포함된 글꼴·라이브러리 고지

@@ -45,7 +45,9 @@ test.describe('첫 화면과 입력 폼', () => {
     await startForm(page);
     await page.getByLabel('닉네임').focus();
     await page.getByLabel('닉네임').press('Tab');
-    await expect(page.locator('#form-meeting-reply')).toHaveCount(0);
+    // 반응 칸(role=status)은 늘 자리를 지킨다(낭독 영역은 미리 있어야 바뀐 말을 읽고, 자리가 있어야
+    // 칸을 떠날 때 폼이 밀리지 않는다 — c36563d). 빈 칸을 지나치기만 하면 아무 말도 하지 않는다.
+    await expect(page.locator('#form-meeting-reply')).toHaveText('');
     await page.getByLabel('닉네임').fill('호봉집사');
     await page.getByLabel('닉네임').press('Tab');
     await expect(page.locator('#form-meeting-reply')).toBeVisible();
