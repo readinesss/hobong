@@ -1,6 +1,6 @@
 // 빌드 후처리: (1) 단일 HTML인지 검증 (2) 외부 참조가 없는지 검증
 // (3) 인라인 스크립트 해시 기반 CSP 주입 — 브라우저 수준에서 외부 통신을 차단한다.
-// (4) 파일 머리에 출처·오픈소스 고지 주석 (5) 내려받기용 사본(hobong.html) 생성
+// (4) 파일 머리에 출처·오픈소스 고지 주석 (5) 크기 예산 검사 (6) 내려받기용 사본(hobong.html) 생성
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync, readdirSync, statSync, copyFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -145,11 +145,22 @@ const banner = [
 ].join('\n');
 html = html.replace(doctypeRe, (doctype) => `${doctype.trim()}\n${banner}`);
 
+// (5) 크기 예산: 업무망으로 옮기고 오래된 PC에서 처음 여는 파일이라 무게도 기능이다.
+// 2026-12-05 기준 1,941.6 KiB(하루 새 +16%)에서 상한을 둔다. 넘으면 기능을 덜어 내거나 별도 산출물로
+// 나누고, 상한을 올려야 하면 docs/PLAN.md '방향 재설정'에 근거를 남긴 뒤 이 값을 고친다.
+const BUDGET_KIB = 2048;
+const sizeKib = Buffer.byteLength(html, 'utf8') / 1024;
+if (sizeKib > BUDGET_KIB) {
+  fail(
+    `단일 HTML이 크기 예산을 넘었습니다: ${sizeKib.toFixed(1)} KiB > ${BUDGET_KIB} KiB. ` +
+      "docs/PLAN.md의 '방향 재설정'을 보고 덜어 내거나 별도 산출물로 나눠 주세요.",
+  );
+}
+
 writeFileSync(INDEX, html);
-// (5) 내려받기용 사본
+// (6) 내려받기용 사본
 copyFileSync(INDEX, join(DIST, 'hobong.html'));
 
-const kb = (Buffer.byteLength(html, 'utf8') / 1024).toFixed(1);
 console.log(
-  `[postbuild] 단일 HTML 확인 완료: dist/index.html (${kb} kB), CSP 적용, hobong.html 사본 생성`,
+  `[postbuild] 단일 HTML 확인 완료: dist/index.html (${sizeKib.toFixed(1)} KiB / 예산 ${BUDGET_KIB} KiB), CSP 적용, hobong.html 사본 생성`,
 );

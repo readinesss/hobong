@@ -21,6 +21,7 @@
   import { getSprite } from '../../lib/character/sprites.ts';
   import { formatDday, josa } from '../../lib/app/format.ts';
   import { nav } from '../../lib/app/nav.svelte.ts';
+  import { worldLaunch } from '../../lib/app/world-launch.svelte.ts';
   import { app } from '../../lib/app/state.svelte.ts';
   import { lookName } from '../../lib/character/customize.ts';
   import { resolveLook } from '../../lib/character/look.ts';
@@ -29,7 +30,6 @@
   import { formatKorean } from '../../lib/calc/date.ts';
   import Hobong360Dialog from '../../lib/ui/Hobong360Dialog.svelte';
   import GameDialog from './GameDialog.svelte';
-  import WorldDialog from './WorldDialog.svelte';
   import Icon from '../../lib/ui/Icon.svelte';
   import Progress from '../../lib/ui/Progress.svelte';
   import Sprite from '../../lib/ui/Sprite.svelte';
@@ -46,12 +46,11 @@
   let turning = $state(false);
   /** 쉬어 가기 미니게임(#55) 창 */
   let playing = $state(false);
-  let exploring = $state(false);
-  let worldArrival = $state(false);
+  /** 호봉이가 월드로 날아가는 중. 월드 창은 App 최상위가 연다(W0-01) */
   let departing = $state(false);
   let cancelDeparture: (() => void) | undefined;
   function enterWorld(event: MouseEvent) {
-    if (departing || exploring) return;
+    if (departing || worldLaunch.request) return;
     if (event.currentTarget instanceof HTMLElement)
       event.currentTarget.focus({ preventScroll: true });
     departing = true;
@@ -60,8 +59,7 @@
       look,
       (animated) => {
         departing = false;
-        worldArrival = animated;
-        exploring = true;
+        worldLaunch.show(look, animated);
       },
       () => {
         departing = false;
@@ -440,9 +438,6 @@
 
 {#if playing}
   <GameDialog look={view.look} onclose={() => (playing = false)} />
-{/if}
-{#if exploring}
-  <WorldDialog {look} arrival={worldArrival} onclose={() => (exploring = false)} />
 {/if}
 
 <style>

@@ -282,6 +282,18 @@ test('입장 즉시 전체 화면이며 메뉴를 열고 닫아도 위치가 유
   await expect(world).toHaveAttribute('data-world-fullscreen', 'true');
 });
 
+/**
+ * 가짜 시계를 멈춘다. 움직임을 켠 월드는 3D 장면을 쉬지 않고 그리는데, 가짜 시계는
+ * requestAnimationFrame 도 타이머로 바꿔 돌린다. CI의 WebKit(소프트웨어 GPU)에서는 이 무거운 타이머가
+ * 화면 갱신을 계속 밀어내, Playwright 가 누르기 전에 기다리는 '멈춰 있음(stable)' 검사(진짜 rAF 로 잰다)가
+ * 30초 동안 한 번도 돌지 못했다(world.spec.ts:285 간헐 실패). 시계를 멈추면 장면은 마지막 그림에 서고,
+ * 누르기·포커스 확인은 그대로 한다. 실제 브라우저의 rAF 는 화면 갱신 안에서 돌아 이 문제가 없다.
+ */
+async function holdClock(page: Page) {
+  // 묻고 멈추는 사이에도 시계가 흐르므로 조금 앞(5초)에서 멈춘다. 건너뛰는 동안 밀린 타이머는 한 번씩만 돈다.
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 5_000));
+}
+
 test('홈 호봉이가 프레임을 벗어나 비행하고 월드 창이 열린다', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   const seed = JSON.parse(fixture('backup-v7.json'));
@@ -298,9 +310,47 @@ test('홈 호봉이가 프레임을 벗어나 비행하고 월드 창이 열린�
   await tick(page, 1050);
   await expect(page.locator('.world-departure-sprite')).toHaveCount(0);
   await expect(page.getByRole('dialog', { name: '호봉월드 · 첫 번째 강변' })).toBeVisible();
+  // 월드 창은 상태창 안이 아니라 본문 밖 앱 최상위 한 곳에 열린다(docs/world W0-01).
+  await expect(
+    page.locator('main').getByRole('dialog', { name: '호봉월드 · 첫 번째 강변' }),
+  ).toHaveCount(0);
   await expect(source).not.toHaveCSS('visibility', 'hidden');
+  await holdClock(page);
   await page.getByRole('button', { name: '닫기', exact: true }).click();
   await expect(page.getByRole('button', { name: '호봉월드 입장' })).toBeFocused();
+});
+
+/** 생활 창의 [호봉월드 입장]으로 연 월드 창도 앱 최상위 한 곳에 열리고, 닫으면 그 단추로 돌아온다(W0-01). */
+async function enterWorldFromLife(page: Page) {
+  const life = page.getByRole('dialog', { name: '호봉이와 나의 생활' });
+  const enter = life.getByRole('button', { name: '호봉월드 입장' });
+  await enter.click();
+  const world = page.getByRole('dialog', { name: '호봉월드 · 첫 번째 강변' });
+  await expect(world).toHaveCount(1);
+  await expect(world).toBeVisible();
+  await expect(
+    page.locator('main').getByRole('dialog', { name: '호봉월드 · 첫 번째 강변' }),
+  ).toHaveCount(0);
+  // 시작 화면에는 '움직임 줄이기' 설정이 아직 없어 장면이 계속 움직인다.
+  await holdClock(page);
+  await world.getByRole('button', { name: '닫기', exact: true }).click();
+  await expect(world).toHaveCount(0);
+  await expect(life).toBeVisible();
+  await expect(enter).toBeFocused();
+}
+
+test('홈의 생활 창에서 연 월드 창은 본문 밖에 열리고, 닫으면 입장 단추로 돌아간다', async ({
+  page,
+}) => {
+  await openApp(page, { seed: fixture('backup-v7.json'), hash: 'home' });
+  await page.getByRole('button', { name: '나의 생활 성장' }).click();
+  await enterWorldFromLife(page);
+});
+
+test('시작 화면의 공통 생활 창에서도 월드 창이 열리고 닫힌다', async ({ page }) => {
+  await openApp(page);
+  await page.getByRole('button', { name: '공통 생활 모드 열기' }).click();
+  await enterWorldFromLife(page);
 });
 
 test('움직임 줄이기 설정은 입장 애니메이션을 건너뛴다', async ({ page }) => {
