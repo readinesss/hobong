@@ -14,11 +14,10 @@
  */
 import type { CharacterRules, Look } from '../../lib/character/look.ts';
 import type { CharacterLook } from '../../lib/store/schema.ts';
-import { KEYS } from '../../lib/store/storage.ts';
 
 export const APPEARANCE_FORMAT = 'hobong-appearance';
 export const APPEARANCE_VERSION = 1;
-export const APPEARANCE_KEY = KEYS.appearance;
+export const APPEARANCE_KEY = 'hobong.appearance.v1';
 export const APPEARANCE_FILE = 'hobong-egg-v1.json';
 /** 원문 바이트 상한(UTF-8) */
 export const APPEARANCE_MAX_BYTES = 8 * 1024;
