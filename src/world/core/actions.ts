@@ -4,8 +4,7 @@ import { airCruise, airStick, type AirState } from './world-flight.ts';
 import type { Direction, Point } from './world.ts';
 
 export type MoveInput =
-  | { kind: 'stick'; value: Point }
-  | { kind: 'keys'; value: readonly Direction[] };
+  { kind: 'stick'; value: Point } | { kind: 'keys'; value: readonly Direction[] };
 
 /** Fixed-tick movement with the existing collision and camera-relative controls. */
 export function stepGround(position: Point, stick: Point, angle: number) {
