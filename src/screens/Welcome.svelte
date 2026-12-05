@@ -634,9 +634,9 @@
                 />
               </span>
             </EggPoke>
-            {#if formGreeting}
-              <p class="cap note center" id="form-meeting-reply" role="status">{formGreeting}</p>
-            {/if}
+            <div class="form-reply-slot">
+              <p class="cap center" id="form-meeting-reply" role="status">{formGreeting}</p>
+            </div>
             <div class="win-body" data-own-scroll onfocusout={onFormFocusOut}>
               <ProfileForm
                 {draft}
@@ -848,6 +848,15 @@
     }
   }
   /* 한 번에 쓰기의 작은 알: 폼을 내려도 위에 붙어 반응이 보인다(붙어 있기는 감싼 단추 EggPoke 가 맡는다) */
+  /* Keep the form geometry stable while a field blurs during a submit tap. */
+  .form-reply-slot {
+    display: grid;
+    align-items: center;
+    height: 42px;
+    padding: 3px 9px;
+    overflow: auto;
+    overflow-anchor: none;
+  }
   .mini-stage {
     display: flex;
     justify-content: center;
