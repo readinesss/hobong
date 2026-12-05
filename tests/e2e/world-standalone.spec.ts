@@ -38,7 +38,16 @@ test('독립 월드는 인사 기록을 읽지 않고 외부 요청 없이 시�
     buffer: Buffer.from('{"format":"hobong-appearance","version":99}'),
   });
   await expect(page.getByText('외형 파일을 읽지 못했어요. 지금 모습은 유지해요.')).toBeVisible();
-  expect(requests.filter((url) => url !== URL && !url.startsWith('data:') && !url.startsWith('blob:'))).toEqual([]);
+  expect(
+    requests.filter((url) => url !== URL && !url.startsWith('data:') && !url.startsWith('blob:')),
+  ).toEqual([]);
   expect(errors).toEqual([]);
-  expect(await page.evaluate(() => performance.getEntriesByType('resource').filter((r) => !r.name.startsWith('data:') && !r.name.startsWith('blob:')).length)).toBe(0);
+  expect(
+    await page.evaluate(
+      () =>
+        performance
+          .getEntriesByType('resource')
+          .filter((r) => !r.name.startsWith('data:') && !r.name.startsWith('blob:')).length,
+    ),
+  ).toBe(0);
 });

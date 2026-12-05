@@ -69,7 +69,12 @@
     <summary>호봉이 외형 가져오기</summary>
     <p class="cap muted">외형 파일만 읽어요. 인사 기록과 보수 정보는 사용하지 않아요.</p>
     <label class="stack">
-      외형 파일 선택 <input class="input" type="file" accept=".json,application/json" onchange={choose} />
+      외형 파일 선택 <input
+        class="input"
+        type="file"
+        accept=".json,application/json"
+        onchange={choose}
+      />
     </label>
     <p class="cap muted">파일로 가져온 외형은 이번 실행에만 적용돼요.</p>
     <p role="status">{notice}</p>
