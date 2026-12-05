@@ -434,6 +434,7 @@
   function clearInput() {
     held = [];
     stopStick();
+    drag = null;
     pressedPointers.clear();
     nextWalkAt = 0;
     climb = 0;
@@ -1276,7 +1277,8 @@
   :global(body:has(.world.full-view)) { overflow: hidden; overscroll-behavior: none; }
   :global(.modal:has(.world.full-view)) { transform: none !important; animation: none !important; overflow: visible !important; }
   :global(.modal:has(.world.full-view) .win-body) { overflow: visible !important; }
-  :global(.modal:has(.world.full-view) > .win-title) { display: none; }
+  :global(.modal:has(.world.full-view) > .win-title) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  :global(.modal:has(.world.full-view) > .win-title button) { display: none; }
   @media (orientation: landscape) and (max-height: 600px) {
     .joystick { width: clamp(96px, 32vh, 135px); }
     .game-actions { flex-direction: row; align-items: flex-end; }
