@@ -1,5 +1,5 @@
 /** Hobong World: local, deterministic tile exploration; no HR records or network. */
-export const WORLD_MAP = [
+const ORIGINAL_MAP = [
   '########################',
   '#..=...~...#....#......#',
   '#..===.~...#..==#..#...#',
@@ -17,8 +17,28 @@ export const WORLD_MAP = [
   '#......~........#......#',
   '########################',
 ] as const;
-export const WORLD_WIDTH = 24;
-export const WORLD_HEIGHT = WORLD_MAP.length;
+export const WORLD_WIDTH = 40;
+export const WORLD_HEIGHT = 24;
+
+/** Preserve all original landmark coordinates. Two east gates and a south trail
+ * connect the original village to a meadow, winding stream and a pine grove. */
+export const WORLD_MAP: readonly string[] = Array.from({ length: WORLD_HEIGHT }, (_, y) =>
+  Array.from({ length: WORLD_WIDTH }, (_, x) => {
+    if (x === 0 || y === 0 || x === WORLD_WIDTH - 1 || y === WORLD_HEIGHT - 1) return '#';
+    if (x < 24 && y < 16) {
+      if (x === 23 && (y === 3 || y === 10)) return '=';
+      if (y === 15 && x === 4) return '=';
+      return ORIGINAL_MAP[y]![x]!;
+    }
+    if (y === 3 || y === 10 || y === 19 || x === 4 || x === 28 || x === 36) {
+      if (x === 32 || (y === 19 && x >= 15 && x <= 19)) return '+';
+      return '=';
+    }
+    if (x === 32 && y > 1 && y < 22) return '~';
+    if (y >= 17 && y <= 21 && x >= 15 && x <= 19) return '~';
+    return (x * 13 + y * 17 + x * y * 3) % 19 < 3 ? '#' : '.';
+  }).join(''),
+);
 export type Point = { x: number; y: number };
 export type Direction = 'up' | 'down' | 'left' | 'right';
 export const SPAWN: Point = { x: 1, y: 1 };
