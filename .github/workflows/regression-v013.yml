@@ -1,0 +1,55 @@
+name: v0.13 regression diagnostic
+on:
+  push:
+    branches:
+      - codex/diagnostic-v013-regression-6c67799
+permissions:
+  contents: read
+jobs:
+  static:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run format
+      - run: git diff -- src tests
+      - run: npm run lint
+      - run: npm run check
+      - run: npm test
+      - run: npm run build
+  browser:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - project: desktop
+            engine: chromium
+          - project: mobile
+            engine: chromium
+          - project: firefox
+            engine: firefox
+          - project: webkit
+            engine: webkit
+          - project: mobile-safari
+            engine: webkit
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npx playwright install --with-deps ${{ matrix.engine }}
+      - name: Reproduce reported failures
+        run: E2E_BROWSERS=${{ matrix.engine }} npx playwright test tests/e2e/feel.spec.ts tests/e2e/responsive.spec.ts tests/e2e/contact.spec.ts tests/e2e/talk.spec.ts tests/e2e/backup.spec.ts --project=${{ matrix.project }} --workers=1 --grep '터치로 누르면|720px 두 열: 홈의 두 열 끝|문의 버튼은 데스크톱|브라우저의 뒤로 가기는 사이트|처음부터 눌리고|다른 탭이 다른 직종'
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: regression-${{ matrix.project }}
+          path: test-results
