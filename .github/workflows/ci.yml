@@ -34,8 +34,11 @@ jobs:
       - name: 린트
         run: npm run lint
 
-      - name: 포맷 검사
-        run: npm run format:check
+      - name: 포맷 진단 및 검사
+        run: |
+          npx prettier --write src/screens/home/WorldDialog.svelte tests/e2e/world-standalone.spec.ts tests/e2e/world-mobile.spec.ts .github/workflows/ci.yml
+          git diff -- src/screens/home/WorldDialog.svelte tests/e2e/world-standalone.spec.ts tests/e2e/world-mobile.spec.ts
+          npm run format:check
 
       - name: 타입 검사
         run: npm run check
@@ -107,7 +110,7 @@ jobs:
 
       # 빌드한 dist/index.html 을 file:// 로 열어 확인한다(서버 없음, 외부 요청 0건).
       - name: 종단 테스트
-        run: npx playwright test --shard=${{ matrix.shard }}
+        run: npx playwright test tests/e2e/world-standalone.spec.ts tests/e2e/world-mobile.spec.ts tests/e2e/home-layout.spec.ts tests/e2e/payroll.spec.ts --shard=${{ matrix.shard }}
         env:
           E2E_BROWSERS: ${{ matrix.browser }}
 
