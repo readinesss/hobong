@@ -47,6 +47,7 @@
   /** 쉬어 가기 미니게임(#55) 창 */
   let playing = $state(false);
   let exploring = $state(false);
+  let worldArrival = $state(false);
   let departing = $state(false);
   let cancelDeparture: (() => void) | undefined;
   function enterWorld(event: MouseEvent) {
@@ -57,8 +58,9 @@
     cancelDeparture = departWorld(
       petEl?.querySelector('canvas') ?? null,
       look,
-      () => {
+      (animated) => {
         departing = false;
+        worldArrival = animated;
         exploring = true;
       },
       () => {
@@ -435,7 +437,7 @@
   <GameDialog look={view.look} onclose={() => (playing = false)} />
 {/if}
 {#if exploring}
-  <WorldDialog {look} onclose={() => (exploring = false)} />
+  <WorldDialog {look} arrival={worldArrival} onclose={() => (exploring = false)} />
 {/if}
 
 <style>
