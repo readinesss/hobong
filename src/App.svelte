@@ -331,12 +331,14 @@
   let mainEl = $state<HTMLElement>();
   let cancelWorldDeparture: (() => void) | undefined;
   let leavingForWorld = false;
+  let worldArrival = $state(false);
   function go(tab: TabId) {
     if (tab === 'world' && leavingForWorld) return;
     cancelWorldDeparture?.();
     leavingForWorld = false;
-    const navigate = () => {
+    const navigate = (animated = false) => {
       leavingForWorld = false;
+      worldArrival = tab === 'world' && animated;
       nav.go(tab);
       mainEl?.focus({ preventScroll: true });
     };
@@ -466,7 +468,7 @@
       {:else if nav.tab === 'card'}
         <CardMaker />
       {:else if nav.tab === 'world'}
-        <WorldDialog look={view.look} standalone onclose={() => go('home')} />
+        <WorldDialog look={view.look} arrival={worldArrival} standalone onclose={() => go('home')} />
       {:else}
         <Settings />
       {/if}
