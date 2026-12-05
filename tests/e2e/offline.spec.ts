@@ -189,13 +189,34 @@ test.describe('서버 없음 · 외부 요청 0건', () => {
       keys: Object.keys(window.localStorage).sort(),
       prefs: window.localStorage.getItem('hobong.prefs'),
       amountMigration: window.localStorage.getItem('hobong.amount-privacy.v1'),
+      appearance: window.localStorage.getItem('hobong.appearance.v1'),
       cookies: document.cookie,
       session: Object.keys(window.sessionStorage),
     }));
     // 입력값은 hobong.data 한곳에만 있다. hobong.prefs 는 이 기기의 편의 값(고른 입력 방식·패키지 안내 상태)뿐이고
-    // 입력값은 하나도 들어가지 않는다(정해진 세 상태값만 — 닉네임·날짜·직종 같은 글자가 없다)
-    expect(storage.keys).toEqual(['hobong.amount-privacy.v1', 'hobong.data', 'hobong.prefs']);
+    // 입력값은 하나도 들어가지 않는다(정해진 세 상태값만 — 닉네임·날짜·직종 같은 글자가 없다).
+    // hobong.appearance.v1 은 호봉월드용 외형 DTO(W0-05)다. 형태·색·장식·소품의 열거값만 담는다
+    expect(storage.keys).toEqual([
+      'hobong.amount-privacy.v1',
+      'hobong.appearance.v1',
+      'hobong.data',
+      'hobong.prefs',
+    ]);
     expect(storage.amountMigration).toBe('1');
+    const appearance = JSON.parse(storage.appearance ?? '{}') as { appearance: object };
+    expect(Object.keys(appearance).sort()).toEqual(['appearance', 'format', 'version']);
+    expect(Object.keys(appearance.appearance).sort()).toEqual([
+      'body',
+      'cheek',
+      'chest',
+      'crest',
+      'form',
+      'pin',
+      'plume',
+      'prop',
+    ]);
+    // 날짜·호봉·닉네임 같은 입력값은 없다(숫자는 version 의 1 하나뿐)
+    expect(storage.appearance?.match(/\d/g)).toEqual(['1']);
     expect(JSON.parse(storage.prefs ?? '{}')).toEqual({
       onboardMode: 'form',
       packageGuide: 'pending',
