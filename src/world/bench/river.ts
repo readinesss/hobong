@@ -29,7 +29,10 @@ export function runRiverBench(target: HTMLElement) {
       return;
     }
     const terrain = combineMeshes(
-      meshBlocks([...landscapeBlocks('spring', true), ...worldBlocks('spring', emptyWorldLife(), undefined, true)]),
+      meshBlocks([
+        ...landscapeBlocks('spring', true),
+        ...worldBlocks('spring', emptyWorldLife(), undefined, true),
+      ]),
       landscapeMesh('spring'),
       cabinMesh('spring'),
     );

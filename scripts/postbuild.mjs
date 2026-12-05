@@ -138,7 +138,9 @@ if (!doctypeRe.test(html)) fail('<!doctype html> 로 시작하지 않습니다.'
 const banner = [
   '<!--',
   `  ${WORLD ? '호봉월드 (hobong-world)' : '호봉 (hobong)'} v${pkg.version}`,
-  WORLD ? '  오프라인 탐험 게임. 인사 정보 없이 실행합니다.' : '  공무원 호봉·월급·승급·연가·정년을 확인하는 픽셀아트 웹사이트.',
+  WORLD
+    ? '  오프라인 탐험 게임. 인사 정보 없이 실행합니다.'
+    : '  공무원 호봉·월급·승급·연가·정년을 확인하는 픽셀아트 웹사이트.',
   '  이 파일 하나로 동작합니다. 서버가 없고, 외부로 아무것도 보내지 않습니다(아래 CSP로 차단).',
   `  소스와 규정 데이터: ${REPO_URL}`,
   '  포함된 오픈소스: Svelte (MIT), Galmuri 글꼴 (SIL OFL 1.1).',

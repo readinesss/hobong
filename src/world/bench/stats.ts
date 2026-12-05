@@ -1,8 +1,7 @@
 /** Nearest-rank percentiles. Do not average FPS samples or clamp long frames. */
 export function frameStats(samples: readonly number[], budgetMs = 19) {
   if (!Number.isFinite(budgetMs) || budgetMs <= 0) throw new Error('invalid budget');
-  if (samples.length === 0 || samples.some((ms) => !Number.isFinite(ms) || ms <= 0))
-    return null;
+  if (samples.length === 0 || samples.some((ms) => !Number.isFinite(ms) || ms <= 0)) return null;
   const sorted = [...samples].sort((a, b) => a - b);
   const percentile = (p: number) => sorted[Math.ceil(sorted.length * p) - 1]!;
   const total = sorted.reduce((sum, ms) => sum + ms, 0);
