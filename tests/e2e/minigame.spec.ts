@@ -145,6 +145,10 @@ test.describe('쉬어 가기 미니게임', () => {
     expect(memories).toHaveLength(1);
     expect(memories[0].action).toBe('play');
     await page.locator('#game-retry').focus();
+    // 포인터를 점수 칸(누를 것이 아닌 곳)에 둔다. 가리키는 대상이 바뀌어 커서가 한 번 맞추는 일은 여기서 끝낸다
+    const quiet = await over.locator('#game-final').boundingBox();
+    if (!quiet) throw new Error('점수 칸 없음');
+    await page.mouse.move(quiet.x + 1, quiet.y + 1);
     // 끝나면 루프가 내려온다(다음 프레임을 청하지 않는다)
     await tick(page, 1000);
     await page.evaluate(() => {
@@ -156,6 +160,9 @@ test.describe('쉬어 가기 미니게임', () => {
         return raf(cb);
       };
     });
+    // 같은 칸 안에서 포인터가 움직여도 뒤의 홈 무대 효과가 빈 프레임을 돌리지 않는다. WebKit 은 화면이
+    // 바뀐 뒤 제 시간에 합성 포인터 사건을 보내므로, 움직임 줄이기에서 시차가 깨어나면 가끔 여기서 셌다(parallax.ts)
+    await page.mouse.move(quiet.x + 3, quiet.y + 2, { steps: 3 });
     await tick(page, 2000);
     expect(await page.evaluate(() => (window as unknown as { __frames: number }).__frames)).toBe(0);
 

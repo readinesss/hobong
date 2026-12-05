@@ -157,11 +157,17 @@ export function attachParallax(stage: HTMLElement, getScale: () => number): Para
   const invalidate = () => {
     rect = null;
   };
+  /** 마우스를 따라가는 중인가(움직임 줄이기·터치·창 밖·가려짐이면 아니다: 층은 가운데로 돌아간다) */
+  const tracking = () => visible && env.mouse && env.inside && !env.reduced;
+  /** 층이 모두 가운데에 서 있는가(job 이 멈추는 기준과 같은 0.05 px) */
+  const atRest = () =>
+    layers.every((l) => Math.abs(l.x) <= 0.05 && Math.abs(l.y) <= 0.05 && !l.shownX && !l.shownY);
   const job = (now: number, dt: number): boolean => {
     if (detached) return false;
     let nx = 0;
     let ny = 0;
-    if (visible && env.mouse && env.inside && !env.reduced) {
+    const follow = tracking();
+    if (follow) {
       const r = (rect ??= stage.getBoundingClientRect());
       nx = Math.max(-1, Math.min(1, (env.x - (r.left + r.width / 2)) / (innerWidth / 2)));
       ny = Math.max(-1, Math.min(1, (env.y - (r.top + r.height / 2)) / (innerHeight / 2)));
@@ -182,11 +188,14 @@ export function attachParallax(stage: HTMLElement, getScale: () => number): Para
       }
       if (Math.abs(tx - l.x) > 0.05 || Math.abs(ty - l.y) > 0.05) settled = false;
     }
-    return !settled || now - env.lastMove < 120;
+    // 따라가는 동안은 마지막 움직임 뒤 0.12초까지 기다린다(다음 움직임과 이어지게)
+    return !settled || (follow && now - env.lastMove < 120);
   };
 
+  // 따라갈 것도, 가운데로 돌아올 것도 없으면 깨우지 않는다. 움직임 줄이기·터치에서 포인터 사건마다
+  // 0.12초씩 빈 프레임을 돌리지 않게 한다(끝난 미니게임 뒤에서 프레임이 돌던 원인, PLAN P1-4)
   const move = () => {
-    if (visible && !detached) wake(job);
+    if (visible && !detached && (tracking() || !atRest())) wake(job);
   };
   const ctl = new AbortController();
   startFx().addEventListener('abort', () => ctl.abort(), { once: true });
