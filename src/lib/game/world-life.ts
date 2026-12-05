@@ -13,7 +13,6 @@ export interface WorldLife {
   fish: Fish[];
   greeted: boolean;
 }
-export const WORLD_LIFE_KEY = 'hobong.world-life.v1';
 export function emptyWorldLife(): WorldLife {
   return { garden: 'empty', decoration: 'plain', fish: [], greeted: false };
 }
@@ -51,25 +50,6 @@ export function worldActivity(value: WorldLife, action: WorldActivity): WorldLif
   if (action.type === 'greet') return { ...value, greeted: true };
   return DECORATIONS.includes(action.value) ? { ...value, decoration: action.value } : value;
 }
-export function loadWorldLife(): WorldLife | null {
-  try {
-    return readWorldLife(localStorage.getItem(WORLD_LIFE_KEY));
-  } catch {
-    return null;
-  }
-}
-export function saveWorldActivity(action: WorldActivity): WorldLife | null {
-  try {
-    const before = loadWorldLife();
-    if (!before) return null;
-    const next = worldActivity(before, action);
-    localStorage.setItem(WORLD_LIFE_KEY, JSON.stringify(next));
-    return next;
-  } catch {
-    return null;
-  }
-}
-
 export interface Flight {
   point: Point;
   lastLand: Point;
