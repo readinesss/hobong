@@ -635,6 +635,30 @@
   }
 </script>
 
+{#snippet altitudeButtons()}
+      <div class="row wrap altitude-row">
+        <strong>고도 {air.altitude.toFixed(1)}m</strong>
+        {#each altitudeControls as control (control.sign)}
+          <button
+            type="button"
+            class="btn"
+            onpointerdown={(event) => {
+              event.currentTarget.focus({ preventScroll: true });
+              event.currentTarget.setPointerCapture(event.pointerId);
+              climb = control.sign;
+            }}
+            onpointerup={() => (climb = 0)}
+            onpointercancel={() => (climb = 0)}
+            onlostpointercapture={() => (climb = 0)}
+            onblur={() => (climb = 0)}
+            onclick={() => advanceAir([], 0.05, control.sign * 5)}
+          >
+            {control.label}
+          </button>
+        {/each}
+      </div>
+{/snippet}
+
 {#snippet content()}
   <div
     class="stack wide world"
@@ -642,6 +666,7 @@
     bind:this={worldElement}
     data-world-fullscreen={fullView}
   >
+    <div class="play-stage">
     <div class="world-heading">
       <div>
         <p class="cap muted">HOBONG WORLD · 바람의 마을</p>
@@ -828,6 +853,8 @@
         </button>
       </div>
     </div>
+    {#if fullView && air}{@render altitudeButtons()}{/if}
+    </div>
     <div class="row wrap world-status">
       <strong>{place?.name ?? '강변 산책길'}</strong>
       <span class="tag blue">엽서 {postcards?.length ?? 0}/{PLACES.length}</span>
@@ -872,27 +899,7 @@
       <p class="cap muted">
         고도 2.8m 이상이면 마을 안의 나무 위를 날 수 있어요. 경계 밖으로는 나갈 수 없어요.
       </p>
-      <div class="row wrap">
-        <strong>고도 {air.altitude.toFixed(1)}m</strong>
-        {#each altitudeControls as control (control.sign)}
-          <button
-            type="button"
-            class="btn"
-            onpointerdown={(event) => {
-              event.currentTarget.focus({ preventScroll: true });
-              event.currentTarget.setPointerCapture(event.pointerId);
-              climb = control.sign;
-            }}
-            onpointerup={() => (climb = 0)}
-            onpointercancel={() => (climb = 0)}
-            onlostpointercapture={() => (climb = 0)}
-            onblur={() => (climb = 0)}
-            onclick={() => advanceAir([], 0.05, control.sign * 5)}
-          >
-            {control.label}
-          </button>
-        {/each}
-      </div>
+      {#if !fullView}{@render altitudeButtons()}{/if}
     {/if}
     <label class="row travel-select">
       목적지 길 안내
@@ -1095,17 +1102,41 @@
     overscroll-behavior: contain;
     background: var(--panel);
   }
+  .play-stage {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+  }
   .world.full-view > * {
     flex-shrink: 0;
   }
+  .world.full-view .play-stage {
+    height: calc(100dvh - 16px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    min-height: 300px;
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr) auto auto auto;
+    align-items: stretch;
+  }
   .world.full-view .world-map {
     aspect-ratio: auto;
-    height: max(
-      180px,
-      calc(100dvh - 230px - env(safe-area-inset-top) - env(safe-area-inset-bottom))
-    );
+    height: 100%;
     min-height: 0;
     border-radius: 6px;
+    touch-action: none;
+  }
+  .world.full-view .altitude-row {
+    justify-content: center;
+  }
+  .world.full-view .altitude-row .btn {
+    min-height: 44px;
+    touch-action: none;
+  }
+  .world.full-view .world-controls {
+    gap: 6px;
+  }
+  .world.full-view .world-controls .btn {
+    min-height: 44px;
   }
   .world.full-view .world-heading {
     position: sticky;
@@ -1142,29 +1173,43 @@
     overflow: visible !important;
   }
   @media (orientation: landscape) and (max-height: 600px) {
-    .world.full-view {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) minmax(150px, 28%);
-      align-items: start;
-      align-content: start;
+    .world.full-view .play-stage {
+      min-height: 300px;
+      grid-template-columns: minmax(0, 1fr) minmax(178px, 30%);
+      grid-template-rows: auto auto minmax(0, 1fr) auto;
     }
-    .world.full-view > * {
+    .world.full-view .world-heading {
       grid-column: 1 / -1;
     }
     .world.full-view .world-map {
       grid-column: 1;
-      grid-row: 2 / 4;
-      height: max(
-        170px,
-        calc(100dvh - 95px - env(safe-area-inset-top) - env(safe-area-inset-bottom))
-      );
+      grid-row: 2 / 5;
     }
     .world.full-view .full-quick,
-    .world.full-view .world-controls {
+    .world.full-view .world-controls,
+    .world.full-view .altitude-row {
       grid-column: 2;
     }
     .world.full-view .world-controls {
       grid-template-columns: 1fr;
+      align-content: start;
+    }
+    .world.full-view .world-controls .stack {
+      display: flex;
+      flex-direction: row;
+      flex-wrap: wrap;
+    }
+    .world.full-view .world-controls .stack .btn {
+      flex: 1;
+      font-size: 11px;
+      padding-inline: 4px;
+    }
+    .world.full-view .full-quick .btn {
+      font-size: 11px;
+      padding-inline: 3px;
+    }
+    .world.full-view .directions button {
+      min-height: 44px;
     }
   }
   .world-page {
