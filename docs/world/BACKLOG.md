@@ -48,7 +48,7 @@
 - 손댈 곳: `vite.config.ts`, `world.html`(새), `src/world/main.ts`(새), `scripts/postbuild.mjs`, `playwright.config.ts`, `.github/workflows/pages.yml`
 
 ### W0-05 · 외형 계약 v1
-- 상태: 대기 · 트랙: F · 크기: M · 의존: 없음
+- 상태: 완료(e55c2d7) · 트랙: F · 크기: M · 의존: 없음
 - 목표: `Look` → 외형 DTO(고정 열거값만) 변환과 엄격한 검증기를 만든다. 앱은 외형이 바뀔 때 `hobong.appearance.v1` 에 쓰고, 설정에서 외형 파일(`hobong-egg-v1.json`)을 내보낸다(WD-003).
 - 완료 기준:
   - DTO에 성장 형태·색·장식·소품만 있다. 인사 정보 감시값(호봉·직급·임용일·직렬·닉네임) 0건을 단위 테스트로 확인한다.
@@ -86,7 +86,7 @@
 - 손댈 곳: `src/world/bench/`, `scripts/world-bench.mjs`, `package.json`
 
 ### W0-09 · 콘텐츠 데이터 기반
-- 상태: 대기 · 트랙: C · 크기: M · 의존: 없음
+- 상태: 완료(f4a979d) · 트랙: C · 크기: M · 의존: 없음
 - 목표: `data/world/` 와 검증기(`src/world/content/`)를 만든다. 지금 코드에 박힌 물고기 3종·장식 4종·장소 문구를 `items.json`·`places.json` 으로 옮긴다(WD-006).
 - 완료 기준:
   - 검증 테스트가 확인하는 것: ID 형식(`종류.이름`)·전역 유일, 참조 무결성, 문구 길이(이름 ≤ 40자, 설명 ≤ 80자), 해요체 어미, 금지어(실존 상표 목록).
