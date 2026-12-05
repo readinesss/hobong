@@ -61,14 +61,16 @@ jobs:
             await client.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[a]});
             await page.waitForTimeout(350);
             const before=Number(await map.getAttribute('data-ground-x'));
+            const beforeY=Number(await map.getAttribute('data-ground-y'));
             const angle=Number(await map.getAttribute('data-camera-angle'));
             await client.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[a,b]});
-            await client.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[a,{...b,x:245,y:390}]});
+            await client.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[a,{...b,x:285,y:390}]});
             await page.waitForTimeout(450);
             const after=Number(await map.getAttribute('data-ground-x'));
+            const afterY=Number(await map.getAttribute('data-ground-y'));
             const turned=Number(await map.getAttribute('data-camera-angle'));
             await client.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
-            assert(before>1.1 && after>before,JSON.stringify({before,after}));
+            assert(before>1.1 && Math.hypot(after-before,afterY-beforeY)>0.08,JSON.stringify({before,after,beforeY,afterY}));
             assert(Math.abs(turned-angle)>0.2,JSON.stringify({angle,turned}));
             const stopped=await map.getAttribute('data-ground-x');
             await page.waitForTimeout(250);
