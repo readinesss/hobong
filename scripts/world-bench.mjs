@@ -23,22 +23,22 @@ try {
     const order = i % 2 === 0 ? modes : [...modes].reverse();
     for (const [resolution, pose] of order) {
       const page = await browser.newPage({
-      viewport: { width: 960, height: 540 },
-      deviceScaleFactor: 1,
-    });
-    try {
-      const url = new URL('../dist/hobong-world.html?bench=river', import.meta.url);
-      url.searchParams.set('resolution', resolution);
-      url.searchParams.set('pose', pose);
-      await page.goto(url.href);
-      const result = page.locator('#world-bench-result');
-      await result.filter({ hasText: /"status"/ }).waitFor({ timeout: 45000 });
-      const value = JSON.parse(await result.textContent());
-      if (value.status !== 'ok' || !value.timing) throw new Error(JSON.stringify(value));
-      runs.push(value);
-    } finally {
-      await page.close();
-    }
+        viewport: { width: 960, height: 540 },
+        deviceScaleFactor: 1,
+      });
+      try {
+        const url = new URL('../dist/hobong-world.html?bench=river', import.meta.url);
+        url.searchParams.set('resolution', resolution);
+        url.searchParams.set('pose', pose);
+        await page.goto(url.href);
+        const result = page.locator('#world-bench-result');
+        await result.filter({ hasText: /"status"/ }).waitFor({ timeout: 45000 });
+        const value = JSON.parse(await result.textContent());
+        if (value.status !== 'ok' || !value.timing) throw new Error(JSON.stringify(value));
+        runs.push(value);
+      } finally {
+        await page.close();
+      }
     }
   }
 } finally {

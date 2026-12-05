@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { benchPreset, cpuStats, frameStats, meshCounts, riverCamera } from '../../src/world/bench/stats.ts';
+import {
+  benchPreset,
+  cpuStats,
+  frameStats,
+  meshCounts,
+  riverCamera,
+} from '../../src/world/bench/stats.ts';
 
 describe('월드 성능 하네스 통계', () => {
   it('긴 프레임을 숨기지 않고 p95/p99와 느린 비율을 구한다', () => {
@@ -28,10 +34,16 @@ describe('월드 성능 하네스 통계', () => {
 describe('controlled benchmark variants', () => {
   it('defaults to full dynamic and recognizes only known modes', () => {
     expect(benchPreset('?resolution=bad&pose=bad')).toEqual({
-      width: 960, height: 540, staticPose: false, name: 'full-dynamic',
+      width: 960,
+      height: 540,
+      staticPose: false,
+      name: 'full-dynamic',
     });
     expect(benchPreset('?resolution=half&pose=static')).toEqual({
-      width: 480, height: 270, staticPose: true, name: 'half-static',
+      width: 480,
+      height: 270,
+      staticPose: true,
+      name: 'half-static',
     });
   });
   it('keeps zero CPU samples and rejects nonfinite or negative times', () => {

@@ -58,6 +58,7 @@ export function runRiverBench(target: HTMLElement) {
     }
     let start: number | null = null;
     let last: number | null = null;
+    let previousCpu: [number, number, number] | null = null;
     let counts = meshCounts([]);
     const warmup = 3000;
     const duration = 10000;
@@ -70,10 +71,17 @@ export function runRiverBench(target: HTMLElement) {
         const phase = Math.max(0, Math.min(1, (elapsed - warmup) / duration));
         // Only intervals starting after warmup belong to the sample window.
         const measuring = last !== null && last - start >= warmup;
-        if (measuring && last !== null) samples.push(now - last);
+        if (measuring && last !== null && previousCpu) {
+          samples.push(now - last);
+          skinSamples.push(previousCpu[0]);
+          uploadSamples.push(previousCpu[1]);
+          submitSamples.push(previousCpu[2]);
+        }
         last = now;
         const skinStart = performance.now();
-        const bird = preset.staticPose ? stillBird : skinBird(rig, { clip: 'idle', time: phase * 10 });
+        const bird = preset.staticPose
+          ? stillBird
+          : skinBird(rig, { clip: 'idle', time: phase * 10 });
         const neighbor = preset.staticPose
           ? stillNeighbor
           : skinBird(resident, { clip: 'idle', time: phase * 10 });
@@ -84,11 +92,11 @@ export function runRiverBench(target: HTMLElement) {
         }
         const submitStart = performance.now();
         engine!.draw(riverCamera(phase), actor, false, phase * 10, npc);
-        if (measuring) {
-          skinSamples.push(uploadStart - skinStart);
-          uploadSamples.push(submitStart - uploadStart);
-          submitSamples.push(performance.now() - submitStart);
-        }
+        previousCpu = [
+          uploadStart - skinStart,
+          submitStart - uploadStart,
+          performance.now() - submitStart,
+        ];
         counts = meshCounts([terrain.length, nature.length, bird.length, neighbor.length]);
         if (elapsed < warmup + duration) requestAnimationFrame(frame);
         else {
