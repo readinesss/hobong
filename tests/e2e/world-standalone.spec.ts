@@ -1,7 +1,10 @@
 import { expect, test } from '@playwright/test';
 import { join } from 'node:path';
+import { readFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { pathToFileURL } from 'node:url';
-import { collectErrors, ROOT } from './helpers.ts';
+import { collectErrors, fixture, ROOT } from './helpers.ts';
 
 const URL = pathToFileURL(join(ROOT, 'dist', 'hobong-world.html')).href;
 
@@ -125,4 +128,66 @@ test('독립 파일에서도 여정 적용, 재시작, 되돌리기가 보존된
   await page.getByRole('button', { name: '불러오기 전 여정으로 되돌리기' }).click();
   await expect(page.getByText('엽서 0/7', { exact: true })).toBeVisible();
   await expect(page.getByLabel('집 꾸미기')).toHaveValue('lantern');
+});
+
+test('같은 웹 출처의 앱과 독립 월드에서 여정을 공유하고 인사 기록은 유지한다', async ({
+  page,
+  context,
+}) => {
+  const app = readFileSync(join(ROOT, 'dist', 'index.html'));
+  const world = readFileSync(join(ROOT, 'dist', 'world.html'));
+  const server = createServer((request, response) => {
+    const path = request.url?.split('?')[0];
+    if (path !== '/index.html' && path !== '/world.html') {
+      response.writeHead(404).end();
+      return;
+    }
+    response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+    response.end(path === '/index.html' ? app : world);
+  });
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const origin = 'http://127.0.0.1:' + (server.address() as AddressInfo).port;
+  const independent = await context.newPage();
+  try {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await independent.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto(origin + '/index.html#home');
+    await page.evaluate(
+      (seed) => localStorage.setItem('hobong.data', seed),
+      fixture('backup-v7.json'),
+    );
+    await page.reload();
+    await page.getByRole('button', { name: '호봉월드 입장' }).click();
+    await page.getByRole('button', { name: '메뉴 ☰', exact: true }).click();
+    await expect(page.getByLabel('집 꾸미기')).toBeEnabled();
+    await page.getByLabel('집 꾸미기').selectOption('lantern');
+    await expect
+      .poll(() =>
+        page.evaluate(
+          () => JSON.parse(localStorage.getItem('hobong.world.v1') ?? '{}').life?.decoration,
+        ),
+      )
+      .toBe('lantern');
+    const profile = await page.evaluate(
+      () => JSON.parse(localStorage.getItem('hobong.data')!).data.profile,
+    );
+    const appearance = await page.evaluate(() => localStorage.getItem('hobong.appearance.v1'));
+    expect(appearance).not.toBeNull();
+
+    await independent.goto(origin + '/world.html');
+    await independent.getByRole('button', { name: '메뉴 ☰', exact: true }).click();
+    await expect(independent.getByLabel('집 꾸미기')).toHaveValue('lantern');
+    await independent.getByLabel('집 꾸미기').selectOption('books');
+    await expect(page.getByLabel('집 꾸미기')).toHaveValue('books');
+    expect(
+      await page.evaluate(() => JSON.parse(localStorage.getItem('hobong.data')!).data.profile),
+    ).toEqual(profile);
+    expect(await page.evaluate(() => localStorage.getItem('hobong.appearance.v1'))).toBe(
+      appearance,
+    );
+  } finally {
+    await independent.close();
+    await page.close();
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+  }
 });
