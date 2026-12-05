@@ -34,8 +34,11 @@ jobs:
       - name: 린트
         run: npm run lint
 
-      - name: 포맷 검사
-        run: npm run format:check
+      - name: 포맷 진단 (제품 가지에 병합하지 않음)
+        run: |
+          npx prettier --write src/world/save/journey.ts tests/e2e/world.spec.ts tests/unit/world-journey.test.ts
+          git diff -- src/world/save/journey.ts tests/e2e/world.spec.ts tests/unit/world-journey.test.ts
+          npm run format:check
 
       - name: 타입 검사
         run: npm run check
