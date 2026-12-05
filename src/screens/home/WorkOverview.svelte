@@ -12,6 +12,7 @@
   import AnnualLeaveReference from './AnnualLeaveReference.svelte';
   import SeveranceReference from './SeveranceReference.svelte';
   import WorkerInsuranceReference from './WorkerInsuranceReference.svelte';
+  import { LABOR_REFERENCE_READY } from '../../lib/calc/labor-reference-status.ts';
 
   let { work, today }: { work: WorkRecord; today: string } = $props();
   const period = $derived(workPeriod(work, today));
@@ -63,10 +64,18 @@
     입력한 계약의 달력 날짜 기준이에요. 법정 근속·실제 출근일·수료 확정·실수령액과는 별도예요.
   </p>
   {#if work.role === 'worker' || work.role === 'intern' || work.role === 'fixedWorker' || work.role === 'publicEmployee' || work.role === 'employee'}
-    <LaborPremium />
-    <WeeklyHolidayPay />
-    <AnnualLeaveReference />
-    <SeveranceReference />
-    <WorkerInsuranceReference />
+    {#if LABOR_REFERENCE_READY}
+      <LaborPremium />
+      <WeeklyHolidayPay />
+      <AnnualLeaveReference />
+      <SeveranceReference />
+      <WorkerInsuranceReference />
+    {:else}
+      <p class="cap muted" id="labor-reference-pending">
+        근로기준법 참고 계산(가산임금·주휴수당·연차·퇴직금·4대 보험)은 준비 중이에요. 법령 원문과
+        대조하는 체계를 갖춘 뒤에 열어요. 지금은 기관이나 사업장이 확인해 준 금액을 직접 기록해
+        주세요.
+      </p>
+    {/if}
   {/if}
 </fieldset>
