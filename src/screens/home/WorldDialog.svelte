@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import { SvelteMap } from 'svelte/reactivity';
   import { env } from '../../lib/fx/core.ts';
   import { clock } from '../../lib/app/clock.svelte.ts';
   import { life } from '../../lib/app/life.svelte.ts';
@@ -7,7 +8,9 @@
   import type { Look } from '../../lib/character/look.ts';
   import Sprite from '../../lib/ui/Sprite.svelte';
   import Modal from '../../lib/ui/Modal.svelte';
-  import { cameraAngle, relativeTileStep } from '../../lib/game/world-controls.ts';
+  import { cameraAngle, relativeHeldStep, WALK_REPEAT_MS } from '../../lib/game/world-controls.ts';
+  import { residentStep } from '../../lib/game/world-resident.ts';
+  import { WorldAmbience } from '../../lib/game/world-ambience.ts';
   import WorldThreeScene from './WorldThreeScene.svelte';
   import WorldFishing from './WorldFishing.svelte';
   import {
@@ -33,7 +36,6 @@
     PLACES,
     WORLD_KEY,
     walkable,
-    worldMove,
     placeAt,
     directionForKey,
     loadPostcards,
@@ -49,7 +51,6 @@
     loadWorldLife,
     saveWorldActivity,
     takeOff,
-    flyStep,
     flyTo,
     land,
     cameraOffset,
@@ -64,17 +65,145 @@
     look,
     onclose,
     standalone = false,
-  }: { look: Look; onclose: () => void; standalone?: boolean } = $props();
+    arrival = false,
+  }: { look: Look; onclose: () => void; standalone?: boolean; arrival?: boolean } = $props();
   let point = $state({ ...SPAWN });
+  // Only the first 3D scene receives the cosmetic landing; toggling 2D must not replay it.
+  let arriving = $state(false);
   let postcards = $state(loadPostcards());
   let scenery = $state(loadScenery());
   let affection = $state(0);
   let affectionTimer: ReturnType<typeof setTimeout> | undefined;
   let night = $state(false);
+  let fullView = $state(false);
+  let worldElement = $state<HTMLDivElement>();
+  let fullButton = $state<HTMLButtonElement>();
+  let nativeFull = false;
+  let fullPending = false;
+
+  async function toggleFullscreen() {
+    if (fullView) {
+      leaveFullscreen();
+      return;
+    }
+    if (!worldElement || fullPending) return;
+    fullView = true;
+    const element = worldElement;
+    clearInput();
+    // On iOS and in embedded/file environments this falls back to an immersive CSS viewport.
+    if (typeof element.requestFullscreen === 'function' && document.fullscreenEnabled) {
+      fullPending = true;
+      try {
+        await element.requestFullscreen();
+        nativeFull = document.fullscreenElement === element;
+        if (!fullView && nativeFull) void document.exitFullscreen().catch(() => {});
+      } catch {
+        nativeFull = false;
+      } finally {
+        fullPending = false;
+      }
+    }
+    if (fullView) mapButton?.focus({ preventScroll: true });
+  }
+  function leaveFullscreen() {
+    fullView = false;
+    clearInput();
+    if (document.fullscreenElement === worldElement) void document.exitFullscreen().catch(() => {});
+    nativeFull = false;
+    fullButton?.focus({ preventScroll: true });
+  }
+  function fullscreenChanged() {
+    if (nativeFull && document.fullscreenElement !== worldElement) {
+      nativeFull = false;
+      fullView = false;
+      clearInput();
+      fullButton?.focus({ preventScroll: true });
+    }
+  }
+  function fullscreenKeys(event: KeyboardEvent) {
+    if (!fullView || !worldElement) return;
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      leaveFullscreen();
+      return;
+    }
+    if (event.key !== 'Tab') return;
+    const items = [
+      ...worldElement.querySelectorAll<HTMLElement>(
+        'button:not([disabled]), select:not([disabled]), summary, a[href]',
+      ),
+    ].filter((el) => el.offsetParent !== null);
+    const first = items[0];
+    const last = items[items.length - 1];
+    if (
+      event.shiftKey &&
+      (document.activeElement === first || !worldElement.contains(document.activeElement))
+    ) {
+      event.preventDefault();
+      last?.focus();
+    } else if (
+      !event.shiftKey &&
+      (document.activeElement === last || !worldElement.contains(document.activeElement))
+    ) {
+      event.preventDefault();
+      first?.focus();
+    }
+  }
+  let indoors = $state(false);
+  let sound = $state(false);
+  let audioPending = $state(false);
+  const ambience = new WorldAmbience();
+  let mounted = true;
+  $effect(() => {
+    const nearWater = ['bridge', 'shore', 'lake'].includes(place?.id ?? '');
+    if (sound) ambience.adjust(nearWater, indoors);
+  });
+  async function toggleSound() {
+    if (audioPending) return;
+    if (sound) {
+      ambience.dispose();
+      sound = false;
+      return;
+    }
+    audioPending = true;
+    try {
+      await ambience.start();
+      if (!mounted) {
+        ambience.dispose();
+        return;
+      }
+      sound = true;
+      if (document.hidden) ambience.pause();
+    } catch {
+      message = '이 브라우저에서는 환경음을 재생하지 못했어요.';
+    } finally {
+      audioPending = false;
+    }
+  }
+  function audioVisibility() {
+    if (document.hidden) ambience.pause();
+    else if (sound)
+      void ambience.resume().catch(() => {
+        sound = false;
+        ambience.dispose();
+      });
+  }
+  function toggleRoom() {
+    if (!indoors && (flight || place?.id !== 'home' || !voxel)) return;
+    indoors = !indoors;
+    target = null;
+    automatic = false;
+    resting = indoors;
+    clearInput();
+    message = indoors ? '우리 집에서 편하게 쉬어요.' : '다시 바람의 마을로 나왔어요.';
+  }
   let resting = $state(false);
   let flight = $state<Flight | null>(null);
   let air = $state<AirState | null>(null);
   let held: Direction[] = [];
+  let nextWalkAt = 0;
+  const pressedPointers = new SvelteMap<number, Direction>();
   let climb = 0;
   let living = $state(loadWorldLife());
   let season = $state<Season>('spring');
@@ -87,6 +216,16 @@
   function reportCameraAngle(angle: number) {
     renderedAngle = angle;
     mapButton?.setAttribute('data-camera-angle', String(angle));
+    mapButton?.style.setProperty('--camera-heading', `${(angle * 180) / Math.PI}deg`);
+  }
+  function rotateCamera(delta: number) {
+    yaw = (yaw + delta + 4) % 4;
+    mapButton?.focus({ preventScroll: true });
+  }
+  function resetCamera() {
+    yaw = 0;
+    zoom = 1.5;
+    mapButton?.focus({ preventScroll: true });
   }
   function inputAngle() {
     return voxel ? renderedAngle : 0;
@@ -102,16 +241,9 @@
   const seasonNames = { spring: '봄', summer: '여름', autumn: '가을', winter: '겨울' };
   const decorationNames = { plain: '기본 집', lantern: '등불', flowers: '화단', books: '책장' };
   const gardenNames = { empty: '빈 화단', seed: '씨앗', sprout: '새싹', bloom: '꽃이 활짝' };
-  const residentRoute = [
-    { x: 3, y: 4 },
-    { x: 3, y: 3 },
-    { x: 4, y: 3 },
-    { x: 5, y: 3 },
-    { x: 5, y: 4 },
-    { x: 4, y: 4 },
-  ];
-  let residentIndex = 0;
-  let residentPoint = $state({ ...residentRoute[0]! });
+  let residentIndex = 1;
+  let residentPoint = $state({ x: 3, y: 4 });
+  let residentActivity = $state('산책 중');
   const resident = $derived(
     Math.abs(point.x - residentPoint.x) + Math.abs(point.y - residentPoint.y) <= 1 &&
       !placeAt(point),
@@ -144,6 +276,10 @@
 
   onMount(() => {
     life.load();
+    arriving = arrival;
+    const arrivalTimer = window.setTimeout(() => (arriving = false), 1300);
+    document.addEventListener('fullscreenchange', fullscreenChanged);
+    document.addEventListener('keydown', fullscreenKeys, true);
     if (standalone) mapButton?.focus({ preventScroll: true });
     function sync(event: StorageEvent) {
       if (event.key === WORLD_KEY || event.key === null) postcards = loadPostcards();
@@ -153,20 +289,30 @@
     window.addEventListener('storage', sync);
     window.addEventListener('blur', clearInput);
     document.addEventListener('visibilitychange', clearInput);
+    document.addEventListener('visibilitychange', audioVisibility);
     let lastFlightTick = performance.now();
     const flightTimer = window.setInterval(() => {
       const now = performance.now();
       const dt = Math.min(0.15, Math.max(0, (now - lastFlightTick) / 1000));
       lastFlightTick = now;
-      if (!air || document.hidden) return;
+      if (document.hidden) return;
+      if (!air) {
+        if (held.length && now >= nextWalkAt) {
+          nextWalkAt = now + WALK_REPEAT_MS;
+          moveHeld(held);
+        }
+        return;
+      }
       if (!held.length && climb === 0 && !air.vx && !air.vy) return;
       advanceAir([...held], dt, climb, true);
     }, 33);
     const residentTimer = window.setInterval(() => {
-      if (document.hidden || env.reduced || resident || flight) return;
-      residentIndex = (residentIndex + 1) % residentRoute.length;
-      residentPoint = { ...residentRoute[residentIndex]! };
-    }, 5500);
+      if (document.hidden || env.reduced || resident || indoors) return;
+      const next = residentStep(residentPoint, residentIndex, point);
+      residentIndex = next.index;
+      residentPoint = next.point;
+      residentActivity = next.activity;
+    }, 2200);
     const timer = window.setInterval(() => {
       if ((!automatic && !target) || document.hidden || flight) return;
       if (automatic && env.reduced) return;
@@ -193,6 +339,14 @@
       window.removeEventListener('storage', sync);
       window.removeEventListener('blur', clearInput);
       document.removeEventListener('visibilitychange', clearInput);
+      document.removeEventListener('visibilitychange', audioVisibility);
+      window.clearTimeout(arrivalTimer);
+      mounted = false;
+      document.removeEventListener('fullscreenchange', fullscreenChanged);
+      document.removeEventListener('keydown', fullscreenKeys, true);
+      if (document.fullscreenElement === worldElement)
+        void document.exitFullscreen().catch(() => {});
+      ambience.dispose();
       window.clearInterval(flightTimer);
       window.clearInterval(residentTimer);
       window.clearInterval(timer);
@@ -208,6 +362,8 @@
   }
   function clearInput() {
     held = [];
+    pressedPointers.clear();
+    nextWalkAt = 0;
     climb = 0;
     if (air) air = { ...air, vx: 0, vy: 0 };
   }
@@ -227,18 +383,17 @@
     const tile = airTile(next);
     if (tile.x !== point.x || tile.y !== point.y) point = tile;
   }
-  function move(direction: Direction) {
+  function moveHeld(directions: readonly Direction[]) {
+    if (indoors) return;
     automatic = false;
     target = null;
     resting = false;
     if (air) {
-      advanceAir([direction], 0.05);
+      advanceAir([...directions], 0.05);
       return;
     }
     if (flight) {
-      const next = voxel
-        ? flyTo(flight, relativeTileStep(point, direction, inputAngle(), glidePassable))
-        : flyStep(flight, direction);
+      const next = flyTo(flight, relativeHeldStep(point, directions, inputAngle(), glidePassable));
       if (next === flight) {
         message = '나무와 마을 경계는 날아서도 넘지 않아요.';
         return;
@@ -251,15 +406,40 @@
       } else message = '하늘을 자유롭게 여행하고 있어요.';
       return;
     }
-    const next = voxel
-      ? relativeTileStep(point, direction, inputAngle(), walkable)
-      : worldMove(point, direction);
+    const next = relativeHeldStep(point, directions, inputAngle(), walkable);
     if (next === point) {
       message = '이쪽은 지나갈 수 없어요.';
       return;
     }
     point = next;
     message = placeAt(next)?.line ?? '호봉이와 강변을 산책하고 있어요.';
+  }
+
+  function move(direction: Direction) {
+    moveHeld([direction]);
+  }
+  function pressDirection(direction: Direction) {
+    if (held.includes(direction)) return;
+    hold(direction);
+    if (air) advanceAir([...held], 0.05);
+    else {
+      moveHeld(held);
+      nextWalkAt = performance.now() + WALK_REPEAT_MS;
+    }
+  }
+  function pointerDirection(event: PointerEvent, direction: Direction) {
+    if (event.button !== 0) return;
+    event.preventDefault();
+    if (event.currentTarget instanceof HTMLElement) {
+      event.currentTarget.setPointerCapture(event.pointerId);
+    }
+    pressedPointers.set(event.pointerId, direction);
+    pressDirection(direction);
+  }
+  function endDirection(event: PointerEvent) {
+    const direction = pressedPointers.get(event.pointerId);
+    pressedPointers.delete(event.pointerId);
+    if (direction && ![...pressedPointers.values()].includes(direction)) release(direction);
   }
 
   function finishFlight() {
@@ -271,9 +451,11 @@
     message = '안전한 땅에 내려왔어요.';
   }
   function toggleFlight(free = false) {
+    if (indoors) return;
     automatic = false;
     target = null;
     resting = false;
+    clearInput();
     if (flight) finishFlight();
     else {
       flight = takeOff(point, free);
@@ -296,6 +478,10 @@
     message = line;
   }
   function interact() {
+    if (indoors) {
+      pet();
+      return;
+    }
     automatic = false;
     target = null;
     if (flight) {
@@ -324,8 +510,8 @@
   }
 
   function beginOrbit(event: PointerEvent) {
-    if (!voxel || event.button !== 0 || event.pointerType !== 'mouse') return;
     skipClick = false;
+    if (!voxel || indoors || event.button !== 0 || !event.isPrimary) return;
     drag = { x: event.clientX, yaw, pointer: event.pointerId };
     (event.currentTarget as HTMLButtonElement).setPointerCapture(event.pointerId);
   }
@@ -361,7 +547,7 @@
     }
     if (key === 'q' || key === 'ㅂ') {
       event.preventDefault();
-      if (!event.repeat) yaw = (yaw + 1) % 4;
+      if (!event.repeat && voxel) rotateCamera(1);
       return;
     }
     if (air && (key === 'r' || key === 'v' || key === 'ㄱ' || key === 'ㅍ')) {
@@ -373,10 +559,7 @@
     const direction = directionForKey(key) ?? directionForKey(event.key);
     if (!direction) return;
     event.preventDefault();
-    if (air) {
-      if (!held.includes(direction)) advanceAir([direction], 0.05);
-      hold(direction);
-    } else move(direction);
+    if (!event.repeat) pressDirection(direction);
   }
 
   function keyup(event: KeyboardEvent) {
@@ -393,7 +576,7 @@
   }
   function travelTo(value: string) {
     const goal = PLACES.find((item) => item.id === value);
-    if (!goal || flight) return;
+    if (!goal || flight || indoors) return;
     automatic = false;
     target = { x: goal.x, y: goal.y };
     message = goal.name + '까지 길을 따라 이동해요. 직접 조작하면 취소돼요.';
@@ -444,6 +627,7 @@
   }
 
   function home() {
+    indoors = false;
     clearTimeout(affectionTimer);
     affection = 0;
     target = null;
@@ -457,14 +641,55 @@
   }
 </script>
 
+{#snippet altitudeButtons(altitude: number)}
+      <div class="row wrap altitude-row">
+        <strong>고도 {altitude.toFixed(1)}m</strong>
+        {#each altitudeControls as control (control.sign)}
+          <button
+            type="button"
+            class="btn"
+            onpointerdown={(event) => {
+              event.currentTarget.focus({ preventScroll: true });
+              event.currentTarget.setPointerCapture(event.pointerId);
+              climb = control.sign;
+            }}
+            onpointerup={() => (climb = 0)}
+            onpointercancel={() => (climb = 0)}
+            onlostpointercapture={() => (climb = 0)}
+            onblur={() => (climb = 0)}
+            onclick={() => advanceAir([], 0.05, control.sign * 5)}
+          >
+            {control.label}
+          </button>
+        {/each}
+      </div>
+{/snippet}
+
 {#snippet content()}
-  <div class="stack wide world">
+  <div
+    class="stack wide world"
+    class:full-view={fullView}
+    bind:this={worldElement}
+    data-world-fullscreen={fullView}
+  >
+    <div class="play-stage">
     <div class="world-heading">
       <div>
         <p class="cap muted">HOBONG WORLD · 바람의 마을</p>
         <strong>{place?.name ?? '탐험 중'} · {flight ? '비행' : resting ? '휴식' : '산책'}</strong>
       </div>
-      <span class="tag blue">여행 엽서 {postcards?.length ?? 0}/{PLACES.length}</span>
+      <div class="row world-heading-tools">
+        <span class="tag blue">여행 엽서 {postcards?.length ?? 0}/{PLACES.length}</span>
+        <button
+          type="button"
+          class="btn"
+          bind:this={fullButton}
+          aria-pressed={fullView}
+          onclick={toggleFullscreen}
+        >
+          {fullView ? '전체 화면 종료' : '전체 화면'}
+        </button>
+      </div>
     </div>
     <button
       type="button"
@@ -477,6 +702,7 @@
       data-flight={flight !== null}
       data-season={season}
       data-voxel={voxel}
+      data-indoors={indoors}
       aria-label="탐험 지도. 위치 {point.x}, {point.y}. 방향키로 이동, Enter로 상호작용"
       onkeydown={keys}
       onkeyup={keyup}
@@ -495,6 +721,8 @@
           altitude={air?.altitude ?? 1.7}
           {residentPoint}
           {affection}
+          arrival={arriving}
+          {indoors}
           {season}
           {living}
           {night}
@@ -552,84 +780,53 @@
         </span>
       {/if}
       <span class="scene-hud" aria-hidden="true">
-        <span class="scene-location">{place?.name ?? '바람의 마을'}</span>
+        <span class="scene-location">
+          {indoors ? '우리 집 안' : (place?.name ?? '바람의 마을')}
+        </span>
         <span class="scene-mode">
           {flight ? '비행 중' : resting ? '휴식 중' : '탐험 중'}
           {air ? ' · ' + air.altitude.toFixed(1) + 'm' : ''}
         </span>
       </span>
-      <span class="mini-map" aria-hidden="true">
-        <svg viewBox="0 0 {WORLD_WIDTH} {WORLD_HEIGHT}">
-          {#each WORLD_MAP as row, y (y)}
-            {#each [...row] as tile, x (x)}
-              <rect {x} {y} width="1" height="1" fill={miniColor(tile)} />
+      {#if !indoors}
+        <span class="mini-map" aria-hidden="true">
+          <span class="map-compass"><span class="compass-arrow">▲</span> N</span>
+          <svg viewBox="0 0 {WORLD_WIDTH} {WORLD_HEIGHT}">
+            {#each WORLD_MAP as row, y (y)}
+              {#each [...row] as tile, x (x)}
+                <rect {x} {y} width="1" height="1" fill={miniColor(tile)} />
+              {/each}
             {/each}
-          {/each}
-          <circle cx={residentPoint.x + 0.5} cy={residentPoint.y + 0.5} r="0.38" fill="#f6b986" />
-          {#each PLACES as item (item.id)}
-            <circle cx={item.x + 0.5} cy={item.y + 0.5} r="0.32" fill="#fff1bc" />
-          {/each}
-          <circle
-            cx={(air?.x ?? point.x) + 0.5}
-            cy={(air?.y ?? point.y) + 0.5}
-            r="0.56"
-            fill="#fff"
-            stroke="#503b31"
-            stroke-width="0.22"
-          />
-        </svg>
-      </span>
-    </button>
-    <div class="row wrap world-status">
-      <strong>{place?.name ?? '강변 산책길'}</strong>
-      <span class="tag blue">엽서 {postcards?.length ?? 0}/{PLACES.length}</span>
-      {#if target}
-        <button type="button" class="btn" onclick={() => (target = null)}>길 안내 취소</button>
+            <circle cx={residentPoint.x + 0.5} cy={residentPoint.y + 0.5} r="0.38" fill="#f6b986" />
+            {#each PLACES as item (item.id)}
+              <circle cx={item.x + 0.5} cy={item.y + 0.5} r="0.32" fill="#fff1bc" />
+            {/each}
+            <circle
+              cx={(air?.x ?? point.x) + 0.5}
+              cy={(air?.y ?? point.y) + 0.5}
+              r="0.56"
+              fill="#fff"
+              stroke="#503b31"
+              stroke-width="0.22"
+            />
+          </svg>
+        </span>
       {/if}
-    </div>
-    <p class="note" role="status">{message}</p>
-    <div class="row wrap world-quiet">
-      <button type="button" class="btn" disabled={flight !== null} onclick={pet}>
-        호봉이 쓰다듬기
-      </button>
-      <button
-        type="button"
-        class="btn"
-        disabled={!place || flight !== null || scenery === null}
-        onclick={observe}
-      >
-        함께 풍경 감상
-      </button>
-      <span class="cap muted">계절 풍경 {scenery?.length ?? 0}/{SCENERY_IDS.length}</span>
-    </div>
-    <p class="cap muted">
-      {voxel ? '화면 기준 이동' : '지도 기준 이동'} · WASD·방향키 / F 비행·착지 / E 교감 / Q 또는 마우스
-      드래그 회전
-    </p>
-    {#if air}
-      <p class="cap muted">
-        고도 2.8m 이상이면 마을 안의 나무 위를 날 수 있어요. 경계 밖으로는 나갈 수 없어요.
-      </p>
-      <div class="row wrap">
-        <strong>고도 {air.altitude.toFixed(1)}m</strong>
-        {#each altitudeControls as control (control.sign)}
-          <button
-            type="button"
-            class="btn"
-            onpointerdown={(event) => {
-              event.currentTarget.focus({ preventScroll: true });
-              event.currentTarget.setPointerCapture(event.pointerId);
-              climb = control.sign;
-            }}
-            onpointerup={() => (climb = 0)}
-            onpointercancel={() => (climb = 0)}
-            onlostpointercapture={() => (climb = 0)}
-            onblur={() => (climb = 0)}
-            onclick={() => advanceAir([], 0.05, control.sign * 5)}
-          >
-            {control.label}
-          </button>
-        {/each}
+    </button>
+    {#if fullView}
+      <div class="row wrap full-quick">
+        <button type="button" class="btn" disabled={indoors} onclick={() => toggleFlight(true)}>
+          {flight ? '착지 (F)' : '비행 (F)'}
+        </button>
+        <button
+          type="button"
+          class="btn"
+          disabled={!voxel || indoors}
+          onclick={() => rotateCamera(1)}
+        >
+          시점 회전 (Q)
+        </button>
+        <button type="button" class="btn" onclick={resetCamera}>기본 시점</button>
       </div>
     {/if}
     <div class="world-controls">
@@ -639,17 +836,15 @@
             type="button"
             class="btn"
             class:up={control.direction === 'up'}
+            disabled={indoors}
             aria-label={control.label + ' 이동'}
-            onpointerdown={(event) => {
-              if (!air) return;
-              event.currentTarget.focus({ preventScroll: true });
-              event.currentTarget.setPointerCapture(event.pointerId);
-              hold(control.direction);
+            onpointerdown={(event) => pointerDirection(event, control.direction)}
+            onpointerup={endDirection}
+            onpointercancel={endDirection}
+            onlostpointercapture={endDirection}
+            onclick={(event) => {
+              if (event.detail === 0) move(control.direction);
             }}
-            onpointerup={() => release(control.direction)}
-            onpointercancel={() => release(control.direction)}
-            onlostpointercapture={() => release(control.direction)}
-            onclick={() => move(control.direction)}
           >
             {control.mark}
           </button>
@@ -665,11 +860,59 @@
         </button>
       </div>
     </div>
+    {#if fullView && air}{@render altitudeButtons(air.altitude)}{/if}
+    </div>
+    <div class="row wrap world-status">
+      <strong>{place?.name ?? '강변 산책길'}</strong>
+      <span class="tag blue">엽서 {postcards?.length ?? 0}/{PLACES.length}</span>
+      {#if target}
+        <button type="button" class="btn" onclick={() => (target = null)}>길 안내 취소</button>
+      {/if}
+    </div>
+    <p class="note" role="status">{message}</p>
+    <div class="row wrap world-quiet">
+      <button
+        type="button"
+        class="btn"
+        disabled={audioPending}
+        aria-pressed={sound}
+        onclick={toggleSound}
+      >
+        {sound ? '환경음 끄기' : '환경음 켜기'}
+      </button>
+      {#if voxel && place?.id === 'home' && !flight}
+        <button type="button" class="btn" onclick={toggleRoom}>
+          {indoors ? '집 밖으로 나가기' : '집 안으로 들어가기'}
+        </button>
+      {/if}
+      <button type="button" class="btn" disabled={flight !== null} onclick={pet}>
+        호봉이 쓰다듬기
+      </button>
+      <button
+        type="button"
+        class="btn"
+        disabled={!place || flight !== null || scenery === null}
+        onclick={observe}
+      >
+        함께 풍경 감상
+      </button>
+      <span class="cap muted">계절 풍경 {scenery?.length ?? 0}/{SCENERY_IDS.length}</span>
+    </div>
+    <p class="cap muted">
+      {voxel ? '화면 기준 이동' : '지도 기준 이동'} · WASD·방향키 / F 비행·착지 / E 교감 / Q 또는 마우스
+      드래그 회전 · 터치 화면은 좌우로 밀어 회전
+    </p>
+    {#if air}
+      <p class="cap muted">
+        고도 2.8m 이상이면 마을 안의 나무 위를 날 수 있어요. 경계 밖으로는 나갈 수 없어요.
+      </p>
+      {#if !fullView}{@render altitudeButtons(air.altitude)}{/if}
+    {/if}
     <label class="row travel-select">
       목적지 길 안내
       <select
         class="input"
-        disabled={flight !== null}
+        disabled={flight !== null || indoors}
         value=""
         onchange={(e) => {
           travelTo(e.currentTarget.value);
@@ -688,6 +931,8 @@
         class="btn"
         aria-pressed={voxel}
         onclick={() => {
+          indoors = false;
+          arriving = false;
           clearInput();
           renderedAngle = cameraAngle(0);
           voxel = !voxel;
@@ -704,15 +949,17 @@
         >
           {zoom > 2 ? '기본 카메라' : '호봉이 가까이 보기'}
         </button>
-        <button type="button" class="btn" onclick={() => (yaw = (yaw + 1) % 4)}>
-          카메라 회전
-        </button>
+        <button type="button" class="btn" onclick={() => rotateCamera(-1)}>왼쪽 회전</button>
+        <button type="button" class="btn" onclick={() => rotateCamera(1)}>카메라 회전</button>
+        <button type="button" class="btn" onclick={resetCamera}>시점 초기화</button>
       {/if}
-      <button type="button" class="btn" onclick={() => toggleFlight()}>
+      <button type="button" class="btn" disabled={indoors} onclick={() => toggleFlight()}>
         {flight ? '착지' : '활공 시작'}
       </button>
       {#if !flight}
-        <button type="button" class="btn" onclick={() => toggleFlight(true)}>자유 비행</button>
+        <button type="button" class="btn" disabled={indoors} onclick={() => toggleFlight(true)}>
+          자유 비행
+        </button>
       {/if}
       <button
         type="button"
@@ -726,7 +973,7 @@
         type="button"
         class="btn"
         aria-pressed={automatic}
-        disabled={flight !== null}
+        disabled={flight !== null || indoors}
         onclick={() => {
           target = null;
           automatic = !automatic;
@@ -789,7 +1036,9 @@
       <summary>생활 도감</summary>
       <p>정원: {gardenNames[living?.garden ?? 'empty']}</p>
       <p>물고기 관찰: {living?.fish.length ?? 0}/3</p>
-      <p>솔잎 주민: {living?.greeted ? '인사를 나눴어요' : '아직 만나지 않았어요'}</p>
+      <p>
+        솔잎 주민: {living?.greeted ? '인사를 나눴어요' : '아직 만나지 않았어요'} · {residentActivity}
+      </p>
       {#if living === null}<p class="note">생활 기록을 읽지 못했어요. 덮어쓰지 않아요.</p>{/if}
     </details>
     <details class="stack">
@@ -841,6 +1090,136 @@
 {/if}
 
 <style>
+  .world.full-view {
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    box-sizing: border-box;
+    width: 100%;
+    max-width: none;
+    height: 100vh;
+    height: 100dvh;
+    min-height: 0;
+    padding: calc(8px + env(safe-area-inset-top)) calc(8px + env(safe-area-inset-right))
+      calc(8px + env(safe-area-inset-bottom)) calc(8px + env(safe-area-inset-left));
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    overflow: auto;
+    overscroll-behavior: contain;
+    background: var(--panel);
+  }
+  .play-stage {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+  }
+  .world.full-view > * {
+    flex-shrink: 0;
+  }
+  .world.full-view .play-stage {
+    height: calc(100dvh - 16px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    min-height: 300px;
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr) auto auto auto;
+    align-items: stretch;
+  }
+  .world.full-view .world-map {
+    aspect-ratio: auto;
+    height: 100%;
+    min-height: 0;
+    border-radius: 6px;
+    touch-action: none;
+  }
+  .world.full-view .altitude-row {
+    justify-content: center;
+  }
+  .world.full-view .altitude-row .btn {
+    min-height: 44px;
+    touch-action: none;
+  }
+  .world.full-view .world-controls {
+    gap: 6px;
+  }
+  .world.full-view .world-controls .btn {
+    min-height: 44px;
+  }
+  .world.full-view .world-heading {
+    position: sticky;
+    top: 0;
+    z-index: 3;
+    background: var(--panel);
+    padding-block: 3px;
+  }
+  .world.full-view .world-heading-tools {
+    gap: 6px;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+  .world.full-view .world-heading-tools .tag {
+    display: none;
+  }
+  .full-quick {
+    gap: 5px;
+  }
+  .full-quick .btn {
+    min-height: 44px;
+    flex: 1;
+  }
+  :global(html:has(.world.full-view)),
+  :global(body:has(.world.full-view)) {
+    overflow: hidden;
+  }
+  :global(.modal:has(.world.full-view)) {
+    transform: none !important;
+    animation: none !important;
+    overflow: visible !important;
+  }
+  :global(.modal:has(.world.full-view) .win-body) {
+    overflow: visible !important;
+  }
+  @media (orientation: landscape) and (max-height: 600px) {
+    .world.full-view .play-stage {
+      min-height: 300px;
+      grid-template-columns: minmax(0, 1fr) minmax(178px, 30%);
+      grid-template-rows: auto auto minmax(0, 1fr) auto;
+    }
+    .world.full-view .world-heading {
+      grid-column: 1 / -1;
+    }
+    .world.full-view .world-map {
+      grid-column: 1;
+      grid-row: 2 / 5;
+    }
+    .world.full-view .full-quick,
+    .world.full-view .world-controls,
+    .world.full-view .altitude-row {
+      grid-column: 2;
+    }
+    .world.full-view .world-controls {
+      grid-template-columns: 1fr;
+      align-content: start;
+    }
+    .world.full-view .world-controls .stack {
+      display: flex;
+      flex-direction: row;
+      flex-wrap: wrap;
+    }
+    .world.full-view .world-controls .stack .btn {
+      flex: 1;
+      font-size: 11px;
+      padding-inline: 4px;
+    }
+    .world.full-view .full-quick .btn {
+      font-size: 11px;
+      padding-inline: 3px;
+    }
+    .world.full-view .directions button {
+      min-height: 44px;
+    }
+  }
   .world-page {
     max-width: 1240px;
     margin-inline: auto;
@@ -862,6 +1241,7 @@
     flex-wrap: wrap;
   }
   .world-map {
+    touch-action: pan-y;
     display: block;
     position: relative;
     width: 100%;
@@ -902,6 +1282,20 @@
     background: #314d42;
     box-shadow: 0 3px 12px #17282966;
     pointer-events: none;
+  }
+  .map-compass {
+    position: absolute;
+    right: 3px;
+    top: 3px;
+    font: 700 10px sans-serif;
+    color: #fff;
+    background: #263c36d9;
+    padding: 2px 4px;
+    border-radius: 3px;
+  }
+  .compass-arrow {
+    display: inline-block;
+    transform: rotate(calc(-1 * var(--camera-heading, 0deg)));
   }
   .mini-map svg {
     display: block;
@@ -1020,6 +1414,7 @@
     align-items: center;
   }
   .directions {
+    touch-action: none;
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 4px;
@@ -1049,6 +1444,31 @@
   }
   .postcards .collected {
     border-color: var(--good);
+  }
+  @media (max-width: 600px) {
+    .world-controls {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    }
+    .directions button {
+      min-height: 52px;
+    }
+    .scene-hud {
+      top: 6px;
+      left: 6px;
+      padding: 5px 8px;
+    }
+    .mini-map {
+      top: 6px;
+      right: 6px;
+    }
+    .world-quiet {
+      display: flex;
+      flex-wrap: wrap;
+    }
+    .world-quiet button {
+      flex: 1 1 auto;
+      min-height: 44px;
+    }
   }
   @media (prefers-reduced-motion: reduce) {
     .traveler {

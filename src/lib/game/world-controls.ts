@@ -34,7 +34,17 @@ export function relativeTileStep(
   angle: number,
   allowed: (point: Point) => boolean,
 ): Point {
-  const v = screenVector([direction], angle);
+  return relativeHeldStep(point, [direction], angle, allowed);
+}
+
+export function relativeHeldStep(
+  point: Point,
+  directions: readonly Direction[],
+  angle: number,
+  allowed: (point: Point) => boolean,
+): Point {
+  const v = screenVector(directions, angle);
+  if (Math.hypot(v.x, v.y) < 0.000001) return point;
   const octant = Math.round(Math.atan2(v.y, v.x) / (Math.PI / 4));
   const dx = Math.round(Math.cos((octant * Math.PI) / 4));
   const dy = Math.round(Math.sin((octant * Math.PI) / 4));
@@ -51,3 +61,6 @@ export function relativeTileStep(
   }
   return point;
 }
+
+/** Deliberate repeat independent of OS keyboard delay and browser key repeat. */
+export const WALK_REPEAT_MS = 380;

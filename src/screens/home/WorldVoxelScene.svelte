@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { roomBlocks, ROOM_POINT } from '../../lib/game/world-room.ts';
   import { cameraAngle } from '../../lib/game/world-controls.ts';
   import { env } from '../../lib/fx/core.ts';
   import type { Look } from '../../lib/character/look.ts';
@@ -18,6 +19,7 @@
     yaw: number;
     zoom: number;
     residentPoint: Point;
+    indoors?: boolean;
     onCameraAngle?: (angle: number) => void;
   }
 
@@ -33,9 +35,14 @@
     zoom,
     residentPoint,
     onCameraAngle,
+    indoors = false,
   }: Props = $props();
   let canvas = $state<HTMLCanvasElement>();
-  const blocks = $derived(worldBlocks(season, living, residentPoint));
+  const blocks = $derived(
+    indoors
+      ? roomBlocks(living?.decoration ?? 'plain')
+      : worldBlocks(season, living, residentPoint),
+  );
 
   let displayed: Point | undefined;
   let height = 0;
@@ -43,13 +50,14 @@
   $effect(() => {
     const ctx = canvas?.getContext('2d');
     if (!ctx) return;
-    const target = { x: point.x, y: point.y };
+    const target = indoors ? ROOM_POINT : { x: point.x, y: point.y };
     const origin = displayed ?? target;
     const fromHeight = height;
     const toHeight = flying ? 1.7 : 0.1;
-    const rotation = yaw;
+    const inRoom = indoors;
+    const rotation = inRoom ? 0 : yaw;
     const reportAngle = onCameraAngle;
-    const magnification = zoom;
+    const magnification = inRoom ? 2.5 : zoom;
     const scenery = blocks;
     const dark = night;
     const appearance = look;
@@ -108,7 +116,7 @@
       }
       ctx.font = 'bold 12px sans-serif';
       ctx.textAlign = 'center';
-      for (const place of PLACES) {
+      for (const place of inRoom ? [] : PLACES) {
         const label = project(
           { x: place.x + 0.5, y: place.y + 0.5, z: 1.9 },
           rotation,
