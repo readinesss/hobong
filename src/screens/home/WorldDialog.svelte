@@ -1,11 +1,8 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, type Snippet } from 'svelte';
   import { groundTile, walkAnalog } from '../../lib/game/world-analog.ts';
   import { SvelteMap } from 'svelte/reactivity';
   import { env } from '../../lib/fx/core.ts';
-  import { clock } from '../../lib/app/clock.svelte.ts';
-  import { life } from '../../lib/app/life.svelte.ts';
-  import { bond } from '../../lib/character/life.ts';
   import type { Look } from '../../lib/character/look.ts';
   import Sprite from '../../lib/ui/Sprite.svelte';
   import Modal from '../../lib/ui/Modal.svelte';
@@ -67,7 +64,18 @@
     onclose,
     standalone = false,
     arrival = false,
-  }: { look: Look; onclose: () => void; standalone?: boolean; arrival?: boolean } = $props();
+    independent = false,
+    onremember,
+    extraMenu,
+  }: {
+    look: Look;
+    onclose: () => void;
+    standalone?: boolean;
+    arrival?: boolean;
+    independent?: boolean;
+    onremember?: () => string;
+    extraMenu?: Snippet;
+  } = $props();
   let point = $state({ ...SPAWN });
   // Only the first 3D scene receives the cosmetic landing; toggling 2D must not replay it.
   let arriving = $state(false);
@@ -188,6 +196,7 @@
       event.stopImmediatePropagation();
       if (menuOpen) toggleMenu();
       else if (nativeFull) leaveFullscreen();
+      else if (independent) toggleMenu();
       else closeWorld();
       return;
     }
@@ -338,7 +347,6 @@
   ] as const;
 
   onMount(() => {
-    life.load();
     arriving = arrival;
     const arrivalTimer = window.setTimeout(() => (arriving = false), 1300);
     document.addEventListener('fullscreenchange', fullscreenChanged);
@@ -740,21 +748,7 @@
   function rememberTravel() {
     automatic = false;
     target = null;
-    life.load();
-    if (life.status !== 'saved') {
-      message = '생활 기록의 저장 상태를 먼저 확인해 주세요.';
-      return;
-    }
-    if (life.value.days.includes(clock.today)) {
-      message = '오늘의 교감은 이미 남겼어요. 여행은 계속 즐길 수 있어요.';
-      return;
-    }
-    const before = life.value;
-    const next = bond(before, clock.today, 'play');
-    message =
-      next !== before && life.set(next) && life.status === 'saved'
-        ? '오늘의 여행을 호봉이 인생 앨범의 놀이 추억으로 남겼어요!'
-        : '추억을 저장하지 못했어요.';
+    if (onremember) message = onremember();
   }
 
   function home() {
@@ -935,7 +929,9 @@
       {/if}
     </button>
     <div class="game-top">
-      <button type="button" class="game-chip" aria-label="닫기" onclick={closeWorld}>‹ 홈</button>
+      {#if !independent}
+        <button type="button" class="game-chip" aria-label="닫기" onclick={closeWorld}>‹ 홈</button>
+      {/if}
       <div class="game-name">
         <strong>호봉월드</strong><small>
           {indoors ? '우리 집' : (place?.name ?? '바람의 마을')}
@@ -1199,7 +1195,10 @@
           />
         {/if}
       {/if}
-      <button type="button" class="btn" onclick={rememberTravel}>오늘의 여행 추억 남기기</button>
+      {#if onremember}
+        <button type="button" class="btn" onclick={rememberTravel}>오늘의 여행 추억 남기기</button>
+      {/if}
+      {#if extraMenu}{@render extraMenu()}{/if}
       <WorldJourneyPanel
         {snapshot}
         refresh={refreshJourney}

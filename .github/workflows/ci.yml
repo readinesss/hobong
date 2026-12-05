@@ -63,7 +63,9 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: hobong-html
-          path: dist/hobong.html
+          path: |
+            dist/hobong.html
+            dist/hobong-world.html
           if-no-files-found: error
 
   e2e:

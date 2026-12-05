@@ -1,4 +1,5 @@
 dist/
+dist-world/
 node_modules/
 package-lock.json
 docs/sources/
