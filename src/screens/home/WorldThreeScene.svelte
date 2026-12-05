@@ -215,8 +215,20 @@
     const ground = WORLD_MAP[Math.round(goal.y)]?.[Math.round(goal.x)] === '+' ? 0.16 : 0;
     const targetHeight = flying ? altitude : ground + 0.02;
     const portrait = surfaceSize.height > surfaceSize.width;
-    const distance = inRoom ? 7 : zoom === 1 ? 52 : zoom > 2 ? 3.3 : flying ? 8.8 : portrait ? 5.6 : 6.5;
-    const pitch = inRoom ? 0.79 : Math.max(0.20, Math.min(1.15, (zoom > 2 ? 0.35 : 0.64) + pitchOffset));
+    const distance = inRoom
+      ? 7
+      : zoom === 1
+        ? 52
+        : zoom > 2
+          ? 3.3
+          : flying
+            ? 8.8
+            : portrait
+              ? 5.6
+              : 6.5;
+    const pitch = inRoom
+      ? 0.79
+      : Math.max(0.2, Math.min(1.15, (zoom > 2 ? 0.35 : 0.64) + pitchOffset));
     const dark = night;
     const inFlight = flying;
     const overview = !inRoom && zoom === 1;
