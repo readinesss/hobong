@@ -1,0 +1,21 @@
+name: CI
+on:
+  push:
+    branches: ['**']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  spike:
+    name: W1 diagnostic only — resolution and shader candidate nine runs
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npx vite build --config vite.spike.config.mjs
+      - run: node scripts/world-three-spike.mjs
