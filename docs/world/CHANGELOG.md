@@ -8,7 +8,7 @@
 
 ## 다음 버전 — v0.14 (M0 기반)
 
-- 월드 창을 앱 최상위 한 곳(`App.svelte`)에서 연다. 홈 상태창·생활 창은 `worldLaunch` 로 열기 요청만 한다. CI WebKit의 `world.spec.ts:285` 간헐 실패(‘‹ 홈’ 칩이 stable 이 되지 않음)를 고쳤다 (W0-01, 8fecfb6)
+- 월드 창을 앱 최상위 한 곳(`App.svelte`)에서 연다. 홈 상태창·생활 창은 `worldLaunch` 로 열기 요청만 한다 (W0-01, 8fecfb6)
 
 ---
 
