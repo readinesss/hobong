@@ -425,6 +425,9 @@ test('두 탭의 월드 기록이 함께 남고 미리보기 뒤 바뀐 여정�
 }) => {
   await openApp(page, { seed: fixture('backup-v7.json'), hash: 'home' });
   const other = await context.newPage();
+  await other.addInitScript(() => {
+    Object.defineProperty(navigator, 'locks', { value: undefined });
+  });
   await openApp(other, { hash: 'home' });
   for (const tab of [page, other]) {
     await tab.getByRole('button', { name: '호봉월드 입장' }).click();
@@ -468,4 +471,36 @@ test('두 탭의 월드 기록이 함께 남고 미리보기 뒤 바뀐 여정�
     scenery: ['home:spring'],
     life: { decoration: 'lantern' },
   });
+});
+
+test('구버전 탭의 늦은 저장은 명시적으로 확인할 때까지 덮어쓰지 않는다', async ({
+  page,
+  context,
+}) => {
+  await openApp(page, { seed: fixture('backup-v7.json'), hash: 'home' });
+  await page.evaluate(() => localStorage.setItem('hobong.world-postcards.v1', '["home"]'));
+  await page.getByRole('button', { name: '호봉월드 입장' }).click();
+  await holdClock(page);
+  await menu(page);
+  await expect(page.getByText('엽서 1/7', { exact: true })).toBeVisible();
+  const old = await context.newPage();
+  try {
+    await openApp(old, { hash: 'home' });
+    await old.evaluate(() =>
+      localStorage.setItem('hobong.world-postcards.v1', '["home","garden"]'),
+    );
+    await page.bringToFront();
+    await expect
+      .poll(() => page.evaluate(() => localStorage.getItem('hobong.world-postcards.v1')))
+      .toBe('["home","garden"]');
+    await page.getByText('여정 파일 옮기기', { exact: true }).click();
+    await expect(page.getByRole('button', { name: '이전 탭에서 바뀐 구획 적용' })).toBeVisible();
+    await expect(page.getByLabel('집 꾸미기')).toBeDisabled();
+    await old.close();
+    await page.getByRole('button', { name: '이전 탭에서 바뀐 구획 적용' }).click();
+    await expect(page.getByText('엽서 2/7', { exact: true })).toBeVisible();
+    await expect(page.getByLabel('집 꾸미기')).toBeEnabled();
+  } finally {
+    if (!old.isClosed()) await old.close();
+  }
 });

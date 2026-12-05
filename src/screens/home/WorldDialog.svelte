@@ -18,6 +18,7 @@
   import { accessJourney } from '../../world/save/access.ts';
   import {
     WORLD_SAVE,
+    LEGACY,
     unavailableJourney,
     type WorldSnapshot,
     type JourneyChange,
@@ -108,7 +109,8 @@
   function toggleMenu() {
     clearInput();
     menuOpen = !menuOpen;
-    if (!menuOpen) mapButton?.focus({ preventScroll: true });
+    if (menuOpen) void refreshJourney();
+    else mapButton?.focus({ preventScroll: true });
   }
   function closeWorld() {
     clearInput();
@@ -344,9 +346,20 @@
     if (standalone) mapButton?.focus({ preventScroll: true });
     void refreshJourney();
     function sync(event: StorageEvent) {
-      if (event.key === WORLD_SAVE || event.key === null) void refreshJourney();
+      if (
+        event.key === WORLD_SAVE ||
+        event.key === null ||
+        Object.values(LEGACY).some((key) => key === event.key)
+      )
+        void refreshJourney();
+    }
+    function refreshVisible() {
+      if (!document.hidden) void refreshJourney();
     }
     window.addEventListener('storage', sync);
+    window.addEventListener('focus', refreshVisible);
+    window.addEventListener('pageshow', refreshVisible);
+    document.addEventListener('visibilitychange', refreshVisible);
     window.addEventListener('blur', clearInput);
     document.addEventListener('visibilitychange', clearInput);
     document.addEventListener('visibilitychange', audioVisibility);
@@ -427,6 +440,9 @@
     }, 420);
     return () => {
       window.removeEventListener('storage', sync);
+      window.removeEventListener('focus', refreshVisible);
+      window.removeEventListener('pageshow', refreshVisible);
+      document.removeEventListener('visibilitychange', refreshVisible);
       window.removeEventListener('blur', clearInput);
       document.removeEventListener('visibilitychange', clearInput);
       document.removeEventListener('visibilitychange', audioVisibility);
@@ -1186,6 +1202,7 @@
       <button type="button" class="btn" onclick={rememberTravel}>오늘의 여행 추억 남기기</button>
       <WorldJourneyPanel
         {snapshot}
+        refresh={refreshJourney}
         commit={async (change) => ((await commit(change)) ? '' : saveError)}
       />
       <details class="stack">

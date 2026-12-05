@@ -21,7 +21,7 @@ const trip: Journey = {
 };
 
 describe('월드 여정 저장', () => {
-  it('옛 세 구획을 먼저 저장하고 옛 키를 지운다. 새 기기의 빈 방문은 저장하지 않는다', () => {
+  it('옛 세 구획을 이전하고 구버전 탭의 원본을 남긴다. 빈 방문은 저장하지 않는다', () => {
     const store = memoryStore();
     loadJourney(store);
     expect(store.getItem(WORLD_SAVE)).toBeNull();
@@ -41,7 +41,7 @@ describe('월드 여정 저장', () => {
     ).toThrow();
     expect(store.getItem(postcards)).not.toBeNull();
     expect(loadJourney(store).data).toEqual(trip);
-    for (const key of [postcards, scenery, life]) expect(store.getItem(key)).toBeNull();
+    for (const key of [postcards, scenery, life]) expect(store.getItem(key)).not.toBeNull();
     expect(loadJourney(store).data).toEqual(trip);
   });
   it('손상된 구획 원문을 보존한 뒤 다른 구획을 계속 사용한다', () => {
@@ -101,5 +101,48 @@ describe('월드 여정 저장', () => {
       updateJourney(store, { kind: 'import', expected: trip, incoming: initial }),
     ).toThrow();
     expect(loadJourney(store).data).toEqual(edited.data);
+  });
+  it('이전 탭의 늦은 변경을 감지하고 명시적 선택 전에는 양쪽을 보존한다', () => {
+    const store = memoryStore();
+    store.setItem(postcards, '["home"]');
+    const first = loadJourney(store).data!;
+    updateJourney(store, { kind: 'edit', apply: () => ({ ...first, scenery: ['home:spring'] }) });
+    store.setItem(postcards, '["home","garden"]');
+    const raw = store.getItem(WORLD_SAVE);
+    const pending = loadJourney(store);
+    expect(pending.writable).toBe(false);
+    expect(pending.legacyConflict?.incoming).toMatchObject({
+      postcards: ['home', 'garden'],
+      scenery: ['home:spring'],
+    });
+    expect(() => updateJourney(store, { kind: 'edit', apply: () => trip })).toThrow();
+    expect(store.getItem(WORLD_SAVE)).toBe(raw);
+    const action = {
+      kind: 'resolve-legacy' as const,
+      expected: pending.data!,
+      token: pending.legacyConflict!.token,
+      useLegacy: true,
+    };
+    store.setItem(postcards, '["home","garden","bridge"]');
+    expect(() => updateJourney(store, action)).toThrow();
+    const latest = loadJourney(store);
+    const resolved = updateJourney(store, { ...action, token: latest.legacyConflict!.token });
+    expect(resolved.writable).toBe(true);
+    expect(resolved.data?.postcards).toEqual(['home', 'garden', 'bridge']);
+    expect(resolved.data?.scenery).toEqual(['home:spring']);
+    expect(resolved.undo).toEqual(pending.data);
+    expect(store.getItem(postcards)).toBe('["home","garden","bridge"]');
+  });
+
+  it('여정 원문 중복 키와 UTF-8 크기 초과를 거절한다', () => {
+    const raw = journeyText(trip);
+    expect(parseJourney(raw.slice(0, -1) + ',"version":1}')).toBeNull();
+    expect(parseJourney(raw.slice(0, -1) + ',"ver\\u0073ion":1}')).toBeNull();
+    const nested =
+      '{"format":"hobong-journey","version":1,"postcards":[],"scenery":[],' +
+      '"life":{"garden":"seed","garden":"empty","decoration":"plain","fish":[],"greeted":false}}';
+    expect(parseJourney(nested)).toBeNull();
+    expect(parseJourney(raw + '　'.repeat(6000))).toBeNull();
+    expect(parseJourney(raw)).toEqual(trip);
   });
 });

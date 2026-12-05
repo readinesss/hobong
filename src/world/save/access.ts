@@ -1,43 +1,50 @@
-import {
-  loadJourney,
-  updateJourney,
-  WORLD_SAVE,
-  type JourneyChange,
-  type WorldSnapshot,
-} from './journey.ts';
+import { loadJourney, updateJourney, type JourneyChange, type WorldSnapshot } from './journey.ts';
 
-/** Older/insecure contexts may have IndexedDB transactions but no Web Locks. The database
- * only serializes the synchronous localStorage operation; it contains no game records. */
+/** Every new tab uses the same IndexedDB transaction, even if Web Locks is available.
+ * Mixing two independent lock implementations does not serialize writes. */
 function withDatabaseLock(run: () => WorldSnapshot): Promise<WorldSnapshot> {
   return new Promise((resolve, reject) => {
     const request = indexedDB.open('hobong.world-lock', 1);
+    let blocked = false;
     request.onupgradeneeded = () => request.result.createObjectStore('lock');
     request.onerror = () => reject(request.error);
+    request.onblocked = () => {
+      blocked = true;
+      reject(new Error('다른 탭이 월드 저장소를 사용 중이에요. 닫은 뒤 다시 시도해 주세요.'));
+    };
     request.onsuccess = () => {
       const database = request.result;
-      const tx = database.transaction('lock', 'readwrite');
-      let result: WorldSnapshot;
-      tx.objectStore('lock').get('world').onsuccess = () => {
-        try {
-          result = run();
-        } catch (error) {
-          tx.abort();
-          reject(error);
-        }
-      };
-      tx.oncomplete = () => {
+      if (blocked) {
         database.close();
-        resolve(result);
-      };
-      tx.onabort = () => {
+        return;
+      }
+      try {
+        const tx = database.transaction('lock', 'readwrite');
+        let result: WorldSnapshot;
+        tx.objectStore('lock').get('world').onsuccess = () => {
+          try {
+            result = run();
+          } catch (error) {
+            tx.abort();
+            reject(error);
+          }
+        };
+        tx.oncomplete = () => {
+          database.close();
+          resolve(result);
+        };
+        tx.onabort = () => {
+          database.close();
+          reject(tx.error);
+        };
+      } catch (error) {
         database.close();
-        reject(tx.error);
-      };
+        reject(error);
+      }
     };
   });
 }
 export async function accessJourney(change?: JourneyChange): Promise<WorldSnapshot> {
   const run = () => (change ? updateJourney(localStorage, change) : loadJourney(localStorage));
-  if (navigator.locks) return navigator.locks.request(WORLD_SAVE, run);
   return withDatabaseLock(run);
 }
