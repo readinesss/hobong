@@ -4,7 +4,7 @@ export function stickVector(x: number, y: number): Point {
   const length = Math.hypot(x, y);
   if (!Number.isFinite(length) || length <= 0.12) return { x: 0, y: 0 };
   const magnitude = (Math.min(length, 1) - 0.12) / 0.88;
-  return { x: x / length * magnitude, y: y / length * magnitude };
+  return { x: (x / length) * magnitude, y: (y / length) * magnitude };
 }
 
 export function rotateStick(v: Point, angle: number): Point {
