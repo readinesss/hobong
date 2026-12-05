@@ -44,6 +44,7 @@
     altitude: number;
     residentPoint: Point;
     affection?: number;
+    arrival?: boolean;
     indoors?: boolean;
     onCameraAngle?: (angle: number) => void;
   }
@@ -60,6 +61,7 @@
     altitude,
     residentPoint,
     affection = 0,
+    arrival = false,
     indoors = false,
     onCameraAngle,
   }: Props = $props();
@@ -117,6 +119,7 @@
   let residentDisplayed: Point | undefined;
   let residentHeading = 0;
   let residentStride = 0;
+  let arrivalPlayed = false;
 
   onMount(() => {
     let active: WorldRenderer | null = null;
@@ -217,6 +220,15 @@
     // Keep continuous animation suspended until the scene is visible again.
     const reduced =
       !inView || env.reduced || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (arrival && !arrivalPlayed) {
+      arrivalPlayed = true;
+      if (!reduced && !inFlight && !inRoom) {
+        height = 1.9;
+        previousClip = 'fly';
+        clip = 'land';
+        clipStarted = performance.now();
+      }
+    }
     let frame = 0;
     function angleStep(from: number, to: number, t: number) {
       return from + Math.atan2(Math.sin(to - from), Math.cos(to - from)) * t;
