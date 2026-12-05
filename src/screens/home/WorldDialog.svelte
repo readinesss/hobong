@@ -587,7 +587,13 @@
   function beginOrbit(event: PointerEvent) {
     skipClick = false;
     if (!voxel || indoors || menuOpen || event.button !== 0 || drag) return;
-    drag = { x: event.clientX, y: event.clientY, yaw, pitch: pitchOffset, pointer: event.pointerId };
+    drag = {
+      x: event.clientX,
+      y: event.clientY,
+      yaw,
+      pitch: pitchOffset,
+      pointer: event.pointerId,
+    };
     (event.currentTarget as HTMLButtonElement).setPointerCapture(event.pointerId);
   }
   function orbit(event: PointerEvent) {
@@ -722,27 +728,29 @@
 </script>
 
 {#snippet altitudeButtons(altitude: number)}
-      <div class="row wrap altitude-row">
-        <strong>고도 {altitude.toFixed(1)}m</strong>
-        {#each altitudeControls as control (control.sign)}
-          <button
-            type="button"
-            class="btn"
-            onpointerdown={(event) => {
-              event.preventDefault();
-              event.currentTarget.setPointerCapture(event.pointerId);
-              climb = control.sign;
-            }}
-            onpointerup={() => (climb = 0)}
-            onpointercancel={() => (climb = 0)}
-            onlostpointercapture={() => (climb = 0)}
-            onblur={() => (climb = 0)}
-            onclick={(event) => { if (event.detail === 0) advanceAir([], 0.05, control.sign * 5); }}
-          >
-            {control.label}
-          </button>
-        {/each}
-      </div>
+  <div class="row wrap altitude-row">
+    <strong>고도 {altitude.toFixed(1)}m</strong>
+    {#each altitudeControls as control (control.sign)}
+      <button
+        type="button"
+        class="btn"
+        onpointerdown={(event) => {
+          event.preventDefault();
+          event.currentTarget.setPointerCapture(event.pointerId);
+          climb = control.sign;
+        }}
+        onpointerup={() => (climb = 0)}
+        onpointercancel={() => (climb = 0)}
+        onlostpointercapture={() => (climb = 0)}
+        onblur={() => (climb = 0)}
+        onclick={(event) => {
+          if (event.detail === 0) advanceAir([], 0.05, control.sign * 5);
+        }}
+      >
+        {control.label}
+      </button>
+    {/each}
+  </div>
 {/snippet}
 
 {#snippet content()}
@@ -769,7 +777,10 @@
       aria-label="탐험 지도. 위치 {point.x}, {point.y}. 방향키로 이동, Enter로 상호작용"
       onkeydown={keys}
       onkeyup={keyup}
-      onblur={() => { held = []; nextWalkAt = 0; }}
+      onblur={() => {
+        held = [];
+        nextWalkAt = 0;
+      }}
       onpointerdown={beginOrbit}
       onpointermove={orbit}
       onpointerup={endOrbit}
@@ -879,276 +890,307 @@
     </button>
     <div class="game-top">
       <button type="button" class="game-chip" aria-label="닫기" onclick={closeWorld}>‹ 홈</button>
-      <div class="game-name"><strong>호봉월드</strong><small>{indoors ? '우리 집' : (place?.name ?? '바람의 마을')}</small></div>
-      <button type="button" class="game-chip" aria-expanded={menuOpen} onclick={toggleMenu}>{menuOpen ? '닫기 메뉴' : '메뉴 ☰'}</button>
+      <div class="game-name">
+        <strong>호봉월드</strong><small>
+          {indoors ? '우리 집' : (place?.name ?? '바람의 마을')}
+        </small>
+      </div>
+      <button type="button" class="game-chip" aria-expanded={menuOpen} onclick={toggleMenu}>
+        {menuOpen ? '닫기 메뉴' : '메뉴 ☰'}
+      </button>
     </div>
-    <button type="button" class="joystick" aria-label="이동 조이스틱" disabled={indoors || menuOpen || (!!flight && !air)}
-      onpointerdown={startStick} onpointermove={updateStick} onpointerup={stopStick}
-      onpointercancel={stopStick} onlostpointercapture={stopStick}>
+    <button
+      type="button"
+      class="joystick"
+      aria-label="이동 조이스틱"
+      disabled={indoors || menuOpen || (!!flight && !air)}
+      onpointerdown={startStick}
+      onpointermove={updateStick}
+      onpointerup={stopStick}
+      onpointercancel={stopStick}
+      onlostpointercapture={stopStick}
+    >
       <span class="stick-ring"></span>
-      <span class="stick-knob" style:transform={`translate(${stick.x * 36}%, ${stick.y * 36}%)`}></span>
+      <span class="stick-knob" style:transform={`translate(${stick.x * 36}%, ${stick.y * 36}%)`}
+      ></span>
     </button>
     <div class="game-actions">
       {#if air}{@render altitudeButtons(air.altitude)}{/if}
-      <button type="button" class="game-action" disabled={indoors} onclick={() => toggleFlight(true)}>{flight ? '착지 (F)' : '비행 (F)'}</button>
-      <button type="button" class="game-action action-main" onclick={interact}>{flight ? '내려가기' : '교감 (E)'}</button>
+      <button
+        type="button"
+        class="game-action"
+        disabled={indoors}
+        onclick={() => toggleFlight(true)}
+      >
+        {flight ? '착지 (F)' : '비행 (F)'}
+      </button>
+      <button type="button" class="game-action action-main" onclick={interact}>
+        {flight ? '내려가기' : '교감 (E)'}
+      </button>
       {#if voxel && place?.id === 'home' && !flight && !menuOpen}
-        <button type="button" class="game-chip" onclick={toggleRoom}>{indoors ? '집 밖으로' : '집 입장'}</button>
+        <button type="button" class="game-chip" onclick={toggleRoom}>
+          {indoors ? '집 밖으로' : '집 입장'}
+        </button>
       {/if}
       <button type="button" class="game-chip" onclick={resetCamera}>카메라 리셋</button>
     </div>
     <div class="game-toast" aria-hidden="true">{message}</div>
     <div class="game-menu" hidden={!menuOpen} aria-label="월드 메뉴">
-      <div class="menu-head"><strong>월드 메뉴</strong><button type="button" class="btn" onclick={toggleMenu}>게임 계속</button></div>
+      <div class="menu-head">
+        <strong>월드 메뉴</strong><button type="button" class="btn" onclick={toggleMenu}>
+          게임 계속
+        </button>
+      </div>
       <div class="row wrap">
-        <button type="button" class="btn" bind:this={fullButton} onclick={toggleFullscreen}>{nativeFull ? '브라우저 전체 화면 종료' : '브라우저 전체 화면'}</button>
+        <button type="button" class="btn" bind:this={fullButton} onclick={toggleFullscreen}>
+          {nativeFull ? '브라우저 전체 화면 종료' : '브라우저 전체 화면'}
+        </button>
         <button type="button" class="btn" onclick={resetCamera}>기본 시점</button>
       </div>
-    <div class="world-controls">
-      <div class="directions" aria-label="이동 버튼">
-        {#each controls as control (control.direction)}
-          <button
-            type="button"
-            class="btn"
-            class:up={control.direction === 'up'}
-            disabled={indoors}
-            aria-label={control.label + ' 이동'}
-            onpointerdown={(event) => pointerDirection(event, control.direction)}
-            onpointerup={endDirection}
-            onpointercancel={endDirection}
-            onlostpointercapture={endDirection}
-            onclick={(event) => {
-              if (event.detail === 0) move(control.direction);
-            }}
-          >
-            {control.mark}
+      <div class="world-controls">
+        <div class="directions" aria-label="이동 버튼">
+          {#each controls as control (control.direction)}
+            <button
+              type="button"
+              class="btn"
+              class:up={control.direction === 'up'}
+              disabled={indoors}
+              aria-label={control.label + ' 이동'}
+              onpointerdown={(event) => pointerDirection(event, control.direction)}
+              onpointerup={endDirection}
+              onpointercancel={endDirection}
+              onlostpointercapture={endDirection}
+              onclick={(event) => {
+                if (event.detail === 0) move(control.direction);
+              }}
+            >
+              {control.mark}
+            </button>
+          {/each}
+        </div>
+        <div class="stack">
+          <button type="button" class="btn primary" onclick={interact}>
+            {actionLabel}
           </button>
-        {/each}
+          <button type="button" class="btn" onclick={home}>둥지로 돌아가기</button>
+          <button type="button" class="btn" aria-pressed={night} onclick={() => (night = !night)}>
+            {night ? '낮 풍경 보기' : '밤 풍경 보기'}
+          </button>
+        </div>
       </div>
-      <div class="stack">
-        <button type="button" class="btn primary" onclick={interact}>
-          {actionLabel}
-        </button>
-        <button type="button" class="btn" onclick={home}>둥지로 돌아가기</button>
-        <button type="button" class="btn" aria-pressed={night} onclick={() => (night = !night)}>
-          {night ? '낮 풍경 보기' : '밤 풍경 보기'}
-        </button>
-      </div>
-    </div>
 
-    <div class="row wrap world-status">
-      <strong>{place?.name ?? '강변 산책길'}</strong>
-      <span class="tag blue">엽서 {postcards?.length ?? 0}/{PLACES.length}</span>
-      {#if target}
-        <button type="button" class="btn" onclick={() => (target = null)}>길 안내 취소</button>
-      {/if}
-    </div>
-    <p class="note" role="status">{message}</p>
-    <div class="row wrap world-quiet">
-      <button
-        type="button"
-        class="btn"
-        disabled={audioPending}
-        aria-pressed={sound}
-        onclick={toggleSound}
-      >
-        {sound ? '환경음 끄기' : '환경음 켜기'}
-      </button>
-      {#if voxel && place?.id === 'home' && !flight}
-        <button type="button" class="btn" onclick={toggleRoom}>
-          {indoors ? '집 밖으로 나가기' : '집 안으로 들어가기'}
-        </button>
-      {/if}
-      <button type="button" class="btn" disabled={flight !== null} onclick={pet}>
-        호봉이 쓰다듬기
-      </button>
-      <button
-        type="button"
-        class="btn"
-        disabled={!place || flight !== null || scenery === null}
-        onclick={observe}
-      >
-        함께 풍경 감상
-      </button>
-      <span class="cap muted">계절 풍경 {scenery?.length ?? 0}/{SCENERY_IDS.length}</span>
-    </div>
-    <p class="cap muted">
-      {voxel ? '화면 기준 이동' : '지도 기준 이동'} · WASD·방향키 / F 비행·착지 / E 교감 / Q 또는 마우스
-      드래그 회전 · 터치 화면은 좌우로 밀어 회전
-    </p>
-    {#if air}
-      <p class="cap muted">
-        고도 2.8m 이상이면 마을 안의 나무 위를 날 수 있어요. 경계 밖으로는 나갈 수 없어요.
-      </p>
-      
-    {/if}
-    <label class="row travel-select">
-      목적지 길 안내
-      <select
-        class="input"
-        disabled={flight !== null || indoors}
-        value=""
-        onchange={(e) => {
-          travelTo(e.currentTarget.value);
-          e.currentTarget.value = '';
-        }}
-      >
-        <option value="">어디로 갈까요?</option>
-        {#each PLACES as item (item.id)}
-          <option value={item.id}>{item.name}</option>
-        {/each}
-      </select>
-    </label>
-    <div class="row wrap">
-      <button
-        type="button"
-        class="btn"
-        aria-pressed={voxel}
-        onclick={() => {
-          indoors = false;
-          arriving = false;
-          clearInput();
-          renderedAngle = cameraAngle(0);
-          voxel = !voxel;
-        }}
-      >
-        {voxel ? '2D 지도 보기' : '입체 월드 보기'}
-      </button>
-      {#if voxel}
+      <div class="row wrap world-status">
+        <strong>{place?.name ?? '강변 산책길'}</strong>
+        <span class="tag blue">엽서 {postcards?.length ?? 0}/{PLACES.length}</span>
+        {#if target}
+          <button type="button" class="btn" onclick={() => (target = null)}>길 안내 취소</button>
+        {/if}
+      </div>
+      <p class="note" role="status">{message}</p>
+      <div class="row wrap world-quiet">
         <button
           type="button"
           class="btn"
-          aria-pressed={zoom > 2}
-          onclick={() => (zoom = zoom > 2 ? 1.5 : 2.5)}
+          disabled={audioPending}
+          aria-pressed={sound}
+          onclick={toggleSound}
         >
-          {zoom > 2 ? '기본 카메라' : '호봉이 가까이 보기'}
+          {sound ? '환경음 끄기' : '환경음 켜기'}
         </button>
-        <button type="button" class="btn" onclick={() => rotateCamera(-1)}>왼쪽 회전</button>
-        <button type="button" class="btn" onclick={() => rotateCamera(1)}>카메라 회전</button>
-        <button type="button" class="btn" onclick={resetCamera}>시점 초기화</button>
-      {/if}
-      <button type="button" class="btn" disabled={indoors} onclick={() => toggleFlight()}>
-        {flight ? '착지' : '활공 시작'}
-      </button>
-      {#if !flight}
-        <button type="button" class="btn" disabled={indoors} onclick={() => toggleFlight(true)}>
-          자유 비행
+        {#if voxel && place?.id === 'home' && !flight}
+          <button type="button" class="btn" onclick={toggleRoom}>
+            {indoors ? '집 밖으로 나가기' : '집 안으로 들어가기'}
+          </button>
+        {/if}
+        <button type="button" class="btn" disabled={flight !== null} onclick={pet}>
+          호봉이 쓰다듬기
         </button>
+        <button
+          type="button"
+          class="btn"
+          disabled={!place || flight !== null || scenery === null}
+          onclick={observe}
+        >
+          함께 풍경 감상
+        </button>
+        <span class="cap muted">계절 풍경 {scenery?.length ?? 0}/{SCENERY_IDS.length}</span>
+      </div>
+      <p class="cap muted">
+        {voxel ? '화면 기준 이동' : '지도 기준 이동'} · WASD·방향키 / F 비행·착지 / E 교감 / Q 또는 마우스
+        드래그 회전 · 터치 화면은 좌우로 밀어 회전
+      </p>
+      {#if air}
+        <p class="cap muted">
+          고도 2.8m 이상이면 마을 안의 나무 위를 날 수 있어요. 경계 밖으로는 나갈 수 없어요.
+        </p>
       {/if}
-      <button
-        type="button"
-        class="btn"
-        aria-pressed={zoom > 1}
-        onclick={() => (zoom = zoom > 1 ? 1 : 1.5)}
-      >
-        {zoom > 1 ? '전체 지도' : '카메라 확대'}
-      </button>
-      <button
-        type="button"
-        class="btn"
-        aria-pressed={automatic}
-        disabled={flight !== null || indoors}
-        onclick={() => {
-          target = null;
-          automatic = !automatic;
-        }}
-      >
-        {automatic ? '직접 조작' : '자동 산책'}
-      </button>
-      <label class="row">
-        계절
-        <select class="input" bind:value={season}>
-          {#each SEASONS as item (item)}
-            <option value={item}>{seasonNames[item]}</option>
+      <label class="row travel-select">
+        목적지 길 안내
+        <select
+          class="input"
+          disabled={flight !== null || indoors}
+          value=""
+          onchange={(e) => {
+            travelTo(e.currentTarget.value);
+            e.currentTarget.value = '';
+          }}
+        >
+          <option value="">어디로 갈까요?</option>
+          {#each PLACES as item (item.id)}
+            <option value={item.id}>{item.name}</option>
           {/each}
         </select>
       </label>
-    </div>
-    {#if !flight}
-      {#if place?.id === 'home'}
-        <div class="well stack">
-          <strong>우리의 작은 집</strong>
-          <label class="stack">
-            집 꾸미기
-            <select
-              class="input"
-              value={living?.decoration ?? 'plain'}
-              onchange={(event) =>
-                activity(
-                  { type: 'decorate', value: event.currentTarget.value as Decoration },
-                  '우리 집을 새롭게 꾸몄어요!',
-                )}
-            >
-              {#each DECORATIONS as item (item)}
-                <option value={item}>{decorationNames[item]}</option>
-              {/each}
-            </select>
-          </label>
-        </div>
-      {:else if place?.id === 'garden'}
-        <div class="well stack">
-          <strong>정원 · {gardenNames[living?.garden ?? 'empty']}</strong>
+      <div class="row wrap">
+        <button
+          type="button"
+          class="btn"
+          aria-pressed={voxel}
+          onclick={() => {
+            indoors = false;
+            arriving = false;
+            clearInput();
+            renderedAngle = cameraAngle(0);
+            voxel = !voxel;
+          }}
+        >
+          {voxel ? '2D 지도 보기' : '입체 월드 보기'}
+        </button>
+        {#if voxel}
           <button
             type="button"
             class="btn"
-            disabled={living?.garden === 'bloom'}
-            onclick={() => activity({ type: 'garden' }, '우리 정원을 함께 돌봤어요!')}
+            aria-pressed={zoom > 2}
+            onclick={() => (zoom = zoom > 2 ? 1.5 : 2.5)}
           >
-            {living?.garden === 'empty' ? '씨앗 심기' : '물 주기'}
+            {zoom > 2 ? '기본 카메라' : '호봉이 가까이 보기'}
           </button>
-        </div>
-      {:else if place?.id === 'bridge' || place?.id === 'shore' || place?.id === 'lake'}
-        <WorldFishing
-          count={living?.fish.length ?? 0}
-          disabled={living === null}
-          oncatch={() => activity({ type: 'fish' }, '물고기를 관찰하고 기록했어요!')}
-        />
+          <button type="button" class="btn" onclick={() => rotateCamera(-1)}>왼쪽 회전</button>
+          <button type="button" class="btn" onclick={() => rotateCamera(1)}>카메라 회전</button>
+          <button type="button" class="btn" onclick={resetCamera}>시점 초기화</button>
+        {/if}
+        <button type="button" class="btn" disabled={indoors} onclick={() => toggleFlight()}>
+          {flight ? '착지' : '활공 시작'}
+        </button>
+        {#if !flight}
+          <button type="button" class="btn" disabled={indoors} onclick={() => toggleFlight(true)}>
+            자유 비행
+          </button>
+        {/if}
+        <button
+          type="button"
+          class="btn"
+          aria-pressed={zoom > 1}
+          onclick={() => (zoom = zoom > 1 ? 1 : 1.5)}
+        >
+          {zoom > 1 ? '전체 지도' : '카메라 확대'}
+        </button>
+        <button
+          type="button"
+          class="btn"
+          aria-pressed={automatic}
+          disabled={flight !== null || indoors}
+          onclick={() => {
+            target = null;
+            automatic = !automatic;
+          }}
+        >
+          {automatic ? '직접 조작' : '자동 산책'}
+        </button>
+        <label class="row">
+          계절
+          <select class="input" bind:value={season}>
+            {#each SEASONS as item (item)}
+              <option value={item}>{seasonNames[item]}</option>
+            {/each}
+          </select>
+        </label>
+      </div>
+      {#if !flight}
+        {#if place?.id === 'home'}
+          <div class="well stack">
+            <strong>우리의 작은 집</strong>
+            <label class="stack">
+              집 꾸미기
+              <select
+                class="input"
+                value={living?.decoration ?? 'plain'}
+                onchange={(event) =>
+                  activity(
+                    { type: 'decorate', value: event.currentTarget.value as Decoration },
+                    '우리 집을 새롭게 꾸몄어요!',
+                  )}
+              >
+                {#each DECORATIONS as item (item)}
+                  <option value={item}>{decorationNames[item]}</option>
+                {/each}
+              </select>
+            </label>
+          </div>
+        {:else if place?.id === 'garden'}
+          <div class="well stack">
+            <strong>정원 · {gardenNames[living?.garden ?? 'empty']}</strong>
+            <button
+              type="button"
+              class="btn"
+              disabled={living?.garden === 'bloom'}
+              onclick={() => activity({ type: 'garden' }, '우리 정원을 함께 돌봤어요!')}
+            >
+              {living?.garden === 'empty' ? '씨앗 심기' : '물 주기'}
+            </button>
+          </div>
+        {:else if place?.id === 'bridge' || place?.id === 'shore' || place?.id === 'lake'}
+          <WorldFishing
+            count={living?.fish.length ?? 0}
+            disabled={living === null}
+            oncatch={() => activity({ type: 'fish' }, '물고기를 관찰하고 기록했어요!')}
+          />
+        {/if}
       {/if}
-    {/if}
-    <button type="button" class="btn" onclick={rememberTravel}>오늘의 여행 추억 남기기</button>
-    <details class="stack">
-      <summary>생활 도감</summary>
-      <p>정원: {gardenNames[living?.garden ?? 'empty']}</p>
-      <p>물고기 관찰: {living?.fish.length ?? 0}/3</p>
-      <p>
-        솔잎 주민: {living?.greeted ? '인사를 나눴어요' : '아직 만나지 않았어요'} · {residentActivity}
-      </p>
-      {#if living === null}<p class="note">생활 기록을 읽지 못했어요. 덮어쓰지 않아요.</p>{/if}
-    </details>
-    <details class="stack">
-      <summary>계절 풍경 수첩 ({scenery?.length ?? 0}/{SCENERY_IDS.length})</summary>
-      {#if scenery === null}
-        <p class="note">풍경 기록을 읽지 못했어요. 기존 값은 덮어쓰지 않아요.</p>
-      {/if}
-      {#each PLACES as destination (destination.id)}
-        <div class="row wrap">
-          <strong>{destination.name}</strong>
-          {#each SEASONS as item (item)}
-            <span class="tag" class:seen={scenery?.includes(`${destination.id}:${item}`)}>
-              {seasonNames[item]}
-              {scenery?.includes(`${destination.id}:${item}`) ? '✓' : '·'}
-            </span>
-          {/each}
-        </div>
-      {/each}
-      <p class="cap muted">언제든 원하는 계절을 골라 산책하세요. 보상이나 출석 의무는 없어요.</p>
-    </details>
-    <details class="stack">
-      <summary>여행 앨범 ({postcards?.length ?? 0}/{PLACES.length})</summary>
-      {#if postcards === null}
-        <p class="note">저장된 여행 기록을 읽을 수 없어요. 기존 값은 덮어쓰지 않아요.</p>
-      {/if}
-      <ul class="postcards">
-        {#each PLACES as item (item.id)}
-          <li class:collected={postcards?.includes(item.id)}>
-            <strong>{item.mark} {item.name}</strong>
-            <span class="cap">{postcards?.includes(item.id) ? '발견 완료' : '탐험할 장소'}</span>
-          </li>
+      <button type="button" class="btn" onclick={rememberTravel}>오늘의 여행 추억 남기기</button>
+      <details class="stack">
+        <summary>생활 도감</summary>
+        <p>정원: {gardenNames[living?.garden ?? 'empty']}</p>
+        <p>물고기 관찰: {living?.fish.length ?? 0}/3</p>
+        <p>
+          솔잎 주민: {living?.greeted ? '인사를 나눴어요' : '아직 만나지 않았어요'} · {residentActivity}
+        </p>
+        {#if living === null}<p class="note">생활 기록을 읽지 못했어요. 덮어쓰지 않아요.</p>{/if}
+      </details>
+      <details class="stack">
+        <summary>계절 풍경 수첩 ({scenery?.length ?? 0}/{SCENERY_IDS.length})</summary>
+        {#if scenery === null}
+          <p class="note">풍경 기록을 읽지 못했어요. 기존 값은 덮어쓰지 않아요.</p>
+        {/if}
+        {#each PLACES as destination (destination.id)}
+          <div class="row wrap">
+            <strong>{destination.name}</strong>
+            {#each SEASONS as item (item)}
+              <span class="tag" class:seen={scenery?.includes(`${destination.id}:${item}`)}>
+                {seasonNames[item]}
+                {scenery?.includes(`${destination.id}:${item}`) ? '✓' : '·'}
+              </span>
+            {/each}
+          </div>
         {/each}
-      </ul>
-    </details>
-    <p class="cap muted">방향키·WASD 또는 이동 버튼으로 조작해요. 출석 벌점은 없어요.</p>
-    <p class="cap muted">엽서는 이 기기에만 저장되며 인사정보·보수·연가와는 무관해요.</p>
+        <p class="cap muted">언제든 원하는 계절을 골라 산책하세요. 보상이나 출석 의무는 없어요.</p>
+      </details>
+      <details class="stack">
+        <summary>여행 앨범 ({postcards?.length ?? 0}/{PLACES.length})</summary>
+        {#if postcards === null}
+          <p class="note">저장된 여행 기록을 읽을 수 없어요. 기존 값은 덮어쓰지 않아요.</p>
+        {/if}
+        <ul class="postcards">
+          {#each PLACES as item (item.id)}
+            <li class:collected={postcards?.includes(item.id)}>
+              <strong>{item.mark} {item.name}</strong>
+              <span class="cap">{postcards?.includes(item.id) ? '발견 완료' : '탐험할 장소'}</span>
+            </li>
+          {/each}
+        </ul>
+      </details>
+      <p class="cap muted">방향키·WASD 또는 이동 버튼으로 조작해요. 출석 벌점은 없어요.</p>
+      <p class="cap muted">엽서는 이 기기에만 저장되며 인사정보·보수·연가와는 무관해요.</p>
     </div>
   </div>
 {/snippet}
@@ -1191,7 +1233,9 @@
     aspect-ratio: auto;
     touch-action: none;
   }
-  .world.full-view .scene-hud { display: none; }
+  .world.full-view .scene-hud {
+    display: none;
+  }
   .world.full-view .mini-map {
     top: calc(66px + env(safe-area-inset-top));
     right: calc(12px + env(safe-area-inset-right));
@@ -1209,9 +1253,17 @@
     gap: 8px;
     pointer-events: none;
   }
-  .game-name { display: grid; text-align: center; color: white; text-shadow: 0 1px 5px #203528; }
-  .game-name small { font-size: 11px; }
-  .game-chip, .game-action {
+  .game-name {
+    display: grid;
+    text-align: center;
+    color: white;
+    text-shadow: 0 1px 5px #203528;
+  }
+  .game-name small {
+    font-size: 11px;
+  }
+  .game-chip,
+  .game-action {
     pointer-events: auto;
     touch-action: none;
     color: #fff;
@@ -1220,11 +1272,20 @@
     border-radius: 22px;
     padding: 8px 12px;
     min-height: 44px;
-    font: 600 12px system-ui, sans-serif;
+    font:
+      600 12px system-ui,
+      sans-serif;
     backdrop-filter: blur(8px);
   }
-  .game-action { min-width: 72px; min-height: 54px; border-radius: 28px; }
-  .action-main { background: #ece1afdc; color: #2a473b; }
+  .game-action {
+    min-width: 72px;
+    min-height: 54px;
+    border-radius: 28px;
+  }
+  .action-main {
+    background: #ece1afdc;
+    color: #2a473b;
+  }
   .joystick {
     position: absolute;
     z-index: 3;
@@ -1240,8 +1301,22 @@
     display: grid;
     place-items: center;
   }
-  .stick-ring { position: absolute; inset: 12%; border-radius: 50%; border: 1px solid #ffffff40; pointer-events: none; }
-  .stick-knob { width: 52%; aspect-ratio: 1; border-radius: 50%; background: #e8efdbbd; border: 1px solid #ffffffa0; pointer-events: none; box-shadow: 0 2px 8px #152b2470; }
+  .stick-ring {
+    position: absolute;
+    inset: 12%;
+    border-radius: 50%;
+    border: 1px solid #ffffff40;
+    pointer-events: none;
+  }
+  .stick-knob {
+    width: 52%;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: #e8efdbbd;
+    border: 1px solid #ffffffa0;
+    pointer-events: none;
+    box-shadow: 0 2px 8px #152b2470;
+  }
   .game-actions {
     position: absolute;
     z-index: 3;
@@ -1252,9 +1327,32 @@
     align-items: flex-end;
     gap: 8px;
   }
-  .game-actions .altitude-row { flex-direction: column; align-items: flex-end; color: white; text-shadow: 0 1px 4px #19352f; }
-  .game-actions .altitude-row .btn { min-height: 44px; touch-action: none; }
-  .game-toast { position: absolute; bottom: calc(8px + env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); width: min(90%, 420px); text-align: center; font: 12px system-ui, sans-serif; color: white; text-shadow: 0 1px 5px #19352f, 0 1px 5px #19352f; pointer-events: none; }
+  .game-actions .altitude-row {
+    flex-direction: column;
+    align-items: flex-end;
+    color: white;
+    text-shadow: 0 1px 4px #19352f;
+  }
+  .game-actions .altitude-row .btn {
+    min-height: 44px;
+    touch-action: none;
+  }
+  .game-toast {
+    position: absolute;
+    bottom: calc(8px + env(safe-area-inset-bottom));
+    left: 50%;
+    transform: translateX(-50%);
+    width: min(90%, 420px);
+    text-align: center;
+    font:
+      12px system-ui,
+      sans-serif;
+    color: white;
+    text-shadow:
+      0 1px 5px #19352f,
+      0 1px 5px #19352f;
+    pointer-events: none;
+  }
   .game-menu {
     position: absolute;
     z-index: 5;
@@ -1273,20 +1371,59 @@
     flex-direction: column;
     gap: 12px;
   }
-  .game-menu[hidden] { display: none; }
-  .menu-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-  .world-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .game-menu[hidden] {
+    display: none;
+  }
+  .menu-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+  }
+  .world-sr {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
   :global(html:has(.world.full-view)),
-  :global(body:has(.world.full-view)) { overflow: hidden; overscroll-behavior: none; }
-  :global(.modal:has(.world.full-view)) { transform: none !important; animation: none !important; overflow: visible !important; }
-  :global(.modal:has(.world.full-view) .win-body) { overflow: visible !important; }
-  :global(.modal:has(.world.full-view) > .win-title) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  :global(.modal:has(.world.full-view) > .win-title button) { display: none; }
+  :global(body:has(.world.full-view)) {
+    overflow: hidden;
+    overscroll-behavior: none;
+  }
+  :global(.modal:has(.world.full-view)) {
+    transform: none !important;
+    animation: none !important;
+    overflow: visible !important;
+  }
+  :global(.modal:has(.world.full-view) .win-body) {
+    overflow: visible !important;
+  }
+  :global(.modal:has(.world.full-view) > .win-title) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  :global(.modal:has(.world.full-view) > .win-title button) {
+    display: none;
+  }
   @media (orientation: landscape) and (max-height: 600px) {
-    .joystick { width: clamp(96px, 32vh, 135px); }
-    .game-actions { flex-direction: row; align-items: flex-end; }
-    .game-actions .altitude-row { flex-direction: row; }
-    .game-name strong { font-size: 13px; }
+    .joystick {
+      width: clamp(96px, 32vh, 135px);
+    }
+    .game-actions {
+      flex-direction: row;
+      align-items: flex-end;
+    }
+    .game-actions .altitude-row {
+      flex-direction: row;
+    }
+    .game-name strong {
+      font-size: 13px;
+    }
   }
   .world-page {
     max-width: 1240px;
