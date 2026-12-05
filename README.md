@@ -154,6 +154,7 @@ npm run dev
 | `npm run test:e2e` | 빌드한 파일을 `file://` 로 여는 종단 테스트(먼저 `npm run build`) |
 | `npm run verify` | 린트 · 포맷 · 타입 · 단위 테스트 · 빌드를 한 번에 |
 | `npm run rules:check` | 규정 데이터가 낡지 않았는지 점검 |
+| `npm run world:tasks` | 호봉월드 과제판: 지금 시작할 수 있는 과제([docs/world](docs/world/README.md)) |
 | `npm run sprites:preview` | 도트 그림(글자 격자)을 PNG로 미리 보기 |
 
 ```
@@ -190,6 +191,7 @@ tests/           단위 테스트, 종단 테스트
 
 - [`docs/PLAN.md`](docs/PLAN.md) — 프로젝트 브리프와 결정 기록, 지금의 우선순위([방향 재설정](docs/PLAN.md#방향-재설정-2026-12-05-전체-검토))
 - [`docs/REVIEW-2026-12-05.md`](docs/REVIEW-2026-12-05.md) — 전체 검토(근거와 소유자 결정 사항)
+- [`docs/world/`](docs/world/README.md) — 호봉월드 개발 문서(비전·결정·구조·아트·집 안·로드맵·과제 카드)
 - [`docs/IDEAS.md`](docs/IDEAS.md) — 기획 조사와 아이디어(채택·보류와 그 근거)
 - [`docs/DATA.md`](docs/DATA.md) — 규정 데이터 갱신 가이드
 - [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) — 포함된 글꼴·라이브러리 고지
