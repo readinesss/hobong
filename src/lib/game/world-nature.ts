@@ -51,15 +51,32 @@ export function natureMesh(season: Season): Mesh {
           const gy = y + 0.13 + ((seed * 11 + i * 23) % 73) / 100;
           const h = 0.11 + ((seed + i * 3) % 7) * 0.018;
           for (let j = 0; j < 3; j += 1) {
-            const a = j * Math.PI * 2 / 3 + seed;
+            const a = (j * Math.PI * 2) / 3 + seed;
             const dx = Math.cos(a) * 0.034;
             const dy = Math.sin(a) * 0.034;
-            triangle([gx - dx, gy - dy, 0], [gx + dx, gy + dy, 0], [gx + dy * 2, gy - dx * 2, h], grass);
+            triangle(
+              [gx - dx, gy - dy, 0],
+              [gx + dx, gy + dy, 0],
+              [gx + dy * 2, gy - dx * 2, h],
+              grass,
+            );
           }
         }
       }
       if (tile === '.' && seed === 11) {
-        rings(x + 0.78, y + 0.22, 0, [[0, 0, 0], [0.13, 0.1, 0.02], [0.1, 0.08, 0.09], [0, 0, 0.13]], season === 'winter' ? '#c3d6d6' : '#9b9e8a', 5);
+        rings(
+          x + 0.78,
+          y + 0.22,
+          0,
+          [
+            [0, 0, 0],
+            [0.13, 0.1, 0.02],
+            [0.1, 0.08, 0.09],
+            [0, 0, 0.13],
+          ],
+          season === 'winter' ? '#c3d6d6' : '#9b9e8a',
+          5,
+        );
       }
       if (tile !== '#' || (y === 0 && (x === 1 || x === 2))) continue;
       const h = 0.68 + seed * 0.045;
