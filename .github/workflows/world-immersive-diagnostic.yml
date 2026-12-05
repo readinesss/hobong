@@ -1,0 +1,103 @@
+name: World immersive v0.13 diagnostic
+on:
+  push:
+    branches:
+      - codex/diagnostic-world-v13-bfff57b
+permissions:
+  contents: read
+jobs:
+  immersive:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Formatter diff
+        run: |
+          npm run format
+          git diff -- src tests playwright.config.ts
+      - run: npm run lint
+      - run: npm run check
+      - run: npm test
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium webkit
+      - name: Actual portrait and landscape WebGL
+        run: |
+          node --input-type=module <<'JS'
+          import { chromium } from '@playwright/test';
+          import { readFileSync } from 'node:fs';
+          import { pathToFileURL } from 'node:url';
+          import { resolve } from 'node:path';
+          import assert from 'node:assert/strict';
+          const browser = await chromium.launch({args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+          try {
+            const page = await browser.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true,deviceScaleFactor:2,locale:'ko-KR'});
+            const errors = [];
+            page.on('pageerror', error => errors.push(error.message));
+            await page.clock.setFixedTime(new Date('2026-11-25T10:30:00+09:00'));
+            await page.goto(pathToFileURL(resolve('dist/index.html')).href+'#world');
+            await page.evaluate(value => localStorage.setItem('hobong.data',value),readFileSync('tests/fixtures/backup-v7.json','utf8'));
+            await page.reload();
+            const canvas=page.locator('canvas[data-renderer="webgl"]');
+            const map=page.getByRole('button',{name:/^탐험 지도/});
+            await canvas.waitFor({state:'visible'});
+            await page.waitForTimeout(350);
+            const verify = async () => {
+              const b=await map.boundingBox();
+              const v=page.viewportSize();
+              assert(Math.abs(b.x)<2 && Math.abs(b.y)<2 && b.width>=v.width-2 && b.height>=v.height-2,JSON.stringify({b,v}));
+              assert(await canvas.evaluate(el=>{const gl=el.getContext('webgl');return !!gl&&!gl.isContextLost()&&gl.getError()===0}));
+            };
+            await verify();
+            await page.screenshot({path:'world-portrait.png'});
+            const stick=await page.getByRole('button',{name:'이동 조이스틱'}).boundingBox();
+            const client=await page.context().newCDPSession(page);
+            const a={x:Math.round(stick.x+stick.width*.86),y:Math.round(stick.y+stick.height*.5),id:1};
+            const b={x:310,y:350,id:2};
+            await client.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[a]});
+            await page.waitForTimeout(350);
+            const before=Number(await map.getAttribute('data-ground-x'));
+            const angle=Number(await map.getAttribute('data-camera-angle'));
+            await client.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[a,b]});
+            await client.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[a,{...b,x:245,y:390}]});
+            await page.waitForTimeout(450);
+            const after=Number(await map.getAttribute('data-ground-x'));
+            const turned=Number(await map.getAttribute('data-camera-angle'));
+            await client.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+            assert(before>1.1 && after>before,JSON.stringify({before,after}));
+            assert(Math.abs(turned-angle)>0.2,JSON.stringify({angle,turned}));
+            const stopped=await map.getAttribute('data-ground-x');
+            await page.waitForTimeout(250);
+            assert.equal(await map.getAttribute('data-ground-x'),stopped);
+            await page.setViewportSize({width:844,height:390});
+            await page.waitForTimeout(350);
+            await verify();
+            await page.screenshot({path:'world-landscape.png'});
+            await page.getByRole('button',{name:'비행 (F)',exact:true}).click();
+            await page.waitForTimeout(350);
+            await page.screenshot({path:'world-flight-hud.png'});
+            await page.getByRole('button',{name:'착지 (F)',exact:true}).click();
+            await page.getByRole('button',{name:'메뉴 ☰',exact:true}).click();
+            await page.screenshot({path:'world-menu.png'});
+            await page.getByRole('button',{name:'게임 계속'}).click();
+            assert.deepEqual(errors,[]);
+            console.log('PASS fullscreen portrait/landscape, simultaneous real touch joystick+camera and zero page errors');
+          } finally { await browser.close(); }
+          JS
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: world-immersive-screenshots
+          path: world-*.png
+      - name: Desktop world
+        run: npx playwright test tests/e2e/world.spec.ts --project=desktop --workers=1
+      - name: Mobile Chrome
+        run: npx playwright test tests/e2e/world-mobile.spec.ts --project=mobile --workers=1
+      - name: WebKit world
+        run: E2E_BROWSERS=webkit npx playwright test tests/e2e/world.spec.ts --project=webkit --workers=1
+      - name: Mobile Safari
+        run: E2E_BROWSERS=webkit npx playwright test tests/e2e/world-mobile.spec.ts --project=mobile-safari --workers=1
