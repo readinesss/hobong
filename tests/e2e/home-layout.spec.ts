@@ -31,6 +31,16 @@ test('홈 패널을 실제 포인터로 끌고 키보드로 되돌린다', async
   await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2);
   await page.mouse.down();
   await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 10 });
+  await expect(page.locator('.floating-home-panel')).toBeVisible();
+  await expect(next).toHaveClass(/drag-target/);
+  await expect(first.locator('.win')).toBeHidden();
+  await page.keyboard.press('Escape');
+  await page.mouse.up();
+  await expect(page.locator('.floating-home-panel')).toHaveCount(0);
+  await expect(first).toHaveAttribute('data-home-panel', 'status');
+  await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 10 });
   await page.mouse.up();
   await expect(first).toHaveAttribute('data-home-panel', 'today');
   await next.getByRole('button', { name: '상태창 패널 이동' }).press('ArrowLeft');

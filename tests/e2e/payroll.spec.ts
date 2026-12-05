@@ -20,6 +20,10 @@ test('개인별 보수명세: 실제 항목과 공제 합계, 정정 원문 및 
   await dialog.getByRole('button', { name: '명세 저장' }).click();
   await expect(dialog.getByText('명세를 저장했어요.', { exact: true })).toBeVisible();
   await dialog.getByLabel('금액 (원)', { exact: true }).nth(1).fill('200000');
+  await expect(dialog.getByLabel('모든 지급·공제 항목을 확인했어요.')).not.toBeChecked();
+  await expect(dialog.getByText('실수령액 합산: 미확인')).toBeVisible();
+  await dialog.getByLabel('모든 지급·공제 항목을 확인했어요.').check();
+  await expect(dialog.getByText('실수령액 합산: 1,100,000원')).toBeVisible();
   await dialog.getByRole('button', { name: '명세 저장' }).click();
   const raw = await page.evaluate(() => localStorage.getItem('hobong.life.v1'));
   expect(JSON.parse(raw ?? '{}').payroll).toHaveLength(2);
@@ -104,6 +108,11 @@ test('명세 텍스트 파일을 기기 내부에서 읽고 확인된 상한만 
   await expect(dialog.getByText('실수령액 합산: 미확인')).toBeVisible();
   await dialog.getByLabel('모든 지급·공제 항목을 확인했어요.').check();
   await expect(dialog.getByText('실수령액 합산: 1,400,000원')).toBeVisible();
+  await dialog.getByLabel('명세서 실수령액 (선택)').fill('1400000');
+  await expect(dialog.getByLabel('모든 지급·공제 항목을 확인했어요.')).not.toBeChecked();
+  await dialog.getByLabel('모든 지급·공제 항목을 확인했어요.').check();
+  await dialog.getByLabel('명세 이름', { exact: true }).fill('가상 명세');
+  await expect(dialog.getByLabel('모든 지급·공제 항목을 확인했어요.')).not.toBeChecked();
   await dialog.getByText('기술정보수당 상한 참고', { exact: true }).click();
   await dialog.getByLabel('일반직 계급 (숫자)').fill('9');
   await dialog.getByLabel('기관이 확인한 가산 대상 자격 종류').selectOption('engineer');
