@@ -4,6 +4,15 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 const smoke = process.argv.includes('--smoke');
+const matrix = process.argv.includes('--matrix') && !smoke;
+const modes = matrix
+  ? [
+      ['full', 'dynamic'],
+      ['half', 'dynamic'],
+      ['full', 'static'],
+      ['half', 'static'],
+    ]
+  : [['full', 'dynamic']];
 const commit = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
 const browser = await chromium.launch({
   args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
@@ -11,27 +20,41 @@ const browser = await chromium.launch({
 const runs = [];
 try {
   for (let i = 0; i < (smoke ? 1 : 3); i += 1) {
-    const page = await browser.newPage({
+    const order = i % 2 === 0 ? modes : [...modes].reverse();
+    for (const [resolution, pose] of order) {
+      const page = await browser.newPage({
       viewport: { width: 960, height: 540 },
       deviceScaleFactor: 1,
     });
     try {
-      await page.goto(new URL('../dist/hobong-world.html?bench=river', import.meta.url).href);
+      const url = new URL('../dist/hobong-world.html?bench=river', import.meta.url);
+      url.searchParams.set('resolution', resolution);
+      url.searchParams.set('pose', pose);
+      await page.goto(url.href);
       const result = page.locator('#world-bench-result');
-      await result.filter({ hasText: /"status"/ }).waitFor({ timeout: 30000 });
+      await result.filter({ hasText: /"status"/ }).waitFor({ timeout: 45000 });
       const value = JSON.parse(await result.textContent());
       if (value.status !== 'ok' || !value.timing) throw new Error(JSON.stringify(value));
       runs.push(value);
     } finally {
       await page.close();
     }
+    }
   }
 } finally {
   await browser.close();
 }
-const p95 = runs.map((run) => run.timing.p95);
-const spread = p95.length < 2 ? null : (Math.max(...p95) - Math.min(...p95)) / Math.min(...p95);
-const output = { commit, browser: 'chromium', softwareRendering: true, runs, p95Spread: spread };
+const byPreset = {};
+for (const preset of new Set(runs.map((run) => run.preset))) {
+  const group = runs.filter((run) => run.preset === preset);
+  const p95 = group.map((run) => run.timing.p95).sort((a, b) => a - b);
+  byPreset[preset] = {
+    medianP95: p95[Math.floor(p95.length / 2)],
+    p95Spread: p95.length < 2 ? null : (Math.max(...p95) - Math.min(...p95)) / Math.min(...p95),
+    fps: group.map((run) => run.timing.fps),
+  };
+}
+const output = { commit, browser: 'chromium', softwareRendering: true, runs, byPreset };
 const dir = fileURLToPath(new URL('../docs/world/bench/', import.meta.url));
 mkdirSync(dir, { recursive: true });
 const date = new Date().toISOString().slice(0, 10);

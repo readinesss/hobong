@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { frameStats, meshCounts, riverCamera } from '../../src/world/bench/stats.ts';
+import { benchPreset, cpuStats, frameStats, meshCounts, riverCamera } from '../../src/world/bench/stats.ts';
 
 describe('월드 성능 하네스 통계', () => {
   it('긴 프레임을 숨기지 않고 p95/p99와 느린 비율을 구한다', () => {
@@ -22,5 +22,22 @@ describe('월드 성능 하네스 통계', () => {
     expect(riverCamera(0.5)).toEqual(riverCamera(0.5));
     expect(riverCamera(1).yaw).toBe(Math.PI * 2);
     expect(riverCamera(-1)).toEqual(riverCamera(0));
+  });
+});
+
+describe('controlled benchmark variants', () => {
+  it('defaults to full dynamic and recognizes only known modes', () => {
+    expect(benchPreset('?resolution=bad&pose=bad')).toEqual({
+      width: 960, height: 540, staticPose: false, name: 'full-dynamic',
+    });
+    expect(benchPreset('?resolution=half&pose=static')).toEqual({
+      width: 480, height: 270, staticPose: true, name: 'half-static',
+    });
+  });
+  it('keeps zero CPU samples and rejects nonfinite or negative times', () => {
+    expect(cpuStats([0, 1, 2])).toEqual({ count: 3, mean: 1, p95: 2 });
+    expect(cpuStats([0, -1])).toBeNull();
+    expect(cpuStats([Number.NaN])).toBeNull();
+    expect(cpuStats([])).toBeNull();
   });
 });
