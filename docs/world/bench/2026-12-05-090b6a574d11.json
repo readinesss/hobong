@@ -1,0 +1,33 @@
+{
+  "commit": "090b6a574d119f439d5805f67ad3de9a57113245",
+  "browser": "chromium",
+  "softwareRendering": true,
+  "runs": [
+    {
+      "status": "ok",
+      "scene": "river-v1",
+      "renderer": "custom-webgl",
+      "gpu": "WebKit WebGL",
+      "browser": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/153.0.8010.12 Safari/537.36",
+      "width": 960,
+      "height": 540,
+      "preset": "fixed-baseline",
+      "warmupMs": 1000,
+      "durationMs": 10000,
+      "drawCalls": 4,
+      "triangles": 82812,
+      "timing": {
+        "frames": 163,
+        "fps": 16.165983992700518,
+        "p50": 50.099999999999454,
+        "p95": 100,
+        "p99": 133.30000000000018,
+        "budgetMs": 19,
+        "slowRatio": 0.7484662576687117
+      }
+    }
+  ],
+  "p95Spread": null,
+  "measurementNote": "One diagnostic smoke sample only. Product branch full CI and repeated runs pending. The original CLI emitted 0 spread for one sample; normalized to null because reproducibility is not measurable.",
+  "actionsRun": 47514664285
+}
