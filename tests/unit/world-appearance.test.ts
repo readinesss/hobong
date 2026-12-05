@@ -172,8 +172,9 @@ describe('외형 계약 v1', () => {
   });
 
   const bad: [string, string][] = [
-    ['8 KiB 초과', dtoText().replace('{', '{' + ' '.repeat(APPEARANCE_MAX_BYTES))],
-    ['BOM', '﻿' + dtoText()],
+    // 앞에 공백을 붙여 8 KiB 를 넘긴다(JSON 으로는 여전히 올바르다)
+    ['8 KiB 초과', ' '.repeat(APPEARANCE_MAX_BYTES) + dtoText()],
+    ['BOM', String.fromCharCode(0xfeff) + dtoText()],
     ['중복 키', dtoText().replace('"version":1', '"version":1,"version":1')],
     ['이스케이프한 중복 키', dtoText().replace('"form":', '"f\\u006frm":"egg","form":')],
     ['깊은 중첩', dtoText({ body: { id: 'sunny' } })],
