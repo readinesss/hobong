@@ -1,13 +1,12 @@
 import {
   loadJourney,
   updateJourney,
-  WORLD_SAVE,
   type JourneyChange,
   type WorldSnapshot,
 } from './journey.ts';
 
-/** Older/insecure contexts may have IndexedDB transactions but no Web Locks. The database
- * only serializes the synchronous localStorage operation; it contains no game records. */
+/** Every new tab uses the same IndexedDB transaction, even if Web Locks is available.
+ * Mixing two independent lock implementations does not serialize writes. */
 function withDatabaseLock(run: () => WorldSnapshot): Promise<WorldSnapshot> {
   return new Promise((resolve, reject) => {
     const request = indexedDB.open('hobong.world-lock', 1);
@@ -38,6 +37,5 @@ function withDatabaseLock(run: () => WorldSnapshot): Promise<WorldSnapshot> {
 }
 export async function accessJourney(change?: JourneyChange): Promise<WorldSnapshot> {
   const run = () => (change ? updateJourney(localStorage, change) : loadJourney(localStorage));
-  if (navigator.locks) return navigator.locks.request(WORLD_SAVE, run);
   return withDatabaseLock(run);
 }

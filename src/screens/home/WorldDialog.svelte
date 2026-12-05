@@ -18,6 +18,7 @@
   import { accessJourney } from '../../world/save/access.ts';
   import {
     WORLD_SAVE,
+    LEGACY,
     unavailableJourney,
     type WorldSnapshot,
     type JourneyChange,
@@ -344,7 +345,12 @@
     if (standalone) mapButton?.focus({ preventScroll: true });
     void refreshJourney();
     function sync(event: StorageEvent) {
-      if (event.key === WORLD_SAVE || event.key === null) void refreshJourney();
+      if (
+        event.key === WORLD_SAVE ||
+        event.key === null ||
+        Object.values(LEGACY).some((key) => key === event.key)
+      )
+        void refreshJourney();
     }
     window.addEventListener('storage', sync);
     window.addEventListener('blur', clearInput);

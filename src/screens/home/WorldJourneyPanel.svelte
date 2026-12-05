@@ -50,7 +50,11 @@
       const error = await commit(change);
       feedback =
         error ||
-        (change.kind === 'undo' ? '불러오기 전 여정으로 돌아왔어요.' : '파일의 여정을 적용했어요.');
+        (change.kind === 'undo'
+          ? '불러오기 전 여정으로 돌아왔어요.'
+          : change.kind === 'resolve-legacy'
+            ? '이전 기록을 확인했어요.'
+            : '파일의 여정을 적용했어요.');
     } finally {
       busy = false;
       await finishPreview();
@@ -65,7 +69,7 @@
     <button
       type="button"
       class="btn"
-      disabled={!snapshot.data || !snapshot.writable}
+      disabled={!snapshot.data || (!snapshot.writable && !snapshot.legacyConflict)}
       onclick={() => {
         if (snapshot.data)
           feedback = downloadText(journeyText(snapshot.data), JOURNEY_FILE)
@@ -87,6 +91,58 @@
       />
     </label>
   </div>
+  {#if snapshot.legacyConflict && snapshot.data}
+    <div class="note stack">
+      <p>이전 탭의 기록이 바뀌었어요. 이전 탭을 닫은 뒤 두 기록을 확인해 주세요.</p>
+      {#if snapshot.legacyConflict.incoming}
+        <p>이전 탭에서 바뀐 구획만 적용할 수 있어요. 현재 여정은 되돌리기용으로 남아요.</p>
+        <button
+          type="button"
+          class="btn"
+          onclick={() => {
+            const incoming = snapshot.legacyConflict?.incoming;
+            if (incoming) downloadText(journeyText(incoming), 'hobong-legacy-journey-v1.json');
+          }}
+        >
+          이전 탭 여정 내려받기
+        </button>
+        <button
+          type="button"
+          class="btn"
+          disabled={busy}
+          onclick={() => {
+            if (snapshot.data && snapshot.legacyConflict)
+              void apply({
+                kind: 'resolve-legacy',
+                expected: snapshot.data,
+                token: snapshot.legacyConflict.token,
+                useLegacy: true,
+              });
+          }}
+        >
+          이전 탭에서 바뀐 구획 적용
+        </button>
+      {:else}
+        <p>이전 기록을 읽을 수 없어요. 원문은 기기에 남겨요.</p>
+      {/if}
+      <button
+        type="button"
+        class="btn"
+        disabled={busy}
+        onclick={() => {
+          if (snapshot.data && snapshot.legacyConflict)
+            void apply({
+              kind: 'resolve-legacy',
+              expected: snapshot.data,
+              token: snapshot.legacyConflict.token,
+              useLegacy: false,
+            });
+        }}
+      >
+        현재 여정 유지
+      </button>
+    </div>
+  {/if}
   {#if pending}
     <div class="note stack">
       <p>파일을 적용하면 현재 여정이 바뀌어요.</p>
@@ -126,7 +182,7 @@
     <button
       type="button"
       class="btn"
-      disabled={busy}
+      disabled={busy || !snapshot.writable}
       onclick={() =>
         snapshot.data &&
         snapshot.undo &&
