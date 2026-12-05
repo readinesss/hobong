@@ -1,6 +1,6 @@
 <script lang="ts">
   import './app.css';
-  import { onMount, untrack } from 'svelte';
+  import { onMount, tick, untrack } from 'svelte';
   import { freshAchievements } from './lib/achievements.ts';
   import { anim } from './lib/app/anim.svelte.ts';
   import { theme } from './lib/app/theme.svelte.ts';
@@ -82,25 +82,30 @@
       (el.tagName === 'TEXTAREA' ||
         (el.tagName === 'INPUT' &&
           !['checkbox', 'radio', 'file', 'button'].includes((el as HTMLInputElement).type)));
+    let typingScroll: ReturnType<typeof setTimeout> | undefined;
+    const cancelTypingScroll = () => clearTimeout(typingScroll);
     const onFocusIn = (event: FocusEvent) => {
+      cancelTypingScroll();
       if (!isTyping(event.target)) return;
       document.documentElement.setAttribute('data-typing', '');
       const el = event.target as HTMLElement;
       // 말을 거는 첫 입력은 스스로 맞춘다(알 반응 도중에 화면이 뒤늦게 밀리지 않게: data-own-scroll)
       if (el.closest('[data-own-scroll]')) return;
       if (window.matchMedia('(max-width: 719px)').matches) {
-        setTimeout(() => {
+        typingScroll = setTimeout(() => {
           if (document.activeElement === el)
-            el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+            el.scrollIntoView({ block: 'center', behavior: 'instant' });
         }, 320);
       }
     };
     const onFocusOut = () => {
+      cancelTypingScroll();
       setTimeout(() => {
         if (!isTyping(document.activeElement))
           document.documentElement.removeAttribute('data-typing');
       }, 60);
     };
+    document.addEventListener('pointerdown', cancelTypingScroll, true);
     document.addEventListener('focusin', onFocusIn);
     document.addEventListener('focusout', onFocusOut);
 
@@ -140,6 +145,8 @@
       disposeFx();
       dark.removeEventListener('change', sync);
       reduced.removeEventListener('change', sync);
+      cancelTypingScroll();
+      document.removeEventListener('pointerdown', cancelTypingScroll, true);
       document.removeEventListener('focusin', onFocusIn);
       document.removeEventListener('focusout', onFocusOut);
       document.removeEventListener('keydown', onKey);
@@ -366,6 +373,7 @@
     title="개발자에게 문의"
     onclick={(event) => {
       contactTrigger = event.currentTarget;
+      contactTrigger.focus({ preventScroll: true });
       contactOpen = true;
     }}
   >
@@ -501,9 +509,15 @@
 {/if}
 {#if contactOpen}
   <DeveloperContact
-    onclose={() => {
+    onclose={async () => {
       contactOpen = false;
-      requestAnimationFrame(() => contactTrigger?.focus({ preventScroll: true }));
+      await tick();
+      const trigger = contactTrigger?.isConnected
+        ? contactTrigger
+        : document.getElementById('developer-contact');
+      if (!document.documentElement.hasAttribute('data-modal')) {
+        trigger?.focus({ preventScroll: true });
+      }
     }}
   />
 {/if}
@@ -514,7 +528,7 @@
     min-height: 44px;
   }
   :global(:root[data-modal]) .contact-launch {
-    visibility: hidden;
+    pointer-events: none;
   }
   @media (max-width: 719px) {
     .contact-launch {

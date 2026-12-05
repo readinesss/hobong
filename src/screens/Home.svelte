@@ -1,10 +1,9 @@
 <script lang="ts">
-  import { onMount, tick, untrack } from 'svelte';
+  import { onMount, tick } from 'svelte';
   import { DEFAULT_HOME_ORDER, loadHomeOrder, swapHomePanels } from '../lib/app/home-layout.ts';
   import type { HomePanel } from '../lib/app/home-layout.ts';
   import { takeHandoff } from '../lib/app/handoff.ts';
   import { app } from '../lib/app/state.svelte.ts';
-  import { prefs } from '../lib/app/prefs.svelte.ts';
   import { view } from '../lib/app/view.svelte.ts';
   import { env } from '../lib/fx/core.ts';
   import { TALK } from '../lib/talk.ts';
@@ -44,10 +43,6 @@
   let order = $state<HomePanel[]>([...DEFAULT_HOME_ORDER]);
   let editing = $state(false);
   let living = $state(false);
-  // Keep the first backup guide above the fold without moving focus after it is dismissed.
-  const guideFirst = untrack(
-    () => prefs.packageGuide === 'pending' && view.data.meta.lastBackupAt === null,
-  );
   let payrollOpen = $state(false);
   let selected = $state<number | null>(null);
   let storageWarning = $state(false);
@@ -310,7 +305,6 @@
   </div>
 {/if}
 <RecapHint />
-{#if !guideFirst}<HomeCompanionPanel onlife={() => (living = true)} />{/if}
 <div class="row wrap layout-controls">
   <button type="button" class="btn" onclick={() => (payrollOpen = true)}>개인별 보수명세</button>
   <button
@@ -448,7 +442,7 @@
   </div>
 </div>
 
-{#if guideFirst}<HomeCompanionPanel onlife={() => (living = true)} />{/if}
+<HomeCompanionPanel onlife={() => (living = true)} />
 
 {#if payrollOpen}
   <PayrollDialog onclose={() => (payrollOpen = false)} />
