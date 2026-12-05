@@ -189,12 +189,17 @@
 
   onMount(() => {
     const wide = window.matchMedia('(min-width: 1100px)');
+    const compact = window.matchMedia('(min-width: 720px) and (max-width: 799px)');
     const update = () => {
-      scale = wide.matches ? 5 : 4;
+      scale = wide.matches ? 5 : compact.matches ? 3 : 4;
     };
     update();
     wide.addEventListener('change', update);
-    return () => wide.removeEventListener('change', update);
+    compact.addEventListener('change', update);
+    return () => {
+      wide.removeEventListener('change', update);
+      compact.removeEventListener('change', update);
+    };
   });
 
   /**
@@ -594,6 +599,11 @@
     background: var(--gold);
     box-shadow: inset 0 0 0 3px var(--c3);
     opacity: 1;
+  }
+  @media (min-width: 720px) and (max-width: 799px) {
+    .stage {
+      min-height: 204px;
+    }
   }
   @media (min-width: 1100px) {
     .stage {
