@@ -7,6 +7,7 @@ import {
   type Direction,
 } from './world.ts';
 
+import { rotateStick, stickVector } from './world-analog.ts';
 import { screenVector } from './world-controls.ts';
 
 export type AirState = Point & { altitude: number; lastLand: Point; vx?: number; vy?: number };
@@ -67,12 +68,21 @@ export function airCruise(
   rise = 0,
   angle = 0,
 ): AirState {
+  const v = screenVector(directions, angle);
+  const length = Math.hypot(v.x, v.y) || 1;
+  return airCruiseVector(state, { x: v.x / length, y: v.y / length }, dt, rise);
+}
+
+export function airStick(state: AirState, input: Point, dt: number, rise: number, angle: number) {
+  return airCruiseVector(state, rotateStick(stickVector(input.x, input.y), angle), dt, rise);
+}
+
+function airCruiseVector(state: AirState, input: Point, dt: number, rise: number): AirState {
   const seconds = Number.isFinite(dt) ? Math.max(0, Math.min(0.05, dt)) : 0;
-  const { x: dx, y: dy } = screenVector(directions, angle);
-  const length = Math.hypot(dx, dy) || 1;
+  const { x: dx, y: dy } = input;
   const ease = 1 - Math.exp(-seconds * (dx || dy ? 12 : 19));
-  let vx = (state.vx ?? 0) + ((dx / length) * AIR_SPEED - (state.vx ?? 0)) * ease;
-  let vy = (state.vy ?? 0) + ((dy / length) * AIR_SPEED - (state.vy ?? 0)) * ease;
+  let vx = (state.vx ?? 0) + (dx * AIR_SPEED - (state.vx ?? 0)) * ease;
+  let vy = (state.vy ?? 0) + (dy * AIR_SPEED - (state.vy ?? 0)) * ease;
   if (Math.abs(vx) < 0.035) vx = 0;
   if (Math.abs(vy) < 0.035) vy = 0;
   const requestedAltitude = Math.max(1.2, Math.min(5, state.altitude + rise * seconds * 2));
