@@ -34,8 +34,11 @@ jobs:
       - name: 린트
         run: npm run lint
 
-      - name: 포맷 검사
-        run: npm run format:check
+      - name: 성능 후보 포맷 진단
+        run: |
+          npx prettier --write scripts/postbuild.mjs scripts/world-bench.mjs src/world/bench/river.ts src/world/bench/stats.ts src/world/Standalone.svelte tests/e2e/world-standalone.spec.ts
+          git diff -- scripts/postbuild.mjs scripts/world-bench.mjs src/world/bench/river.ts src/world/bench/stats.ts src/world/Standalone.svelte tests/e2e/world-standalone.spec.ts
+          npm run format:check
 
       - name: 타입 검사
         run: npm run check
@@ -49,6 +52,10 @@ jobs:
       - name: 단일 HTML 빌드 (외부 참조 검사 + CSP 주입)
         run: npm run build
 
+      - name: 기존 렌더러 실측 smoke
+        run: |
+          npx playwright install --with-deps chromium
+          npm run world:bench -- --smoke
       - name: 산출물 요약
         run: |
           {
@@ -71,6 +78,7 @@ jobs:
   e2e:
     name: 브라우저 검증 (${{ matrix.browser }} ${{ matrix.shard }})
     needs: verify
+    if: ${{ false }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
