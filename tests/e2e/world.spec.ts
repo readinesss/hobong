@@ -1,6 +1,11 @@
 import { expect, test } from '@playwright/test';
 import { fixture, openApp, storedData, tick } from './helpers.ts';
 
+async function menu(page: import('@playwright/test').Page) {
+  const button = page.getByRole('button', { name: '메뉴 ☰', exact: true });
+  if (await button.isVisible()) await button.click();
+}
+
 test('호봉월드 이동·엽서·재입장과 인사 데이터 분리', async ({ page }) => {
   await openApp(page, { seed: fixture('backup-v7.json'), hash: 'home' });
   const before = (await storedData(page))?.profile;
@@ -9,6 +14,7 @@ test('호봉월드 이동·엽서·재입장과 인사 데이터 분리', async 
   const dialog = page.getByRole('dialog', { name: '호봉월드 · 첫 번째 강변' });
   const map = dialog.getByRole('button', { name: /^탐험 지도/ });
   await expect(map).toBeFocused();
+  await menu(page);
   await dialog.getByRole('button', { name: '2D 지도 보기' }).click();
   await map.press('ArrowUp');
   await expect(map).toHaveAttribute('data-world-y', '1');
@@ -26,6 +32,7 @@ test('호봉월드 이동·엽서·재입장과 인사 데이터 분리', async 
   await expect(enter).toBeFocused();
   await page.reload();
   await enter.click();
+  await menu(page);
   await expect(dialog.getByText('엽서 2/7', { exact: true })).toBeVisible();
   expect((await storedData(page))?.profile).toEqual(before);
 });
@@ -36,6 +43,7 @@ test('호봉월드 활공과 생활 도감은 재입장 후에도 보존된다',
   await enter.click();
   const dialog = page.getByRole('dialog', { name: '호봉월드 · 첫 번째 강변' });
   const map = dialog.getByRole('button', { name: /^탐험 지도/ });
+  await menu(page);
   await dialog.getByLabel('집 꾸미기').selectOption('lantern');
   await dialog.getByLabel('계절').selectOption('winter');
   await expect(map).toHaveAttribute('data-season', 'winter');
@@ -59,6 +67,7 @@ test('호봉월드 활공과 생활 도감은 재입장 후에도 보존된다',
   await dialog.getByRole('button', { name: '닫기', exact: true }).click();
   await page.reload();
   await enter.click();
+  await menu(page);
   await expect(dialog.getByLabel('집 꾸미기')).toHaveValue('lantern');
   await dialog.getByText('생활 도감', { exact: true }).click();
   await expect(dialog.getByText('정원: 꽃이 활짝')).toBeVisible();
@@ -73,6 +82,7 @@ test('입체 월드와 평면 지도 전환은 위치와 조작을 보존한다'
   await expect(map.locator('canvas')).toBeVisible();
   await map.press('ArrowRight');
   await expect(map).toHaveAttribute('data-world-x', '2');
+  await menu(page);
   await dialog.getByRole('button', { name: '카메라 회전' }).click();
   await dialog.getByRole('button', { name: '2D 지도 보기' }).click();
   await expect(map).toHaveAttribute('data-voxel', 'false');
@@ -92,7 +102,7 @@ test('독립 호봉월드 메뉴에서 입장하고 새로고침해도 세계 �
   await expect(map).toHaveAttribute('data-world-x', '2');
   await page.reload();
   await expect(map).toBeVisible();
-  await page.getByRole('link', { name: '홈', exact: true }).click();
+  await page.getByRole('button', { name: '닫기', exact: true }).click();
   await expect(page).toHaveURL(/#home$/);
   await expect(page.locator('#status')).toBeVisible();
 });
@@ -101,6 +111,7 @@ test('확장된 세계에서 목적지 길 안내와 수동 조작이 함께 작
   await openApp(page, { seed: fixture('backup-v7.json'), hash: 'home' });
   await page.getByRole('link', { name: '호봉월드', exact: true }).click();
   const map = page.getByRole('button', { name: /^탐험 지도/ });
+  await menu(page);
   await page.getByLabel('목적지 길 안내').selectOption('forest');
   await expect(page.getByRole('button', { name: '길 안내 취소' })).toBeVisible();
   await map.press('ArrowRight');
@@ -134,8 +145,10 @@ test('3D 그래픽과 연속 비행 조작은 화면 전환 후에도 정상 동
   await page.keyboard.up('r');
   await map.press('f');
   await expect(map).toHaveAttribute('data-flight', 'false');
+  await menu(page);
   await page.getByRole('button', { name: '둥지로 돌아가기' }).click();
   await expect(map).toHaveAttribute('data-world-x', '1');
+  await menu(page);
   await page.getByRole('button', { name: '2D 지도 보기' }).click();
   await expect(map).toHaveAttribute('data-voxel', 'false');
 });
@@ -143,6 +156,7 @@ test('3D 그래픽과 연속 비행 조작은 화면 전환 후에도 정상 동
 test('계절 풍경 수첩과 쓰다듬기 반응이 기존 인사기록을 바꾸지 않는다', async ({ page }) => {
   await openApp(page, { seed: fixture('backup-v7.json'), hash: 'world' });
   const before = (await storedData(page))?.profile;
+  await menu(page);
   await page.getByRole('button', { name: '호봉이 쓰다듬기' }).click();
   await expect(page.getByRole('status').filter({ hasText: '기분 좋게' })).toBeVisible();
   await page.getByRole('button', { name: '함께 풍경 감상' }).click();
@@ -153,6 +167,7 @@ test('계절 풍경 수첩과 쓰다듬기 반응이 기존 인사기록을 바�
   await page.getByRole('button', { name: '함께 풍경 감상' }).click();
   await expect(page.getByText('계절 풍경 2/28', { exact: true })).toBeVisible();
   await page.reload();
+  await menu(page);
   await expect(page.getByText('계절 풍경 2/28', { exact: true })).toBeVisible();
   expect((await storedData(page))?.profile).toEqual(before);
 });
@@ -161,6 +176,7 @@ test('카메라를 회전하면 같은 오른쪽 키가 화면 오른쪽으로 �
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await openApp(page, { seed: fixture('backup-v7.json'), hash: 'world' });
   const map = page.getByRole('button', { name: /^탐험 지도/ });
+  await menu(page);
   await page.getByRole('button', { name: '2D 지도 보기' }).click();
   for (let i = 0; i < 3; i += 1) await map.press('ArrowRight');
   for (let i = 0; i < 2; i += 1) await map.press('ArrowDown');
@@ -180,6 +196,7 @@ test('카메라를 회전하면 같은 오른쪽 키가 화면 오른쪽으로 �
   await page.getByRole('button', { name: '오른쪽 이동' }).click();
   await expect(map).toHaveAttribute('data-world-x', '4');
   await expect(map).toHaveAttribute('data-world-y', '1');
+  await menu(page);
   await page.getByRole('button', { name: '2D 지도 보기' }).click();
   await map.press('ArrowRight');
   await expect(map).toHaveAttribute('data-world-x', '5');
@@ -189,6 +206,7 @@ test('카메라를 회전하면 같은 오른쪽 키가 화면 오른쪽으로 �
 test('길게 누르면 걷고 키를 놓거나 포커스를 잃으면 멈춘다', async ({ page }) => {
   await openApp(page, { seed: fixture('backup-v7.json'), hash: 'world' });
   const map = page.getByRole('button', { name: /^탐험 지도/ });
+  await menu(page);
   await page.getByRole('button', { name: '2D 지도 보기' }).click();
   await map.focus();
   await page.keyboard.down('ArrowRight');
@@ -209,6 +227,7 @@ test('길게 누르면 걷고 키를 놓거나 포커스를 잃으면 멈춘다'
 test('화면 방향 버튼 길게 누르기와 카메라 초기화', async ({ page }) => {
   await openApp(page, { seed: fixture('backup-v7.json'), hash: 'world' });
   const map = page.getByRole('button', { name: /^탐험 지도/ });
+  await menu(page);
   await page.getByRole('button', { name: '2D 지도 보기' }).click();
   const right = page.getByRole('button', { name: '오른쪽 이동' });
   await right.scrollIntoViewIfNeeded();
@@ -233,6 +252,7 @@ test('집 안에서 교감하고 나오면 기존 월드 위치와 데이터가 
   await openApp(page, { seed: fixture('backup-v7.json'), hash: 'world' });
   const map = page.getByRole('button', { name: /^탐험 지도/ });
   const before = (await storedData(page))?.profile;
+  await menu(page);
   await page.getByRole('button', { name: '집 안으로 들어가기' }).click();
   await expect(map).toHaveAttribute('data-indoors', 'true');
   await expect(map.locator('canvas')).toBeVisible();
@@ -247,20 +267,19 @@ test('집 안에서 교감하고 나오면 기존 월드 위치와 데이터가 
   expect((await storedData(page))?.profile).toEqual(before);
 });
 
-test('전체 화면으로 전환하고 종료해도 월드 상태를 유지한다', async ({ page }) => {
+test('입장 즉시 전체 화면이며 메뉴를 열고 닫아도 위치가 유지된다', async ({ page }) => {
   await openApp(page, { seed: fixture('backup-v7.json'), hash: 'world' });
   const map = page.getByRole('button', { name: /^탐험 지도/ });
-  await page.getByRole('button', { name: '2D 지도 보기' }).click();
-  await map.press('ArrowRight');
-  await page.getByRole('button', { name: '전체 화면', exact: true }).click();
   const world = page.locator('[data-world-fullscreen]');
   await expect(world).toHaveAttribute('data-world-fullscreen', 'true');
-  await expect(map).toHaveAttribute('data-world-x', '2');
+  await expect(page.getByLabel('월드 메뉴')).toBeHidden();
   await map.press('ArrowRight');
-  await expect(map).toHaveAttribute('data-world-x', '3');
-  await page.getByRole('button', { name: '전체 화면 종료' }).click();
-  await expect(world).toHaveAttribute('data-world-fullscreen', 'false');
-  await expect(map).toHaveAttribute('data-world-x', '3');
+  await expect(map).toHaveAttribute('data-world-x', '2');
+  await menu(page);
+  await expect(page.getByLabel('월드 메뉴')).toBeVisible();
+  await page.getByRole('button', { name: '게임 계속' }).click();
+  await expect(map).toHaveAttribute('data-world-x', '2');
+  await expect(world).toHaveAttribute('data-world-fullscreen', 'true');
 });
 
 test('홈 호봉이가 프레임을 벗어나 비행하고 월드 창이 열린다', async ({ page }) => {
