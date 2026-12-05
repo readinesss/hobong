@@ -65,8 +65,11 @@
     look,
     onclose,
     standalone = false,
-  }: { look: Look; onclose: () => void; standalone?: boolean } = $props();
+    arrival = false,
+  }: { look: Look; onclose: () => void; standalone?: boolean; arrival?: boolean } = $props();
   let point = $state({ ...SPAWN });
+  // Only the first 3D scene receives the cosmetic landing; toggling 2D must not replay it.
+  let arriving = $state(false);
   let postcards = $state(loadPostcards());
   let scenery = $state(loadScenery());
   let affection = $state(0);
@@ -273,6 +276,8 @@
 
   onMount(() => {
     life.load();
+    arriving = arrival;
+    const arrivalTimer = window.setTimeout(() => (arriving = false), 1300);
     document.addEventListener('fullscreenchange', fullscreenChanged);
     document.addEventListener('keydown', fullscreenKeys, true);
     if (standalone) mapButton?.focus({ preventScroll: true });
@@ -335,6 +340,7 @@
       window.removeEventListener('blur', clearInput);
       document.removeEventListener('visibilitychange', clearInput);
       document.removeEventListener('visibilitychange', audioVisibility);
+      window.clearTimeout(arrivalTimer);
       mounted = false;
       document.removeEventListener('fullscreenchange', fullscreenChanged);
       document.removeEventListener('keydown', fullscreenKeys, true);
@@ -635,9 +641,9 @@
   }
 </script>
 
-{#snippet altitudeButtons()}
+{#snippet altitudeButtons(altitude: number)}
       <div class="row wrap altitude-row">
-        <strong>고도 {air.altitude.toFixed(1)}m</strong>
+        <strong>고도 {altitude.toFixed(1)}m</strong>
         {#each altitudeControls as control (control.sign)}
           <button
             type="button"
@@ -715,6 +721,7 @@
           altitude={air?.altitude ?? 1.7}
           {residentPoint}
           {affection}
+          arrival={arriving}
           {indoors}
           {season}
           {living}
@@ -853,7 +860,7 @@
         </button>
       </div>
     </div>
-    {#if fullView && air}{@render altitudeButtons()}{/if}
+    {#if fullView && air}{@render altitudeButtons(air.altitude)}{/if}
     </div>
     <div class="row wrap world-status">
       <strong>{place?.name ?? '강변 산책길'}</strong>
@@ -899,7 +906,7 @@
       <p class="cap muted">
         고도 2.8m 이상이면 마을 안의 나무 위를 날 수 있어요. 경계 밖으로는 나갈 수 없어요.
       </p>
-      {#if !fullView}{@render altitudeButtons()}{/if}
+      {#if !fullView}{@render altitudeButtons(air.altitude)}{/if}
     {/if}
     <label class="row travel-select">
       목적지 길 안내
@@ -925,6 +932,7 @@
         aria-pressed={voxel}
         onclick={() => {
           indoors = false;
+          arriving = false;
           clearInput();
           renderedAngle = cameraAngle(0);
           voxel = !voxel;
