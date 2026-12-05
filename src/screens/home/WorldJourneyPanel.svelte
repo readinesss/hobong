@@ -14,7 +14,12 @@
   let {
     snapshot,
     commit,
-  }: { snapshot: WorldSnapshot; commit: (change: JourneyChange) => Promise<string> } = $props();
+    refresh,
+  }: {
+    snapshot: WorldSnapshot;
+    commit: (change: JourneyChange) => Promise<string>;
+    refresh: () => Promise<void>;
+  } = $props();
   let pending = $state.raw<{ expected: Journey; incoming: Journey } | null>(null);
   let feedback = $state('');
   let busy = $state(false);
@@ -63,7 +68,10 @@
 </script>
 
 <details class="stack">
-  <summary>여정 파일 옮기기</summary>
+  <summary onclick={() => void refresh()}>여정 파일 옮기기</summary>
+  <button type="button" class="btn" disabled={busy} onclick={() => void refresh()}>
+    최신 여정 확인
+  </button>
   <p class="cap muted">엽서·계절 풍경·정원·물고기·집 장식·주민 인사를 한 파일에 담아요.</p>
   <div class="btn-row wrap">
     <button
