@@ -27,8 +27,8 @@ uniform mediump float uTime;
 uniform float uDistance;
 uniform float uAspect;
 uniform mediump float uActor;
-out vec3 vColor;
-out float vDepth;
+out mediump vec3 vColor;
+out mediump float vDepth;
 out mediump vec3 vWorld;
 void main() {
   vec3 p = aPosition;
@@ -62,8 +62,8 @@ uniform float uNight;
 uniform mediump float uTime;
 uniform mediump float uActor;
 uniform vec3 uActorPosition;
-in vec3 vColor;
-in float vDepth;
+in mediump vec3 vColor;
+in mediump float vDepth;
 in mediump vec3 vWorld;
 out vec4 fragmentColor;
 void main() {
@@ -113,7 +113,7 @@ function programOf(gl: WebGLRenderingContext): WebGLProgram {
     gl.attachShader(program, v);
     gl.attachShader(program, f);
     gl.linkProgram(program);
-    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error('program link');
+    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program) || 'program link');
     return program;
   } catch (error) {
     if (program) gl.deleteProgram(program);

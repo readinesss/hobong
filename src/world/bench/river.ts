@@ -116,13 +116,13 @@ export function runRiverBench(target: HTMLElement, factory = createWorldRenderer
             cpuTotal: frameStats(cpuSamples),
           });
         }
-      } catch {
+      } catch (error) {
         engine!.dispose();
-        finish({ status: 'interrupted', renderer });
+        finish({ status: 'interrupted', renderer, error: String(error) });
       }
     }
     requestAnimationFrame(frame);
-  } catch {
-    finish({ status: 'error', renderer });
+  } catch (error) {
+    finish({ status: 'error', renderer, error: String(error) });
   }
 }

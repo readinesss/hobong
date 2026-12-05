@@ -1,7 +1,7 @@
 import * as T from 'three';
 import { VERTEX, FRAGMENT } from '../../../lib/game/world-webgl.ts';
 
-/** Experimental adapter: same shader, same mesh, same WebGL1 context; no new visual features. */
+/** Experimental adapter: same shader, same mesh, same WebGL2 context; no new visual features. */
 export function threeRenderer(canvas) {
   const gl = canvas.getContext('webgl2', { alpha: true, antialias: true, depth: true, stencil: false });
   if (!gl) return null;
