@@ -1,0 +1,513 @@
+{
+  "schema": "research-only-v1",
+  "retrieved": "2026-12-04",
+  "warning": "Named annex version transcriptions only; latest effective annex link and independent review pending. No rank/pay mapping. Do not load in product.",
+  "annexes": [
+    {
+      "scope": "court",
+      "law": "법원공무원규칙",
+      "annex": "별표 1",
+      "tableRevision": "2022-12-29",
+      "url": "https://www.law.go.kr/LSW/flDownload.do?bylClsCd=110201&flSeq=161203743&gubun=",
+      "status": "visual-transcribed-version-not-current-confirmed",
+      "groups": [
+        {
+          "group": "사법행정",
+          "series": [
+            {
+              "name": "법원사무",
+              "jikryu": [
+                "법원사무"
+              ]
+            },
+            {
+              "name": "등기사무",
+              "jikryu": [
+                "등기사무"
+              ]
+            },
+            {
+              "name": "조사사무",
+              "jikryu": [
+                "조사사무"
+              ]
+            },
+            {
+              "name": "전산",
+              "jikryu": [
+                "전산"
+              ]
+            },
+            {
+              "name": "통계",
+              "jikryu": [
+                "통계"
+              ]
+            },
+            {
+              "name": "법원경위",
+              "jikryu": [
+                "법원경위"
+              ]
+            },
+            {
+              "name": "사서",
+              "jikryu": [
+                "사서"
+              ]
+            },
+            {
+              "name": "통역",
+              "jikryu": [
+                "통역"
+              ]
+            },
+            {
+              "name": "행정사무",
+              "jikryu": [
+                "행정사무"
+              ]
+            },
+            {
+              "name": "속기",
+              "jikryu": [
+                "속기"
+              ]
+            },
+            {
+              "name": "보안관리",
+              "jikryu": [
+                "보안관리",
+                "보안"
+              ]
+            },
+            {
+              "name": "병기",
+              "jikryu": [
+                "병기"
+              ]
+            },
+            {
+              "name": "비상대비",
+              "jikryu": [
+                "비상대비"
+              ]
+            }
+          ]
+        },
+        {
+          "group": "기술심리",
+          "series": [
+            {
+              "name": "기술심리",
+              "jikryu": [
+                "기술심리"
+              ]
+            }
+          ]
+        },
+        {
+          "group": "기술",
+          "series": [
+            {
+              "name": "기술조사",
+              "jikryu": [
+                "기술조사"
+              ]
+            },
+            {
+              "name": "기계",
+              "jikryu": [
+                "기계"
+              ]
+            },
+            {
+              "name": "전기",
+              "jikryu": [
+                "전기"
+              ]
+            },
+            {
+              "name": "화학",
+              "jikryu": [
+                "화학"
+              ]
+            },
+            {
+              "name": "토목",
+              "jikryu": [
+                "토목"
+              ]
+            },
+            {
+              "name": "건축",
+              "jikryu": [
+                "건축"
+              ]
+            },
+            {
+              "name": "조경",
+              "jikryu": [
+                "조경"
+              ]
+            },
+            {
+              "name": "방송통신",
+              "jikryu": [
+                "방송통신"
+              ]
+            },
+            {
+              "name": "보건",
+              "jikryu": [
+                "간호",
+                "식품위생",
+                "조리"
+              ]
+            },
+            {
+              "name": "환경",
+              "jikryu": [
+                "환경"
+              ]
+            },
+            {
+              "name": "관리",
+              "jikryu": [
+                "관리",
+                "운전"
+              ]
+            }
+          ]
+        },
+        {
+          "group": "관리운영",
+          "series": [
+            {
+              "name": "건축운영",
+              "jikryu": [
+                "건축운영"
+              ]
+            },
+            {
+              "name": "기계운영",
+              "jikryu": [
+                "기계운영"
+              ]
+            },
+            {
+              "name": "전기운영",
+              "jikryu": [
+                "전기운영"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "scope": "election",
+      "law": "선거관리위원회 공무원 규칙",
+      "annex": "별표 1",
+      "tableRevision": "2023-09-22",
+      "url": "https://www.law.go.kr/LSW/flDownload.do?flSeq=171454213",
+      "status": "visual-transcribed-version-not-current-confirmed",
+      "groups": [
+        {
+          "group": "과학기술",
+          "series": [
+            {
+              "name": "공업",
+              "jikryu": [
+                "일반기계",
+                "전기"
+              ]
+            },
+            {
+              "name": "식품위생",
+              "jikryu": [
+                "식품위생"
+              ]
+            },
+            {
+              "name": "시설",
+              "jikryu": [
+                "일반토목",
+                "건축",
+                "시설조경"
+              ]
+            },
+            {
+              "name": "전산",
+              "jikryu": [
+                "전산개발",
+                "전산기기",
+                "데이터",
+                "정보보호"
+              ]
+            },
+            {
+              "name": "방송통신",
+              "jikryu": [
+                "통신사",
+                "통신기술"
+              ]
+            },
+            {
+              "name": "운전",
+              "jikryu": [
+                "운전"
+              ]
+            },
+            {
+              "name": "위생",
+              "jikryu": [
+                "위생",
+                "사역"
+              ]
+            },
+            {
+              "name": "조리",
+              "jikryu": [
+                "조리"
+              ]
+            }
+          ]
+        },
+        {
+          "group": "행정",
+          "series": [
+            {
+              "name": "행정",
+              "jikryu": [
+                "일반행정",
+                "선거행정",
+                "회계"
+              ]
+            },
+            {
+              "name": "사서",
+              "jikryu": [
+                "사서"
+              ]
+            },
+            {
+              "name": "방호",
+              "jikryu": [
+                "방호"
+              ]
+            }
+          ]
+        },
+        {
+          "group": "관리운영",
+          "series": [
+            {
+              "name": "사무운영",
+              "jikryu": [
+                "조무운영"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "scope": "constitutionalCourt",
+      "law": "헌법재판소 공무원 규칙",
+      "annex": "별표 1",
+      "tableRevision": "2020-12-14",
+      "url": "https://www.law.go.kr/flDownload.do?bylClsCd=110201&flSeq=88469869&gubun=",
+      "status": "historical-visual-transcription-not-current",
+      "groups": [
+        {
+          "group": "행정",
+          "series": [
+            {
+              "name": "행정",
+              "jikryu": [
+                "일반행정"
+              ]
+            },
+            {
+              "name": "검찰",
+              "jikryu": [
+                "검찰"
+              ]
+            },
+            {
+              "name": "법원사무",
+              "jikryu": [
+                "법원사무"
+              ]
+            },
+            {
+              "name": "사서",
+              "jikryu": [
+                "사서"
+              ]
+            },
+            {
+              "name": "속기",
+              "jikryu": [
+                "속기"
+              ]
+            },
+            {
+              "name": "법정경위",
+              "jikryu": [
+                "법정경위"
+              ]
+            },
+            {
+              "name": "사무",
+              "jikryu": [
+                "사무"
+              ]
+            },
+            {
+              "name": "보안",
+              "jikryu": [
+                "보안"
+              ]
+            },
+            {
+              "name": "교환",
+              "jikryu": [
+                "교환"
+              ]
+            }
+          ]
+        },
+        {
+          "group": "기술",
+          "series": [
+            {
+              "name": "전산",
+              "jikryu": [
+                "전산기기"
+              ]
+            },
+            {
+              "name": "기계",
+              "jikryu": [
+                "일반기계"
+              ]
+            },
+            {
+              "name": "전기",
+              "jikryu": [
+                "전기"
+              ]
+            },
+            {
+              "name": "토목",
+              "jikryu": [
+                "일반토목"
+              ]
+            },
+            {
+              "name": "건축",
+              "jikryu": [
+                "건축"
+              ]
+            },
+            {
+              "name": "시설",
+              "jikryu": [
+                "시설조경"
+              ]
+            },
+            {
+              "name": "방송통신",
+              "jikryu": [
+                "통신기술"
+              ]
+            },
+            {
+              "name": "관리",
+              "jikryu": [
+                "운행관리"
+              ]
+            },
+            {
+              "name": "보건",
+              "jikryu": [
+                "보건"
+              ]
+            }
+          ]
+        },
+        {
+          "group": "관리운영",
+          "series": [
+            {
+              "name": "사무운영",
+              "jikryu": [
+                "사무운영"
+              ]
+            },
+            {
+              "name": "건축운영",
+              "jikryu": [
+                "건축운영"
+              ]
+            },
+            {
+              "name": "기계운영",
+              "jikryu": [
+                "기계운영",
+                "열관리"
+              ]
+            },
+            {
+              "name": "보건운영",
+              "jikryu": [
+                "보건운영"
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "recruitmentEvidence": [
+    {
+      "year": 2019,
+      "source": "https://www.mpm.go.kr/mpm/comm/newsPress/newsPressRelease/?boardId=bbs_0000000000000029&category=&cntId=2742&mode=view&pageIdx=160",
+      "status": "official-text",
+      "units": [
+        "일반행정",
+        "일반행정(경찰청)"
+      ]
+    },
+    {
+      "year": 2021,
+      "source": "https://www.mpm.go.kr/mpm/comm/newsPress/newsPressRelease/?boardId=bbs_0000000000000029&category=&cntId=3201&mode=view&pageIdx=80",
+      "status": "official-text-partial",
+      "units": [
+        "일반행정(전국 일반)",
+        "경찰청"
+      ]
+    },
+    {
+      "year": 2026,
+      "source": "https://gongmuwon.gosi.kr/oprut/RpaRpTestPbancDtl.do?pstId=4836",
+      "stats": "https://gongmuwon.gosi.kr/oprut/StrSrTestStatsDtl.do?pstId=4845",
+      "status": "official-index-attachment-not-accessible",
+      "secondary": "https://www.swwu.ac.kr/download/1778116971476/index.html",
+      "units": [
+        "경찰청(전국:일반)"
+      ],
+      "note": "검색 색인상 확인, 공식 첨부 직접 대조 보류"
+    }
+  ],
+  "pendingYears": [
+    2020,
+    2022,
+    2023,
+    2024,
+    2025
+  ],
+  "futureYear2027": "schedule-only, no assumption"
+}

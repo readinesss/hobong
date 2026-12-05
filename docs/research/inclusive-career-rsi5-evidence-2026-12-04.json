@@ -1,0 +1,956 @@
+{
+  "schema": "research-evidence-v3",
+  "date": "2026-12-04",
+  "status": "specified-version single-review visual transcription; current annex linkage/hash/independent review pending; never auto-import",
+  "annexes": [
+    {
+      "scope": "assemblyGeneral",
+      "law": "국회인사규칙",
+      "annex": "별표 1",
+      "revision": "2023-04-10",
+      "body": "https://www.law.go.kr/LSW/lsInfoP.do?lsiSeq=280709",
+      "pdf": "https://www.law.go.kr/flDownload.do?bylClsCd=110201&flSeq=159331151&gubun=",
+      "pages": 2,
+      "counts": {
+        "series": 22,
+        "jikryu": 31
+      },
+      "rows": [
+        {
+          "group": "행정",
+          "series": "행정",
+          "jikryu": [
+            "일반행정",
+            "법제",
+            "재경"
+          ],
+          "pages": [
+            1
+          ]
+        },
+        {
+          "group": "행정",
+          "series": "속기",
+          "jikryu": [
+            "속기"
+          ],
+          "pages": [
+            1
+          ]
+        },
+        {
+          "group": "행정",
+          "series": "경위",
+          "jikryu": [
+            "경위"
+          ],
+          "pages": [
+            1
+          ]
+        },
+        {
+          "group": "행정",
+          "series": "사서",
+          "jikryu": [
+            "사서"
+          ],
+          "pages": [
+            1
+          ]
+        },
+        {
+          "group": "행정",
+          "series": "방호",
+          "jikryu": [
+            "방호"
+          ],
+          "pages": [
+            1
+          ]
+        },
+        {
+          "group": "행정",
+          "series": "안내",
+          "jikryu": [
+            "안내"
+          ],
+          "pages": [
+            1
+          ]
+        },
+        {
+          "group": "기술",
+          "series": "기계",
+          "jikryu": [
+            "기계"
+          ],
+          "pages": [
+            1
+          ]
+        },
+        {
+          "group": "기술",
+          "series": "전기",
+          "jikryu": [
+            "전기"
+          ],
+          "pages": [
+            1
+          ]
+        },
+        {
+          "group": "기술",
+          "series": "정보기술",
+          "jikryu": [
+            "정보기술"
+          ],
+          "pages": [
+            1
+          ]
+        },
+        {
+          "group": "기술",
+          "series": "토목",
+          "jikryu": [
+            "토목"
+          ],
+          "pages": [
+            1
+          ]
+        },
+        {
+          "group": "기술",
+          "series": "건축",
+          "jikryu": [
+            "건축"
+          ],
+          "pages": [
+            1
+          ]
+        },
+        {
+          "group": "기술",
+          "series": "통신기술",
+          "jikryu": [
+            "통신기술"
+          ],
+          "pages": [
+            1
+          ]
+        },
+        {
+          "group": "기술",
+          "series": "관리",
+          "jikryu": [
+            "차량관리"
+          ],
+          "pages": [
+            1
+          ]
+        },
+        {
+          "group": "기술",
+          "series": "조경",
+          "jikryu": [
+            "조경"
+          ],
+          "pages": [
+            1
+          ]
+        },
+        {
+          "group": "기술",
+          "series": "후생",
+          "jikryu": [
+            "후생"
+          ],
+          "pages": [
+            1
+          ]
+        },
+        {
+          "group": "기술",
+          "series": "방송",
+          "jikryu": [
+            "방송편성",
+            "방송제작",
+            "취재보도",
+            "촬영",
+            "방송기술"
+          ],
+          "pages": [
+            1
+          ]
+        },
+        {
+          "group": "관리운영",
+          "series": "기계운영",
+          "jikryu": [
+            "기계운영"
+          ],
+          "pages": [
+            1
+          ]
+        },
+        {
+          "group": "관리운영",
+          "series": "전기운영",
+          "jikryu": [
+            "전기운영"
+          ],
+          "pages": [
+            1
+          ]
+        },
+        {
+          "group": "관리운영",
+          "series": "통신운영",
+          "jikryu": [
+            "통신운영"
+          ],
+          "pages": [
+            1
+          ]
+        },
+        {
+          "group": "관리운영",
+          "series": "건축운영",
+          "jikryu": [
+            "건축운영"
+          ],
+          "pages": [
+            1
+          ]
+        },
+        {
+          "group": "관리운영",
+          "series": "후생운영",
+          "jikryu": [
+            "후생운영"
+          ],
+          "pages": [
+            1
+          ]
+        },
+        {
+          "group": "관리운영",
+          "series": "일반사무",
+          "jikryu": [
+            "사무",
+            "전산운영",
+            "편집",
+            "사서운영"
+          ],
+          "pages": [
+            1,
+            2
+          ]
+        }
+      ]
+    },
+    {
+      "scope": "assemblyResearch",
+      "law": "국회인사규칙",
+      "annex": "별표 1의2",
+      "revision": "2021-12-07",
+      "body": "https://www.law.go.kr/LSW/lsInfoP.do?lsiSeq=280709",
+      "pdf": "https://www.law.go.kr/flDownload.do?bylClsCd=110201&flSeq=159331159&gubun=",
+      "pages": 1,
+      "counts": {
+        "series": 5,
+        "jikryu": 9
+      },
+      "rows": [
+        {
+          "group": "자료조사",
+          "series": "자료조사연구",
+          "jikryu": [
+            "자료조사"
+          ],
+          "pages": [
+            1
+          ]
+        },
+        {
+          "group": "입법예산연구",
+          "series": "예산정책연구",
+          "jikryu": [
+            "정치행정",
+            "경제산업",
+            "사회문화"
+          ],
+          "pages": [
+            1
+          ]
+        },
+        {
+          "group": "입법예산연구",
+          "series": "입법조사연구",
+          "jikryu": [
+            "정치행정",
+            "경제산업",
+            "사회문화"
+          ],
+          "pages": [
+            1
+          ]
+        },
+        {
+          "group": "학예",
+          "series": "학예연구",
+          "jikryu": [
+            "학예일반"
+          ],
+          "pages": [
+            1
+          ]
+        },
+        {
+          "group": "학예",
+          "series": "기록관리연구",
+          "jikryu": [
+            "기록관리"
+          ],
+          "pages": [
+            1
+          ]
+        }
+      ]
+    },
+    {
+      "scope": "militaryCivil",
+      "law": "군무원인사법 시행령",
+      "annex": "별표 1",
+      "revision": "2020-03-31",
+      "body": "https://www.law.go.kr/LSW/lsInfoP.do?lsiSeq=288953",
+      "pdf": "https://www.law.go.kr/LSW/flDownload.do?bylClsCd=110201&flSeq=153467049&gubun=",
+      "pages": 5,
+      "counts": {
+        "series": 65,
+        "jikryu": 0
+      },
+      "rows": [
+        {
+          "group": "행정",
+          "series": "행정",
+          "jikryu": null,
+          "pages": [
+            1
+          ]
+        },
+        {
+          "group": "행정",
+          "series": "사서",
+          "jikryu": null,
+          "pages": [
+            1
+          ]
+        },
+        {
+          "group": "행정",
+          "series": "군수",
+          "jikryu": null,
+          "pages": [
+            1
+          ]
+        },
+        {
+          "group": "행정",
+          "series": "군사정보",
+          "jikryu": null,
+          "pages": [
+            1
+          ]
+        },
+        {
+          "group": "행정",
+          "series": "기술정보",
+          "jikryu": null,
+          "pages": [
+            1
+          ]
+        },
+        {
+          "group": "행정",
+          "series": "수사",
+          "jikryu": null,
+          "pages": [
+            1
+          ]
+        },
+        {
+          "group": "시설",
+          "series": "토목",
+          "jikryu": null,
+          "pages": [
+            1
+          ]
+        },
+        {
+          "group": "시설",
+          "series": "건축",
+          "jikryu": null,
+          "pages": [
+            1
+          ]
+        },
+        {
+          "group": "시설",
+          "series": "시설",
+          "jikryu": null,
+          "pages": [
+            1
+          ]
+        },
+        {
+          "group": "시설",
+          "series": "환경",
+          "jikryu": null,
+          "pages": [
+            1
+          ]
+        },
+        {
+          "group": "정보통신",
+          "series": "전기",
+          "jikryu": null,
+          "pages": [
+            1,
+            2
+          ]
+        },
+        {
+          "group": "정보통신",
+          "series": "전자",
+          "jikryu": null,
+          "pages": [
+            1,
+            2
+          ]
+        },
+        {
+          "group": "정보통신",
+          "series": "통신",
+          "jikryu": null,
+          "pages": [
+            1,
+            2
+          ]
+        },
+        {
+          "group": "정보통신",
+          "series": "전산",
+          "jikryu": null,
+          "pages": [
+            1,
+            2
+          ]
+        },
+        {
+          "group": "정보통신",
+          "series": "지도",
+          "jikryu": null,
+          "pages": [
+            1,
+            2
+          ]
+        },
+        {
+          "group": "정보통신",
+          "series": "영상",
+          "jikryu": null,
+          "pages": [
+            1,
+            2
+          ]
+        },
+        {
+          "group": "정보통신",
+          "series": "사이버",
+          "jikryu": null,
+          "pages": [
+            1,
+            2
+          ]
+        },
+        {
+          "group": "공업",
+          "series": "일반기계",
+          "jikryu": null,
+          "pages": [
+            2
+          ]
+        },
+        {
+          "group": "공업",
+          "series": "금속",
+          "jikryu": null,
+          "pages": [
+            2
+          ]
+        },
+        {
+          "group": "공업",
+          "series": "용접",
+          "jikryu": null,
+          "pages": [
+            2
+          ]
+        },
+        {
+          "group": "공업",
+          "series": "물리분석",
+          "jikryu": null,
+          "pages": [
+            2
+          ]
+        },
+        {
+          "group": "공업",
+          "series": "화학분석",
+          "jikryu": null,
+          "pages": [
+            2
+          ]
+        },
+        {
+          "group": "공업",
+          "series": "유도무기",
+          "jikryu": null,
+          "pages": [
+            2
+          ]
+        },
+        {
+          "group": "공업",
+          "series": "총포",
+          "jikryu": null,
+          "pages": [
+            2
+          ]
+        },
+        {
+          "group": "공업",
+          "series": "탄약",
+          "jikryu": null,
+          "pages": [
+            2
+          ]
+        },
+        {
+          "group": "공업",
+          "series": "전차",
+          "jikryu": null,
+          "pages": [
+            2
+          ]
+        },
+        {
+          "group": "공업",
+          "series": "차량",
+          "jikryu": null,
+          "pages": [
+            2
+          ]
+        },
+        {
+          "group": "공업",
+          "series": "인쇄",
+          "jikryu": null,
+          "pages": [
+            2
+          ]
+        },
+        {
+          "group": "함정",
+          "series": "선체",
+          "jikryu": null,
+          "pages": [
+            2,
+            3
+          ]
+        },
+        {
+          "group": "함정",
+          "series": "선거",
+          "jikryu": null,
+          "pages": [
+            2,
+            3
+          ]
+        },
+        {
+          "group": "함정",
+          "series": "항해",
+          "jikryu": null,
+          "pages": [
+            2,
+            3
+          ]
+        },
+        {
+          "group": "함정",
+          "series": "함정기관",
+          "jikryu": null,
+          "pages": [
+            2,
+            3
+          ]
+        },
+        {
+          "group": "함정",
+          "series": "잠수",
+          "jikryu": null,
+          "pages": [
+            2,
+            3
+          ]
+        },
+        {
+          "group": "항공",
+          "series": "기체",
+          "jikryu": null,
+          "pages": [
+            3
+          ]
+        },
+        {
+          "group": "항공",
+          "series": "항공기관",
+          "jikryu": null,
+          "pages": [
+            3
+          ]
+        },
+        {
+          "group": "항공",
+          "series": "항공보기",
+          "jikryu": null,
+          "pages": [
+            3
+          ]
+        },
+        {
+          "group": "항공",
+          "series": "항공지원",
+          "jikryu": null,
+          "pages": [
+            3
+          ]
+        },
+        {
+          "group": "기상",
+          "series": "기상",
+          "jikryu": null,
+          "pages": [
+            3
+          ]
+        },
+        {
+          "group": "기상",
+          "series": "기상예보",
+          "jikryu": null,
+          "pages": [
+            3
+          ]
+        },
+        {
+          "group": "보건",
+          "series": "약무",
+          "jikryu": null,
+          "pages": [
+            3,
+            4
+          ]
+        },
+        {
+          "group": "보건",
+          "series": "병리",
+          "jikryu": null,
+          "pages": [
+            3,
+            4
+          ]
+        },
+        {
+          "group": "보건",
+          "series": "방사선",
+          "jikryu": null,
+          "pages": [
+            3,
+            4
+          ]
+        },
+        {
+          "group": "보건",
+          "series": "치무",
+          "jikryu": null,
+          "pages": [
+            3,
+            4
+          ]
+        },
+        {
+          "group": "보건",
+          "series": "재활치료",
+          "jikryu": null,
+          "pages": [
+            3,
+            4
+          ]
+        },
+        {
+          "group": "보건",
+          "series": "의무기록",
+          "jikryu": null,
+          "pages": [
+            3,
+            4
+          ]
+        },
+        {
+          "group": "보건",
+          "series": "의공",
+          "jikryu": null,
+          "pages": [
+            3,
+            4
+          ]
+        },
+        {
+          "group": "보건",
+          "series": "영양관리",
+          "jikryu": null,
+          "pages": [
+            3,
+            4
+          ]
+        },
+        {
+          "group": "예비전력관리",
+          "series": "예비전력관리",
+          "jikryu": null,
+          "pages": [
+            4
+          ]
+        },
+        {
+          "group": "관리운영",
+          "series": "전산운영",
+          "jikryu": null,
+          "pages": [
+            4,
+            5
+          ]
+        },
+        {
+          "group": "관리운영",
+          "series": "발간운영",
+          "jikryu": null,
+          "pages": [
+            4,
+            5
+          ]
+        },
+        {
+          "group": "관리운영",
+          "series": "사무운영",
+          "jikryu": null,
+          "pages": [
+            4,
+            5
+          ]
+        },
+        {
+          "group": "관리운영",
+          "series": "병참운영",
+          "jikryu": null,
+          "pages": [
+            4,
+            5
+          ]
+        },
+        {
+          "group": "관리운영",
+          "series": "탄약운영",
+          "jikryu": null,
+          "pages": [
+            4,
+            5
+          ]
+        },
+        {
+          "group": "관리운영",
+          "series": "조경운영",
+          "jikryu": null,
+          "pages": [
+            4,
+            5
+          ]
+        },
+        {
+          "group": "관리운영",
+          "series": "사육운영",
+          "jikryu": null,
+          "pages": [
+            4,
+            5
+          ]
+        },
+        {
+          "group": "관리운영",
+          "series": "이미용운영",
+          "jikryu": null,
+          "pages": [
+            4,
+            5
+          ]
+        },
+        {
+          "group": "관리운영",
+          "series": "조리운영",
+          "jikryu": null,
+          "pages": [
+            4,
+            5
+          ]
+        },
+        {
+          "group": "관리운영",
+          "series": "보건운영",
+          "jikryu": null,
+          "pages": [
+            4,
+            5
+          ]
+        },
+        {
+          "group": "관리운영",
+          "series": "시설운영",
+          "jikryu": null,
+          "pages": [
+            4,
+            5
+          ]
+        },
+        {
+          "group": "관리운영",
+          "series": "통신운영",
+          "jikryu": null,
+          "pages": [
+            4,
+            5
+          ]
+        },
+        {
+          "group": "관리운영",
+          "series": "목공운영",
+          "jikryu": null,
+          "pages": [
+            4,
+            5
+          ]
+        },
+        {
+          "group": "관리운영",
+          "series": "교환운영",
+          "jikryu": null,
+          "pages": [
+            4,
+            5
+          ]
+        },
+        {
+          "group": "관리운영",
+          "series": "운전운영",
+          "jikryu": null,
+          "pages": [
+            4,
+            5
+          ]
+        },
+        {
+          "group": "관리운영",
+          "series": "기계운영",
+          "jikryu": null,
+          "pages": [
+            4,
+            5
+          ]
+        },
+        {
+          "group": "관리운영",
+          "series": "전기운영",
+          "jikryu": null,
+          "pages": [
+            4,
+            5
+          ]
+        }
+      ],
+      "note": "직류 열 없음: null means not applicable, not unverified. Historical-version candidate; 2026-08-28 annex deep link inaccessible. Page ranges are group-level where a group spans pages."
+    }
+  ],
+  "additionalClassification": [
+    {
+      "id": "professionalCareer",
+      "kind": "positionGroup",
+      "values": [
+        "가군",
+        "나군",
+        "다군"
+      ],
+      "source": "https://www.law.go.kr/LSW/lsInfoP.do?lsiSeq=272709",
+      "article": "제2조·제4조",
+      "status": "official-body-confirmed",
+      "calculation": "pending"
+    },
+    {
+      "id": "militaryProfessional",
+      "kind": "separatePositionGroup",
+      "source": "https://www.law.go.kr/LSW/lsInfoP.do?lsiSeq=288953",
+      "status": "body-only",
+      "calculation": "pending"
+    },
+    {
+      "id": "militaryFixedTerm",
+      "kind": "appointmentArrangement",
+      "source": "https://www.law.go.kr/LSW/lsInfoP.do?lsiSeq=288953",
+      "status": "body-only",
+      "calculation": "pending"
+    }
+  ],
+  "recruitment": [
+    {
+      "year": 2020,
+      "source": "https://brand.eduwill.net/event/fullService/full_gov_after_2020.will",
+      "unit": "경찰청",
+      "status": "secondary-text-only",
+      "note": "RSI4 official announcement did not identify row; do not promote to official"
+    },
+    {
+      "year": 2026,
+      "source": "https://gongmuwon.gosi.kr/oprut/StrSrTestStatsDtl.do?pstId=4845",
+      "mirrorFile": "2026년도 국가공무원 9급 공개경쟁채용 필기시험 합격선",
+      "mirrorHost": "dataseoul.s3.ap-northeast-2.amazonaws.com",
+      "unit": "행정(경찰청 전국·일반)",
+      "status": "mirror-indexed-text-only",
+      "note": "Presigned mirror URL expired for screenshot; official attachment not retrieved; no expiring query persisted"
+    },
+    {
+      "year": 2026,
+      "issuer": "공군",
+      "source": "https://www.gojobs.go.kr/apmView.do?empmnsn=288565&searchJobsecode=020",
+      "notice": "공고26-22",
+      "status": "official-notice-index",
+      "note": "attachment rows not enumerated"
+    }
+  ],
+  "blocked": [
+    "current military annex permalink",
+    "official 2020/2026 police recruitment attachment",
+    "all years and agencies complete recruitment census",
+    "effective annex link and independent review for all historical transcriptions",
+    "rank/pay/leave validation per scope"
+  ]
+}
