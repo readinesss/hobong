@@ -1,3 +1,4 @@
+import { WORLD_PLACES, type WorldPlace } from '../../world/content/index.ts';
 /** Hobong World: local, deterministic tile exploration; no HR records or network. */
 const ORIGINAL_MAP = [
   '########################',
@@ -42,65 +43,10 @@ export const WORLD_MAP: readonly string[] = Array.from({ length: WORLD_HEIGHT },
 export type Point = { x: number; y: number };
 export type Direction = 'up' | 'down' | 'left' | 'right';
 export const SPAWN: Point = { x: 1, y: 1 };
-export const PLACES = [
-  {
-    id: 'home',
-    x: 1,
-    y: 1,
-    name: '바람의 둥지',
-    mark: '⌂',
-    line: '우리의 작은 여행이 시작되는 곳.',
-  },
-  {
-    id: 'garden',
-    x: 5,
-    y: 2,
-    name: '새싹 정원',
-    mark: '✿',
-    line: '꽃 사이에서 잠시 쉬어 가요.',
-  },
-  {
-    id: 'bridge',
-    x: 7,
-    y: 3,
-    name: '물결 다리',
-    mark: '◇',
-    line: '강을 건너며 바람 소리를 들어요.',
-  },
-  {
-    id: 'shore',
-    x: 10,
-    y: 6,
-    name: '별빛 강변',
-    mark: '★',
-    line: '물에 비친 하늘을 기억해요.',
-  },
-  {
-    id: 'forest',
-    x: 4,
-    y: 13,
-    name: '바람숲',
-    mark: '♣',
-    line: '숲의 향기를 느끼며 쉬어 가요.',
-  },
-  {
-    id: 'hill',
-    x: 13,
-    y: 8,
-    name: '햇살 언덕',
-    mark: '☀',
-    line: '언덕 너머 새로운 길이 보여요.',
-  },
-  {
-    id: 'lake',
-    x: 20,
-    y: 12,
-    name: '달빛 호수',
-    mark: '☾',
-    line: '고요한 물가에 도착했어요.',
-  },
-] as const;
-export type PlaceId = (typeof PLACES)[number]['id'];
+/** 장소 7곳. 이름·문구·좌표는 `data/world/places.json` 에 있다(W0-09) */
+export const PLACES: readonly WorldPlace[] = WORLD_PLACES;
+/** 장소의 짧은 ID(저장 형식). 목록은 데이터에서 온다 */
+export type PlaceId = string;
 const DELTA: Record<Direction, Point> = {
   up: { x: 0, y: -1 },
   down: { x: 0, y: 1 },

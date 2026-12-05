@@ -6,15 +6,10 @@ export type SceneryId = `${PlaceId}:${Season}`;
 export const SCENERY_IDS: SceneryId[] = PLACES.flatMap((p) =>
   SEASONS.map((s): SceneryId => `${p.id}:${s}`),
 );
-export const SCENERY_LINES: Record<PlaceId, string> = {
-  home: '따뜻한 둥지 앞에서 오늘의 바람을 기억했어요.',
-  garden: '작은 꽃과 풀잎을 가만히 바라봤어요.',
-  bridge: '흐르는 물결을 바라보며 쉬었어요.',
-  shore: '강가에서 반짝이는 빛을 발견했어요.',
-  forest: '숲 사이의 빛과 나뭇잎을 관찰했어요.',
-  hill: '언덕에서 멀리 펼쳐진 풍경을 바라봤어요.',
-  lake: '호수에 비친 계절을 함께 기억했어요.',
-};
+/** 장소마다 풍경 기록 한 줄(`data/world/places.json` 의 scenery) */
+export const SCENERY_LINES: Readonly<Record<PlaceId, string>> = Object.fromEntries(
+  PLACES.map((p) => [p.id, p.scenery]),
+);
 export function readScenery(raw: string | null): SceneryId[] | null {
   if (raw === null) return [];
   if (raw.length > 2048) return null;

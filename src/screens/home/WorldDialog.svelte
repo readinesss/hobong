@@ -17,7 +17,6 @@
   import {
     SCENERY_KEY,
     SCENERY_IDS,
-    SCENERY_LINES,
     loadScenery,
     saveScenery,
   } from '../../lib/game/world-scenery.ts';
@@ -45,6 +44,7 @@
     type Direction,
     type Point,
   } from '../../lib/game/world.ts';
+  import { itemName } from '../../world/content/index.ts';
 
   import {
     WORLD_LIFE_KEY,
@@ -196,7 +196,7 @@
   const ambience = new WorldAmbience();
   let mounted = true;
   $effect(() => {
-    const nearWater = ['bridge', 'shore', 'lake'].includes(place?.id ?? '');
+    const nearWater = place?.water ?? false;
     if (sound) ambience.adjust(nearWater, indoors);
   });
   async function toggleSound() {
@@ -280,7 +280,6 @@
   let automatic = $state(false);
   let destination = 0;
   const seasonNames = { spring: '봄', summer: '여름', autumn: '가을', winter: '겨울' };
-  const decorationNames = { plain: '기본 집', lantern: '등불', flowers: '화단', books: '책장' };
   const gardenNames = { empty: '빈 화단', seed: '씨앗', sprout: '새싹', bloom: '꽃이 활짝' };
   let residentIndex = 1;
   let residentPoint = $state({ x: 3, y: 4 });
@@ -688,7 +687,7 @@
       return;
     }
     scenery = next;
-    message = SCENERY_LINES[place.id];
+    message = place.scenery;
   }
 
   function rememberTravel() {
@@ -1122,7 +1121,7 @@
                   )}
               >
                 {#each DECORATIONS as item (item)}
-                  <option value={item}>{decorationNames[item]}</option>
+                  <option value={item}>{itemName('decor', item)}</option>
                 {/each}
               </select>
             </label>
@@ -1139,7 +1138,7 @@
               {living?.garden === 'empty' ? '씨앗 심기' : '물 주기'}
             </button>
           </div>
-        {:else if place?.id === 'bridge' || place?.id === 'shore' || place?.id === 'lake'}
+        {:else if place?.water}
           <WorldFishing
             count={living?.fish.length ?? 0}
             disabled={living === null}

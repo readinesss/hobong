@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "items": [
+    {
+      "id": "fish.silver",
+      "name": "은빛 물고기",
+      "desc": "햇빛을 받으면 비늘이 반짝여요.",
+      "habitat": ["place.bridge", "place.shore", "place.lake"]
+    },
+    {
+      "id": "fish.gold",
+      "name": "금빛 물고기",
+      "desc": "천천히 헤엄치며 물풀 사이를 지나가요.",
+      "habitat": ["place.bridge", "place.shore", "place.lake"]
+    },
+    {
+      "id": "fish.blue",
+      "name": "푸른 물고기",
+      "desc": "깊은 물을 좋아하는 조용한 물고기예요.",
+      "habitat": ["place.bridge", "place.shore", "place.lake"]
+    },
+    {
+      "id": "decor.plain",
+      "name": "기본 집",
+      "desc": "꾸미지 않은 그대로의 둥지예요."
+    },
+    {
+      "id": "decor.lantern",
+      "name": "등불",
+      "desc": "밤에도 둥지 앞을 따뜻하게 밝혀요."
+    },
+    {
+      "id": "decor.flowers",
+      "name": "화단",
+      "desc": "둥지 둘레에 작은 꽃을 심었어요."
+    },
+    {
+      "id": "decor.books",
+      "name": "책장",
+      "desc": "좋아하는 이야기를 꽂아 두는 책장이에요."
+    }
+  ]
+}
