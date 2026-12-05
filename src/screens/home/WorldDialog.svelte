@@ -337,7 +337,7 @@
       const now = performance.now();
       const dt = Math.min(0.15, Math.max(0, (now - lastFlightTick) / 1000));
       lastFlightTick = now;
-      if (document.hidden || menuOpen) return;
+      if (document.hidden) return;
       if (stickId !== null && !indoors && !flight) {
         let next = groundPosition ?? point;
         let remaining = dt;
@@ -752,25 +752,6 @@
     bind:this={worldElement}
     data-world-fullscreen={fullView}
   >
-    <div class="play-stage">
-    <div class="world-heading">
-      <div>
-        <p class="cap muted">HOBONG WORLD · 바람의 마을</p>
-        <strong>{place?.name ?? '탐험 중'} · {flight ? '비행' : resting ? '휴식' : '산책'}</strong>
-      </div>
-      <div class="row world-heading-tools">
-        <span class="tag blue">여행 엽서 {postcards?.length ?? 0}/{PLACES.length}</span>
-        <button
-          type="button"
-          class="btn"
-          bind:this={fullButton}
-          aria-pressed={fullView}
-          onclick={toggleFullscreen}
-        >
-          {fullView ? '전체 화면 종료' : '전체 화면'}
-        </button>
-      </div>
-    </div>
     <button
       type="button"
       class="world-map"
@@ -894,22 +875,30 @@
         </span>
       {/if}
     </button>
-    {#if fullView}
-      <div class="row wrap full-quick">
-        <button type="button" class="btn" disabled={indoors} onclick={() => toggleFlight(true)}>
-          {flight ? '착지 (F)' : '비행 (F)'}
-        </button>
-        <button
-          type="button"
-          class="btn"
-          disabled={!voxel || indoors}
-          onclick={() => rotateCamera(1)}
-        >
-          시점 회전 (Q)
-        </button>
+    <div class="game-top">
+      <button type="button" class="game-chip" aria-label="닫기" onclick={closeWorld}>‹ 홈</button>
+      <div class="game-name"><strong>호봉월드 · 첫 번째 강변</strong><small>{indoors ? '우리 집' : (place?.name ?? '바람의 마을')}</small></div>
+      <button type="button" class="game-chip" aria-expanded={menuOpen} onclick={toggleMenu}>{menuOpen ? '닫기 메뉴' : '메뉴 ☰'}</button>
+    </div>
+    <button type="button" class="joystick" aria-label="이동 조이스틱" disabled={indoors || menuOpen}
+      onpointerdown={startStick} onpointermove={updateStick} onpointerup={stopStick}
+      onpointercancel={stopStick} onlostpointercapture={stopStick}>
+      <span class="stick-ring"></span>
+      <span class="stick-knob" style:transform={`translate(${stick.x * 36}%, ${stick.y * 36}%)`}></span>
+    </button>
+    <div class="game-actions">
+      {#if air}{@render altitudeButtons(air.altitude)}{/if}
+      <button type="button" class="game-action" disabled={indoors} onclick={() => toggleFlight(true)}>{flight ? '착지 (F)' : '비행 (F)'}</button>
+      <button type="button" class="game-action action-main" onclick={interact}>{flight ? '착지하기' : '교감 (E)'}</button>
+      <button type="button" class="game-chip" onclick={resetCamera}>시점 초기화</button>
+    </div>
+    <div class="game-toast" aria-hidden="true">{message}</div>
+    <div class="game-menu" hidden={!menuOpen} aria-label="월드 메뉴">
+      <div class="menu-head"><strong>월드 메뉴</strong><button type="button" class="btn" onclick={toggleMenu}>게임 계속</button></div>
+      <div class="row wrap">
+        <button type="button" class="btn" bind:this={fullButton} onclick={toggleFullscreen}>{nativeFull ? '브라우저 전체 화면 종료' : '브라우저 전체 화면'}</button>
         <button type="button" class="btn" onclick={resetCamera}>기본 시점</button>
       </div>
-    {/if}
     <div class="world-controls">
       <div class="directions" aria-label="이동 버튼">
         {#each controls as control (control.direction)}
@@ -941,8 +930,7 @@
         </button>
       </div>
     </div>
-    {#if fullView && air}{@render altitudeButtons(air.altitude)}{/if}
-    </div>
+
     <div class="row wrap world-status">
       <strong>{place?.name ?? '강변 산책길'}</strong>
       <span class="tag blue">엽서 {postcards?.length ?? 0}/{PLACES.length}</span>
@@ -987,7 +975,7 @@
       <p class="cap muted">
         고도 2.8m 이상이면 마을 안의 나무 위를 날 수 있어요. 경계 밖으로는 나갈 수 없어요.
       </p>
-      {#if !fullView}{@render altitudeButtons(air.altitude)}{/if}
+      
     {/if}
     <label class="row travel-select">
       목적지 길 안내
@@ -1156,12 +1144,13 @@
     </details>
     <p class="cap muted">방향키·WASD 또는 이동 버튼으로 조작해요. 출석 벌점은 없어요.</p>
     <p class="cap muted">엽서는 이 기기에만 저장되며 인사정보·보수·연가와는 무관해요.</p>
+    </div>
   </div>
 {/snippet}
 
 {#if standalone}
   <section class="world-page stack" aria-labelledby="world-page-title">
-    <h1 id="world-page-title">호봉월드 · 첫 번째 강변</h1>
+    <h1 id="world-page-title" class="world-sr">호봉월드 · 첫 번째 강변</h1>
     {@render content()}
   </section>
 {:else}
@@ -1175,141 +1164,127 @@
     position: fixed;
     inset: 0;
     z-index: 1000;
-    box-sizing: border-box;
     width: 100%;
     max-width: none;
     height: 100vh;
     height: 100dvh;
-    min-height: 0;
-    padding: calc(8px + env(safe-area-inset-top)) calc(8px + env(safe-area-inset-right))
-      calc(8px + env(safe-area-inset-bottom)) calc(8px + env(safe-area-inset-left));
     margin: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    overflow: auto;
-    overscroll-behavior: contain;
-    background: var(--panel);
-  }
-  .play-stage {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    min-width: 0;
-  }
-  .world.full-view > * {
-    flex-shrink: 0;
-  }
-  .world.full-view .play-stage {
-    height: calc(100dvh - 16px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
-    min-height: 300px;
-    display: grid;
-    grid-template-rows: auto minmax(0, 1fr) auto auto auto;
-    align-items: stretch;
+    padding: 0;
+    overflow: hidden;
+    background: #19352f;
+    display: block;
+    isolation: isolate;
+    overscroll-behavior: none;
   }
   .world.full-view .world-map {
-    aspect-ratio: auto;
+    position: absolute;
+    inset: 0;
+    width: 100%;
     height: 100%;
-    min-height: 0;
-    border-radius: 6px;
+    border: 0;
+    border-radius: 0;
+    aspect-ratio: auto;
     touch-action: none;
   }
-  .world.full-view .altitude-row {
-    justify-content: center;
+  .world.full-view .scene-hud { display: none; }
+  .world.full-view .mini-map {
+    top: calc(66px + env(safe-area-inset-top));
+    right: calc(12px + env(safe-area-inset-right));
+    width: clamp(85px, 16vw, 150px);
   }
-  .world.full-view .altitude-row .btn {
-    min-height: 44px;
+  .game-top {
+    position: absolute;
+    z-index: 4;
+    top: calc(10px + env(safe-area-inset-top));
+    left: calc(12px + env(safe-area-inset-left));
+    right: calc(12px + env(safe-area-inset-right));
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    pointer-events: none;
+  }
+  .game-name { display: grid; text-align: center; color: white; text-shadow: 0 1px 5px #203528; }
+  .game-name small { font-size: 11px; }
+  .game-chip, .game-action {
+    pointer-events: auto;
     touch-action: none;
-  }
-  .world.full-view .world-controls {
-    gap: 6px;
-  }
-  .world.full-view .world-controls .btn {
+    color: #fff;
+    border: 1px solid #ffffff65;
+    background: #203e38c9;
+    border-radius: 22px;
+    padding: 8px 12px;
     min-height: 44px;
+    font: 600 12px system-ui, sans-serif;
+    backdrop-filter: blur(8px);
   }
-  .world.full-view .world-heading {
-    position: sticky;
-    top: 0;
+  .game-action { min-width: 72px; min-height: 54px; border-radius: 28px; }
+  .action-main { background: #ece1afdc; color: #2a473b; }
+  .joystick {
+    position: absolute;
     z-index: 3;
+    left: calc(18px + env(safe-area-inset-left));
+    bottom: calc(26px + env(safe-area-inset-bottom));
+    width: clamp(110px, 27vw, 150px);
+    aspect-ratio: 1;
+    border-radius: 50%;
+    border: 1px solid #ffffff70;
+    background: #27463d72;
+    touch-action: none;
+    padding: 0;
+    display: grid;
+    place-items: center;
+  }
+  .stick-ring { position: absolute; inset: 12%; border-radius: 50%; border: 1px solid #ffffff40; pointer-events: none; }
+  .stick-knob { width: 52%; aspect-ratio: 1; border-radius: 50%; background: #e8efdbbd; border: 1px solid #ffffffa0; pointer-events: none; box-shadow: 0 2px 8px #152b2470; }
+  .game-actions {
+    position: absolute;
+    z-index: 3;
+    right: calc(16px + env(safe-area-inset-right));
+    bottom: calc(26px + env(safe-area-inset-bottom));
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 8px;
+  }
+  .game-actions .altitude-row { flex-direction: column; align-items: flex-end; color: white; text-shadow: 0 1px 4px #19352f; }
+  .game-actions .altitude-row .btn { min-height: 44px; touch-action: none; }
+  .game-toast { position: absolute; bottom: calc(8px + env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); width: min(90%, 420px); text-align: center; font: 12px system-ui, sans-serif; color: white; text-shadow: 0 1px 5px #19352f, 0 1px 5px #19352f; pointer-events: none; }
+  .game-menu {
+    position: absolute;
+    z-index: 5;
+    top: calc(62px + env(safe-area-inset-top));
+    right: calc(8px + env(safe-area-inset-right));
+    bottom: calc(8px + env(safe-area-inset-bottom));
+    width: min(390px, calc(100% - 16px - env(safe-area-inset-left) - env(safe-area-inset-right)));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 12px;
     background: var(--panel);
-    padding-block: 3px;
+    color: var(--ink);
+    border-radius: 16px;
+    box-shadow: 0 8px 40px #152b2480;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
   }
-  .world.full-view .world-heading-tools {
-    gap: 6px;
-    flex-wrap: wrap;
-    justify-content: flex-end;
-  }
-  .world.full-view .world-heading-tools .tag {
-    display: none;
-  }
-  .full-quick {
-    gap: 5px;
-  }
-  .full-quick .btn {
-    min-height: 44px;
-    flex: 1;
-  }
+  .game-menu[hidden] { display: none; }
+  .menu-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .world-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   :global(html:has(.world.full-view)),
-  :global(body:has(.world.full-view)) {
-    overflow: hidden;
-  }
-  :global(.modal:has(.world.full-view)) {
-    transform: none !important;
-    animation: none !important;
-    overflow: visible !important;
-  }
-  :global(.modal:has(.world.full-view) .win-body) {
-    overflow: visible !important;
-  }
+  :global(body:has(.world.full-view)) { overflow: hidden; overscroll-behavior: none; }
+  :global(.modal:has(.world.full-view)) { transform: none !important; animation: none !important; overflow: visible !important; }
+  :global(.modal:has(.world.full-view) .win-body) { overflow: visible !important; }
+  :global(.modal:has(.world.full-view) > .win-title) { display: none; }
   @media (orientation: landscape) and (max-height: 600px) {
-    .world.full-view .play-stage {
-      min-height: 300px;
-      grid-template-columns: minmax(0, 1fr) minmax(178px, 30%);
-      grid-template-rows: auto auto minmax(0, 1fr) auto;
-    }
-    .world.full-view .world-heading {
-      grid-column: 1 / -1;
-    }
-    .world.full-view .world-map {
-      grid-column: 1;
-      grid-row: 2 / 5;
-    }
-    .world.full-view .full-quick,
-    .world.full-view .world-controls,
-    .world.full-view .altitude-row {
-      grid-column: 2;
-    }
-    .world.full-view .world-controls {
-      grid-template-columns: 1fr;
-      align-content: start;
-    }
-    .world.full-view .world-controls .stack {
-      display: flex;
-      flex-direction: row;
-      flex-wrap: wrap;
-    }
-    .world.full-view .world-controls .stack .btn {
-      flex: 1;
-      font-size: 11px;
-      padding-inline: 4px;
-    }
-    .world.full-view .full-quick .btn {
-      font-size: 11px;
-      padding-inline: 3px;
-    }
-    .world.full-view .directions button {
-      min-height: 44px;
-    }
+    .joystick { width: clamp(96px, 32vh, 135px); }
+    .game-actions { flex-direction: row; align-items: flex-end; }
+    .game-actions .altitude-row { flex-direction: row; }
+    .game-name strong { font-size: 13px; }
   }
   .world-page {
     max-width: 1240px;
     margin-inline: auto;
-  }
-  .world-heading {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
   }
   .world-quiet {
     gap: 8px;
