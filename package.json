@@ -9,7 +9,7 @@
   },
   "scripts": {
     "dev": "vite",
-    "build": "vite build && node scripts/postbuild.mjs",
+    "build": "vite build && node scripts/postbuild.mjs && vite build --config vite.world.config.ts && node scripts/postbuild.mjs --world",
     "preview": "vite preview",
     "check": "svelte-check --tsconfig ./tsconfig.json",
     "lint": "eslint .",
@@ -21,6 +21,7 @@
     "sprites:preview": "node scripts/sprites-preview.mjs",
     "rules:check": "node scripts/rules-check.mjs",
     "world:tasks": "node scripts/world-tasks.mjs",
+    "world:bench": "node scripts/world-bench.mjs",
     "screenshots": "node scripts/screenshots.mjs",
     "verify": "npm run lint && npm run format:check && npm run check && npm run test && npm run build"
   },

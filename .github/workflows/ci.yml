@@ -49,6 +49,12 @@ jobs:
       - name: 단일 HTML 빌드 (외부 참조 검사 + CSP 주입)
         run: npm run build
 
+      # 통과 조건은 측정 완료뿐이며 FPS나 p95를 CI 성능 합격선으로 쓰지 않는다.
+      - name: 월드 성능 측정 smoke
+        run: |
+          npx playwright install --with-deps chromium
+          npm run world:bench -- --smoke
+
       - name: 산출물 요약
         run: |
           {
@@ -63,7 +69,9 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: hobong-html
-          path: dist/hobong.html
+          path: |
+            dist/hobong.html
+            dist/hobong-world.html
           if-no-files-found: error
 
   e2e:

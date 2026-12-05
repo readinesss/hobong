@@ -8,8 +8,9 @@ import { fileURLToPath } from 'node:url';
 import { REPO_URL } from '../src/lib/config.ts';
 
 const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
-const DIST = fileURLToPath(new URL('../dist/', import.meta.url));
-const INDEX = join(DIST, 'index.html');
+const WORLD = process.argv.includes('--world');
+const DIST = fileURLToPath(new URL(WORLD ? '../dist-world/' : '../dist/', import.meta.url));
+const INDEX = join(DIST, WORLD ? 'world.html' : 'index.html');
 
 function fail(message) {
   console.error(`\n[postbuild] 실패: ${message}\n`);
@@ -30,7 +31,8 @@ function listFiles(dir, base = '') {
 let html = readFileSync(INDEX, 'utf8');
 
 // (1) 단일 파일 검증: dist에는 index.html(과 이전 실행이 만든 사본)만 있어야 한다.
-const extra = listFiles(DIST).filter((f) => f !== 'index.html' && f !== 'hobong.html');
+const allowed = WORLD ? ['world.html'] : ['index.html', 'hobong.html'];
+const extra = listFiles(DIST).filter((f) => !allowed.includes(f));
 if (extra.length > 0) fail(`dist에 index.html 외의 파일이 있습니다: ${extra.join(', ')}`);
 
 // (2) 외부 참조 검증
@@ -135,12 +137,16 @@ const doctypeRe = /^\s*<!doctype html>/i;
 if (!doctypeRe.test(html)) fail('<!doctype html> 로 시작하지 않습니다.');
 const banner = [
   '<!--',
-  `  호봉 (hobong) v${pkg.version}`,
-  '  공무원 호봉·월급·승급·연가·정년을 확인하는 픽셀아트 웹사이트.',
+  `  ${WORLD ? '호봉월드 (hobong-world)' : '호봉 (hobong)'} v${pkg.version}`,
+  WORLD
+    ? '  오프라인 탐험 게임. 인사 정보 없이 실행합니다.'
+    : '  공무원 호봉·월급·승급·연가·정년을 확인하는 픽셀아트 웹사이트.',
   '  이 파일 하나로 동작합니다. 서버가 없고, 외부로 아무것도 보내지 않습니다(아래 CSP로 차단).',
   `  소스와 규정 데이터: ${REPO_URL}`,
   '  포함된 오픈소스: Svelte (MIT), Galmuri 글꼴 (SIL OFL 1.1).',
-  '  라이선스 전문은 화면의 [설정 > 호봉에 대하여 > 오픈소스 고지]에 있습니다.',
+  WORLD
+    ? '  라이선스 전문은 월드 메뉴의 오픈소스 고지에 있습니다.'
+    : '  라이선스 전문은 화면의 [설정 > 호봉에 대하여 > 오픈소스 고지]에 있습니다.',
   '-->',
 ].join('\n');
 html = html.replace(doctypeRe, (doctype) => `${doctype.trim()}\n${banner}`);
@@ -148,7 +154,7 @@ html = html.replace(doctypeRe, (doctype) => `${doctype.trim()}\n${banner}`);
 // (5) 크기 예산: 업무망으로 옮기고 오래된 PC에서 처음 여는 파일이라 무게도 기능이다.
 // 2026-12-05 기준 1,941.6 KiB(하루 새 +16%)에서 상한을 둔다. 넘으면 기능을 덜어 내거나 별도 산출물로
 // 나누고, 상한을 올려야 하면 docs/PLAN.md '방향 재설정'에 근거를 남긴 뒤 이 값을 고친다.
-const BUDGET_KIB = 2048;
+const BUDGET_KIB = WORLD ? 8192 : 2048;
 const sizeKib = Buffer.byteLength(html, 'utf8') / 1024;
 if (sizeKib > BUDGET_KIB) {
   fail(
@@ -159,8 +165,12 @@ if (sizeKib > BUDGET_KIB) {
 
 writeFileSync(INDEX, html);
 // (6) 내려받기용 사본
-copyFileSync(INDEX, join(DIST, 'hobong.html'));
+if (WORLD) {
+  const output = fileURLToPath(new URL('../dist/', import.meta.url));
+  copyFileSync(INDEX, join(output, 'world.html'));
+  copyFileSync(INDEX, join(output, 'hobong-world.html'));
+} else copyFileSync(INDEX, join(DIST, 'hobong.html'));
 
 console.log(
-  `[postbuild] 단일 HTML 확인 완료: dist/index.html (${sizeKib.toFixed(1)} KiB / 예산 ${BUDGET_KIB} KiB), CSP 적용, hobong.html 사본 생성`,
+  `[postbuild] 단일 HTML 확인 완료: ${WORLD ? 'world.html' : 'index.html'} (${sizeKib.toFixed(1)} KiB / 예산 ${BUDGET_KIB} KiB), CSP 적용`,
 );

@@ -8,6 +8,7 @@ export default ts.config(
   {
     ignores: [
       'dist/',
+      'dist-world/',
       'node_modules/',
       'coverage/',
       'playwright-report/',

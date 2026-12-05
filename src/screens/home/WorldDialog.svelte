@@ -1,11 +1,8 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, type Snippet } from 'svelte';
   import { groundTile, walkAnalog } from '../../lib/game/world-analog.ts';
   import { SvelteMap } from 'svelte/reactivity';
   import { env } from '../../lib/fx/core.ts';
-  import { clock } from '../../lib/app/clock.svelte.ts';
-  import { life } from '../../lib/app/life.svelte.ts';
-  import { bond } from '../../lib/character/life.ts';
   import type { Look } from '../../lib/character/look.ts';
   import Sprite from '../../lib/ui/Sprite.svelte';
   import Modal from '../../lib/ui/Modal.svelte';
@@ -14,12 +11,16 @@
   import { WorldAmbience } from '../../lib/game/world-ambience.ts';
   import WorldThreeScene from './WorldThreeScene.svelte';
   import WorldFishing from './WorldFishing.svelte';
+  import { SCENERY_IDS, type SceneryId } from '../../lib/game/world-scenery.ts';
+  import { accessJourney } from '../../world/save/access.ts';
   import {
-    SCENERY_KEY,
-    SCENERY_IDS,
-    loadScenery,
-    saveScenery,
-  } from '../../lib/game/world-scenery.ts';
+    WORLD_SAVE,
+    LEGACY,
+    unavailableJourney,
+    type WorldSnapshot,
+    type JourneyChange,
+  } from '../../world/save/journey.ts';
+  import WorldJourneyPanel from './WorldJourneyPanel.svelte';
   import {
     airAdvance,
     airCruise,
@@ -35,23 +36,18 @@
     WORLD_HEIGHT,
     SPAWN,
     PLACES,
-    WORLD_KEY,
     walkable,
     placeAt,
     directionForKey,
-    loadPostcards,
-    savePostcard,
     type Direction,
     type Point,
   } from '../../lib/game/world.ts';
   import { itemName } from '../../world/content/index.ts';
 
   import {
-    WORLD_LIFE_KEY,
     SEASONS,
     DECORATIONS,
-    loadWorldLife,
-    saveWorldActivity,
+    worldActivity,
     takeOff,
     flyTo,
     land,
@@ -68,12 +64,46 @@
     onclose,
     standalone = false,
     arrival = false,
-  }: { look: Look; onclose: () => void; standalone?: boolean; arrival?: boolean } = $props();
+    independent = false,
+    onremember,
+    extraMenu,
+  }: {
+    look: Look;
+    onclose: () => void;
+    standalone?: boolean;
+    arrival?: boolean;
+    independent?: boolean;
+    onremember?: () => string;
+    extraMenu?: Snippet;
+  } = $props();
   let point = $state({ ...SPAWN });
   // Only the first 3D scene receives the cosmetic landing; toggling 2D must not replay it.
   let arriving = $state(false);
-  let postcards = $state(loadPostcards());
-  let scenery = $state(loadScenery());
+  let snapshot = $state.raw<WorldSnapshot>({ data: null, undo: null, writable: false, notice: '' });
+  const postcards = $derived(snapshot.data?.postcards ?? null);
+  const scenery = $derived(snapshot.data?.scenery ?? null);
+  let saveError = $state('');
+  async function refreshJourney() {
+    try {
+      snapshot = await accessJourney();
+    } catch {
+      snapshot = unavailableJourney();
+    }
+  }
+  async function commit(change: JourneyChange) {
+    try {
+      snapshot = await accessJourney(change);
+      saveError = '';
+      return true;
+    } catch (error) {
+      saveError =
+        error instanceof Error && error.name === 'Error'
+          ? error.message
+          : '월드 기록을 저장하지 못했어요. 저장 공간과 권한을 확인해 주세요.';
+      await refreshJourney();
+      return false;
+    }
+  }
   let affection = $state(0);
   let affectionTimer: ReturnType<typeof setTimeout> | undefined;
   let night = $state(false);
@@ -83,11 +113,27 @@
   let groundPosition = $state<Point | null>(null);
   let stick = $state<Point>({ x: 0, y: 0 });
   let stickId: number | null = null;
+  const captures = new SvelteMap<number, HTMLElement>();
+  function capture(event: PointerEvent) {
+    const element = event.currentTarget as HTMLElement;
+    element.setPointerCapture(event.pointerId);
+    captures.set(event.pointerId, element);
+  }
+  function releaseCaptures() {
+    for (const [id, element] of captures) {
+      if (element.hasPointerCapture(id)) element.releasePointerCapture(id);
+    }
+    captures.clear();
+  }
+  function forgetCapture(event: PointerEvent) {
+    captures.delete(event.pointerId);
+  }
   let pitchOffset = $state(0);
   function toggleMenu() {
     clearInput();
     menuOpen = !menuOpen;
-    if (!menuOpen) mapButton?.focus({ preventScroll: true });
+    if (menuOpen) void refreshJourney();
+    else mapButton?.focus({ preventScroll: true });
   }
   function closeWorld() {
     clearInput();
@@ -107,13 +153,14 @@
     event.preventDefault();
     mapButton?.focus({ preventScroll: true });
     stickId = event.pointerId;
-    (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+    capture(event);
     target = null;
     automatic = false;
     resting = false;
     updateStick(event);
   }
   function stopStick(event?: PointerEvent) {
+    if (event) forgetCapture(event);
     if (event && event.pointerId !== stickId) return;
     stickId = null;
     stick = { x: 0, y: 0 };
@@ -165,13 +212,14 @@
       event.stopImmediatePropagation();
       if (menuOpen) toggleMenu();
       else if (nativeFull) leaveFullscreen();
+      else if (independent) toggleMenu();
       else closeWorld();
       return;
     }
     if (event.key !== 'Tab') return;
     const items = [
       ...worldElement.querySelectorAll<HTMLElement>(
-        'button:not([disabled]), select:not([disabled]), summary, a[href]',
+        'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), summary, a[href]',
       ),
     ].filter((el) => el.offsetParent !== null);
     const first = items[0];
@@ -245,7 +293,7 @@
   let nextWalkAt = 0;
   const pressedPointers = new SvelteMap<number, Direction>();
   let climb = 0;
-  let living = $state(loadWorldLife());
+  const living = $derived(snapshot.data?.life ?? null);
   let season = $state<Season>('spring');
   let zoom = $state(1.5);
   let mapButton = $state<HTMLButtonElement>();
@@ -315,18 +363,36 @@
   ] as const;
 
   onMount(() => {
-    life.load();
     arriving = arrival;
     const arrivalTimer = window.setTimeout(() => (arriving = false), 1300);
     document.addEventListener('fullscreenchange', fullscreenChanged);
     document.addEventListener('keydown', fullscreenKeys, true);
     if (standalone) mapButton?.focus({ preventScroll: true });
+    void refreshJourney();
     function sync(event: StorageEvent) {
-      if (event.key === WORLD_KEY || event.key === null) postcards = loadPostcards();
-      if (event.key === SCENERY_KEY || event.key === null) scenery = loadScenery();
-      if (event.key === WORLD_LIFE_KEY || event.key === null) living = loadWorldLife();
+      if (
+        event.key === WORLD_SAVE ||
+        event.key === null ||
+        Object.values(LEGACY).some((key) => key === event.key)
+      )
+        void refreshJourney();
+    }
+    function refreshVisible() {
+      if (!document.hidden) void refreshJourney();
     }
     window.addEventListener('storage', sync);
+    window.addEventListener('focus', refreshVisible);
+    window.addEventListener('pageshow', refreshVisible);
+    document.addEventListener('visibilitychange', refreshVisible);
+    let portrait = window.innerHeight >= window.innerWidth;
+    function orientationChanged() {
+      const next = window.innerHeight >= window.innerWidth;
+      if (portrait !== next) {
+        portrait = next;
+        clearInput();
+      }
+    }
+    window.addEventListener('resize', orientationChanged);
     window.addEventListener('blur', clearInput);
     document.addEventListener('visibilitychange', clearInput);
     document.addEventListener('visibilitychange', audioVisibility);
@@ -407,6 +473,10 @@
     }, 420);
     return () => {
       window.removeEventListener('storage', sync);
+      window.removeEventListener('focus', refreshVisible);
+      window.removeEventListener('pageshow', refreshVisible);
+      document.removeEventListener('visibilitychange', refreshVisible);
+      window.removeEventListener('resize', orientationChanged);
       window.removeEventListener('blur', clearInput);
       document.removeEventListener('visibilitychange', clearInput);
       document.removeEventListener('visibilitychange', audioVisibility);
@@ -435,6 +505,7 @@
     stopStick();
     drag = null;
     pressedPointers.clear();
+    releaseCaptures();
     nextWalkAt = 0;
     climb = 0;
     if (air) air = { ...air, vx: 0, vy: 0 };
@@ -504,12 +575,13 @@
     if (event.button !== 0) return;
     event.preventDefault();
     if (event.currentTarget instanceof HTMLElement) {
-      event.currentTarget.setPointerCapture(event.pointerId);
+      capture(event);
     }
     pressedPointers.set(event.pointerId, direction);
     pressDirection(direction);
   }
   function endDirection(event: PointerEvent) {
+    forgetCapture(event);
     const direction = pressedPointers.get(event.pointerId);
     pressedPointers.delete(event.pointerId);
     if (direction && ![...pressedPointers.values()].includes(direction)) release(direction);
@@ -539,19 +611,19 @@
       }
     }
   }
-  function activity(action: WorldActivity, line: string) {
+  async function activity(action: WorldActivity, line: string) {
     automatic = false;
     target = null;
     if (flight) return;
-    const next = saveWorldActivity(action);
-    if (!next) {
-      message = '생활 기록을 저장하지 못했어요. 기존 값은 유지했어요.';
-      return;
-    }
-    living = next;
-    message = line;
+    if (
+      await commit({
+        kind: 'edit',
+        apply: (current) => ({ ...current, life: worldActivity(current.life, action) }),
+      })
+    )
+      message = line;
   }
-  function interact() {
+  async function interact() {
     if (indoors) {
       pet();
       return;
@@ -574,18 +646,24 @@
       message = resting ? '바람을 느끼며 잠시 쉬어요.' : '다시 산책해요!';
       return;
     }
-    const next = savePostcard(place.id);
-    if (!next) {
-      message = '엽서를 저장하지 못했어요. 기존 기록은 건드리지 않았어요.';
-      return;
-    }
-    postcards = next;
-    message = place.name + ' 엽서를 우리 여행 앨범에 남겼어요!';
+    const destination = place;
+    if (
+      await commit({
+        kind: 'edit',
+        apply: (current) => ({
+          ...current,
+          postcards: PLACES.filter(
+            (p) => p.id === destination.id || current.postcards.includes(p.id),
+          ).map((p) => p.id),
+        }),
+      })
+    )
+      message = destination.name + ' 엽서를 우리 여행 앨범에 남겼어요!';
   }
 
   function beginOrbit(event: PointerEvent) {
-    skipClick = false;
     if (!voxel || indoors || menuOpen || event.button !== 0 || drag) return;
+    skipClick = false;
     drag = {
       x: event.clientX,
       y: event.clientY,
@@ -593,7 +671,7 @@
       pitch: pitchOffset,
       pointer: event.pointerId,
     };
-    (event.currentTarget as HTMLButtonElement).setPointerCapture(event.pointerId);
+    capture(event);
   }
   function orbit(event: PointerEvent) {
     if (!drag || event.pointerId !== drag.pointer) return;
@@ -606,6 +684,7 @@
     }
   }
   function endOrbit(event: PointerEvent) {
+    forgetCapture(event);
     if (drag?.pointer === event.pointerId) drag = null;
   }
   function mapClick(event: MouseEvent) {
@@ -676,38 +755,29 @@
     affectionTimer = setTimeout(() => (affection = 0), 1500);
     message = '호봉이가 기분 좋게 날개를 흔들어요.';
   }
-  function observe() {
+  async function observe() {
     if (!place || flight) return;
     automatic = false;
     target = null;
     resting = true;
-    const next = saveScenery(place.id, season);
-    if (!next) {
-      message = '풍경 기록을 저장하지 못했어요. 기존 기록은 유지했어요.';
-      return;
-    }
-    scenery = next;
-    message = place.scenery;
+    const destination = place;
+    const id: SceneryId = `${destination.id}:${season}`;
+    if (
+      await commit({
+        kind: 'edit',
+        apply: (current) => ({
+          ...current,
+          scenery: SCENERY_IDS.filter((item) => item === id || current.scenery.includes(item)),
+        }),
+      })
+    )
+      message = destination.scenery;
   }
 
   function rememberTravel() {
     automatic = false;
     target = null;
-    life.load();
-    if (life.status !== 'saved') {
-      message = '생활 기록의 저장 상태를 먼저 확인해 주세요.';
-      return;
-    }
-    if (life.value.days.includes(clock.today)) {
-      message = '오늘의 교감은 이미 남겼어요. 여행은 계속 즐길 수 있어요.';
-      return;
-    }
-    const before = life.value;
-    const next = bond(before, clock.today, 'play');
-    message =
-      next !== before && life.set(next) && life.status === 'saved'
-        ? '오늘의 여행을 호봉이 인생 앨범의 놀이 추억으로 남겼어요!'
-        : '추억을 저장하지 못했어요.';
+    if (onremember) message = onremember();
   }
 
   function home() {
@@ -735,12 +805,21 @@
         class="btn"
         onpointerdown={(event) => {
           event.preventDefault();
-          event.currentTarget.setPointerCapture(event.pointerId);
+          capture(event);
           climb = control.sign;
         }}
-        onpointerup={() => (climb = 0)}
-        onpointercancel={() => (climb = 0)}
-        onlostpointercapture={() => (climb = 0)}
+        onpointerup={(event) => {
+          forgetCapture(event);
+          climb = 0;
+        }}
+        onpointercancel={(event) => {
+          forgetCapture(event);
+          climb = 0;
+        }}
+        onlostpointercapture={(event) => {
+          forgetCapture(event);
+          climb = 0;
+        }}
         onblur={() => (climb = 0)}
         onclick={(event) => {
           if (event.detail === 0) advanceAir([], 0.05, control.sign * 5);
@@ -888,7 +967,9 @@
       {/if}
     </button>
     <div class="game-top">
-      <button type="button" class="game-chip" aria-label="닫기" onclick={closeWorld}>‹ 홈</button>
+      {#if !independent}
+        <button type="button" class="game-chip" aria-label="닫기" onclick={closeWorld}>‹ 홈</button>
+      {/if}
       <div class="game-name">
         <strong>호봉월드</strong><small>
           {indoors ? '우리 집' : (place?.name ?? '바람의 마을')}
@@ -933,7 +1014,9 @@
       {/if}
       <button type="button" class="game-chip" onclick={resetCamera}>카메라 리셋</button>
     </div>
-    <div class="game-toast" aria-hidden="true">{message}</div>
+    <div class="game-toast" aria-hidden="true">
+      {saveError || (!snapshot.writable && snapshot.notice) || message}
+    </div>
     <div class="game-menu" hidden={!menuOpen} aria-label="월드 메뉴">
       <div class="menu-head">
         <strong>월드 메뉴</strong><button type="button" class="btn" onclick={toggleMenu}>
@@ -986,6 +1069,9 @@
         {/if}
       </div>
       <p class="note" role="status">{message}</p>
+      {#if snapshot.notice || saveError}<p class="note warn" role="status">
+          {saveError || snapshot.notice}
+        </p>{/if}
       <div class="row wrap world-quiet">
         <button
           type="button"
@@ -1007,7 +1093,7 @@
         <button
           type="button"
           class="btn"
-          disabled={!place || flight !== null || scenery === null}
+          disabled={!place || flight !== null || !snapshot.writable}
           onclick={observe}
         >
           함께 풍경 감상
@@ -1113,6 +1199,7 @@
               집 꾸미기
               <select
                 class="input"
+                disabled={!snapshot.writable}
                 value={living?.decoration ?? 'plain'}
                 onchange={(event) =>
                   activity(
@@ -1132,7 +1219,7 @@
             <button
               type="button"
               class="btn"
-              disabled={living?.garden === 'bloom'}
+              disabled={!snapshot.writable || living?.garden === 'bloom'}
               onclick={() => activity({ type: 'garden' }, '우리 정원을 함께 돌봤어요!')}
             >
               {living?.garden === 'empty' ? '씨앗 심기' : '물 주기'}
@@ -1141,12 +1228,20 @@
         {:else if place?.water}
           <WorldFishing
             count={living?.fish.length ?? 0}
-            disabled={living === null}
+            disabled={!snapshot.writable}
             oncatch={() => activity({ type: 'fish' }, '물고기를 관찰하고 기록했어요!')}
           />
         {/if}
       {/if}
-      <button type="button" class="btn" onclick={rememberTravel}>오늘의 여행 추억 남기기</button>
+      {#if onremember}
+        <button type="button" class="btn" onclick={rememberTravel}>오늘의 여행 추억 남기기</button>
+      {/if}
+      {#if extraMenu}{@render extraMenu()}{/if}
+      <WorldJourneyPanel
+        {snapshot}
+        refresh={refreshJourney}
+        commit={async (change) => ((await commit(change)) ? '' : saveError)}
+      />
       <details class="stack">
         <summary>생활 도감</summary>
         <p>정원: {gardenNames[living?.garden ?? 'empty']}</p>

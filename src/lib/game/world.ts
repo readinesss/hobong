@@ -84,7 +84,6 @@ export function directionForKey(key: string): Direction | undefined {
   };
   return Object.prototype.hasOwnProperty.call(keys, key) ? keys[key] : undefined;
 }
-export const WORLD_KEY = 'hobong.world-postcards.v1';
 export function readPostcards(raw: string | null): PlaceId[] | null {
   if (raw === null) return [];
   if (raw.length > 512) return null;
@@ -93,27 +92,6 @@ export function readPostcards(raw: string | null): PlaceId[] | null {
     if (!Array.isArray(value)) return null;
     if (!value.every((id) => PLACES.some((place) => place.id === id))) return null;
     return PLACES.filter((place) => value.includes(place.id)).map((place) => place.id);
-  } catch {
-    return null;
-  }
-}
-export function loadPostcards(): PlaceId[] | null {
-  try {
-    return readPostcards(localStorage.getItem(WORLD_KEY));
-  } catch {
-    return null;
-  }
-}
-/** Read again immediately before writing; never replace an invalid or unreadable record. */
-export function savePostcard(id: PlaceId): PlaceId[] | null {
-  try {
-    const existing = loadPostcards();
-    if (!existing || !PLACES.some((place) => place.id === id)) return null;
-    const next = PLACES.filter((place) => existing.includes(place.id) || place.id === id).map(
-      (place) => place.id,
-    );
-    if (next.length !== existing.length) localStorage.setItem(WORLD_KEY, JSON.stringify(next));
-    return next;
   } catch {
     return null;
   }

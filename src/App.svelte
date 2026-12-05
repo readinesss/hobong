@@ -5,6 +5,8 @@
   import { anim } from './lib/app/anim.svelte.ts';
   import { theme } from './lib/app/theme.svelte.ts';
   import { clock } from './lib/app/clock.svelte.ts';
+  import { life } from './lib/app/life.svelte.ts';
+  import { bond } from './lib/character/life.ts';
   import { linkHaptics, setHapticsEnabled } from './lib/app/haptics.ts';
   import { nav, TABS, type TabId } from './lib/app/nav.svelte.ts';
   import { app } from './lib/app/state.svelte.ts';
@@ -373,6 +375,18 @@
     } else navigate();
   }
   onMount(() => () => cancelWorldDeparture?.());
+  // The host alone may write an album memory; the standalone game never reads this store.
+  function rememberWorldTravel(): string {
+    life.load();
+    if (life.status !== 'saved') return '생활 기록의 저장 상태를 먼저 확인해 주세요.';
+    if (life.value.days.includes(clock.today))
+      return '오늘의 교감은 이미 남겼어요. 여행은 계속 즐길 수 있어요.';
+    const before = life.value;
+    const next = bond(before, clock.today, 'play');
+    return next !== before && life.set(next) && life.status === 'saved'
+      ? '오늘의 여행을 호봉이 인생 앨범의 놀이 추억으로 남겼어요!'
+      : '추억을 저장하지 못했어요.';
+  }
   // 홈 상태창·생활 창에서 연 월드 창은 화면(탭)을 옮기면 닫는다. 예전에는 그 화면과 함께 사라졌다(W0-01).
   $effect(() => {
     void nav.tab;
@@ -383,7 +397,7 @@
 <!-- 호봉월드 창은 여기 한 곳에서만 그린다(docs/world BACKLOG W0-01). 6번째 탭은 본문 자리에,
      홈·생활 창에서 연 것은 본문 밖 최상위에 대화상자로 연다. 다른 화면은 worldLaunch 로 요청만 한다. -->
 {#snippet worldWindow(look: Look, arrival: boolean, standalone: boolean, onclose: () => void)}
-  <WorldDialog {look} {arrival} {standalone} {onclose} />
+  <WorldDialog {look} {arrival} {standalone} {onclose} onremember={rememberWorldTravel} />
 {/snippet}
 
 {#snippet contact()}

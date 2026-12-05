@@ -34,9 +34,24 @@ test('모바일은 입장 즉시 가로·세로 화면 전체를 게임으로 �
   const stopped = await map.getAttribute('data-ground-x');
   await tick(page, 500);
   await expect(map).toHaveAttribute('data-ground-x', stopped!);
+  await page.mouse.move(b.x + b.width * 0.85, b.y + b.height / 2);
+  await page.mouse.down();
+  await tick(page, 120);
   await page.setViewportSize({ width: 844, height: 390 });
+  await tick(page, 150);
+  const rotatedX = await map.getAttribute('data-ground-x');
+  const rotatedY = await map.getAttribute('data-ground-y');
+  await tick(page, 500);
+  await expect(map).toHaveAttribute('data-ground-x', rotatedX!);
+  await expect(map).toHaveAttribute('data-ground-y', rotatedY!);
+  await page.mouse.up();
   await viewport();
-  await page.getByRole('button', { name: '비행 (F)', exact: true }).click();
+  // A fresh physical pointer gesture after rotation must reach the flight control.
+  const fly = page.getByRole('button', { name: '비행 (F)', exact: true });
+  const flyBox = (await fly.boundingBox())!;
+  await page.mouse.move(flyBox.x + flyBox.width / 2, flyBox.y + flyBox.height / 2);
+  await page.mouse.down();
+  await page.mouse.up();
   await expect(map).toHaveAttribute('data-flight', 'true');
   for (const label of ['상승 (R)', '하강 (V)']) {
     const box = (await page.getByRole('button', { name: label, exact: true }).boundingBox())!;

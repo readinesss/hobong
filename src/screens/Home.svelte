@@ -92,21 +92,22 @@
   let dragOver = $state<number | null>(null);
   function down(event: PointerEvent, index: number) {
     if (event.button !== 0 || !event.isPrimary) return;
+    direct = true;
     pointer = { index, x: event.clientX, y: event.clientY, id: event.pointerId };
     (event.currentTarget as HTMLElement).setPointerCapture?.(event.pointerId);
   }
 
   function up(event: PointerEvent) {
     const start = pointer;
-    pointer = null;
     if (!start || start.id !== event.pointerId) return;
-    if (Math.hypot(event.clientX - start.x, event.clientY - start.y) < 8) return;
-    suppressClick = true;
-    const target = document.elementFromPoint(event.clientX, event.clientY);
-    const slot = target?.closest('[data-home-slot]');
-    if (!slot) return;
-    const to = Number(slot.getAttribute('data-home-slot'));
-    exchange(start.index, to);
+    if (dragFrom !== null || Math.hypot(event.clientX - start.x, event.clientY - start.y) >= 8) {
+      suppressClick = true;
+      const target = document.elementFromPoint(event.clientX, event.clientY);
+      const slot = target?.closest('[data-home-slot]');
+      if (slot && dash?.contains(slot))
+        exchange(start.index, Number(slot.getAttribute('data-home-slot')));
+    }
+    cancelDrag();
   }
 
   // Mouse users can grab the actual title bar without entering edit mode.
@@ -131,8 +132,7 @@
     event.preventDefault();
   }
   function directMove(event: PointerEvent) {
-    if (!direct || !pointer || pointer.id !== event.pointerId || event.pointerType !== 'mouse')
-      return;
+    if (!direct || !pointer || pointer.id !== event.pointerId) return;
     if (Math.hypot(event.clientX - pointer.x, event.clientY - pointer.y) < 8 && dragFrom === null)
       return;
     if (!floatingPanel) {
@@ -364,7 +364,7 @@
         }}
         onpointerup={up}
         onpointercancel={() => {
-          pointer = null;
+          cancelDrag();
           suppressClick = false;
         }}
         onclick={() => {
@@ -409,7 +409,10 @@
   onpointercancel={cancelDrag}
   onblur={cancelDrag}
   onkeydown={(event) => {
-    if (event.key === 'Escape' && direct) cancelDrag();
+    if (event.key === 'Escape' && direct) {
+      suppressClick = dragFrom !== null;
+      cancelDrag();
+    }
   }}
 />
 <div

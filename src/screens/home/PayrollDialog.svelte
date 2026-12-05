@@ -70,6 +70,9 @@
     draft = emptyStatement(clock.today.slice(0, 7));
     editingBase = JSON.stringify(records);
   });
+  function invalidateConfirmation() {
+    draft.complete = false;
+  }
   function add(side: PaySide) {
     if (draft.rows.length >= 80) return;
     draft.rows = [...draft.rows, { side, name: '', amount: null, basis: '' }];
@@ -235,17 +238,37 @@
         </details>
       {/if}
       <label class="stack">
-        지급월 <input class="input" type="month" bind:value={draft.month} />
+        지급월 <input
+          class="input"
+          type="month"
+          bind:value={draft.month}
+          oninput={invalidateConfirmation}
+        />
       </label>
       <label class="stack">
-        지급일 (선택) <input class="input" type="date" bind:value={draft.paidOn} />
+        지급일 (선택) <input
+          class="input"
+          type="date"
+          bind:value={draft.paidOn}
+          oninput={invalidateConfirmation}
+        />
       </label>
       <label class="stack">
-        명세 이름 <input class="input" maxlength="60" bind:value={draft.label} />
+        명세 이름 <input
+          class="input"
+          maxlength="60"
+          bind:value={draft.label}
+          oninput={invalidateConfirmation}
+        />
       </label>
       <label class="stack">
         기록 구분
-        <select class="input" aria-label="기록 구분" bind:value={draft.kind}>
+        <select
+          class="input"
+          aria-label="기록 구분"
+          bind:value={draft.kind}
+          onchange={invalidateConfirmation}
+        >
           {#each PAY_KINDS as kind (kind)}
             <option value={kind}>{PAY_LABELS[kind]}</option>
           {/each}
@@ -260,7 +283,13 @@
         <fieldset class="stack">
           <legend>{i + 1}. {row.side === 'pay' ? '지급' : '공제'}</legend>
           <label class="stack">
-            항목명 <input class="input" list="payroll-names" maxlength="80" bind:value={row.name} />
+            항목명 <input
+              class="input"
+              list="payroll-names"
+              maxlength="80"
+              bind:value={row.name}
+              oninput={invalidateConfirmation}
+            />
           </label>
           <label class="stack">
             금액 (원) <input
@@ -270,10 +299,16 @@
               min="-1000000000"
               max="1000000000"
               bind:value={row.amount}
+              oninput={invalidateConfirmation}
             />
           </label>
           <label class="stack">
-            산식·기준 메모 (선택) <input class="input" maxlength="200" bind:value={row.basis} />
+            산식·기준 메모 (선택) <input
+              class="input"
+              maxlength="200"
+              bind:value={row.basis}
+              oninput={invalidateConfirmation}
+            />
           </label>
           <button
             type="button"
@@ -312,6 +347,7 @@
           class="input"
           type="number"
           bind:value={draft.declaredGross}
+          oninput={invalidateConfirmation}
         />
       </label>
       <label class="stack">
@@ -319,10 +355,16 @@
           class="input"
           type="number"
           bind:value={draft.declaredDeduction}
+          oninput={invalidateConfirmation}
         />
       </label>
       <label class="stack">
-        명세서 실수령액 (선택) <input class="input" type="number" bind:value={draft.declaredNet} />
+        명세서 실수령액 (선택) <input
+          class="input"
+          type="number"
+          bind:value={draft.declaredNet}
+          oninput={invalidateConfirmation}
+        />
       </label>
       <label class="row">
         <input type="checkbox" bind:checked={draft.complete} /> 모든 지급·공제 항목을 확인했어요.
