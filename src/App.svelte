@@ -515,7 +515,9 @@
       const trigger = contactTrigger?.isConnected
         ? contactTrigger
         : document.getElementById('developer-contact');
-      trigger?.focus({ preventScroll: true });
+      if (!document.documentElement.hasAttribute('data-modal')) {
+        trigger?.focus({ preventScroll: true });
+      }
     }}
   />
 {/if}
@@ -526,7 +528,7 @@
     min-height: 44px;
   }
   :global(:root[data-modal]) .contact-launch {
-    visibility: hidden;
+    pointer-events: none;
   }
   @media (max-width: 719px) {
     .contact-launch {
