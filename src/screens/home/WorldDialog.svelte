@@ -113,6 +113,21 @@
   let groundPosition = $state<Point | null>(null);
   let stick = $state<Point>({ x: 0, y: 0 });
   let stickId: number | null = null;
+  const captures = new Map<number, HTMLElement>();
+  function capture(event: PointerEvent) {
+    const element = event.currentTarget as HTMLElement;
+    element.setPointerCapture(event.pointerId);
+    captures.set(event.pointerId, element);
+  }
+  function releaseCaptures() {
+    for (const [id, element] of captures) {
+      if (element.hasPointerCapture(id)) element.releasePointerCapture(id);
+    }
+    captures.clear();
+  }
+  function forgetCapture(event: PointerEvent) {
+    captures.delete(event.pointerId);
+  }
   let pitchOffset = $state(0);
   function toggleMenu() {
     clearInput();
@@ -138,13 +153,14 @@
     event.preventDefault();
     mapButton?.focus({ preventScroll: true });
     stickId = event.pointerId;
-    (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+    capture(event);
     target = null;
     automatic = false;
     resting = false;
     updateStick(event);
   }
   function stopStick(event?: PointerEvent) {
+    if (event) forgetCapture(event);
     if (event && event.pointerId !== stickId) return;
     stickId = null;
     stick = { x: 0, y: 0 };
@@ -489,6 +505,7 @@
     stopStick();
     drag = null;
     pressedPointers.clear();
+    releaseCaptures();
     nextWalkAt = 0;
     climb = 0;
     if (air) air = { ...air, vx: 0, vy: 0 };
@@ -558,12 +575,13 @@
     if (event.button !== 0) return;
     event.preventDefault();
     if (event.currentTarget instanceof HTMLElement) {
-      event.currentTarget.setPointerCapture(event.pointerId);
+      capture(event);
     }
     pressedPointers.set(event.pointerId, direction);
     pressDirection(direction);
   }
   function endDirection(event: PointerEvent) {
+    forgetCapture(event);
     const direction = pressedPointers.get(event.pointerId);
     pressedPointers.delete(event.pointerId);
     if (direction && ![...pressedPointers.values()].includes(direction)) release(direction);
@@ -653,7 +671,7 @@
       pitch: pitchOffset,
       pointer: event.pointerId,
     };
-    (event.currentTarget as HTMLButtonElement).setPointerCapture(event.pointerId);
+    capture(event);
   }
   function orbit(event: PointerEvent) {
     if (!drag || event.pointerId !== drag.pointer) return;
@@ -666,6 +684,7 @@
     }
   }
   function endOrbit(event: PointerEvent) {
+    forgetCapture(event);
     if (drag?.pointer === event.pointerId) drag = null;
   }
   function mapClick(event: MouseEvent) {
@@ -786,12 +805,21 @@
         class="btn"
         onpointerdown={(event) => {
           event.preventDefault();
-          event.currentTarget.setPointerCapture(event.pointerId);
+          capture(event);
           climb = control.sign;
         }}
-        onpointerup={() => (climb = 0)}
-        onpointercancel={() => (climb = 0)}
-        onlostpointercapture={() => (climb = 0)}
+        onpointerup={(event) => {
+          forgetCapture(event);
+          climb = 0;
+        }}
+        onpointercancel={(event) => {
+          forgetCapture(event);
+          climb = 0;
+        }}
+        onlostpointercapture={(event) => {
+          forgetCapture(event);
+          climb = 0;
+        }}
         onblur={() => (climb = 0)}
         onclick={(event) => {
           if (event.detail === 0) advanceAir([], 0.05, control.sign * 5);
