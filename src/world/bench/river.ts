@@ -8,13 +8,14 @@ import { meshBlocks } from '../../lib/game/world-mesh.ts';
 import { natureMesh } from '../../lib/game/world-nature.ts';
 import { worldBlocks } from '../../lib/game/world-voxel.ts';
 import { createWorldRenderer } from '../../lib/game/world-webgl.ts';
-import { frameStats, meshCounts, riverCamera } from './stats.ts';
+import { benchPreset, cpuStats, frameStats, meshCounts, riverCamera } from './stats.ts';
 
 /** Explicit opt-in benchmark. No personal data, saves, network or active-game state. */
 export function runRiverBench(target: HTMLElement) {
   const canvas = document.createElement('canvas');
-  canvas.width = 960;
-  canvas.height = 540;
+  const preset = benchPreset(location.search);
+  canvas.width = preset.width;
+  canvas.height = preset.height;
   canvas.style.maxWidth = '100%';
   const result = document.createElement('pre');
   result.id = 'world-bench-result';
@@ -46,10 +47,20 @@ export function runRiverBench(target: HTMLElement) {
     const context = canvas.getContext('webgl');
     const gpu = context ? String(context.getParameter(context.RENDERER)) : null;
     const samples: number[] = [];
+    const skinSamples: number[] = [];
+    const uploadSamples: number[] = [];
+    const submitSamples: number[] = [];
+    const stillBird = skinBird(rig, { clip: 'idle', time: 0 });
+    const stillNeighbor = skinBird(resident, { clip: 'idle', time: 0 });
+    if (preset.staticPose) {
+      engine.companion(stillBird);
+      engine.resident(stillNeighbor);
+    }
     let start: number | null = null;
     let last: number | null = null;
+    let previousCpu: [number, number, number] | null = null;
     let counts = meshCounts([]);
-    const warmup = 1000;
+    const warmup = 3000;
     const duration = 10000;
 
     function frame(now: number) {
@@ -58,13 +69,34 @@ export function runRiverBench(target: HTMLElement) {
         start ??= now;
         const elapsed = now - start;
         const phase = Math.max(0, Math.min(1, (elapsed - warmup) / duration));
-        if (elapsed >= warmup && last !== null) samples.push(now - last);
+        // Only intervals starting after warmup belong to the sample window.
+        const measuring = last !== null && last - start >= warmup;
+        if (measuring && last !== null && previousCpu) {
+          samples.push(now - last);
+          skinSamples.push(previousCpu[0]);
+          uploadSamples.push(previousCpu[1]);
+          submitSamples.push(previousCpu[2]);
+        }
         last = now;
-        const bird = skinBird(rig, { clip: 'idle', time: phase * 10 });
-        const neighbor = skinBird(resident, { clip: 'idle', time: phase * 10 });
-        engine!.companion(bird);
-        engine!.resident(neighbor);
+        const skinStart = performance.now();
+        const bird = preset.staticPose
+          ? stillBird
+          : skinBird(rig, { clip: 'idle', time: phase * 10 });
+        const neighbor = preset.staticPose
+          ? stillNeighbor
+          : skinBird(resident, { clip: 'idle', time: phase * 10 });
+        const uploadStart = performance.now();
+        if (!preset.staticPose) {
+          engine!.companion(bird);
+          engine!.resident(neighbor);
+        }
+        const submitStart = performance.now();
         engine!.draw(riverCamera(phase), actor, false, phase * 10, npc);
+        previousCpu = [
+          uploadStart - skinStart,
+          submitStart - uploadStart,
+          performance.now() - submitStart,
+        ];
         counts = meshCounts([terrain.length, nature.length, bird.length, neighbor.length]);
         if (elapsed < warmup + duration) requestAnimationFrame(frame);
         else {
@@ -77,7 +109,11 @@ export function runRiverBench(target: HTMLElement) {
             browser: navigator.userAgent,
             width: canvas.width,
             height: canvas.height,
-            preset: 'fixed-baseline',
+            preset: preset.name,
+            staticPose: preset.staticPose,
+            cpuSkinMs: cpuStats(skinSamples),
+            cpuUploadMs: cpuStats(uploadSamples),
+            cpuSubmitMs: cpuStats(submitSamples),
             warmupMs: warmup,
             durationMs: duration,
             ...counts,
