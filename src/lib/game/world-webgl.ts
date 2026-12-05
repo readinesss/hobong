@@ -67,7 +67,7 @@ varying float vDepth;
 varying mediump vec3 vWorld;
 void main() {
   vec3 light = mix(vec3(1.0, 0.98, 0.94), vec3(0.51, 0.63, 0.89), uNight);
-  float fog = smoothstep(11.0, 44.0, vDepth);
+  float fog = smoothstep(15.0, 60.0, vDepth);
   vec3 warm = mix(vColor * light, vec3(1.0,0.87,0.64)*vColor, (1.0-uNight)*0.10);
   // Water has a shallow, blue surface; highlights move without shifting collision geometry.
   if (uActor < 0.5 && vWorld.z < -0.075 && vWorld.z > -0.17 && vColor.b > vColor.r*1.19 && vColor.b > vColor.g) {
@@ -76,10 +76,17 @@ void main() {
     float glint = smoothstep(1.42,1.98,wave);
     warm = mix(warm, mix(vec3(0.86,0.96,0.94),vec3(0.35,0.55,0.77),uNight),glint*0.48);
   }
+  // World-space fine vegetation and soil shading, not screen-space noise.
+  if (uActor < 0.5 && vWorld.z > -0.045 && vWorld.z < 0.025 && vColor.g > vColor.r * 1.06 && vColor.g > vColor.b * 1.1) {
+    float blades = sin(vWorld.x*49.0 + sin(vWorld.y*13.0)) * cos(vWorld.y*37.0);
+    float patch = sin(vWorld.x*2.3 + vWorld.y*1.7)*sin(vWorld.y*2.9);
+    float detail = (0.035*blades + 0.055*patch) * (1.0-smoothstep(6.0,16.0,vDepth));
+    warm *= 1.0 + detail;
+  }
   float radius = 0.37 + uActorPosition.z * 0.10;
   float shadow = (1.0-smoothstep(radius*0.22,radius,length(vWorld.xy-uActorPosition.xy))) *
     (1.0-uActor) * (1.0-smoothstep(0.16,0.48,vWorld.z)) * 0.28;
-  gl_FragColor = vec4(mix(warm*(1.0-shadow), uSky, fog * 0.86), 1.0);
+  gl_FragColor = vec4(mix(warm*(1.0-shadow), uSky, fog * 0.92), 1.0);
 }
 `;
 function shader(gl: WebGLRenderingContext, type: number, source: string): WebGLShader {
