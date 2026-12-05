@@ -9,7 +9,7 @@ import { env } from './core.ts';
 export function departWorld(
   source: HTMLCanvasElement | null,
   look: Look,
-  enter: () => void,
+  enter: (animated: boolean) => void,
   cancelled: () => void = () => {},
 ) {
   let bounds = source?.getBoundingClientRect();
@@ -22,7 +22,7 @@ export function departWorld(
     window.matchMedia('(prefers-reduced-motion: reduce)').matches ||
     typeof source.animate !== 'function'
   ) {
-    enter();
+    enter(false);
     return () => {};
   }
   // On a narrow screen the entry button may be just below the portrait.
@@ -50,7 +50,7 @@ export function departWorld(
   const ctx = flyer.getContext('2d');
   const pose = poseOf(look, { plain: true, smile: true });
   if (!ctx || !pose) {
-    enter();
+    enter(false);
     return () => {};
   }
   // Start from the actual profile pixels. After takeoff use the shadow-free pose.
@@ -118,7 +118,7 @@ export function departWorld(
     source!.style.visibility = previousVisibility;
     document.removeEventListener('visibilitychange', visibility);
     window.removeEventListener('hashchange', cancel);
-    if (navigate) enter();
+    if (navigate) enter(true);
     else cancelled();
   }
   function visibility() {
