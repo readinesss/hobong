@@ -34,7 +34,17 @@ test('모바일은 입장 즉시 가로·세로 화면 전체를 게임으로 �
   const stopped = await map.getAttribute('data-ground-x');
   await tick(page, 500);
   await expect(map).toHaveAttribute('data-ground-x', stopped!);
+  await page.mouse.move(b.x + b.width * 0.85, b.y + b.height / 2);
+  await page.mouse.down();
+  await tick(page, 120);
   await page.setViewportSize({ width: 844, height: 390 });
+  await tick(page, 150);
+  const rotatedX = await map.getAttribute('data-ground-x');
+  const rotatedY = await map.getAttribute('data-ground-y');
+  await tick(page, 500);
+  await expect(map).toHaveAttribute('data-ground-x', rotatedX!);
+  await expect(map).toHaveAttribute('data-ground-y', rotatedY!);
+  await page.mouse.up();
   await viewport();
   await page.getByRole('button', { name: '비행 (F)', exact: true }).click();
   await expect(map).toHaveAttribute('data-flight', 'true');

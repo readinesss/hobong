@@ -203,7 +203,7 @@
     if (event.key !== 'Tab') return;
     const items = [
       ...worldElement.querySelectorAll<HTMLElement>(
-        'button:not([disabled]), select:not([disabled]), summary, a[href]',
+        'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), summary, a[href]',
       ),
     ].filter((el) => el.offsetParent !== null);
     const first = items[0];
@@ -368,6 +368,15 @@
     window.addEventListener('focus', refreshVisible);
     window.addEventListener('pageshow', refreshVisible);
     document.addEventListener('visibilitychange', refreshVisible);
+    let portrait = window.innerHeight >= window.innerWidth;
+    function orientationChanged() {
+      const next = window.innerHeight >= window.innerWidth;
+      if (portrait !== next) {
+        portrait = next;
+        clearInput();
+      }
+    }
+    window.addEventListener('resize', orientationChanged);
     window.addEventListener('blur', clearInput);
     document.addEventListener('visibilitychange', clearInput);
     document.addEventListener('visibilitychange', audioVisibility);
@@ -451,6 +460,7 @@
       window.removeEventListener('focus', refreshVisible);
       window.removeEventListener('pageshow', refreshVisible);
       document.removeEventListener('visibilitychange', refreshVisible);
+      window.removeEventListener('resize', orientationChanged);
       window.removeEventListener('blur', clearInput);
       document.removeEventListener('visibilitychange', clearInput);
       document.removeEventListener('visibilitychange', audioVisibility);
@@ -634,8 +644,8 @@
   }
 
   function beginOrbit(event: PointerEvent) {
-    skipClick = false;
     if (!voxel || indoors || menuOpen || event.button !== 0 || drag) return;
+    skipClick = false;
     drag = {
       x: event.clientX,
       y: event.clientY,

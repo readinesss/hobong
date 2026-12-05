@@ -1,0 +1,219 @@
+{
+  "commit": "e53fefbdb99d287319946b2b776ef1a9f9bc9be5",
+  "threeVersion": "0.160.1",
+  "softwareRendering": true,
+  "scene": "river-v1",
+  "order": [
+    "custom",
+    "three",
+    "three",
+    "custom",
+    "custom",
+    "three"
+  ],
+  "summary": {
+    "custom": {
+      "medianP95": 116.69999999999982,
+      "p95Spread": 0.2864493996569428,
+      "fps": [
+        13.026872859694656,
+        13.38887235941684,
+        14.205815443608873
+      ]
+    },
+    "three": {
+      "medianP95": 116.60000000000036,
+      "p95Spread": 0.16700000000000273,
+      "fps": [
+        12.637318898264606,
+        13.984072042765474,
+        13.389005147328646
+      ]
+    }
+  },
+  "visualParity": [
+    {
+      "meanAbsoluteChannelError": 0,
+      "channelFractionOver2": 0,
+      "max": 0
+    },
+    {
+      "meanAbsoluteChannelError": 0,
+      "channelFractionOver2": 0,
+      "max": 0
+    },
+    {
+      "meanAbsoluteChannelError": 0,
+      "channelFractionOver2": 0,
+      "max": 0
+    }
+  ],
+  "spikeBytes": 605203,
+  "networkTokens": [],
+  "runs": [
+    {
+      "status": "ok",
+      "scene": "river-v1",
+      "renderer": "custom-webgl",
+      "gpu": "WebKit WebGL",
+      "glVersion": "WebGL 1.0 (OpenGL ES 2.0 Chromium)",
+      "antialias": true,
+      "browser": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.8154.6 Safari/537.36",
+      "width": 960,
+      "height": 540,
+      "preset": "fixed-baseline",
+      "warmupMs": 1000,
+      "durationMs": 10000,
+      "drawCalls": 4,
+      "triangles": 82812,
+      "timing": {
+        "frames": 132,
+        "fps": 13.026872859694656,
+        "p50": 66.69999999999982,
+        "p95": 150,
+        "p99": 266.60000000000036,
+        "budgetMs": 19,
+        "slowRatio": 0.7045454545454546
+      },
+      "mode": "custom",
+      "opaqueSamples": 557
+    },
+    {
+      "status": "ok",
+      "scene": "river-v1",
+      "renderer": "three-r160.1-webgl1",
+      "gpu": "WebKit WebGL",
+      "glVersion": "WebGL 1.0 (OpenGL ES 2.0 Chromium)",
+      "antialias": true,
+      "browser": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.8154.6 Safari/537.36",
+      "width": 960,
+      "height": 540,
+      "preset": "fixed-baseline",
+      "warmupMs": 1000,
+      "durationMs": 10000,
+      "drawCalls": 4,
+      "triangles": 82812,
+      "timing": {
+        "frames": 127,
+        "fps": 12.637318898264606,
+        "p50": 66.69999999999982,
+        "p95": 100,
+        "p99": 100.10000000000036,
+        "budgetMs": 19,
+        "slowRatio": 0.7559055118110236
+      },
+      "mode": "three",
+      "opaqueSamples": 557
+    },
+    {
+      "status": "ok",
+      "scene": "river-v1",
+      "renderer": "three-r160.1-webgl1",
+      "gpu": "WebKit WebGL",
+      "glVersion": "WebGL 1.0 (OpenGL ES 2.0 Chromium)",
+      "antialias": true,
+      "browser": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.8154.6 Safari/537.36",
+      "width": 960,
+      "height": 540,
+      "preset": "fixed-baseline",
+      "warmupMs": 1000,
+      "durationMs": 10000,
+      "drawCalls": 4,
+      "triangles": 82812,
+      "timing": {
+        "frames": 141,
+        "fps": 13.984072042765474,
+        "p50": 66.69999999999982,
+        "p95": 116.60000000000036,
+        "p99": 133.29999999999973,
+        "budgetMs": 19,
+        "slowRatio": 0.7163120567375887
+      },
+      "mode": "three",
+      "opaqueSamples": 557
+    },
+    {
+      "status": "ok",
+      "scene": "river-v1",
+      "renderer": "custom-webgl",
+      "gpu": "WebKit WebGL",
+      "glVersion": "WebGL 1.0 (OpenGL ES 2.0 Chromium)",
+      "antialias": true,
+      "browser": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.8154.6 Safari/537.36",
+      "width": 960,
+      "height": 540,
+      "preset": "fixed-baseline",
+      "warmupMs": 1000,
+      "durationMs": 10000,
+      "drawCalls": 4,
+      "triangles": 82812,
+      "timing": {
+        "frames": 135,
+        "fps": 13.38887235941684,
+        "p50": 66.69999999999982,
+        "p95": 116.69999999999982,
+        "p99": 166.70000000000073,
+        "budgetMs": 19,
+        "slowRatio": 0.7037037037037037
+      },
+      "mode": "custom",
+      "opaqueSamples": 557
+    },
+    {
+      "status": "ok",
+      "scene": "river-v1",
+      "renderer": "custom-webgl",
+      "gpu": "WebKit WebGL",
+      "glVersion": "WebGL 1.0 (OpenGL ES 2.0 Chromium)",
+      "antialias": true,
+      "browser": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.8154.6 Safari/537.36",
+      "width": 960,
+      "height": 540,
+      "preset": "fixed-baseline",
+      "warmupMs": 1000,
+      "durationMs": 10000,
+      "drawCalls": 4,
+      "triangles": 82812,
+      "timing": {
+        "frames": 143,
+        "fps": 14.205815443608873,
+        "p50": 66.60000000000036,
+        "p95": 116.60000000000036,
+        "p99": 116.70000000000073,
+        "budgetMs": 19,
+        "slowRatio": 0.7202797202797203
+      },
+      "mode": "custom",
+      "opaqueSamples": 557
+    },
+    {
+      "status": "ok",
+      "scene": "river-v1",
+      "renderer": "three-r160.1-webgl1",
+      "gpu": "WebKit WebGL",
+      "glVersion": "WebGL 1.0 (OpenGL ES 2.0 Chromium)",
+      "antialias": true,
+      "browser": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.8154.6 Safari/537.36",
+      "width": 960,
+      "height": 540,
+      "preset": "fixed-baseline",
+      "warmupMs": 1000,
+      "durationMs": 10000,
+      "drawCalls": 4,
+      "triangles": 82812,
+      "timing": {
+        "frames": 135,
+        "fps": 13.389005147328646,
+        "p50": 66.69999999999982,
+        "p95": 116.70000000000027,
+        "p99": 150,
+        "budgetMs": 19,
+        "slowRatio": 0.6888888888888889
+      },
+      "mode": "three",
+      "opaqueSamples": 557
+    }
+  ],
+  "actionsRun": 47516926522,
+  "measurementNote": "One six-run software-rendering sequence. Both p95 spreads exceed 15%. WebGL1 legacy Three.js comparison, not a modern WebGL2 or real-device benchmark. Pixel check samples 576 RGBA positions at first frame, not all pixels or frames. Spike bytes are combined laboratory HTML, not the production world size delta."
+}
