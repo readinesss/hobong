@@ -32,7 +32,7 @@ export interface WorldSnapshot {
 }
 
 const recovered =
-  '읽을 수 없는 기록의 원문을 이 기기에 따로 보관했어요. 나머지 기록은 계속 쓸 수 있어요.';
+  '읽을 수 없거나 이전 버전과 달라진 기록의 원문을 이 기기에 따로 보관했어요.';
 const unknown = '이 버전에서 지원하지 않는 월드 기록이에요. 새 버전에서 열어 주세요.';
 function object(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -65,7 +65,7 @@ export function journeyText(data: Journey): string {
 /** JSON.parse accepts duplicate keys. Check decoded keys before interpreting values. */
 function uniqueKeys(raw: string): boolean {
   const stack: (Set<string> | null)[] = [];
-  const tokens = /"(?:[^"\\]|\\.)*"|[{}\[\]]/g;
+  const tokens = /"(?:[^"\\]|\\.)*"|[{}[\]]/g;
   for (const match of raw.matchAll(tokens)) {
     const token = match[0];
     if (token === '{' || token === '[') {
@@ -126,8 +126,7 @@ function readLegacy(store: KeyValueStore): LegacyRecords {
 }
 const emptyLegacy = (): LegacyRecords => ({ postcards: null, scenery: null, life: null });
 function legacyBaseline(value: unknown): LegacyRecords | null {
-  if (!object(value) || Object.keys(value).sort().join(',') !== 'life,postcards,scenery')
-    return null;
+  if (!object(value) || Object.keys(value).sort().join(',') !== 'life,postcards,scenery') return null;
   const { postcards, scenery, life } = value;
   if (
     (postcards !== null && typeof postcards !== 'string') ||
@@ -137,12 +136,7 @@ function legacyBaseline(value: unknown): LegacyRecords | null {
     return null;
   return { postcards, scenery, life };
 }
-function write(
-  store: KeyValueStore,
-  data: Journey,
-  undo: Journey | null,
-  legacy: LegacyRecords,
-) {
+function write(store: KeyValueStore, data: Journey, undo: Journey | null, legacy: LegacyRecords) {
   const raw = JSON.stringify({ version: 1, ...data, ...(undo ? { undo } : {}), legacy });
   if (new Blob([raw]).size > MAX_JOURNEY_BYTES)
     throw new Error('이전 기록이 너무 커요. 원본을 그대로 두었어요.');
@@ -280,7 +274,8 @@ export function updateJourney(store: KeyValueStore, change: JourneyChange): Worl
     const next = change.useLegacy && pending.incoming ? pending.incoming : current;
     // Keep the prior canonical record and the exact conflicting legacy record before choosing.
     preserve(store, JSON.stringify({ current: journeyText(current), legacy }));
-    write(store, next, current, legacy);
+    const undo = journeyText(next) === journeyText(current) ? snapshot.undo : current;
+    write(store, next, undo, legacy);
     return loadJourney(store);
   }
   if (!snapshot.writable || !current) throw new Error(snapshot.notice);

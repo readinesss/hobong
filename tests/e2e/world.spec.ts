@@ -473,7 +473,10 @@ test('두 탭의 월드 기록이 함께 남고 미리보기 뒤 바뀐 여정�
   });
 });
 
-test('구버전 탭의 늦은 저장은 명시적으로 확인할 때까지 덮어쓰지 않는다', async ({ page, context }) => {
+test('구버전 탭의 늦은 저장은 명시적으로 확인할 때까지 덮어쓰지 않는다', async ({
+  page,
+  context,
+}) => {
   await openApp(page, { seed: fixture('backup-v7.json'), hash: 'home' });
   await page.evaluate(() => localStorage.setItem('hobong.world-postcards.v1', '["home"]'));
   await page.getByRole('button', { name: '호봉월드 입장' }).click();

@@ -95,7 +95,19 @@
     <div class="note stack">
       <p>이전 탭의 기록이 바뀌었어요. 이전 탭을 닫은 뒤 두 기록을 확인해 주세요.</p>
       {#if snapshot.legacyConflict.incoming}
-        <p>이전 탭에서 바뀐 구획만 적용할 수 있어요. 현재 여정은 되돌리기용으로 남아요.</p>
+        <p>
+          이전 탭에서 바뀐 구획의 현재 기록이 교체돼요. 두 여정을 내려받아 비교할 수 있고, 적용하면
+          현재 여정은 되돌리기용으로 남아요.
+        </p>
+        <p>
+          현재 · 엽서 {snapshot.data.postcards.length}장 · 풍경 {snapshot.data.scenery.length}개 ·
+          물고기 {snapshot.data.life.fish.length}종
+        </p>
+        <p>
+          적용 후 · 엽서 {snapshot.legacyConflict.incoming.postcards.length}장 · 풍경
+          {snapshot.legacyConflict.incoming.scenery.length}개 · 물고기
+          {snapshot.legacyConflict.incoming.life.fish.length}종
+        </p>
         <button
           type="button"
           class="btn"
