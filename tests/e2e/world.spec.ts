@@ -298,9 +298,44 @@ test('홈 호봉이가 프레임을 벗어나 비행하고 월드 창이 열린�
   await tick(page, 1050);
   await expect(page.locator('.world-departure-sprite')).toHaveCount(0);
   await expect(page.getByRole('dialog', { name: '호봉월드 · 첫 번째 강변' })).toBeVisible();
+  // 월드 창은 상태창 안이 아니라 본문 밖 앱 최상위 한 곳에 열린다(docs/world W0-01).
+  await expect(
+    page.locator('main').getByRole('dialog', { name: '호봉월드 · 첫 번째 강변' }),
+  ).toHaveCount(0);
   await expect(source).not.toHaveCSS('visibility', 'hidden');
   await page.getByRole('button', { name: '닫기', exact: true }).click();
   await expect(page.getByRole('button', { name: '호봉월드 입장' })).toBeFocused();
+});
+
+/** 생활 창의 [호봉월드 입장]으로 연 월드 창도 앱 최상위 한 곳에 열리고, 닫으면 그 단추로 돌아온다(W0-01). */
+async function enterWorldFromLife(page: Page) {
+  const life = page.getByRole('dialog', { name: '호봉이와 나의 생활' });
+  const enter = life.getByRole('button', { name: '호봉월드 입장' });
+  await enter.click();
+  const world = page.getByRole('dialog', { name: '호봉월드 · 첫 번째 강변' });
+  await expect(world).toHaveCount(1);
+  await expect(world).toBeVisible();
+  await expect(
+    page.locator('main').getByRole('dialog', { name: '호봉월드 · 첫 번째 강변' }),
+  ).toHaveCount(0);
+  await world.getByRole('button', { name: '닫기', exact: true }).click();
+  await expect(world).toHaveCount(0);
+  await expect(life).toBeVisible();
+  await expect(enter).toBeFocused();
+}
+
+test('홈의 생활 창에서 연 월드 창은 본문 밖에 열리고, 닫으면 입장 단추로 돌아간다', async ({
+  page,
+}) => {
+  await openApp(page, { seed: fixture('backup-v7.json'), hash: 'home' });
+  await page.getByRole('button', { name: '나의 생활 성장' }).click();
+  await enterWorldFromLife(page);
+});
+
+test('시작 화면의 공통 생활 창에서도 월드 창이 열리고 닫힌다', async ({ page }) => {
+  await openApp(page);
+  await page.getByRole('button', { name: '공통 생활 모드 열기' }).click();
+  await enterWorldFromLife(page);
 });
 
 test('움직임 줄이기 설정은 입장 애니메이션을 건너뛴다', async ({ page }) => {

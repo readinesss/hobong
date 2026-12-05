@@ -9,6 +9,8 @@
   import { nav, TABS, type TabId } from './lib/app/nav.svelte.ts';
   import { app } from './lib/app/state.svelte.ts';
   import { view } from './lib/app/view.svelte.ts';
+  import { worldLaunch } from './lib/app/world-launch.svelte.ts';
+  import type { Look } from './lib/character/look.ts';
   import { footerTarget, trackNameOf } from './lib/app/track.ts';
   import { formatKorean } from './lib/calc/date.ts';
   import { formatDuration } from './lib/calc/today.ts';
@@ -362,7 +364,18 @@
     } else navigate();
   }
   onMount(() => () => cancelWorldDeparture?.());
+  // 홈 상태창·생활 창에서 연 월드 창은 화면(탭)을 옮기면 닫는다. 예전에는 그 화면과 함께 사라졌다(W0-01).
+  $effect(() => {
+    void nav.tab;
+    untrack(() => worldLaunch.close());
+  });
 </script>
+
+<!-- 호봉월드 창은 여기 한 곳에서만 그린다(docs/world BACKLOG W0-01). 6번째 탭은 본문 자리에,
+     홈·생활 창에서 연 것은 본문 밖 최상위에 대화상자로 연다. 다른 화면은 worldLaunch 로 요청만 한다. -->
+{#snippet worldWindow(look: Look, arrival: boolean, standalone: boolean, onclose: () => void)}
+  <WorldDialog {look} {arrival} {standalone} {onclose} />
+{/snippet}
 
 {#snippet contact()}
   <button
@@ -476,12 +489,7 @@
       {:else if nav.tab === 'card'}
         <CardMaker />
       {:else if nav.tab === 'world'}
-        <WorldDialog
-          look={view.look}
-          arrival={worldArrival}
-          standalone
-          onclose={() => go('home')}
-        />
+        {@render worldWindow(view.look, worldArrival, true, () => go('home'))}
       {:else}
         <Settings />
       {/if}
@@ -506,6 +514,10 @@
   {:else if app.welcomeBack}
     <WelcomeBack info={app.welcomeBack} />
   {/if}
+{/if}
+{#if worldLaunch.request}
+  {@const request = worldLaunch.request}
+  {@render worldWindow(request.look, request.arrival, false, () => worldLaunch.close())}
 {/if}
 {#if contactOpen}
   <DeveloperContact
