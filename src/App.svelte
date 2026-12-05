@@ -10,6 +10,8 @@
   import { app } from './lib/app/state.svelte.ts';
   import { view } from './lib/app/view.svelte.ts';
   import { worldLaunch } from './lib/app/world-launch.svelte.ts';
+  import { appearanceOf, serializeAppearance } from './world/appearance/contract.ts';
+  import { syncAppearance } from './world/appearance/sync.ts';
   import type { Look } from './lib/character/look.ts';
   import { footerTarget, trackNameOf } from './lib/app/track.ts';
   import { formatKorean } from './lib/calc/date.ts';
@@ -247,6 +249,13 @@
   // 승급·승진 연출이 닫히면 그동안 미뤄 둔 알림(새 배지·'내 정보를 고쳤어요')을 띄운다
   $effect(() => {
     if (app.celebration === null) untrack(() => app.releaseToasts());
+  });
+
+  // 외형 DTO 를 같은 출처의 호봉월드에 건넨다(W0-05). 기분·시간대는 담지 않아 값이 같으면 쓰지 않는다
+  $effect(() => {
+    if (!app.canWrite) return;
+    const text = app.data ? serializeAppearance(appearanceOf(view.look)) : null;
+    untrack(() => syncAppearance(text));
   });
 
   // 도감 등록
