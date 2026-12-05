@@ -103,7 +103,7 @@
     stick = { x: x / scale, y: y / scale };
   }
   function startStick(event: PointerEvent) {
-    if (stickId !== null || indoors || menuOpen) return;
+    if (stickId !== null || indoors || menuOpen || (flight && !air)) return;
     event.preventDefault();
     mapButton?.focus({ preventScroll: true });
     stickId = event.pointerId;
@@ -154,7 +154,6 @@
   function fullscreenChanged() {
     if (nativeFull && document.fullscreenElement !== worldElement) {
       nativeFull = false;
-      fullView = false;
       clearInput();
       fullButton?.focus({ preventScroll: true });
     }
@@ -385,7 +384,7 @@
       residentActivity = next.activity;
     }, 2200);
     const timer = window.setInterval(() => {
-      if (menuOpen || (!automatic && !target) || document.hidden || flight) return;
+      if ((!automatic && !target) || document.hidden || flight) return;
       if (automatic && env.reduced) return;
       if (document.activeElement?.matches('input, select, textarea')) return;
       const goal = target ?? PLACES[destination % PLACES.length]!;
@@ -764,6 +763,8 @@
       data-season={season}
       data-voxel={voxel}
       data-indoors={indoors}
+      data-ground-x={groundPosition?.x ?? point.x}
+      data-ground-y={groundPosition?.y ?? point.y}
       aria-label="탐험 지도. 위치 {point.x}, {point.y}. 방향키로 이동, Enter로 상호작용"
       onkeydown={keys}
       onkeyup={keyup}
@@ -877,7 +878,7 @@
     </button>
     <div class="game-top">
       <button type="button" class="game-chip" aria-label="닫기" onclick={closeWorld}>‹ 홈</button>
-      <div class="game-name"><strong>호봉월드 · 첫 번째 강변</strong><small>{indoors ? '우리 집' : (place?.name ?? '바람의 마을')}</small></div>
+      <div class="game-name"><strong>호봉월드</strong><small>{indoors ? '우리 집' : (place?.name ?? '바람의 마을')}</small></div>
       <button type="button" class="game-chip" aria-expanded={menuOpen} onclick={toggleMenu}>{menuOpen ? '닫기 메뉴' : '메뉴 ☰'}</button>
     </div>
     <button type="button" class="joystick" aria-label="이동 조이스틱" disabled={indoors || menuOpen}
@@ -889,8 +890,8 @@
     <div class="game-actions">
       {#if air}{@render altitudeButtons(air.altitude)}{/if}
       <button type="button" class="game-action" disabled={indoors} onclick={() => toggleFlight(true)}>{flight ? '착지 (F)' : '비행 (F)'}</button>
-      <button type="button" class="game-action action-main" onclick={interact}>{flight ? '착지하기' : '교감 (E)'}</button>
-      <button type="button" class="game-chip" onclick={resetCamera}>시점 초기화</button>
+      <button type="button" class="game-action action-main" onclick={interact}>{flight ? '내려가기' : '교감 (E)'}</button>
+      <button type="button" class="game-chip" onclick={resetCamera}>카메라 리셋</button>
     </div>
     <div class="game-toast" aria-hidden="true">{message}</div>
     <div class="game-menu" hidden={!menuOpen} aria-label="월드 메뉴">
