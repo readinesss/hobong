@@ -90,6 +90,27 @@ void main() {
   fragmentColor = vec4(mix(warm*(1.0-shadow), uSky, fog * 0.92), 1.0);
 }
 `;
+
+// Research-only stylized directional light, Schlick-like water sheen, and soft projected shadows.
+// Not a true reflection or shadow map; all geometry and collision are unchanged.
+const ENHANCED = FRAGMENT
+  .replace('vec3 warm = mix(vColor * light, vec3(1.0,0.87,0.64)*vColor, (1.0-uNight)*0.10);', `
+    vec3 warm = mix(vColor * light, vec3(1.0,0.87,0.64)*vColor, (1.0-uNight)*0.10);
+    vec3 n = cross(dFdx(vWorld), dFdy(vWorld));
+    float len = length(n);
+    n = len > 0.000001 ? n / len : vec3(0.0,0.0,1.0);
+    float diffuse = max(0.0, dot(n, normalize(vec3(-0.55,-0.38,0.78))));
+    float skyLight = 0.5 + 0.5*n.z;
+    warm *= (0.76 + 0.22*diffuse + 0.12*skyLight);
+    warm += (1.0-uNight)*0.045*diffuse*vec3(1.0,0.83,0.55)*vColor;
+  `)
+  .replace('warm = mix(warm, mix(vec3(0.86,0.96,0.94),vec3(0.35,0.55,0.77),uNight),glint*0.48);', `
+    float sheen = clamp(vDepth/32.0,0.0,1.0);
+    warm = mix(warm, uSky, 0.12+0.22*sheen*sheen);
+    warm = mix(warm, mix(vec3(0.98,0.98,0.83),vec3(0.35,0.55,0.77),uNight),glint*0.40);
+  `)
+  .replace('length(vWorld.xy-uActorPosition.xy)', 'length((vWorld.xy-uActorPosition.xy-vec2(0.28,0.20)*uActorPosition.z)*vec2(0.82,1.16))');
+
 function shader(gl: WebGLRenderingContext, type: number, source: string): WebGLShader {
   const s = gl.createShader(type);
   if (!s) throw new Error('shader allocation');
@@ -102,12 +123,12 @@ function shader(gl: WebGLRenderingContext, type: number, source: string): WebGLS
   }
   return s;
 }
-function programOf(gl: WebGLRenderingContext): WebGLProgram {
+function programOf(gl: WebGLRenderingContext, fragment = FRAGMENT): WebGLProgram {
   const v = shader(gl, gl.VERTEX_SHADER, VERTEX);
   let f: WebGLShader | undefined;
   let program: WebGLProgram | null = null;
   try {
-    f = shader(gl, gl.FRAGMENT_SHADER, FRAGMENT);
+    f = shader(gl, gl.FRAGMENT_SHADER, fragment);
     program = gl.createProgram();
     if (!program) throw new Error('program allocation');
     gl.attachShader(program, v);
@@ -132,11 +153,11 @@ export interface WorldRenderer {
   dispose(): void;
 }
 /** One terrain batch and one character batch, depth-tested in actual perspective. */
-export function createWorldRenderer(canvas: HTMLCanvasElement): WorldRenderer | null {
+export function createWorldRenderer(canvas: HTMLCanvasElement, enhanced = false): WorldRenderer | null {
   const context = canvas.getContext('webgl2', { alpha: true, antialias: true, depth: true });
   if (!context) return null;
   const gl: WebGLRenderingContext = context;
-  const program = programOf(gl);
+  const program = programOf(gl, enhanced ? ENHANCED : FRAGMENT);
   const terrainBuffer = gl.createBuffer();
   const actorBuffer = gl.createBuffer();
   const natureBuffer = gl.createBuffer();

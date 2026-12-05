@@ -7,7 +7,7 @@ const browser=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftsh
 const runs=[];
 const url=new URL('../dist-spike/spike.html',import.meta.url).href;
 try {
-  for(const mode of ['custom','three','three','custom','custom','three']){
+  for(const mode of ['base','half','enhanced','enhanced','base','half','half','enhanced','base']){
     const context=await browser.newContext({viewport:{width:960,height:540},deviceScaleFactor:1,offline:true});
     try {
       const page=await context.newPage();
@@ -34,7 +34,7 @@ const compare=(a,b)=>{
  return {meanAbsoluteChannelError:sum/x.length,channelFractionOver2:different/x.length,max};
 };
 const summary={};
-for(const mode of ['custom','three']){
+for(const mode of ['base','half','enhanced']){
  const rows=runs.filter(r=>r.mode===mode);
  const p=rows.map(r=>r.timing.p95);
  summary[mode]={medianP95:[...p].sort((a,b)=>a-b)[1],p95Spread:(Math.max(...p)-Math.min(...p))/Math.min(...p),fps:rows.map(r=>r.timing.fps)};
@@ -42,5 +42,5 @@ for(const mode of ['custom','three']){
 const size=statSync(fileURLToPath(new URL('../dist-spike/spike.html',import.meta.url))).size;
 const html=readFileSync(new URL('../dist-spike/spike.html',import.meta.url),'utf8');
 const networkTokens=['fetch','XMLHttpRequest','WebSocket','Worker','importScripts'].filter(token=>new RegExp('\\b'+token+'\\b').test(html));
-const out={commit,threeVersion:'0.187.0',softwareRendering:true,scene:'river-v1',order:runs.map(r=>r.mode),summary,visualParity:runs.filter(r=>r.mode==='three').map(r=>compare(runs[0],r)),spikeBytes:size,networkTokens,runs:runs.map(({visual,...r})=>({...r,opaqueSamples:visual.opaque}))};
-console.log('COMPARISON_JSON '+JSON.stringify(out));
+const out={commit,softwareRendering:true,scene:'river-v1',order:runs.map(r=>r.mode),summary,visualChange:runs.filter(r=>r.mode==='enhanced').map(r=>compare(runs[0],r)),spikeBytes:size,networkTokens,runs:runs.map(({visual,...r})=>({...r,opaqueSamples:visual.opaque}))};
+console.log('QUALITY_JSON '+JSON.stringify(out));

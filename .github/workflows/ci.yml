@@ -7,7 +7,7 @@ permissions:
   contents: read
 jobs:
   spike:
-    name: W0-03 diagnostic only — WebGL2 r187 six runs
+    name: W1 diagnostic only — resolution and shader candidate nine runs
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -16,7 +16,6 @@ jobs:
         with:
           node-version-file: .nvmrc
       - run: npm ci
-      - run: npm install --no-save --package-lock=false --ignore-scripts three@0.187.0
       - run: npx playwright install --with-deps chromium
       - run: npx vite build --config vite.spike.config.mjs
       - run: node scripts/world-three-spike.mjs

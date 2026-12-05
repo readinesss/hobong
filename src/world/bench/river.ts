@@ -11,10 +11,10 @@ import { createWorldRenderer } from '../../lib/game/world-webgl.ts';
 import { frameStats, meshCounts, riverCamera } from './stats.ts';
 
 /** Explicit opt-in benchmark. No personal data, saves, network or active-game state. */
-export function runRiverBench(target: HTMLElement, factory = createWorldRenderer, renderer = 'custom-webgl') {
+export function runRiverBench(target: HTMLElement, factory = createWorldRenderer, renderer = 'custom-webgl', scale = 1) {
   const canvas = document.createElement('canvas');
-  canvas.width = 960;
-  canvas.height = 540;
+  canvas.width = Math.round(960 * scale);
+  canvas.height = Math.round(540 * scale);
   canvas.style.maxWidth = '100%';
   const result = document.createElement('pre');
   result.id = 'world-bench-result';
@@ -106,7 +106,7 @@ export function runRiverBench(target: HTMLElement, factory = createWorldRenderer
             browser: navigator.userAgent,
             width: canvas.width,
             height: canvas.height,
-            preset: 'fixed-baseline',
+            preset: renderer,
             warmupMs: warmup,
             durationMs: duration,
             ...counts,
