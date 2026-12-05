@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import { groundTile, walkAnalog } from '../../lib/game/world-analog.ts';
   import { SvelteMap } from 'svelte/reactivity';
   import { env } from '../../lib/fx/core.ts';
   import { clock } from '../../lib/app/clock.svelte.ts';
@@ -25,6 +26,7 @@
     airCruise,
     airLand,
     airStart,
+    airStick,
     airTile,
     type AirState,
   } from '../../lib/game/world-flight.ts';
@@ -75,19 +77,57 @@
   let affection = $state(0);
   let affectionTimer: ReturnType<typeof setTimeout> | undefined;
   let night = $state(false);
-  let fullView = $state(false);
+  const fullView = true;
+  let menuOpen = $state(false);
+  let nativeFull = $state(false);
+  let groundPosition = $state<Point | null>(null);
+  let stick = $state<Point>({ x: 0, y: 0 });
+  let stickId: number | null = null;
+  let pitchOffset = $state(0);
+  function toggleMenu() {
+    clearInput();
+    menuOpen = !menuOpen;
+    if (!menuOpen) mapButton?.focus({ preventScroll: true });
+  }
+  function closeWorld() {
+    clearInput();
+    if (document.fullscreenElement === worldElement) void document.exitFullscreen().catch(() => {});
+    onclose();
+  }
+  function updateStick(event: PointerEvent) {
+    if (stickId !== event.pointerId) return;
+    const b = (event.currentTarget as HTMLElement).getBoundingClientRect();
+    const x = (event.clientX - b.left - b.width / 2) / (b.width * 0.36);
+    const y = (event.clientY - b.top - b.height / 2) / (b.height * 0.36);
+    const scale = Math.max(1, Math.hypot(x, y));
+    stick = { x: x / scale, y: y / scale };
+  }
+  function startStick(event: PointerEvent) {
+    if (stickId !== null || indoors || menuOpen) return;
+    event.preventDefault();
+    mapButton?.focus({ preventScroll: true });
+    stickId = event.pointerId;
+    (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+    target = null;
+    automatic = false;
+    resting = false;
+    updateStick(event);
+  }
+  function stopStick(event?: PointerEvent) {
+    if (event && event.pointerId !== stickId) return;
+    stickId = null;
+    stick = { x: 0, y: 0 };
+  }
   let worldElement = $state<HTMLDivElement>();
   let fullButton = $state<HTMLButtonElement>();
-  let nativeFull = false;
   let fullPending = false;
 
   async function toggleFullscreen() {
-    if (fullView) {
+    if (nativeFull) {
       leaveFullscreen();
       return;
     }
     if (!worldElement || fullPending) return;
-    fullView = true;
     const element = worldElement;
     clearInput();
     // On iOS and in embedded/file environments this falls back to an immersive CSS viewport.
@@ -96,17 +136,16 @@
       try {
         await element.requestFullscreen();
         nativeFull = document.fullscreenElement === element;
-        if (!fullView && nativeFull) void document.exitFullscreen().catch(() => {});
+        if (!mounted && nativeFull) void document.exitFullscreen().catch(() => {});
       } catch {
         nativeFull = false;
       } finally {
         fullPending = false;
       }
     }
-    if (fullView) mapButton?.focus({ preventScroll: true });
+    if (!menuOpen) mapButton?.focus({ preventScroll: true });
   }
   function leaveFullscreen() {
-    fullView = false;
     clearInput();
     if (document.fullscreenElement === worldElement) void document.exitFullscreen().catch(() => {});
     nativeFull = false;
@@ -125,7 +164,9 @@
     if (event.key === 'Escape') {
       event.preventDefault();
       event.stopImmediatePropagation();
-      leaveFullscreen();
+      if (menuOpen) toggleMenu();
+      else if (nativeFull) leaveFullscreen();
+      else closeWorld();
       return;
     }
     if (event.key !== 'Tab') return;
@@ -224,6 +265,7 @@
   }
   function resetCamera() {
     yaw = 0;
+    pitchOffset = 0;
     zoom = 1.5;
     mapButton?.focus({ preventScroll: true });
   }
@@ -234,7 +276,7 @@
     const tile = WORLD_MAP[p.y]?.[p.x];
     return !!tile && tile !== '#';
   }
-  let drag: { x: number; yaw: number; pointer: number } | null = null;
+  let drag: { x: number; y: number; yaw: number; pitch: number; pointer: number } | null = null;
   let skipClick = false;
   let automatic = $state(false);
   let destination = 0;
@@ -295,7 +337,36 @@
       const now = performance.now();
       const dt = Math.min(0.15, Math.max(0, (now - lastFlightTick) / 1000));
       lastFlightTick = now;
-      if (document.hidden) return;
+      if (document.hidden || menuOpen) return;
+      if (stickId !== null && !indoors && !flight) {
+        let next = groundPosition ?? point;
+        let remaining = dt;
+        while (remaining > 0.000001) {
+          const step = Math.min(0.05, remaining);
+          next = walkAnalog(next, stick, inputAngle(), step);
+          remaining -= step;
+        }
+        groundPosition = next;
+        const tile = groundTile(next);
+        if (tile.x !== point.x || tile.y !== point.y) {
+          point = tile;
+          message = placeAt(tile)?.line ?? '호봉이와 산책 중이에요.';
+        }
+        return;
+      }
+      if (air && stickId !== null) {
+        let next = air;
+        let remaining = dt;
+        while (remaining > 0.000001) {
+          const step = Math.min(0.05, remaining);
+          next = airStick(next, stick, step, climb, inputAngle());
+          remaining -= step;
+        }
+        air = next;
+        const tile = airTile(next);
+        if (tile.x !== point.x || tile.y !== point.y) point = tile;
+        return;
+      }
       if (!air) {
         if (held.length && now >= nextWalkAt) {
           nextWalkAt = now + WALK_REPEAT_MS;
@@ -314,7 +385,7 @@
       residentActivity = next.activity;
     }, 2200);
     const timer = window.setInterval(() => {
-      if ((!automatic && !target) || document.hidden || flight) return;
+      if (menuOpen || (!automatic && !target) || document.hidden || flight) return;
       if (automatic && env.reduced) return;
       if (document.activeElement?.matches('input, select, textarea')) return;
       const goal = target ?? PLACES[destination % PLACES.length]!;
@@ -332,6 +403,7 @@
         message = '길을 찾지 못했어요. 직접 조작해 주세요.';
         return;
       }
+      groundPosition = null;
       point = next;
       resting = false;
     }, 420);
@@ -362,6 +434,7 @@
   }
   function clearInput() {
     held = [];
+    stopStick();
     pressedPointers.clear();
     nextWalkAt = 0;
     climb = 0;
@@ -385,6 +458,7 @@
   }
   function moveHeld(directions: readonly Direction[]) {
     if (indoors) return;
+    groundPosition = null;
     automatic = false;
     target = null;
     resting = false;
@@ -444,6 +518,7 @@
 
   function finishFlight() {
     if (!flight) return;
+    groundPosition = null;
     point = air ? airLand(air) : land(flight);
     air = null;
     flight = null;
@@ -511,25 +586,29 @@
 
   function beginOrbit(event: PointerEvent) {
     skipClick = false;
-    if (!voxel || indoors || event.button !== 0 || !event.isPrimary) return;
-    drag = { x: event.clientX, yaw, pointer: event.pointerId };
+    if (!voxel || indoors || menuOpen || event.button !== 0 || drag) return;
+    drag = { x: event.clientX, y: event.clientY, yaw, pitch: pitchOffset, pointer: event.pointerId };
     (event.currentTarget as HTMLButtonElement).setPointerCapture(event.pointerId);
   }
   function orbit(event: PointerEvent) {
     if (!drag || event.pointerId !== drag.pointer) return;
     const delta = event.clientX - drag.x;
-    if (Math.abs(delta) > 5) skipClick = true;
-    if (skipClick) yaw = (((drag.yaw - delta / 110) % 4) + 4) % 4;
+    const dy = event.clientY - drag.y;
+    if (Math.hypot(delta, dy) > 5) skipClick = true;
+    if (skipClick) {
+      yaw = (((drag.yaw - delta / 110) % 4) + 4) % 4;
+      pitchOffset = Math.max(-0.46, Math.min(0.38, drag.pitch + dy / 340));
+    }
   }
-  function endOrbit() {
-    drag = null;
+  function endOrbit(event: PointerEvent) {
+    if (drag?.pointer === event.pointerId) drag = null;
   }
-  function mapClick() {
+  function mapClick(event: MouseEvent) {
     if (skipClick) {
       skipClick = false;
       return;
     }
-    interact();
+    if (event.detail === 0 || !voxel) interact();
   }
 
   function keys(event: KeyboardEvent) {
@@ -631,6 +710,7 @@
     clearTimeout(affectionTimer);
     affection = 0;
     target = null;
+    groundPosition = null;
     point = { ...SPAWN };
     flight = null;
     air = null;
@@ -717,7 +797,7 @@
       {#if voxel}
         <WorldThreeScene
           {look}
-          point={air ?? point}
+          point={air ?? groundPosition ?? point}
           altitude={air?.altitude ?? 1.7}
           {residentPoint}
           {affection}
@@ -729,6 +809,7 @@
           flying={flight !== null}
           {resting}
           {yaw}
+          {pitchOffset}
           onCameraAngle={reportCameraAngle}
           {zoom}
         />
