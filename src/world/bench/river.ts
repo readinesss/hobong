@@ -11,7 +11,7 @@ import { createWorldRenderer } from '../../lib/game/world-webgl.ts';
 import { frameStats, meshCounts, riverCamera } from './stats.ts';
 
 /** Explicit opt-in benchmark. No personal data, saves, network or active-game state. */
-export function runRiverBench(target: HTMLElement) {
+export function runRiverBench(target: HTMLElement, factory = createWorldRenderer, renderer = 'custom-webgl') {
   const canvas = document.createElement('canvas');
   canvas.width = 960;
   canvas.height = 540;
@@ -23,9 +23,9 @@ export function runRiverBench(target: HTMLElement) {
     result.textContent = JSON.stringify(data);
   };
   try {
-    const engine = createWorldRenderer(canvas);
+    const engine = factory(canvas);
     if (!engine) {
-      finish({ status: 'unsupported', renderer: 'webgl' });
+      finish({ status: 'unsupported', renderer });
       return;
     }
     const terrain = combineMeshes(
@@ -45,6 +45,7 @@ export function runRiverBench(target: HTMLElement) {
     const npc = { x: 5.5, y: 2.5, z: 0.02, heading: 0 };
     const context = canvas.getContext('webgl');
     const gpu = context ? String(context.getParameter(context.RENDERER)) : null;
+    let visual: { pixels: string; opaque: number } | null = null;
     const samples: number[] = [];
     let start: number | null = null;
     let last: number | null = null;
@@ -66,14 +67,31 @@ export function runRiverBench(target: HTMLElement) {
         engine!.resident(neighbor);
         engine!.draw(riverCamera(phase), actor, false, phase * 10, npc);
         counts = meshCounts([terrain.length, nature.length, bird.length, neighbor.length]);
+        if (!visual && context) {
+          const rgba = new Uint8Array(canvas.width * canvas.height * 4);
+          context.readPixels(0, 0, canvas.width, canvas.height, context.RGBA, context.UNSIGNED_BYTE, rgba);
+          let pixels = '';
+          let opaque = 0;
+          for (let y = 0; y < 18; y += 1) {
+            for (let x = 0; x < 32; x += 1) {
+              const i = 4 * (Math.floor((y + 0.5) * canvas.height / 18) * canvas.width + Math.floor((x + 0.5) * canvas.width / 32));
+              pixels += String.fromCharCode(rgba[i]!, rgba[i + 1]!, rgba[i + 2]!, rgba[i + 3]!);
+              if (rgba[i + 3]! > 0) opaque += 1;
+            }
+          }
+          visual = { pixels: btoa(pixels), opaque };
+        }
         if (elapsed < warmup + duration) requestAnimationFrame(frame);
         else {
           engine!.dispose();
           finish({
             status: 'ok',
             scene: 'river-v1',
-            renderer: 'custom-webgl',
+            renderer,
             gpu,
+            glVersion: context?.getParameter(context.VERSION),
+            antialias: context?.getContextAttributes()?.antialias,
+            visual,
             browser: navigator.userAgent,
             width: canvas.width,
             height: canvas.height,
@@ -86,11 +104,11 @@ export function runRiverBench(target: HTMLElement) {
         }
       } catch {
         engine!.dispose();
-        finish({ status: 'interrupted', renderer: 'custom-webgl' });
+        finish({ status: 'interrupted', renderer });
       }
     }
     requestAnimationFrame(frame);
   } catch {
-    finish({ status: 'error', renderer: 'custom-webgl' });
+    finish({ status: 'error', renderer });
   }
 }

@@ -14,7 +14,7 @@ export interface Actor3D {
   z: number;
   heading: number;
 }
-const VERTEX = `
+export const VERTEX = `
 attribute vec3 aPosition;
 attribute vec3 aColor;
 uniform vec3 uFocus;
@@ -55,7 +55,7 @@ void main() {
   vWorld = p + uOffset;
 }
 `;
-const FRAGMENT = `
+export const FRAGMENT = `
 precision mediump float;
 uniform vec3 uSky;
 uniform float uNight;
