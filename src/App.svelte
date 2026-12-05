@@ -468,7 +468,12 @@
       {:else if nav.tab === 'card'}
         <CardMaker />
       {:else if nav.tab === 'world'}
-        <WorldDialog look={view.look} arrival={worldArrival} standalone onclose={() => go('home')} />
+        <WorldDialog
+          look={view.look}
+          arrival={worldArrival}
+          standalone
+          onclose={() => go('home')}
+        />
       {:else}
         <Settings />
       {/if}

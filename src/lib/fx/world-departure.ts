@@ -69,7 +69,7 @@ export function departWorld(
       { transform: 'translate(0,9px) scale(1.08,.91)', offset: 0.1 },
       { transform: 'translate(12px,-46px) rotate(-9deg) scale(.96,1.07)', offset: 0.21 },
       {
-        transform: `translate(${dx * 0.30}px,${dy * 0.40}px) rotate(14deg) scale(1.06,.89)`,
+        transform: `translate(${dx * 0.3}px,${dy * 0.4}px) rotate(14deg) scale(1.06,.89)`,
         offset: 0.4,
       },
       {

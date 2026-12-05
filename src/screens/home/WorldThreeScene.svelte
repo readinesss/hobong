@@ -40,6 +40,7 @@
     flying: boolean;
     resting: boolean;
     yaw: number;
+    pitchOffset?: number;
     zoom: number;
     altitude: number;
     residentPoint: Point;
@@ -57,6 +58,7 @@
     flying,
     resting,
     yaw,
+    pitchOffset = 0,
     zoom,
     altitude,
     residentPoint,
@@ -212,7 +214,21 @@
     const facing = moved ? Math.atan2(dx, dy) : heading;
     const ground = WORLD_MAP[Math.round(goal.y)]?.[Math.round(goal.x)] === '+' ? 0.16 : 0;
     const targetHeight = flying ? altitude : ground + 0.02;
-    const distance = inRoom ? 7 : zoom === 1 ? 34 : zoom > 2 ? 3.7 : flying ? 10.3 : 8.8;
+    const portrait = surfaceSize.height > surfaceSize.width;
+    const distance = inRoom
+      ? 7
+      : zoom === 1
+        ? 52
+        : zoom > 2
+          ? 3.3
+          : flying
+            ? 8.8
+            : portrait
+              ? 5.6
+              : 6.5;
+    const pitch = inRoom
+      ? 0.79
+      : Math.max(0.2, Math.min(1.15, (zoom > 2 ? 0.35 : 0.64) + pitchOffset));
     const dark = night;
     const inFlight = flying;
     const overview = !inRoom && zoom === 1;
@@ -270,7 +286,7 @@
         y: overview ? WORLD_HEIGHT / 2 : y + 0.5,
         z: overview ? 0 : zoom > 2 ? height + 0.55 : height * 0.65 + 0.15,
         yaw: cameraYaw,
-        pitch: zoom > 2 ? 0.35 : inFlight ? 0.7 : 0.79,
+        pitch,
         distance,
       };
       const clearDistance = overview || inRoom ? distance : safeCameraDistance(focus);
@@ -368,7 +384,7 @@
           time,
           previous: previousClip,
           blend: reduced ? 1 : Math.min(1, (now - clipStarted) / 220),
-          blink: !reduced && time % 4.7 > 4.55,
+          blink: look.canBlink && !reduced && time % 4.7 > 4.55,
           feet,
           bank,
           mood,

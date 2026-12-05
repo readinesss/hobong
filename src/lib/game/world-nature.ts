@@ -43,8 +43,42 @@ export function natureMesh(season: Season): Mesh {
   for (let y = 0; y < WORLD_HEIGHT; y += 1) {
     for (let x = 0; x < WORLD_WIDTH; x += 1) {
       const tile = WORLD_MAP[y]?.[x];
-      if (tile !== '#' || (y === 0 && (x === 1 || x === 2))) continue;
       const seed = (x * 19 + y * 31 + x * y * 7) % 13;
+      if (tile === '.' && seed % 3 === 0 && season !== 'winter') {
+        const grass = colorOf(season === 'autumn' ? '#aeaa63' : '#6f9c58');
+        for (let i = 0; i < 4; i += 1) {
+          const gx = x + 0.13 + ((seed * 7 + i * 19) % 73) / 100;
+          const gy = y + 0.13 + ((seed * 11 + i * 23) % 73) / 100;
+          const h = 0.11 + ((seed + i * 3) % 7) * 0.018;
+          for (let j = 0; j < 3; j += 1) {
+            const a = (j * Math.PI * 2) / 3 + seed;
+            const dx = Math.cos(a) * 0.034;
+            const dy = Math.sin(a) * 0.034;
+            triangle(
+              [gx - dx, gy - dy, 0],
+              [gx + dx, gy + dy, 0],
+              [gx + dy * 2, gy - dx * 2, h],
+              grass,
+            );
+          }
+        }
+      }
+      if (tile === '.' && seed === 11) {
+        rings(
+          x + 0.78,
+          y + 0.22,
+          0,
+          [
+            [0, 0, 0],
+            [0.13, 0.1, 0.02],
+            [0.1, 0.08, 0.09],
+            [0, 0, 0.13],
+          ],
+          season === 'winter' ? '#c3d6d6' : '#9b9e8a',
+          5,
+        );
+      }
+      if (tile !== '#' || (y === 0 && (x === 1 || x === 2))) continue;
       const h = 0.68 + seed * 0.045;
       const cx = x + 0.5;
       const cy = y + 0.5;
