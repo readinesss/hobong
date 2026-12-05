@@ -1,7 +1,7 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { fixture, openApp, storedData, tick } from './helpers.ts';
 
-async function menu(page: import('@playwright/test').Page) {
+async function menu(page: Page) {
   const button = page.getByRole('button', { name: '메뉴 ☰', exact: true });
   if (await button.isVisible()) await button.click();
 }
