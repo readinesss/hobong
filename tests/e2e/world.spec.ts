@@ -224,6 +224,24 @@ test('길게 누르면 걷고 키를 놓거나 포커스를 잃으면 멈춘다'
   await expect(map).toHaveAttribute('data-world-x', blurred!);
 });
 
+test('같은 방향의 두 키 중 하나만 놓아도 나머지 키로 계속 걷는다', async ({ page }) => {
+  await openApp(page, { seed: fixture('backup-v7.json'), hash: 'world' });
+  const map = page.getByRole('button', { name: /^탐험 지도/ });
+  await menu(page);
+  await page.getByRole('button', { name: '2D 지도 보기' }).click();
+  await map.focus();
+  await page.keyboard.down('ArrowRight');
+  await page.keyboard.down('d');
+  await page.keyboard.up('d');
+  const before = Number(await map.getAttribute('data-world-x'));
+  await tick(page, 450);
+  expect(Number(await map.getAttribute('data-world-x'))).toBeGreaterThan(before);
+  await page.keyboard.up('ArrowRight');
+  const stopped = await map.getAttribute('data-world-x');
+  await tick(page, 800);
+  await expect(map).toHaveAttribute('data-world-x', stopped!);
+});
+
 test('화면 방향 버튼 길게 누르기와 카메라 초기화', async ({ page }) => {
   await openApp(page, { seed: fixture('backup-v7.json'), hash: 'world' });
   const map = page.getByRole('button', { name: /^탐험 지도/ });
