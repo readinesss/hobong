@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { flowerSites, natureMesh, reedSites } from '../../src/lib/game/world-nature.ts';
 import { PLACES, WORLD_MAP, WORLD_WIDTH, WORLD_HEIGHT } from '../../src/lib/game/world.ts';
+import { natureLod, nearNature, visibleNature } from '../../src/lib/game/world-nature-lod.ts';
 
 describe('world nature art', () => {
   it('keeps reed clumps on grass next to water and away from landmarks', () => {
@@ -40,6 +41,44 @@ describe('world nature art', () => {
     }
     expect(count).toBeGreaterThan(0);
     expect(count).toBeLessThan(150);
+  });
+
+  it('retains the entire near mesh and provides a smaller deterministic far mesh', () => {
+    const lod = natureLod('spring');
+    expect(lod.fullCount * 6).toBe(natureMesh('spring').length);
+    expect(lod.mesh.length / 6 - lod.fullCount).toBeLessThan(lod.fullCount * 0.6);
+    expect(lod.mesh.every(Number.isFinite)).toBe(true);
+    expect(lod.ranges.reduce((sum, r) => sum + r.nearCount, 0)).toBe(lod.fullCount);
+    for (const r of lod.ranges) {
+      expect(r.nearStart + r.nearCount).toBeLessThanOrEqual(lod.fullCount);
+      expect(r.farStart).toBeGreaterThanOrEqual(lod.fullCount);
+      expect(r.farStart + r.farCount).toBeLessThanOrEqual(lod.mesh.length / 6);
+    }
+    const chunk = lod.ranges[0]!;
+    expect(nearNature(chunk, [4, 4, 5], 0, false)).toBe(true);
+    expect(nearNature(chunk, [4, 4, 47], 2, true)).toBe(false);
+    expect(nearNature(chunk, [4, 4, 21], 1, true)).toBe(true);
+    expect(nearNature(chunk, [4, 4, 21], 1, false)).toBe(false);
+    expect(visibleNature(chunk, [4, 4, 10], 0, Math.PI / 2, 1)).toBe(true);
+    expect(visibleNature(chunk, [4, 4, -20], 0, Math.PI / 2, 1)).toBe(false);
+    expect(visibleNature(chunk, [4, 4, 10], 0, Math.PI / 2, 0)).toBe(true);
+  });
+
+  it('keeps actual chunk geometry inside the conservative culling volume', () => {
+    for (const season of ['spring', 'winter'] as const) {
+      const lod = natureLod(season);
+      for (const range of lod.ranges) {
+        for (let i = range.nearStart; i < range.nearStart + range.nearCount; i += 1) {
+          const x = lod.mesh[i * 6]!;
+          const y = lod.mesh[i * 6 + 1]!;
+          const z = lod.mesh[i * 6 + 2]!;
+          const dx = x - range.x - range.width / 2;
+          const dy = y - range.y - range.height / 2;
+          const radius = Math.hypot(range.width / 2 + 1, range.height / 2 + 1, 1.7);
+          if (Math.hypot(dx, dy, z - 1.5) > radius) throw new Error('chunk bound');
+        }
+      }
+    }
   });
 
   it('generates deterministic finite seasonal meshes within a bounded triangle budget', () => {

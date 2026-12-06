@@ -2,7 +2,7 @@ import { characterRules as C } from '../../lib/character/rules.ts';
 import { resolveLook } from '../../lib/character/look.ts';
 import { createBirdRig, skinBird } from '../../lib/game/world-bird-rig.ts';
 import { emptyWorldLife } from '../../lib/game/world-life.ts';
-import { natureMesh } from '../../lib/game/world-nature.ts';
+import { natureLod } from '../../lib/game/world-nature-lod.ts';
 import { worldSceneTerrain } from '../../lib/game/world-terrain.ts';
 import { createWorldRenderer } from '../../lib/game/world-webgl.ts';
 import { benchPreset, cpuStats, frameStats, meshCounts, riverCamera } from './stats.ts';
@@ -45,7 +45,7 @@ export function runRiverBench(target: HTMLElement) {
       return;
     }
     const terrain = worldSceneTerrain('spring', emptyWorldLife());
-    const nature = natureMesh('spring');
+    const nature = natureLod('spring');
     const rig = createBirdRig(resolveLook(C, 'bird', 1, 'work'), C.palette);
     const resident = createBirdRig(resolveLook(C, 'fledgling', 1, 'work'), C.palette);
     engine.terrain(terrain);
@@ -59,6 +59,7 @@ export function runRiverBench(target: HTMLElement) {
     const uploadSamples: number[] = [];
     const submitSamples: number[] = [];
     const completionSamples: number[] = [];
+    const submittedNature: number[] = [];
     let submittedFrames = 0;
     const stillBird = skinBird(rig, { clip: 'idle', time: 0 });
     const stillNeighbor = skinBird(resident, { clip: 'idle', time: 0 });
@@ -136,7 +137,9 @@ export function runRiverBench(target: HTMLElement) {
           if (measuring) completionSamples.push(performance.now() - submitStart);
         }
         previousCpu = [uploadStart - skinStart, submitStart - uploadStart, submitEnd - submitStart];
-        counts = meshCounts([terrain.length, nature.length, bird.length, neighbor.length]);
+        const natureTriangles = Number(canvas.dataset.natureTriangles ?? nature.fullCount / 3);
+        counts = meshCounts([terrain.length, nature.fullCount * 6, bird.length, neighbor.length]);
+        if (measuring) submittedNature.push(natureTriangles);
         if (elapsed < warmup + duration) requestAnimationFrame(frame);
         else {
           engine!.dispose();
@@ -144,6 +147,8 @@ export function runRiverBench(target: HTMLElement) {
             status: 'ok',
             scene: flight ? 'flight-40m-v1' : 'river-v1',
             submittedFrames,
+            natureTriangles: cpuStats(submittedNature),
+            fullNatureTriangles: nature.fullCount / 3,
             synchronized,
             completionMs: synchronized ? cpuStats(completionSamples) : null,
             renderer: 'custom-webgl',
