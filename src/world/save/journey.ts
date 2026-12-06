@@ -90,7 +90,7 @@ function uniqueKeys(raw: string): boolean {
 export function parseJourney(raw: string): Journey | null {
   if (raw.length > MAX_JOURNEY_BYTES || new Blob([raw]).size > MAX_JOURNEY_BYTES) return null;
   try {
-    const value: unknown = JSON.parse(raw);
+    const value: unknown = JSON.parse(raw.replace(/^\uFEFF/, ''));
     if (
       !object(value) ||
       !uniqueKeys(raw) ||

@@ -3,7 +3,7 @@ import { inspectCompanion } from './companion.ts';
 import { exceedsUtf8Limit } from './utf8-limit.ts';
 import { parseJourney } from '../../world/save/journey.ts';
 import { MAX_BACKUP_BYTES } from './backup.ts';
-import { decryptBackup, encryptBackup, readEncrypted } from './crypto.ts';
+import { decryptBackup, encryptBackup } from './crypto.ts';
 
 export interface TransferSections {
   personnel?: string;
@@ -11,6 +11,30 @@ export interface TransferSections {
   journey: string;
 }
 const MAX_BUNDLE_BYTES = 24_000_000;
+
+/**
+ * JSON.parse keeps only the last duplicate key. Never choose a backup section that way.
+ * The envelope has only scalar fields; escaped section contents are skipped as strings.
+ * Call only after JSON.parse succeeds. Walk once without copying the section strings.
+ */
+function uniqueEnvelopeKeys(raw: string): boolean {
+  const keys = new Set<string>();
+  for (let i = 0; i < raw.length; i += 1) {
+    if (raw[i] !== '"') continue;
+    const start = i;
+    i += 1;
+    while (i < raw.length && raw[i] !== '"') {
+      i += raw[i] === '\\' ? 2 : 1;
+    }
+    let next = i + 1;
+    while (/\s/.test(raw[next] ?? '')) next += 1;
+    if (raw[next] !== ':') continue;
+    const key: string = JSON.parse(raw.slice(start, i + 1));
+    if (keys.has(key)) return false;
+    keys.add(key);
+  }
+  return true;
+}
 
 function validPersonnel(raw: unknown): raw is string {
   if (typeof raw !== 'string' || raw.length > MAX_BACKUP_BYTES) return false;
@@ -32,6 +56,7 @@ export function inspectTransferBundle(raw: string): TransferSections | null {
       !value ||
       value.format !== 'hobong-transfer' ||
       value.version !== 1 ||
+      !uniqueEnvelopeKeys(raw) ||
       Object.keys(value).some(
         (key) => !['format', 'version', 'personnel', 'companion', 'journey'].includes(key),
       ) ||
@@ -80,7 +105,7 @@ export async function openTransferBundle(
       value.version !== 1 ||
       Object.keys(value).sort().join(',') !== 'encrypted,format,version' ||
       typeof value.encrypted !== 'string' ||
-      !readEncrypted(value.encrypted).ok
+      !uniqueEnvelopeKeys(raw)
     )
       return null;
     const opened = await decryptBackup(value.encrypted, password);

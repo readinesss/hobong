@@ -53,6 +53,20 @@ describe('planLeavePace — 근무일에 페이스대로 놓기', () => {
     // 첫 주는 내일(목)부터라 월요일이 없다 → 금·목
     expect(plan.planned).toEqual(['2026-11-26', '2026-11-27', '2026-11-30', '2026-12-04']);
   });
+  it('주 2일 중 하루만 남았다면 가장 우선인 쉬는 날 앞날을 고른다', () => {
+    const plan = planLeavePace({ ...base, remainingHours: 8, pace: 'week2' });
+    expect(plan.planned).toEqual(['2026-11-27']);
+  });
+  it('분 단위 하루 경계와 끝자리 분을 정확히 보존한다', () => {
+    for (const [remainingHours, days, extraHours] of [
+      [479 / 60, 0, 479 / 60],
+      [490 / 60 - 10 / 60, 1, 0],
+      [481 / 60, 1, 1 / 60],
+    ] as const) {
+      const plan = planLeavePace({ ...base, remainingHours, pace: 'week1' });
+      expect(plan).toMatchObject({ days, extraHours });
+    }
+  });
   it('월 2일: 반달(1~15일·16일~말일)마다 하루', () => {
     const plan = planLeavePace({ ...base, remainingHours: days(5), pace: 'month2' });
     expect(plan.planned).toEqual(['2026-11-27', '2026-12-04', '2026-12-18']);

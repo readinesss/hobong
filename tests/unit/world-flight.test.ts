@@ -4,6 +4,7 @@ import {
   airCruise,
   airLand,
   airStart,
+  airStick,
   airTile,
 } from '../../src/lib/game/world-flight.ts';
 import { walkable } from '../../src/lib/game/world.ts';
@@ -38,6 +39,19 @@ describe('연속 자유 비행', () => {
     expect(raised.vx).toBe(moving.vx);
     expect(raised.vy).toBe(moving.vy);
     expect(airCruise(raised, ['right'], 0.05).x).toBeGreaterThan(raised.x);
+  });
+  it('비정상 카메라와 고도 입력은 비행 상태를 오염시키지 않는다', () => {
+    const start = airStart({ x: 6, y: 2 });
+    for (const invalid of [NaN, Infinity, -Infinity]) {
+      const immediate = airAdvance(start, ['right'], 0.05, invalid, invalid);
+      const keys = airCruise(start, ['right'], 0.05, invalid, invalid);
+      const stick = airStick(start, { x: 1, y: 0 }, 0.05, invalid, invalid);
+      expect(immediate).toEqual(start);
+      for (const air of [keys, stick]) {
+        expect(air).toEqual({ ...start, vx: 0, vy: 0 });
+        expect(airCruise(air, ['right'], 0.05).x).toBeGreaterThan(start.x);
+      }
+    }
   });
   it('연속 비행의 가속·감속은 유한하며 정지와 충돌을 보장한다', () => {
     let air = airStart({ x: 1, y: 1 });

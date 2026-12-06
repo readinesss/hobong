@@ -12,6 +12,7 @@
  */
 import { addDays, dayOfWeek, toEpochDay, yearOf, type Ymd } from './date.ts';
 import { yearEndSplit, type YearEndSplit } from './leave-bank.ts';
+import { addHours, minutesOf } from './duration.ts';
 
 export type LeavePace = 'week1' | 'week2' | 'month2';
 export const LEAVE_PACES: readonly LeavePace[] = ['week1', 'week2', 'month2'];
@@ -77,9 +78,10 @@ function restRank(cal: WorkdayCalendar, date: Ymd): number {
 
 export function planLeavePace(input: PaceInput): PacePlan {
   const { cal, today, until, hoursPerDay, pace, taken } = input;
-  const remaining = Math.max(0, input.remainingHours);
-  const days = Math.floor(remaining / hoursPerDay);
-  const extraHours = remaining - days * hoursPerDay;
+  const remaining = Math.max(0, minutesOf(input.remainingHours));
+  const perDay = minutesOf(hoursPerDay);
+  const days = Math.floor(remaining / perDay);
+  const extraHours = (remaining % perDay) / 60;
   const from = addDays(today, 1);
 
   // 칸마다 후보를 모은다(날짜 순서로 지나가므로 칸도 날짜 순서다)
@@ -99,7 +101,7 @@ export function planLeavePace(input: PaceInput): PacePlan {
     if (planned.length >= days) break;
     const picks = [...candidates]
       .sort((a, b) => restRank(cal, a) - restRank(cal, b) || (a < b ? -1 : 1))
-      .slice(0, PER_SLOT[pace])
+      .slice(0, Math.min(PER_SLOT[pace], days - planned.length))
       .sort();
     for (const d of picks) if (planned.length < days) planned.push(d);
   }
@@ -140,7 +142,7 @@ export function paceYearEnd(i: PaceYearEndInput): YearEndSplit | null {
   if (i.compMaxDays === null) return null;
   return yearEndSplit({
     grantedHours: i.grantedHours,
-    usedAnnualHours: i.usedHours + i.plan.planned.length * i.hoursPerDay,
+    usedAnnualHours: addHours(i.usedHours, i.plan.planned.length * i.hoursPerDay),
     hoursPerDay: i.hoursPerDay,
     unpaidDays: i.unpaidDays,
     capDays: i.capDays,
