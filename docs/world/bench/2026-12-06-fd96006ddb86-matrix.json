@@ -1,0 +1,515 @@
+{
+  "commit": "fd96006ddb86cc3f3dbaeaf11448b8305bde81b5",
+  "browser": "chromium",
+  "softwareRendering": true,
+  "runs": [
+    {
+      "status": "ok",
+      "scene": "river-v1",
+      "renderer": "custom-webgl",
+      "gpu": "WebKit WebGL",
+      "browser": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/153.0.8010.12 Safari/537.36",
+      "width": 960,
+      "height": 540,
+      "preset": "full-dynamic",
+      "staticPose": false,
+      "cpuSkinMs": {
+        "count": 128,
+        "mean": 1.6890624999995225,
+        "p95": 2
+      },
+      "cpuUploadMs": {
+        "count": 128,
+        "mean": 0.12656250000031832,
+        "p95": 0.20000000001164153
+      },
+      "cpuSubmitMs": {
+        "count": 128,
+        "mean": 0.1492187499999318,
+        "p95": 0.5999999999912689
+      },
+      "warmupMs": 3000,
+      "durationMs": 10000,
+      "drawCalls": 4,
+      "triangles": 82812,
+      "timing": {
+        "frames": 128,
+        "fps": 12.800384011520345,
+        "p50": 66.80000000000018,
+        "p95": 133.40000000000146,
+        "p99": 150,
+        "budgetMs": 19,
+        "slowRatio": 0.890625
+      }
+    },
+    {
+      "status": "ok",
+      "scene": "river-v1",
+      "renderer": "custom-webgl",
+      "gpu": "WebKit WebGL",
+      "browser": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/153.0.8010.12 Safari/537.36",
+      "width": 480,
+      "height": 270,
+      "preset": "half-dynamic",
+      "staticPose": false,
+      "cpuSkinMs": {
+        "count": 232,
+        "mean": 1.503879310345116,
+        "p95": 1.6000000000058208
+      },
+      "cpuUploadMs": {
+        "count": 232,
+        "mean": 0.11637931034432579,
+        "p95": 0.20000000001164153
+      },
+      "cpuSubmitMs": {
+        "count": 232,
+        "mean": 0.09224137931031974,
+        "p95": 0.20000000001164153
+      },
+      "warmupMs": 3000,
+      "durationMs": 10000,
+      "drawCalls": 4,
+      "triangles": 82812,
+      "timing": {
+        "frames": 232,
+        "fps": 23.278681944974004,
+        "p50": 49.899999999999636,
+        "p95": 66.69999999999891,
+        "p99": 66.70000000000073,
+        "budgetMs": 19,
+        "slowRatio": 0.9698275862068966
+      }
+    },
+    {
+      "status": "ok",
+      "scene": "river-v1",
+      "renderer": "custom-webgl",
+      "gpu": "WebKit WebGL",
+      "browser": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/153.0.8010.12 Safari/537.36",
+      "width": 960,
+      "height": 540,
+      "preset": "full-static",
+      "staticPose": true,
+      "cpuSkinMs": {
+        "count": 161,
+        "mean": 0,
+        "p95": 0
+      },
+      "cpuUploadMs": {
+        "count": 161,
+        "mean": 0.0006211180122777449,
+        "p95": 0
+      },
+      "cpuSubmitMs": {
+        "count": 161,
+        "mean": 0.03291925465849355,
+        "p95": 0.10000000000582077
+      },
+      "warmupMs": 3000,
+      "durationMs": 10000,
+      "drawCalls": 4,
+      "triangles": 82812,
+      "timing": {
+        "frames": 161,
+        "fps": 16.04704475231735,
+        "p50": 66.69999999999982,
+        "p95": 100,
+        "p99": 133.19999999999982,
+        "budgetMs": 19,
+        "slowRatio": 0.8074534161490683
+      }
+    },
+    {
+      "status": "ok",
+      "scene": "river-v1",
+      "renderer": "custom-webgl",
+      "gpu": "WebKit WebGL",
+      "browser": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/153.0.8010.12 Safari/537.36",
+      "width": 480,
+      "height": 270,
+      "preset": "half-static",
+      "staticPose": true,
+      "cpuSkinMs": {
+        "count": 237,
+        "mean": 0.00042194092829460236,
+        "p95": 0
+      },
+      "cpuUploadMs": {
+        "count": 237,
+        "mean": 0,
+        "p95": 0
+      },
+      "cpuSubmitMs": {
+        "count": 237,
+        "mean": 0.026160337551440926,
+        "p95": 0.10000000000582077
+      },
+      "warmupMs": 3000,
+      "durationMs": 10000,
+      "drawCalls": 4,
+      "triangles": 82812,
+      "timing": {
+        "frames": 237,
+        "fps": 23.740358609636374,
+        "p50": 33.400000000000546,
+        "p95": 66.69999999999982,
+        "p99": 66.80000000000018,
+        "budgetMs": 19,
+        "slowRatio": 0.9578059071729957
+      }
+    },
+    {
+      "status": "ok",
+      "scene": "river-v1",
+      "renderer": "custom-webgl",
+      "gpu": "WebKit WebGL",
+      "browser": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/153.0.8010.12 Safari/537.36",
+      "width": 480,
+      "height": 270,
+      "preset": "half-static",
+      "staticPose": true,
+      "cpuSkinMs": {
+        "count": 234,
+        "mean": 0,
+        "p95": 0
+      },
+      "cpuUploadMs": {
+        "count": 234,
+        "mean": 0,
+        "p95": 0
+      },
+      "cpuSubmitMs": {
+        "count": 234,
+        "mean": 0.03247863247803548,
+        "p95": 0.10000000000582077
+      },
+      "warmupMs": 3000,
+      "durationMs": 10000,
+      "drawCalls": 4,
+      "triangles": 82812,
+      "timing": {
+        "frames": 234,
+        "fps": 23.40093603744149,
+        "p50": 49.899999999999636,
+        "p95": 66.59999999999991,
+        "p99": 66.70000000000073,
+        "budgetMs": 19,
+        "slowRatio": 0.9829059829059829
+      }
+    },
+    {
+      "status": "ok",
+      "scene": "river-v1",
+      "renderer": "custom-webgl",
+      "gpu": "WebKit WebGL",
+      "browser": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/153.0.8010.12 Safari/537.36",
+      "width": 960,
+      "height": 540,
+      "preset": "full-static",
+      "staticPose": true,
+      "cpuSkinMs": {
+        "count": 147,
+        "mean": 0.0006802721088831345,
+        "p95": 0
+      },
+      "cpuUploadMs": {
+        "count": 147,
+        "mean": 0.0006802721088831345,
+        "p95": 0
+      },
+      "cpuSubmitMs": {
+        "count": 147,
+        "mean": 0.03537414966014112,
+        "p95": 0.10000000000582077
+      },
+      "warmupMs": 3000,
+      "durationMs": 10000,
+      "drawCalls": 4,
+      "triangles": 82812,
+      "timing": {
+        "frames": 147,
+        "fps": 14.700588023520938,
+        "p50": 66.69999999999982,
+        "p95": 100.10000000000036,
+        "p99": 116.70000000000073,
+        "budgetMs": 19,
+        "slowRatio": 0.9115646258503401
+      }
+    },
+    {
+      "status": "ok",
+      "scene": "river-v1",
+      "renderer": "custom-webgl",
+      "gpu": "WebKit WebGL",
+      "browser": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/153.0.8010.12 Safari/537.36",
+      "width": 480,
+      "height": 270,
+      "preset": "half-dynamic",
+      "staticPose": false,
+      "cpuSkinMs": {
+        "count": 226,
+        "mean": 1.5588495575214285,
+        "p95": 1.7999999999883585
+      },
+      "cpuUploadMs": {
+        "count": 226,
+        "mean": 0.13185840708088228,
+        "p95": 0.20000000001164153
+      },
+      "cpuSubmitMs": {
+        "count": 226,
+        "mean": 0.07743362831884162,
+        "p95": 0.39999999999417923
+      },
+      "warmupMs": 3000,
+      "durationMs": 10000,
+      "drawCalls": 4,
+      "triangles": 82812,
+      "timing": {
+        "frames": 226,
+        "fps": 22.563221948224395,
+        "p50": 50,
+        "p95": 66.69999999999982,
+        "p99": 66.79999999999927,
+        "budgetMs": 19,
+        "slowRatio": 0.9778761061946902
+      }
+    },
+    {
+      "status": "ok",
+      "scene": "river-v1",
+      "renderer": "custom-webgl",
+      "gpu": "WebKit WebGL",
+      "browser": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/153.0.8010.12 Safari/537.36",
+      "width": 960,
+      "height": 540,
+      "preset": "full-dynamic",
+      "staticPose": false,
+      "cpuSkinMs": {
+        "count": 141,
+        "mean": 1.8226950354597544,
+        "p95": 2.2000000000116415
+      },
+      "cpuUploadMs": {
+        "count": 141,
+        "mean": 0.16808510638471258,
+        "p95": 0.20000000001164153
+      },
+      "cpuSubmitMs": {
+        "count": 141,
+        "mean": 0.09645390070926115,
+        "p95": 0.20000000001164153
+      },
+      "warmupMs": 3000,
+      "durationMs": 10000,
+      "drawCalls": 4,
+      "triangles": 82812,
+      "timing": {
+        "frames": 141,
+        "fps": 14.030409170514247,
+        "p50": 66.69999999999982,
+        "p95": 100,
+        "p99": 100.10000000000036,
+        "budgetMs": 19,
+        "slowRatio": 0.9361702127659575
+      }
+    },
+    {
+      "status": "ok",
+      "scene": "river-v1",
+      "renderer": "custom-webgl",
+      "gpu": "WebKit WebGL",
+      "browser": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/153.0.8010.12 Safari/537.36",
+      "width": 960,
+      "height": 540,
+      "preset": "full-dynamic",
+      "staticPose": false,
+      "cpuSkinMs": {
+        "count": 141,
+        "mean": 1.6943262411332656,
+        "p95": 2
+      },
+      "cpuUploadMs": {
+        "count": 141,
+        "mean": 0.13829787233918708,
+        "p95": 0.20000000001164153
+      },
+      "cpuSubmitMs": {
+        "count": 141,
+        "mean": 0.06737588652564834,
+        "p95": 0.20000000001164153
+      },
+      "warmupMs": 3000,
+      "durationMs": 10000,
+      "drawCalls": 4,
+      "triangles": 82812,
+      "timing": {
+        "frames": 141,
+        "fps": 14.007271860284913,
+        "p50": 66.69999999999982,
+        "p95": 100,
+        "p99": 100.10000000000036,
+        "budgetMs": 19,
+        "slowRatio": 0.9716312056737588
+      }
+    },
+    {
+      "status": "ok",
+      "scene": "river-v1",
+      "renderer": "custom-webgl",
+      "gpu": "WebKit WebGL",
+      "browser": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/153.0.8010.12 Safari/537.36",
+      "width": 480,
+      "height": 270,
+      "preset": "half-dynamic",
+      "staticPose": false,
+      "cpuSkinMs": {
+        "count": 234,
+        "mean": 1.4927350427346198,
+        "p95": 1.6999999999825377
+      },
+      "cpuUploadMs": {
+        "count": 234,
+        "mean": 0.1260683760671323,
+        "p95": 0.20000000001164153
+      },
+      "cpuSubmitMs": {
+        "count": 234,
+        "mean": 0.06538461538518751,
+        "p95": 0.20000000001164153
+      },
+      "warmupMs": 3000,
+      "durationMs": 10000,
+      "drawCalls": 4,
+      "triangles": 82812,
+      "timing": {
+        "frames": 234,
+        "fps": 23.479124650070748,
+        "p50": 49.899999999999636,
+        "p95": 66.60000000000036,
+        "p99": 66.80000000000018,
+        "budgetMs": 19,
+        "slowRatio": 0.9829059829059829
+      }
+    },
+    {
+      "status": "ok",
+      "scene": "river-v1",
+      "renderer": "custom-webgl",
+      "gpu": "WebKit WebGL",
+      "browser": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/153.0.8010.12 Safari/537.36",
+      "width": 960,
+      "height": 540,
+      "preset": "full-static",
+      "staticPose": true,
+      "cpuSkinMs": {
+        "count": 160,
+        "mean": 0.0006250000002182788,
+        "p95": 0
+      },
+      "cpuUploadMs": {
+        "count": 160,
+        "mean": 0,
+        "p95": 0
+      },
+      "cpuSubmitMs": {
+        "count": 160,
+        "mean": 0.03312500000101863,
+        "p95": 0.10000000000582077
+      },
+      "warmupMs": 3000,
+      "durationMs": 10000,
+      "drawCalls": 4,
+      "triangles": 82812,
+      "timing": {
+        "frames": 160,
+        "fps": 15.973962441220811,
+        "p50": 66.69999999999982,
+        "p95": 100,
+        "p99": 116.70000000000073,
+        "budgetMs": 19,
+        "slowRatio": 0.80625
+      }
+    },
+    {
+      "status": "ok",
+      "scene": "river-v1",
+      "renderer": "custom-webgl",
+      "gpu": "WebKit WebGL",
+      "browser": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/153.0.8010.12 Safari/537.36",
+      "width": 480,
+      "height": 270,
+      "preset": "half-static",
+      "staticPose": true,
+      "cpuSkinMs": {
+        "count": 235,
+        "mean": 0,
+        "p95": 0
+      },
+      "cpuUploadMs": {
+        "count": 235,
+        "mean": 0,
+        "p95": 0
+      },
+      "cpuSubmitMs": {
+        "count": 235,
+        "mean": 0.027234042551804415,
+        "p95": 0.1000000000349246
+      },
+      "warmupMs": 3000,
+      "durationMs": 10000,
+      "drawCalls": 4,
+      "triangles": 82812,
+      "timing": {
+        "frames": 235,
+        "fps": 23.540018030652114,
+        "p50": 33.400000000000546,
+        "p95": 66.60000000000036,
+        "p99": 66.70000000000073,
+        "budgetMs": 19,
+        "slowRatio": 0.9872340425531915
+      }
+    }
+  ],
+  "byPreset": {
+    "full-dynamic": {
+      "medianP95": 100,
+      "p95Spread": 0.33400000000001456,
+      "fps": [
+        12.800384011520345,
+        14.030409170514247,
+        14.007271860284913
+      ]
+    },
+    "half-dynamic": {
+      "medianP95": 66.69999999999891,
+      "p95Spread": 0.0015015015014932997,
+      "fps": [
+        23.278681944974004,
+        22.563221948224395,
+        23.479124650070748
+      ]
+    },
+    "full-static": {
+      "medianP95": 100,
+      "p95Spread": 0.001000000000003638,
+      "fps": [
+        16.04704475231735,
+        14.700588023520938,
+        15.973962441220811
+      ]
+    },
+    "half-static": {
+      "medianP95": 66.60000000000036,
+      "p95Spread": 0.001501501501500138,
+      "fps": [
+        23.740358609636374,
+        23.40093603744149,
+        23.540018030652114
+      ]
+    }
+  },
+  "actionsRun": 47602948434,
+  "measurementNote": "Chromium SwiftShader software renderer; 3s warmup/10s camera path; CPU calls are not GPU time. Static pose changes character animation. Diagnostic branch before adaptive quality product changes."
+}
