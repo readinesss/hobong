@@ -218,9 +218,7 @@ export function createBirdRig(look: Look, palette: readonly string[]): BirdRig {
       const weight = blend
         ? smooth(Math.max(0, Math.min(1, (n[blend.axis] * blend.sign + 1) / 2)))
         : 0;
-      const normal = n.map(
-        (v, i) => v / radius[i]! / (i === tip?.axis ? 1 : taper),
-      ) as V;
+      const normal = n.map((v, i) => v / radius[i]! / (i === tip?.axis ? 1 : taper)) as V;
       if (tip) {
         const axis = tip.axis;
         const derivative = -1.65 * along * (1 - along) * tip.sign;
@@ -343,14 +341,10 @@ export function createBirdRig(look: Look, palette: readonly string[]): BirdRig {
       'head',
     );
   }
-  ellipsoid(
-    [0, 0.25 * size, headZ - 0.06],
-    [0.085, 0.1, 0.052],
-    beak,
-    'beak',
-    undefined,
-    { axis: 1, sign: 1 },
-  );
+  ellipsoid([0, 0.25 * size, headZ - 0.06], [0.085, 0.1, 0.052], beak, 'beak', undefined, {
+    axis: 1,
+    sign: 1,
+  });
   for (const x of [-0.065, 0, 0.065]) {
     const face = 0.025 + 0.235 * size * Math.sqrt(1 - (x / 0.255) ** 2 - (0.15 / 0.24) ** 2);
     ellipsoid([x * size, face, headZ + 0.15 * size], [0.023, 0.024, 0.052], shade, 'head');
