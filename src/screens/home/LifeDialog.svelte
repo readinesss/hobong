@@ -14,7 +14,12 @@
   import { app } from '../../lib/app/state.svelte.ts';
   import { accessJourney } from '../../world/save/access.ts';
   import { journeyText } from '../../world/save/journey.ts';
-  import { createTransferBundle, inspectTransferBundle } from '../../lib/store/transfer-bundle.ts';
+  import {
+    createTransferBundle,
+    lockTransferBundle,
+    openTransferBundle,
+    type TransferSections,
+  } from '../../lib/store/transfer-bundle.ts';
   import {
     bond,
     DECORATION_NAMES,
@@ -363,10 +368,13 @@
   }
 
   let bundleBusy = $state(false);
-  let bundle = $state<ReturnType<typeof inspectTransferBundle>>(null);
+  let bundle = $state<TransferSections | null>(null);
+  let bundlePassword = $state('');
   let bundleAttempt = 0;
-  async function backupBundle() {
+  async function backupBundle(locked: boolean) {
     if (bundleBusy) return;
+    const password = bundlePassword;
+    bundlePassword = '';
     bundleBusy = true;
     try {
       life.load();
@@ -387,7 +395,15 @@
         journey: journeyText(world.data),
       });
       if (!raw) throw new Error('invalid');
-      message = downloadText(raw, 'hobong-transfer-v1.json')
+      const body = locked ? await lockTransferBundle(raw, password) : raw;
+      if (!body) {
+        message = '암호(8글자 이상), 파일 크기 또는 브라우저 암호화 지원을 확인해 주세요.';
+        return;
+      }
+      message = downloadText(
+        body,
+        locked ? 'hobong-transfer-v1-locked.json' : 'hobong-transfer-v1.json',
+      )
         ? '통합 이동 파일 내려받기를 시작했어요. 기존 개별 복구 메뉴에서 꺼내 쓸 수 있어요.'
         : '내려받지 못했어요.';
       // Do not mark personnel backed up until a dedicated verified restore flow exists.
@@ -403,16 +419,20 @@
     const file = input.files?.[0];
     input.value = '';
     const attempt = ++bundleAttempt;
+    const password = bundlePassword;
+    bundlePassword = '';
     bundle = null;
     if (!file || file.size > 24_000_000) {
       message = '통합 이동 파일 크기를 확인해 주세요.';
       return;
     }
     try {
-      const next = inspectTransferBundle(await file.text());
+      const next = await openTransferBundle(await file.text(), password);
       if (attempt !== bundleAttempt) return;
       bundle = next;
-      message = next ? '구획을 확인하고 필요한 파일만 꺼내세요.' : '지원하지 않는 통합 파일이에요.';
+      message = next
+        ? '구획을 확인하고 필요한 파일만 꺼내세요.'
+        : '암호가 틀렸거나 지원하지 않는 통합 파일이에요.';
     } catch {
       if (attempt === bundleAttempt) message = '파일을 읽지 못했어요.';
     }
@@ -1018,11 +1038,26 @@
       <details>
         <summary>통합 이동 파일 (시험 기능)</summary>
         <p class="cap muted">
-          임용정보(있는 경우), 동반자, 월드 여정을 한 파일에 담아요. 암호화되지 않으며
-          일괄 덮어쓰지 않아요. 꺼낸 구획은 기존 복구 메뉴에서 각각 확인해 적용하세요.
+          임용정보(있는 경우), 동반자, 월드 여정을 한 파일에 담아요. 일괄 덮어쓰지 않아요. 꺼낸
+          구획은 암호화되지 않으니 안전하게 보관하고 기존 복구 메뉴에서 각각 확인해 적용하세요.
         </p>
-        <button type="button" class="btn" disabled={bundleBusy} onclick={backupBundle}>
-          통합 이동 파일 내려받기
+        <label class="stack">
+          통합 파일 암호
+          <input type="password" autocomplete="off" bind:value={bundlePassword} />
+        </label>
+        <p class="cap muted">
+          암호 파일은 8글자 이상, 평문 2Mi 글자 이하에서 지원해요. 열기 전에 암호를 입력하세요.
+        </p>
+        <button
+          type="button"
+          class="btn"
+          disabled={bundleBusy || bundlePassword.length < 8}
+          onclick={() => backupBundle(true)}
+        >
+          암호화 통합 파일 내려받기
+        </button>
+        <button type="button" class="btn" disabled={bundleBusy} onclick={() => backupBundle(false)}>
+          암호 없이 통합 이동 파일 내려받기
         </button>
         <label class="stack">
           통합 이동 파일 열기 <input type="file" accept=".json" onchange={loadBundle} />
@@ -1032,19 +1067,26 @@
             <button
               type="button"
               class="btn"
-              onclick={() => bundle?.personnel && downloadText(bundle.personnel, 'hobong-package.json')}
-            >임용정보 파일 꺼내기</button>
+              onclick={() =>
+                bundle?.personnel && downloadText(bundle.personnel, 'hobong-package.json')}
+            >
+              임용정보 파일 꺼내기
+            </button>
           {/if}
           <button
             type="button"
             class="btn"
             onclick={() => bundle && downloadText(bundle.companion, 'hobong-companion.json')}
-          >동반자 파일 꺼내기</button>
+          >
+            동반자 파일 꺼내기
+          </button>
           <button
             type="button"
             class="btn"
             onclick={() => bundle && downloadText(bundle.journey, 'hobong-journey-v1.json')}
-          >월드 여정 파일 꺼내기</button>
+          >
+            월드 여정 파일 꺼내기
+          </button>
           <button type="button" class="btn" onclick={() => (bundle = null)}>닫기</button>
         {/if}
       </details>
