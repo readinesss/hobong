@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { PLACES, SPAWN, walkable } from '../../src/lib/game/world.ts';
-import { residentGreeting, residentStep } from '../../src/world/core/world-resident.ts';
+import { RESIDENT_STOPS, residentGreeting, residentStep } from '../../src/world/core/world-resident.ts';
 import {
   cameraOffset,
   emptyWorldLife,
@@ -74,6 +74,25 @@ describe('호봉월드 생활과 활공', () => {
       index: 0,
       activity: '잠깐 쉬는 중',
     });
+  });
+
+  it('주민은 강가에서 두 번 더 머물고 안전한 다음 목적지로 출발한다', () => {
+    const player = SPAWN;
+    const shore = RESIDENT_STOPS[2];
+    let next = residentStep(shore, 2, player);
+    expect(next).toMatchObject({ point: shore, index: 3, pauseTicks: 2 });
+    for (const remaining of [1, 0]) {
+      next = residentStep(next.point, next.index, player, next.pauseTicks);
+      expect(next).toMatchObject({
+        point: shore,
+        activity: '강가에서 휴식',
+        pauseTicks: remaining,
+      });
+    }
+    next = residentStep(next.point, next.index, player, next.pauseTicks);
+    expect(next.point).not.toEqual(shore);
+    expect(walkable(next.point)).toBe(true);
+    expect(next.activity).toBe('산책 중');
   });
 
   it('주민이 실제 미발견 물고기의 다음 서식지를 안내한다', () => {

@@ -7,14 +7,26 @@ export const RESIDENT_STOPS = [
   { x: 10, y: 6, activity: '강가에서 휴식' },
   { x: 4, y: 13, activity: '숲 구경' },
 ] as const;
-export function residentStep(point: Point, index: number, player: Point) {
-  const goal = RESIDENT_STOPS[index % RESIDENT_STOPS.length]!;
+const STOP_PAUSES = [0, 1, 2, 1] as const;
+
+/** Pause at actual destinations; no wall-clock catch-up or persisted simulation state. */
+export function residentStep(point: Point, index: number, player: Point, pauseTicks = 0) {
+  const at = ((index % RESIDENT_STOPS.length) + RESIDENT_STOPS.length) % RESIDENT_STOPS.length;
+  const goal = RESIDENT_STOPS[at]!;
+  const previous = RESIDENT_STOPS[(at + RESIDENT_STOPS.length - 1) % RESIDENT_STOPS.length]!;
+  if (pauseTicks > 0 && point.x === previous.x && point.y === previous.y)
+    return { point, index: at, activity: previous.activity, pauseTicks: pauseTicks - 1 };
   if (point.x === goal.x && point.y === goal.y)
-    return { point, index: (index + 1) % RESIDENT_STOPS.length, activity: goal.activity };
+    return {
+      point,
+      index: (at + 1) % RESIDENT_STOPS.length,
+      activity: goal.activity,
+      pauseTicks: STOP_PAUSES[at]!,
+    };
   const next = walkToward(point, goal, player);
   if (!walkable(next) || (next.x === point.x && next.y === point.y))
-    return { point, index, activity: '잠깐 쉬는 중' };
-  return { point: next, index, activity: '산책 중' };
+    return { point, index: at, activity: '잠깐 쉬는 중', pauseTicks: 0 };
+  return { point: next, index: at, activity: '산책 중', pauseTicks: 0 };
 }
 
 /** Guide exploration from actual discoveries, not a new quest or invented progress. */

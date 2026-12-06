@@ -61,6 +61,8 @@
     zoom: number;
     altitude: number;
     residentPoint: Point;
+    residentResting?: boolean;
+    residentEngaged?: boolean;
     affection?: number;
     arrival?: boolean;
     indoors?: boolean;
@@ -80,6 +82,8 @@
     zoom,
     altitude,
     residentPoint,
+    residentResting = false,
+    residentEngaged = false,
     affection = 0,
     arrival = false,
     indoors = false,
@@ -152,6 +156,9 @@
   let residentHeading = 0;
   let residentHeight = 0.02;
   let residentStride = 0;
+  let residentClip: Clip = 'idle';
+  let residentPrevious: Clip = 'idle';
+  let residentClipStarted = 0;
   let arrivalPlayed = false;
 
   onMount(() => {
@@ -224,6 +231,8 @@
     const rig = companion;
     const npcRig = residentRig;
     const npcGoal = { ...residentPoint };
+    const npcResting = residentResting;
+    const npcEngaged = residentEngaged;
     residentDisplayed ??= npcGoal;
     const isResting = resting;
     const mood = look.mood;
@@ -442,6 +451,17 @@
         if (movingNPC) {
           residentHeading = angleStep(residentHeading, Math.atan2(rx, ry), t);
           residentStride = (residentStride + Math.hypot(rx, ry) * move * 16) % (2 * Math.PI);
+        } else if (npcEngaged && !inFlight) {
+          const px = x - residentDisplayed.x;
+          const py = y - residentDisplayed.y;
+          if (Math.hypot(px, py) > 0.05)
+            residentHeading = angleStep(residentHeading, Math.atan2(px, py), reduced ? 1 : t);
+        }
+        const npcDesired: Clip = movingNPC ? 'walk' : npcResting && !npcEngaged ? 'rest' : 'idle';
+        if (residentClip !== npcDesired) {
+          residentPrevious = residentClip;
+          residentClip = npcDesired;
+          residentClipStarted = now;
         }
         const floor = surfaceHeight(
           WORLD_MAP[Math.round(residentDisplayed.y)]?.[Math.round(residentDisplayed.x)],
@@ -452,7 +472,9 @@
           Math.abs(floor + 0.02 - residentHeight) > 0.01;
         engine.resident(
           skinBird(npcRig, {
-            clip: movingNPC ? 'walk' : 'idle',
+            clip: residentClip,
+            previous: residentPrevious,
+            blend: reduced ? 1 : Math.min(1, (now - residentClipStarted) / 220),
             time,
             blinkWeight: reduced ? 0 : blinkWeight(time + 1.7),
             stridePhase: residentStride,
