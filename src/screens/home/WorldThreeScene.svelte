@@ -86,11 +86,14 @@
   let fallback = $state(false);
   let visible = $state(true);
   $effect(() => {
-    // New mode or visibility starts a fresh measurement window, not a stale stall.
-    const mode = quality;
-    const inView = visible;
-    cadence.reset();
-    if (mode === 'auto' && inView) autoTier = 'balanced';
+    // Visibility interrupts samples but preserves the tier reached on this device.
+    if (!visible) cadence.suspend();
+  });
+  $effect(() => {
+    if (quality === 'auto') {
+      cadence.reset();
+      autoTier = 'balanced';
+    }
   });
   const terrain = $derived(
     indoors
@@ -122,6 +125,7 @@
   let displayed: Point | undefined;
   let height = 0;
   let cameraYaw = Math.PI / 4;
+  let cameraPitch = 0.64;
   let heading = Math.PI / 4;
   let cameraDistance = 8.8;
   let lastFrame = 0;
@@ -273,7 +277,8 @@
       const pendingMove = Math.hypot(goal.x - displayed.x, goal.y - displayed.y) > 0.015;
       const cameraMoving =
         Math.abs(Math.sin((cameraYaw - wanted) / 2)) > 0.005 ||
-        Math.abs(height - targetHeight) > 0.01;
+        Math.abs(height - targetHeight) > 0.01 ||
+        Math.abs(cameraPitch - pitch) > 0.005;
       const active = inFlight || clip !== 'idle' || zoom > 2 || pendingMove || cameraMoving;
       const frameInterval = active ? 32 : 80;
       if (!reduced && now - lastRender < frameInterval) {
@@ -304,6 +309,7 @@
       displayed = { x, y };
       height += (targetHeight - height) * t;
       cameraYaw = angleStep(cameraYaw, wanted, t);
+      cameraPitch += (pitch - cameraPitch) * t;
       const oldHeading = heading;
       heading = angleStep(heading, facing, t);
       const turn = Math.atan2(Math.sin(heading - oldHeading), Math.cos(heading - oldHeading));
@@ -313,7 +319,7 @@
         y: overview ? WORLD_HEIGHT / 2 : y + 0.5,
         z: overview ? 0 : zoom > 2 ? height + 0.55 : height * 0.65 + 0.15,
         yaw: cameraYaw,
-        pitch,
+        pitch: cameraPitch,
         distance,
       };
       const clearDistance = overview || inRoom ? distance : safeCameraDistance(focus);
@@ -466,6 +472,7 @@
         Math.abs(height - targetHeight) > 0.01 ||
         Math.abs(cameraDistance - clearDistance) > 0.02 ||
         Math.abs(Math.sin((cameraYaw - wanted) / 2)) > 0.005 ||
+        Math.abs(cameraPitch - pitch) > 0.005 ||
         Math.abs(Math.sin((heading - facing) / 2)) > 0.005;
       if (!reduced && (unsettled || inFlight || !overview)) frame = requestAnimationFrame(draw);
     }

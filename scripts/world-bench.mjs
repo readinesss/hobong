@@ -5,14 +5,22 @@ import { fileURLToPath } from 'node:url';
 
 const smoke = process.argv.includes('--smoke');
 const matrix = process.argv.includes('--matrix') && !smoke;
-const modes = matrix
+const quality = process.argv.includes('--quality') && !smoke;
+const modes = quality
   ? [
-      ['full', 'dynamic'],
-      ['half', 'dynamic'],
-      ['full', 'static'],
-      ['half', 'static'],
+      ['full', 'dynamic', 'balanced'],
+      ['full', 'dynamic', 'low'],
+      ['full', 'dynamic', 'high'],
+      ['full', 'dynamic', 'auto'],
     ]
-  : [['full', 'dynamic']];
+  : matrix
+    ? [
+        ['full', 'dynamic'],
+        ['half', 'dynamic'],
+        ['full', 'static'],
+        ['half', 'static'],
+      ]
+    : [['full', 'dynamic']];
 const commit = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
 const browser = await chromium.launch({
   args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
@@ -21,7 +29,7 @@ const runs = [];
 try {
   for (let i = 0; i < (smoke ? 1 : 3); i += 1) {
     const order = i % 2 === 0 ? modes : [...modes].reverse();
-    for (const [resolution, pose] of order) {
+    for (const [resolution, pose, qualityMode] of order) {
       const page = await browser.newPage({
         viewport: { width: 960, height: 540 },
         deviceScaleFactor: 1,
@@ -30,11 +38,15 @@ try {
         const url = new URL('../dist/hobong-world.html?bench=river', import.meta.url);
         url.searchParams.set('resolution', resolution);
         url.searchParams.set('pose', pose);
+        if (qualityMode) url.searchParams.set('quality', qualityMode);
         await page.goto(url.href);
         const result = page.locator('#world-bench-result');
         await result.filter({ hasText: /"status"/ }).waitFor({ timeout: 45000 });
         const value = JSON.parse(await result.textContent());
-        if (value.status !== 'ok' || !value.timing) throw new Error(JSON.stringify(value));
+        if (value.status !== 'ok' || !value.timing || value.timing.frames < 1)
+          throw new Error(JSON.stringify(value));
+        if (qualityMode && (value.preset !== qualityMode || value.staticPose))
+          throw new Error('invalid quality experiment result');
         runs.push(value);
       } finally {
         await page.close();

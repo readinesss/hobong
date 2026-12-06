@@ -29,4 +29,16 @@ describe('world render quality', () => {
     now += 33;
     expect(quality.observe(now, true)).toBe('balanced');
   });
+
+  it('resuming from a hidden tab preserves the selected automatic tier', () => {
+    const quality = createAdaptiveQuality();
+    quality.observe(0, true);
+    for (let i = 1; i <= 30; i += 1) quality.observe(i * 60, true);
+    quality.suspend();
+    expect(quality.observe(100000, true)).toBeNull();
+    for (let i = 1; i < 90; i += 1) {
+      expect(quality.observe(100000 + i * 33, true)).toBeNull();
+    }
+    expect(quality.observe(100000 + 90 * 33, true)).toBe('balanced');
+  });
 });

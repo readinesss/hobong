@@ -17,11 +17,14 @@ export function createAdaptiveQuality() {
   let last: number | null = null;
   let samples: number[] = [];
   let goodWindows = 0;
-  function reset() {
-    tier = 'balanced';
+  function suspend() {
     last = null;
     samples = [];
     goodWindows = 0;
+  }
+  function reset() {
+    tier = 'balanced';
+    suspend();
   }
   function observe(now: number, active: boolean): QualityTier | null {
     if (!active || !Number.isFinite(now) || (last !== null && now <= last)) {
@@ -51,5 +54,5 @@ export function createAdaptiveQuality() {
     }
     return null;
   }
-  return { reset, observe };
+  return { reset, suspend, observe };
 }

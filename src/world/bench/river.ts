@@ -9,13 +9,28 @@ import { natureMesh } from '../../lib/game/world-nature.ts';
 import { worldBlocks } from '../../lib/game/world-voxel.ts';
 import { createWorldRenderer } from '../../lib/game/world-webgl.ts';
 import { benchPreset, cpuStats, frameStats, meshCounts, riverCamera } from './stats.ts';
+import { createAdaptiveQuality, renderSize, type QualityTier } from '../render/quality.ts';
 
 /** Explicit opt-in benchmark. No personal data, saves, network or active-game state. */
 export function runRiverBench(target: HTMLElement) {
   const canvas = document.createElement('canvas');
   const preset = benchPreset(location.search);
-  canvas.width = preset.width;
-  canvas.height = preset.height;
+  const requested = new URLSearchParams(location.search).get('quality');
+  const qualityMode =
+    requested === 'auto' || requested === 'low' || requested === 'balanced' || requested === 'high'
+      ? requested
+      : null;
+  let tier: QualityTier =
+    qualityMode === 'low' || qualityMode === 'high' ? qualityMode : 'balanced';
+  const cadence = createAdaptiveQuality();
+  const transitions: { at: number; tier: QualityTier }[] = [];
+  const renderedTiers: Record<QualityTier, number> = { low: 0, balanced: 0, high: 0 };
+  function resize() {
+    const size = qualityMode ? renderSize(960, 540, 1, tier) : preset;
+    canvas.width = size.width;
+    canvas.height = size.height;
+  }
+  resize();
   canvas.style.maxWidth = '100%';
   const result = document.createElement('pre');
   result.id = 'world-bench-result';
@@ -68,6 +83,10 @@ export function runRiverBench(target: HTMLElement) {
         if (document.hidden || context?.isContextLost()) throw new Error('benchmark interrupted');
         start ??= now;
         const elapsed = now - start;
+        if (qualityMode && last !== null && now - last < 32 && elapsed < warmup + duration) {
+          requestAnimationFrame(frame);
+          return;
+        }
         const phase = Math.max(0, Math.min(1, (elapsed - warmup) / duration));
         // Only intervals starting after warmup belong to the sample window.
         const measuring = last !== null && last - start >= warmup;
@@ -78,6 +97,15 @@ export function runRiverBench(target: HTMLElement) {
           submitSamples.push(previousCpu[2]);
         }
         last = now;
+        if (qualityMode === 'auto') {
+          const next = cadence.observe(now, true);
+          if (next) {
+            tier = next;
+            resize();
+            transitions.push({ at: elapsed, tier });
+          }
+        }
+        if (measuring) renderedTiers[tier] += 1;
         const skinStart = performance.now();
         const bird = preset.staticPose
           ? stillBird
@@ -91,7 +119,14 @@ export function runRiverBench(target: HTMLElement) {
           engine!.resident(neighbor);
         }
         const submitStart = performance.now();
-        engine!.draw(riverCamera(phase), actor, false, phase * 10, npc);
+        engine!.draw(
+          riverCamera(phase),
+          actor,
+          false,
+          phase * 10,
+          npc,
+          tier === 'high' ? 2 : tier === 'low' ? 0 : 1,
+        );
         previousCpu = [
           uploadStart - skinStart,
           submitStart - uploadStart,
@@ -109,7 +144,8 @@ export function runRiverBench(target: HTMLElement) {
             browser: navigator.userAgent,
             width: canvas.width,
             height: canvas.height,
-            preset: preset.name,
+            preset: qualityMode ?? preset.name,
+            ...(qualityMode ? { qualityMode, finalTier: tier, transitions, renderedTiers } : {}),
             staticPose: preset.staticPose,
             cpuSkinMs: cpuStats(skinSamples),
             cpuUploadMs: cpuStats(uploadSamples),
@@ -117,7 +153,7 @@ export function runRiverBench(target: HTMLElement) {
             warmupMs: warmup,
             durationMs: duration,
             ...counts,
-            timing: frameStats(samples),
+            timing: frameStats(samples, qualityMode ? 34 : 19),
           });
         }
       } catch {
