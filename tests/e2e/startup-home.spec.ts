@@ -1,8 +1,7 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { APP_URL, fixture, openApp } from './helpers.ts';
 
-const current = (page: import('@playwright/test').Page) =>
-  page.locator('nav.tabs a[aria-current="page"]');
+const current = (page: Page) => page.locator('nav.tabs a[aria-current="page"]');
 
 test('기본 홈: 업적을 본 뒤 새로 고쳐도 홈과 기존 캐릭터가 열린다', async ({ page }) => {
   await openApp(page, { seed: fixture('backup-v7.json') });

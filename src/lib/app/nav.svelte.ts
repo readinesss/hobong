@@ -34,8 +34,7 @@ class Nav {
     this.tab = internal ? preferred : fromHash(hash, preferred);
     // The bare app URL is canonical. An explicit incoming link can open a screen once.
     // Retain it while onboarding has no profile (including import/reload).
-    if (ready && TABS.some((t) => hash === '#' + t.id || hash === '#/' + t.id))
-      this.clearRoute();
+    if (ready && TABS.some((t) => hash === '#' + t.id || hash === '#/' + t.id)) this.clearRoute();
     window.addEventListener('hashchange', () => {
       this.tab = fromHash(location.hash, preferred);
       this.rememberRoute();
