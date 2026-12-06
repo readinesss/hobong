@@ -1,0 +1,63 @@
+# Diagnostic only. Never merge.
+name: Character actual scene comparison
+on:
+  push:
+    branches: ['chatgpt/diag-bird-comparison-20261206']
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Capture identical character scenes at both revisions
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/bird-rsi"
+          for sha in 59b30fe5857a85315357d7bed37685b3334e667e 961bf39142ffeb061d95d4a47d34829adfc21351; do
+            git checkout --detach "$sha"
+            npm run build
+            SHA="$sha" node --input-type=module <<'JS'
+          import { chromium } from '@playwright/test';
+          import { pathToFileURL } from 'node:url';
+          import { resolve } from 'node:path';
+          import { writeFileSync } from 'node:fs';
+          const browser = await chromium.launch({
+            args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
+          });
+          try {
+            const page = await browser.newPage({ viewport: { width: 960, height: 540 }, deviceScaleFactor: 1 });
+            const url = pathToFileURL(resolve('dist/hobong-world.html'));
+            url.searchParams.set('bench', 'river');
+            url.searchParams.set('resolution', 'full');
+            url.searchParams.set('pose', 'static');
+            url.searchParams.set('quality', 'high');
+            await page.goto(url.href);
+            const result = page.locator('#world-bench-result');
+            await result.filter({ hasText: /"status"/ }).waitFor({ timeout: 45000 });
+            const value = JSON.parse(await result.textContent());
+            if (value.status !== 'ok' || value.preset !== 'high') throw new Error(JSON.stringify(value));
+            const path = process.env.RUNNER_TEMP + '/bird-rsi/' + process.env.SHA;
+            writeFileSync(path + '.json', JSON.stringify(value, null, 2));
+            console.log(JSON.stringify(value));
+            await page.screenshot({ path: path + '.png' });
+          } finally {
+            await browser.close();
+          }
+          JS
+          done
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: bird-rsi-comparison
+          path: ${{ runner.temp }}/bird-rsi/
+          if-no-files-found: error
