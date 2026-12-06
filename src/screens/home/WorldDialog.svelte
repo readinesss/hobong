@@ -2,6 +2,7 @@
   import { onMount, type Snippet } from 'svelte';
   import { createFixedLoop, TICK_SECONDS } from '../../world/core/loop.ts';
   import { stepGround, stepAir } from '../../world/core/actions.ts';
+  import { createDirectionInput } from '../../world/core/input.ts';
   import { SvelteMap } from 'svelte/reactivity';
   import { env } from '../../lib/fx/core.ts';
   import type { Look } from '../../lib/character/look.ts';
@@ -288,10 +289,10 @@
   let resting = $state(false);
   let flight = $state<Flight | null>(null);
   let air = $state<AirState | null>(null);
+  const directionInput = createDirectionInput();
   let held: Direction[] = [];
   let nextWalkAt = 0;
   const movementLoop = createFixedLoop();
-  const pressedPointers = new SvelteMap<number, Direction>();
   let climb = 0;
   const living = $derived(snapshot.data?.life ?? null);
   let season = $state<Season>('spring');
@@ -480,17 +481,16 @@
     };
   });
 
-  function hold(direction: Direction) {
-    if (!held.includes(direction)) held.push(direction);
-  }
-  function release(direction: Direction) {
-    held = held.filter((item) => item !== direction);
+  function release(source: string) {
+    directionInput.release(source);
+    held = directionInput.directions();
   }
   function clearInput() {
+    directionInput.clear();
     held = [];
     stopStick();
+    if (drag) skipClick = true;
     drag = null;
-    pressedPointers.clear();
     releaseCaptures();
     nextWalkAt = 0;
     movementLoop.reset(performance.now());
@@ -547,9 +547,11 @@
   function move(direction: Direction) {
     moveHeld([direction]);
   }
-  function pressDirection(direction: Direction) {
-    if (held.includes(direction)) return;
-    hold(direction);
+  function pressDirection(direction: Direction, source: string) {
+    const alreadyHeld = held.includes(direction);
+    directionInput.press(source, direction);
+    held = directionInput.directions();
+    if (alreadyHeld) return;
     if (air) advanceAir([...held], 0.05);
     else {
       moveHeld(held);
@@ -562,14 +564,11 @@
     if (event.currentTarget instanceof HTMLElement) {
       capture(event);
     }
-    pressedPointers.set(event.pointerId, direction);
-    pressDirection(direction);
+    pressDirection(direction, 'pointer:' + event.pointerId);
   }
   function endDirection(event: PointerEvent) {
     forgetCapture(event);
-    const direction = pressedPointers.get(event.pointerId);
-    pressedPointers.delete(event.pointerId);
-    if (direction && ![...pressedPointers.values()].includes(direction)) release(direction);
+    release('pointer:' + event.pointerId);
   }
 
   function finishFlight() {
@@ -707,13 +706,12 @@
     const direction = directionForKey(key) ?? directionForKey(event.key);
     if (!direction) return;
     event.preventDefault();
-    if (!event.repeat) pressDirection(direction);
+    if (!event.repeat) pressDirection(direction, 'key:' + (event.code || key));
   }
 
   function keyup(event: KeyboardEvent) {
     const key = event.key.toLowerCase();
-    const direction = directionForKey(key) ?? directionForKey(event.key);
-    if (direction) release(direction);
+    release('key:' + (event.code || key));
     if (key === 'r' || key === 'v' || key === 'ㄱ' || key === 'ㅍ') climb = 0;
   }
   function miniColor(tile: string) {
@@ -841,8 +839,9 @@
       onkeydown={keys}
       onkeyup={keyup}
       onblur={() => {
-        held = [];
-        nextWalkAt = 0;
+        directionInput.clearKeys();
+        held = directionInput.directions();
+        if (!held.length) nextWalkAt = 0;
       }}
       onpointerdown={beginOrbit}
       onpointermove={orbit}
