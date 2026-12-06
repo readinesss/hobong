@@ -82,6 +82,9 @@
   const cadence = createAdaptiveQuality();
   const tier = $derived(quality === 'auto' ? autoTier : quality);
   const surfaceSize = $derived(renderSize(cssSize.width, cssSize.height, pixelRatio, tier));
+  let renderer = $state<WorldRenderer | null>(null);
+  let fallback = $state(false);
+  let visible = $state(true);
   $effect(() => {
     // New mode or visibility starts a fresh measurement window, not a stale stall.
     const mode = quality;
@@ -89,9 +92,6 @@
     cadence.reset();
     if (mode === 'auto' && inView) autoTier = 'balanced';
   });
-  let renderer = $state<WorldRenderer | null>(null);
-  let fallback = $state(false);
-  let visible = $state(true);
   const terrain = $derived(
     indoors
       ? meshBlocks(roomBlocks(living?.decoration ?? 'plain'))

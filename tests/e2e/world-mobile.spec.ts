@@ -76,3 +76,33 @@ test('메뉴로 생활 기능에 접근하고 닫으면 다시 몰입형 세계�
   await expect(page.getByLabel('월드 메뉴')).toBeHidden();
   await expect(map).toHaveAttribute('data-indoors', 'false');
 });
+
+test('그래픽 프리셋은 조작 영역을 바꾸지 않고 렌더 해상도만 바꾼다', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openApp(page, { seed: fixture('backup-v7.json'), hash: 'world' });
+  const map = page.getByRole('button', { name: /^탐험 지도/ });
+  const canvas = map.locator('canvas');
+  await expect(canvas).toHaveAttribute('data-renderer', /^(webgl|canvas)$/);
+  await page.getByRole('button', { name: '메뉴 ☰', exact: true }).click();
+  const quality = page.getByLabel('그래픽 품질');
+  await expect(quality).toHaveValue('auto');
+  if ((await canvas.getAttribute('data-renderer')) === 'webgl') {
+    await quality.selectOption('balanced');
+    await expect(canvas).toHaveAttribute('data-quality', 'balanced');
+    const before = await canvas.evaluate((element: HTMLCanvasElement) => element.width);
+    const rect = await map.boundingBox();
+    await quality.selectOption('low');
+    await expect(canvas).toHaveAttribute('data-quality', 'low');
+    await expect
+      .poll(() => canvas.evaluate((element: HTMLCanvasElement) => element.width))
+      .toBeLessThan(before);
+    expect(await map.boundingBox()).toEqual(rect);
+    await quality.selectOption('high');
+    await expect(canvas).toHaveAttribute('data-quality', 'high');
+    await expect
+      .poll(() => canvas.evaluate((element: HTMLCanvasElement) => element.width))
+      .toBe(before);
+  }
+  await page.getByRole('button', { name: '게임 계속' }).click();
+  await expect(map).toHaveAttribute('data-flight', 'false');
+});
