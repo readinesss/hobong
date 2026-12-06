@@ -90,9 +90,8 @@ describe('호봉월드 생활과 활공', () => {
     const collected = PLACES.filter((p) => p.id !== target.id).map((p) => p.id);
     const fish = ['silver', 'gold', 'blue'] as const;
     expect(residentGreeting(true, '봄', fish, collected, SPAWN)).toContain(target.name);
-    expect(
-      residentGreeting(true, '봄', fish, PLACES.map((p) => p.id), SPAWN),
-    ).toContain('봄 풍경');
+    const allPostcards = PLACES.map((p) => p.id);
+    expect(residentGreeting(true, '봄', fish, allPostcards, SPAWN)).toContain('봄 풍경');
     expect(residentGreeting(true, '봄', [], collected, SPAWN)).toContain('물고기');
   });
 
