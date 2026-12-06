@@ -1,0 +1,39 @@
+# Diagnostic only; never merge.
+name: Art candidate exact formatting
+on:
+  push:
+    branches: ['chatgpt/diag-art-format-20261206']
+permissions:
+  contents: read
+jobs:
+  format:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Format immutable art candidates and report exact diff
+        run: |
+          set -euo pipefail
+          for sha in 86a6f5168c206e0e43877e94962952e51d62b452 d17470c8de97d6ca7d2ba5fcbb90785017d09b10; do
+            git checkout --detach "$sha"
+            if [ "$sha" = 86a6f5168c206e0e43877e94962952e51d62b452 ]; then
+              npx prettier --write src/lib/game/world-bird-rig.ts tests/unit/world-bird-rig.test.ts
+            else
+              npx prettier --write src/lib/game/world-nature.ts tests/unit/world-nature-art.test.ts
+            fi
+            git diff
+            npm run check
+            if [ "$sha" = 86a6f5168c206e0e43877e94962952e51d62b452 ]; then
+              npx vitest run tests/unit/world-bird-rig.test.ts
+            else
+              npx vitest run tests/unit/world-nature-art.test.ts
+            fi
+            git restore .
+          done
