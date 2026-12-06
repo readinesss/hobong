@@ -134,6 +134,10 @@ test('RSI 운영 원본 고고도·그림자·모바일 회전', async ({ page }
   await expect(map).toHaveAttribute('data-altitude', '40');
   await expect(canvas).toHaveAttribute('data-atmosphere', 'clouds');
   await expect(canvas).toHaveAttribute('data-cloud-draw', 'active');
+  if (process.env.RSI_ANALYTIC === '1') {
+    await expect(canvas).toHaveAttribute('data-cloud-volume', 'analytic');
+    await expect(canvas).toHaveAttribute('data-sky-mode', 'world');
+  }
   await expect(canvas).toHaveAttribute('data-static-shadows', 'off');
   await expect(canvas).toHaveClass(/aboveClouds/);
   await page.screenshot({ path: testInfo.outputPath('above-clouds.png') });
@@ -180,4 +184,65 @@ test('RSI 운영 원본 날갯짓과 활공 프레임', async ({ page }, testInf
   await page.screenshot({ path: testInfo.outputPath('glide.png') });
   await map.press('f');
   await expect(map).toHaveAttribute('data-flight', 'false');
+});
+
+test('RSI 운영 원본 실시간 고고도 프레임', async ({ page }, testInfo) => {
+  test.setTimeout(120_000);
+  const seed = JSON.parse(fixture('backup-v7.json'));
+  seed.data.settings.reduceMotion = false;
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await openApp(page, { seed: JSON.stringify(seed), hash: 'world' });
+  const map = page.getByRole('button', { name: /^탐험 지도/ });
+  const canvas = map.locator('canvas');
+  await expect(canvas).toHaveAttribute('data-renderer', 'webgl');
+  await page.getByRole('button', { name: '메뉴 ☰', exact: true }).click();
+  await page.getByLabel('그래픽 품질').selectOption('high');
+  await page.getByRole('button', { name: '게임 계속' }).click();
+  await page.getByRole('button', { name: '비행 (F)', exact: true }).click();
+  const up = page.getByRole('button', { name: '상승 (R)', exact: true });
+  const box = (await up.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await tick(page, 8000);
+  await page.mouse.up();
+  await expect(map).toHaveAttribute('data-altitude', '40');
+  await page.clock.resume();
+  const samples = await page.evaluate(async () => {
+    // page.clock virtualizes performance/RAF. Use a real monotonic clock outside the
+    // application via Playwright's host below for duration; collect callback intervals.
+    const intervals: number[] = [];
+    await new Promise<void>((resolve) => {
+      let start = 0;
+      let previous = 0;
+      function next(now: number) {
+        if (!start) start = now;
+        if (previous) intervals.push(now - previous);
+        previous = now;
+        if (now - start >= 6000) resolve();
+        else requestAnimationFrame(next);
+      }
+      requestAnimationFrame(next);
+    });
+    return intervals;
+  });
+  const total = samples.reduce((sum, v) => sum + v, 0);
+  const sorted = [...samples].sort((a, b) => a - b);
+  await testInfo.attach('airborne-frame-cadence', {
+    body: JSON.stringify({
+      metric: 'requestAnimationFrame callback cadence, not exact rendered FPS',
+      project: testInfo.project.name,
+      frames: samples.length,
+      fps: (samples.length * 1000) / total,
+      p95: sorted[Math.max(0, Math.ceil(sorted.length * 0.95) - 1)],
+      intervals: samples,
+    }),
+    contentType: 'application/json',
+  });
+  expect(samples.length).toBeGreaterThan(0);
+  const valid = await canvas.evaluate((element: HTMLCanvasElement) => {
+    const gl = element.getContext('webgl');
+    return !!gl && !gl.isContextLost() && gl.getError() === gl.NO_ERROR;
+  });
+  expect(valid).toBe(true);
+  await page.screenshot({ path: testInfo.outputPath('airborne-realtime.png') });
 });
