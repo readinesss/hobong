@@ -6,6 +6,7 @@ import {
   airStart,
   airStick,
   airTile,
+  MAX_ALTITUDE,
 } from '../../src/lib/game/world-flight.ts';
 import { walkable } from '../../src/lib/game/world.ts';
 
@@ -24,12 +25,25 @@ describe('연속 자유 비행', () => {
     const next = airAdvance(start, ['right', 'down'], 100);
     expect(Math.hypot(next.x - start.x, next.y - start.y)).toBeCloseTo(0.18);
     let air = start;
-    for (let i = 0; i < 100; i += 1) air = airAdvance(air, ['left'], 0.05, 1);
+    for (let i = 0; i < 200; i += 1) air = airAdvance(air, ['left'], 0.05, 1);
     expect(airTile(air).x).toBe(1);
-    expect(air.altitude).toBe(5);
-    for (let i = 0; i < 100; i += 1) air = airAdvance(air, [], 0.05, -1);
+    expect(air.altitude).toBe(MAX_ALTITUDE);
+    for (let i = 0; i < 200; i += 1) air = airAdvance(air, [], 0.05, -1);
     expect(air.altitude).toBe(1.2);
     expect(walkable(airLand(air))).toBe(true);
+  });
+  it('키보드와 스틱 모두 구름층 위까지 상승하고 안전하게 내려온다', () => {
+    let keys = airStart({ x: 6, y: 2 });
+    let stick = keys;
+    for (let i = 0; i < 200; i += 1) {
+      keys = airCruise(keys, [], 0.05, 1);
+      stick = airStick(stick, { x: 0, y: 0 }, 0.05, 1, 0);
+    }
+    expect(keys.altitude).toBe(MAX_ALTITUDE);
+    expect(stick.altitude).toBe(MAX_ALTITUDE);
+    expect(airLand(keys)).toEqual({ x: 6, y: 2 });
+    for (let i = 0; i < 200; i += 1) keys = airCruise(keys, [], 0.05, -1);
+    expect(keys.altitude).toBe(1.2);
   });
   it('고도만 조절할 때 기존 순항 속도를 잃지 않는다', () => {
     const moving = airCruise(airStart({ x: 6, y: 2 }), ['right'], 0.05);

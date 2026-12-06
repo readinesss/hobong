@@ -178,6 +178,66 @@ test('3D 그래픽과 연속 비행 조작은 화면 전환 후에도 정상 동
   await expect(map).toHaveAttribute('data-voxel', 'false');
 });
 
+test('높은 비행 고도에서 구름층을 지나 안전하게 착지한다', async ({ page }) => {
+  // Headless software WebGL renders many real frames during eight seconds of virtual input.
+  test.setTimeout(90_000);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await openApp(page, { seed: fixture('backup-v7.json'), hash: 'world' });
+  const map = page.getByRole('button', { name: /^탐험 지도/ });
+  const canvas = map.locator('canvas');
+  await expect(canvas).toHaveAttribute('data-renderer', /^(webgl|canvas)$/);
+  const webgl = (await canvas.getAttribute('data-renderer')) === 'webgl';
+  await holdClock(page);
+  await map.press('f');
+  await expect(map).toHaveAttribute('data-flight', 'true');
+  await page.keyboard.down('r');
+  await tick(page, 8000);
+  await page.keyboard.up('r');
+  await expect(map).toHaveAttribute('data-altitude', '40');
+  if (webgl) {
+    await tick(page, 120);
+    await expect(canvas).toHaveAttribute('data-atmosphere', 'clouds');
+    await expect(canvas).toHaveAttribute('data-cloud-draw', 'active');
+    await expect(canvas).toHaveAttribute('data-static-shadows', 'off');
+    await expect(canvas).toHaveClass(/aboveClouds/);
+    const ok = await canvas.evaluate((element: HTMLCanvasElement) => {
+      const gl = element.getContext('webgl');
+      return !!gl && !gl.isContextLost() && gl.getError() === gl.NO_ERROR;
+    });
+    expect(ok).toBe(true);
+  }
+  await map.press('f');
+  await expect(map).toHaveAttribute('data-flight', 'false');
+  await expect(map).toHaveAttribute('data-altitude', '0');
+});
+
+test('높은 그래픽 품질의 WebGL 장면은 회전과 낮밤 전환을 유지한다', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await openApp(page, { seed: fixture('backup-v7.json'), hash: 'world' });
+  const map = page.getByRole('button', { name: /^탐험 지도/ });
+  const canvas = map.locator('canvas');
+  await expect(canvas).toHaveAttribute('data-renderer', /^(webgl|canvas)$/);
+  test.skip((await canvas.getAttribute('data-renderer')) !== 'webgl', 'WebGL unavailable');
+  await holdClock(page);
+  await menu(page);
+  await page.getByLabel('그래픽 품질').selectOption('high');
+  await expect(canvas).toHaveAttribute('data-quality', 'high');
+  await expect(canvas).toHaveAttribute('data-static-shadows', /^(active|unavailable)$/);
+  if (page.context().browser()?.browserType().name() === 'chromium') {
+    await expect(canvas).toHaveAttribute('data-static-shadows', 'active');
+  }
+  await page.getByRole('button', { name: '카메라 회전', exact: true }).click();
+  await page.getByRole('button', { name: '밤 풍경 보기' }).click();
+  await expect(canvas).toHaveAttribute('data-renderer', 'webgl');
+  await expect(canvas).toHaveClass(/night/);
+  await expect(canvas).toHaveAttribute('data-static-shadows', 'off');
+  const ok = await canvas.evaluate((element: HTMLCanvasElement) => {
+    const gl = element.getContext('webgl');
+    return !!gl && !gl.isContextLost() && gl.getError() === gl.NO_ERROR;
+  });
+  expect(ok).toBe(true);
+});
+
 test('계절 풍경 수첩과 쓰다듬기 반응이 기존 인사기록을 바꾸지 않는다', async ({ page }) => {
   await openApp(page, { seed: fixture('backup-v7.json'), hash: 'world' });
   const before = (await storedData(page))?.profile;

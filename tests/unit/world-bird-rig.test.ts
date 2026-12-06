@@ -5,6 +5,7 @@ import { rigProps } from '../../src/lib/game/world-rig-props.ts';
 import {
   boneTransforms,
   createBirdRig,
+  flightRhythm,
   JOINTS,
   skinBird,
   type Clip,
@@ -55,6 +56,23 @@ describe('호봉월드 3D 리깅', () => {
           expect(animated).toBeCloseTo(len, 6);
         }
       }
+    }
+  });
+
+  it('날갯짓과 활공이 부드럽게 이어지며 기존 비행 관절을 유지한다', () => {
+    expect(flightRhythm(0).power).toBe(1);
+    expect(flightRhythm(3).glide).toBe(1);
+    expect(flightRhythm(3).power).toBeCloseTo(0.12);
+    expect(flightRhythm(4.8)).toEqual(flightRhythm(0));
+    expect(flightRhythm(NaN)).toEqual(flightRhythm(0));
+    for (let i = 0; i < 480; i += 1) {
+      const a = flightRhythm(i / 100);
+      const b = flightRhythm((i + 1) / 100);
+      expect(Math.abs(a.glide - b.glide)).toBeLessThan(0.03);
+    }
+    const rig = createBirdRig(look(forms[3]!), characterRules.palette);
+    for (const time of [0, 0.6, 2.1, 3, 4.6]) {
+      expect(skinBird(rig, { clip: 'fly', time }).every(Number.isFinite)).toBe(true);
     }
   });
 
@@ -109,6 +127,31 @@ describe('접지·깃털·메시 토폴로지', () => {
     const a = boneTransforms(rig, { clip: 'fly', time: 0.1 });
     const b = boneTransforms(rig, { clip: 'fly', time: 0.3 });
     expect(a[JOINTS.indexOf('featherL2')]?.r).not.toEqual(b[JOINTS.indexOf('featherL2')]?.r);
+  });
+
+  it('깃털 끝은 뿌리보다 가늘고 맞춤 색 및 정점 조명은 유한하다', () => {
+    const rig = createBirdRig(look(forms[4]!), characterRules.palette);
+    for (const side of ['L', 'R'] as const) {
+      const sign = side === 'L' ? -1 : 1;
+      const joint = JOINTS.indexOf(('feather' + side + '0') as (typeof JOINTS)[number]);
+      const vertices = rig.vertices.filter((v) => v.a === joint);
+      const xs = vertices.map((v) => v.p[0] * sign);
+      const center = (Math.min(...xs) + Math.max(...xs)) / 2;
+      const thickness = (tip: boolean) => {
+        const zs = vertices
+          .filter((v) => (v.p[0] * sign - center) * (tip ? 1 : -1) > 0.08)
+          .map((v) => v.p[2]);
+        return Math.max(...zs) - Math.min(...zs);
+      };
+      expect(thickness(true)).toBeLessThan(thickness(false));
+      expect(thickness(true)).toBeGreaterThan(0);
+    }
+    expect(new Set(rig.vertices.slice(0, 462).map((v) => v.c.join(','))).size).toBeGreaterThan(4);
+    for (const clip of ['idle', 'takeoff', 'fly', 'land', 'rest'] as Clip[]) {
+      const mesh = skinBird(rig, { clip, time: 1.3 });
+      expect(mesh.every(Number.isFinite)).toBe(true);
+      expect(mesh.every((v, i) => i % 6 < 3 || (v >= 0 && v <= 1))).toBe(true);
+    }
   });
 
   it('도달 가능한 지면 목표에 양 발을 고정한다', () => {

@@ -578,6 +578,7 @@
     point = air ? airLand(air) : land(flight);
     air = null;
     flight = null;
+    pitchOffset = Math.max(-0.46, pitchOffset);
     clearInput();
     message = '안전한 땅에 내려왔어요.';
   }
@@ -686,7 +687,7 @@
     if (Math.hypot(delta, dy) > 5) skipClick = true;
     if (skipClick) {
       yaw = (((drag.yaw - delta / 110) % 4) + 4) % 4;
-      pitchOffset = Math.max(-0.46, Math.min(0.38, drag.pitch + dy / 340));
+      pitchOffset = Math.max(air ? -1.15 : -0.46, Math.min(0.38, drag.pitch + dy / 340));
     }
   }
   function endOrbit(event: PointerEvent) {
@@ -821,6 +822,7 @@
       data-world-x={point.x}
       data-world-y={point.y}
       data-flight={flight !== null}
+      data-altitude={air?.altitude ?? 0}
       data-season={season}
       data-voxel={voxel}
       data-indoors={indoors}

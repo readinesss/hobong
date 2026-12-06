@@ -196,6 +196,7 @@ export function createBirdRig(look: Look, palette: readonly string[]): BirdRig {
     rgb: V,
     bone: Joint,
     blend?: { joint: Joint; axis: 0 | 1 | 2; sign: number },
+    tip?: { axis: 0 | 1; sign: number },
   ) {
     const a = index(bone),
       b = blend ? index(blend.joint) : a;
@@ -210,15 +211,19 @@ export function createBirdRig(look: Look, palette: readonly string[]): BirdRig {
           : row === rings
             ? [0, 0, 1]
             : [Math.cos(lat) * Math.cos(lon), Math.cos(lat) * Math.sin(lon), Math.sin(lat)];
-      const p: V = [
-        center[0] + n[0] * radius[0],
-        center[1] + n[1] * radius[1],
-        center[2] + n[2] * radius[2],
-      ];
+      // Taper the distal half of a feather or beak without adding vertices.
+      const along = tip ? (n[tip.axis] * tip.sign + 1) / 2 : 0;
+      const taper = 1 - 0.55 * smooth(along);
+      const p = n.map((v, i) => center[i]! + v * radius[i]! * (i === tip?.axis ? 1 : taper)) as V;
       const weight = blend
         ? smooth(Math.max(0, Math.min(1, (n[blend.axis] * blend.sign + 1) / 2)))
         : 0;
-      const normal: V = [n[0] / radius[0], n[1] / radius[1], n[2] / radius[2]];
+      const normal = n.map((v, i) => v / radius[i]! / (i === tip?.axis ? 1 : taper)) as V;
+      if (tip) {
+        const axis = tip.axis;
+        const derivative = -1.65 * along * (1 - along) * tip.sign;
+        normal[axis] -= ((1 - n[axis] ** 2) * derivative) / (taper * radius[axis]);
+      }
       const length = Math.hypot(...normal) || 1;
       return {
         p,
@@ -288,7 +293,10 @@ export function createBirdRig(look: Look, palette: readonly string[]): BirdRig {
       Math.min(top, z + 0.002) - Math.max(bottom, z - 0.002),
     ];
     const n: V = pole ? [0, 0, row === 0 ? -1 : 1] : unit(cross(tangent, vertical));
-    return { p: v, n, c: body, a: index('body'), b: index('head'), weight: p.h };
+    const underside = 1 - smooth((row / rings) * 0.95);
+    const back = smooth((1 - sa) / 2);
+    const tone = 0.12 * underside + 0.24 * back * (1 - p.h * 0.5);
+    return { p: v, n, c: mix(body, shade, tone), a: index('body'), b: index('head'), weight: p.h };
   }
   const first = vertices.length;
   vertices.push(torsoVertex(0, 0));
@@ -323,8 +331,9 @@ export function createBirdRig(look: Look, palette: readonly string[]): BirdRig {
   for (const side of [-1, 1]) {
     const eye = side < 0 ? 'eyeL' : 'eyeR';
     const e = bones[index(eye)]!.bind;
-    ellipsoid(e, [0.049, 0.024, 0.066], color(0), eye);
-    ellipsoid(add(e, [-0.012, 0.021, 0.023]), [0.013, 0.007, 0.016], color(12), eye);
+    ellipsoid(e, [0.054, 0.029, 0.07], color(0), eye);
+    ellipsoid(add(e, [-0.012, 0.026, 0.024]), [0.014, 0.008, 0.017], color(12), eye);
+    ellipsoid(add(e, [0.018, 0.025, -0.018]), [0.007, 0.006, 0.008], color(12), eye);
     ellipsoid(
       [side * 0.18 * size, 0.208 * size, headZ - 0.064],
       [0.045, 0.018, 0.029],
@@ -332,7 +341,10 @@ export function createBirdRig(look: Look, palette: readonly string[]): BirdRig {
       'head',
     );
   }
-  ellipsoid([0, 0.25 * size, headZ - 0.06], [0.074, 0.087, 0.049], beak, 'beak');
+  ellipsoid([0, 0.25 * size, headZ - 0.06], [0.085, 0.1, 0.052], beak, 'beak', undefined, {
+    axis: 1,
+    sign: 1,
+  });
   for (const x of [-0.065, 0, 0.065]) {
     const face = 0.025 + 0.235 * size * Math.sqrt(1 - (x / 0.255) ** 2 - (0.15 / 0.24) ** 2);
     ellipsoid([x * size, face, headZ + 0.15 * size], [0.023, 0.024, 0.052], shade, 'head');
@@ -373,9 +385,11 @@ export function createBirdRig(look: Look, palette: readonly string[]): BirdRig {
         const ink = stage === 2 ? 12 : stage === 3 ? 9 : [9, 10, 6][i]!;
         ellipsoid(
           add(base, [side * (span * 0.91 + i * 0.035), -0.065 - i * 0.045, -0.045 - i * 0.045]),
-          [span * 0.29, 0.052, 0.075],
+          [span * (0.43 - i * 0.055), 0.073, 0.038],
           color(look.paint.plume[ink] ?? ink),
           ('feather' + s + i) as Joint,
+          undefined,
+          { axis: 0, sign: side },
         );
       }
     }
@@ -419,9 +433,11 @@ export function createBirdRig(look: Look, palette: readonly string[]): BirdRig {
       const ink = stage === 4 ? [2, 4, 7, 10, 9][i]! : 9;
       ellipsoid(
         [offset * 0.085, -0.3, bodyZ + 0.02],
-        [0.083, stage === 4 ? 0.32 : 0.2, 0.082],
+        [0.105, stage === 4 ? 0.36 : 0.23, 0.04],
         color(look.paint.plume[ink] ?? ink),
         ('tail' + (stage === 4 ? i : i + 1)) as Joint,
+        undefined,
+        { axis: 1, sign: -1 },
       );
     }
   }
@@ -504,13 +520,26 @@ export interface RigPose {
   /** Travel-distance-driven cycle; omitted for idle and existing callers. */
   stridePhase?: number;
 }
+/** A smooth flap/glide rhythm; takeoff keeps full wing power and landing spreads wings. */
+export function flightRhythm(time: number) {
+  const t = Number.isFinite(time) ? time : 0;
+  const cycle = ((t % 4.8) + 4.8) % 4.8;
+  const glide =
+    smooth(Math.max(0, Math.min(1, (cycle - 1.8) / 0.65))) *
+    smooth(Math.max(0, Math.min(1, (4.55 - cycle) / 0.65)));
+  return { glide, power: 1 - glide * 0.88 };
+}
+
 function angles(name: Joint, clip: Clip, t: number, stridePhase?: number): V {
   const side = name.endsWith('L') ? -1 : 1;
   const wave = Math.sin(stridePhase ?? t * 9);
-  const flap = Math.sin(t * 8);
+  const rhythm = flightRhythm(t);
+  const glide = clip === 'fly' ? rhythm.glide : 0;
+  const power = clip === 'fly' ? rhythm.power : 1;
+  const flap = Math.sin(t * 8) * power;
   if (name === 'body') {
     const pitch = { idle: 0, walk: 0, takeoff: -0.12, fly: -0.2, land: 0.17, rest: 0.12 };
-    return [pitch[clip], clip === 'walk' ? wave * 0.035 : 0, 0];
+    return [pitch[clip] + glide * 0.11, clip === 'walk' ? wave * 0.035 : 0, 0];
   }
   if (name === 'head')
     return [
@@ -522,7 +551,11 @@ function angles(name: Joint, clip: Clip, t: number, stridePhase?: number): V {
   if (name.startsWith('feather')) {
     const s = name.includes('L') ? -1 : 1;
     const n = Number(name.slice(-1));
-    return [0, s * (clip === 'fly' ? 0.12 * Math.sin(t * 8 - n * 0.55) : 0.06), s * n * 0.08];
+    return [
+      0,
+      s * (clip === 'fly' ? 0.12 * Math.sin(t * 8 - n * 0.55) * power : 0.06),
+      s * n * (0.08 + glide * 0.035),
+    ];
   }
   if (name.startsWith('tail') && name !== 'tail') {
     const n = Number(name.slice(-1)) - 2;
@@ -534,15 +567,29 @@ function angles(name: Joint, clip: Clip, t: number, stridePhase?: number): V {
       0,
       side *
         (clip === 'fly' || clip === 'takeoff'
-          ? flap * 0.85
+          ? flap * 0.85 - glide * 0.12
           : clip === 'land'
             ? -0.38
             : 0.9 + (clip === 'walk' ? wave * 0.08 : 0.05)),
       0,
     ];
-  if (name.startsWith('elbow'))
-    return [0, side * (clip === 'fly' ? 0.18 + flap * 0.32 : 0.25), side * 0.12];
-  if (name.startsWith('wrist')) return [0, side * (clip === 'fly' ? flap * 0.24 : 0.16), 0];
+  if (name.startsWith('elbow')) {
+    const flying = clip === 'fly' || clip === 'takeoff';
+    return [
+      0,
+      side *
+        (flying
+          ? 0.16 + Math.sin(t * 8 - 0.48) * 0.35 * power - glide * 0.12
+          : clip === 'land'
+            ? 0.1
+            : 0.25),
+      side * 0.12,
+    ];
+  }
+  if (name.startsWith('wrist')) {
+    const flying = clip === 'fly' || clip === 'takeoff';
+    return [0, side * (flying ? Math.sin(t * 8 - 0.9) * 0.3 * power : 0.16), 0];
+  }
   if (name.startsWith('hip')) {
     const pitch = {
       idle: 0,
@@ -600,7 +647,8 @@ export function boneTransforms(rig: BirdRig, pose: RigPose): Transform[] {
   const transforms: Transform[] = [];
   const rootHeight = (clip: Clip) => {
     if (clip === 'walk') return Math.abs(Math.sin(pose.stridePhase ?? pose.time * 9)) * 0.025;
-    if (clip === 'fly' || clip === 'takeoff') return Math.sin(pose.time * 8) * 0.025;
+    if (clip === 'fly' || clip === 'takeoff')
+      return Math.sin(pose.time * 8) * 0.025 * (clip === 'fly' ? flightRhythm(pose.time).power : 1);
     if (clip === 'rest') return -0.045;
     if (clip === 'land') return -0.025;
     return Math.sin(pose.time * 2.5) * 0.007;
@@ -704,16 +752,15 @@ export function skinBird(rig: BirdRig, pose: RigPose): Mesh {
       const open = closed ? 0.12 : pose.mood === 'tired' ? 0.55 : 0.36;
       rig.skinned[at + 2] = center + (rig.skinned[at + 2]! - center) * open;
     }
-    const light =
-      0.63 +
-      Math.max(
-        0,
-        (-lightX * 0.3 + lightY * 0.35 + lightZ * 0.8) / (Math.hypot(lightX, lightY, lightZ) || 1),
-      ) *
-        0.37;
-    rig.skinned[at + 3] = v.c[0] * light;
-    rig.skinned[at + 4] = v.c[1] * light;
-    rig.skinned[at + 5] = v.c[2] * light;
+    const normalLength = Math.hypot(lightX, lightY, lightZ) || 1;
+    const key = Math.max(0, (-lightX * 0.3 + lightY * 0.35 + lightZ * 0.8) / normalLength);
+    const sky = 0.5 + 0.5 * (lightZ / normalLength);
+    const bounce = Math.max(0, (lightX * 0.6 - lightY * 0.7 + lightZ * 0.2) / normalLength);
+    // Palette-aware hemisphere fill and a soft backlight, without extra geometry.
+    const light = 0.65 + key * 0.25 + sky * 0.07 + bounce * 0.07;
+    rig.skinned[at + 3] = Math.min(1, v.c[0] * light);
+    rig.skinned[at + 4] = Math.min(1, v.c[1] * (light + bounce * 0.02));
+    rig.skinned[at + 5] = Math.min(1, v.c[2] * (light + bounce * 0.04));
   }
   for (let i = 0; i < rig.indices.length; i += 1) {
     const at = rig.indices[i]! * 6;
