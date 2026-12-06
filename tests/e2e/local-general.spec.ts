@@ -62,6 +62,7 @@ test.describe('직류로 찾고 고르기(#31)', () => {
 
     // 다시 열어도(새로 고침 뒤에도) 그대로
     await page.reload();
+    await page.goto(page.url().split('#')[0] + '#settings');
     await tick(page, 3000);
     await closeDialogs(page);
     await expect(page.locator('#set-series')).toContainText('행정 · 교육행정 직류');

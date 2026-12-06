@@ -102,6 +102,7 @@ test.describe('직렬 찾기를 사람 말로(#38)', () => {
     });
     await expect(page.locator('#set-series')).toHaveText(/행정$/);
     await page.reload();
+    await page.goto(page.url().split('#')[0] + '#settings');
     await tick(page, 3000);
     await closeDialogs(page);
     const again = await openEditor(page);
@@ -133,7 +134,7 @@ test.describe('직렬 찾기를 사람 말로(#38)', () => {
     await expect(page.locator('#set-series')).toContainText('경찰행정 (직접 적은 이름)');
 
     // 홈 상태창: '직렬'을 붙이지 않는다
-    await page.goto(page.url().replace(/#.*$/, '#home'));
+    await page.goto(page.url().split('#')[0] + '#home');
     await tick(page, 3000);
     await closeDialogs(page);
     await expect(page.locator('#status-series')).toHaveText('경찰행정');
@@ -143,7 +144,7 @@ test.describe('직렬 찾기를 사람 말로(#38)', () => {
     await expect(page.locator('#status-series')).toHaveText('경찰행정');
 
     // 카드: 기본으로 넣지 않고, 켜면 '직렬' 없이 그 글자
-    await page.goto(page.url().replace(/#.*$/, '#card'));
+    await page.goto(page.url().split('#')[0] + '#card');
     await tick(page, 3000);
     await closeDialogs(page);
     const text = page.locator('#card-text pre');
@@ -153,7 +154,7 @@ test.describe('직렬 찾기를 사람 말로(#38)', () => {
     await expect(text).not.toContainText('경찰행정 직렬');
 
     // 임용정보 패키지: 내려받고, 다른 직렬로 바꾼 뒤 불러오면 다시 그 글자
-    await page.goto(page.url().replace(/#.*$/, '#settings'));
+    await page.goto(page.url().split('#')[0] + '#settings');
     await tick(page, 3000);
     await closeDialogs(page);
     const [file] = await Promise.all([
@@ -458,7 +459,7 @@ test.describe('직렬 찾기를 사람 말로(#38)', () => {
     // 12자 직접 적은 이름
     const long = '가나다라마바사아자차카타';
     await settings(page, makeSeedV7({}, { series: long, showSeries: true }));
-    await page.goto(page.url().replace(/#.*$/, '#home'));
+    await page.goto(page.url().split('#')[0] + '#home');
     await tick(page, 3000);
     await closeDialogs(page);
     const line = page.locator('#status-series');
@@ -473,7 +474,7 @@ test.describe('직렬 찾기를 사람 말로(#38)', () => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
       360,
     );
-    await page.goto(page.url().replace(/#.*$/, '#card'));
+    await page.goto(page.url().split('#')[0] + '#card');
     await tick(page, 3000);
     await closeDialogs(page);
     await expect(page.locator('#card-text pre')).toContainText(long);

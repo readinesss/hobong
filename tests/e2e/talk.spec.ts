@@ -917,8 +917,8 @@ test.describe('진동', () => {
       (value) => window.localStorage.setItem('hobong.data', value),
       JSON.stringify(env),
     );
-    await page.goto(`${page.url().split('#')[0]}#settings`);
     await page.reload();
+    await page.goto(`${page.url().split('#')[0]}#settings`);
     await tick(page);
     const haptics = page.locator('#set-haptics').getByRole('checkbox');
     await expect(haptics).toBeChecked();
@@ -956,8 +956,8 @@ test.describe('진동', () => {
     await expect(page.getByRole('button', { name: '진동', exact: true })).toHaveCount(0);
 
     await page.evaluate((value) => window.localStorage.setItem('hobong.data', value), makeSeedV5());
-    await page.goto(`${page.url().split('#')[0]}#settings`);
     await page.reload();
+    await page.goto(`${page.url().split('#')[0]}#settings`);
     await tick(page);
     await expect(page.locator('#set-profile')).toBeVisible();
     await expect(page.locator('#set-haptics')).toHaveCount(0);
@@ -992,8 +992,8 @@ test.describe('진동', () => {
     );
 
     await page.evaluate((value) => window.localStorage.setItem('hobong.data', value), makeSeedV5());
-    await page.goto(`${page.url().split('#')[0]}#settings`);
     await page.reload();
+    await page.goto(`${page.url().split('#')[0]}#settings`);
     await tick(page);
     await expect(page.locator('#set-profile')).toBeVisible();
     await expect(page.locator('#set-haptics')).toHaveCount(0);

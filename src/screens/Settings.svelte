@@ -779,13 +779,17 @@
               onchange={(event) => prefs.set({ startTab: event.currentTarget.value as TabId })}
             >
               {#each TABS as tab (tab.id)}
-                <option value={tab.id}>{tab.label}</option>
+                <option value={tab.id}>{tab.label}{tab.id === 'home' ? ' (기본)' : ''}</option>
               {/each}
             </select>
           </label>
+          <p class="cap muted">다시 실행하면 선택한 화면이 열려요. 기본은 홈이에요.</p>
           <p class="cap muted">
-            주소에 화면이 지정되지 않은 새 접속에서 적용해요. 기본은 홈이에요.
+            직접 연 화면 링크는 한 번 적용해요. 월드 안에서 새로 고치면 월드를 유지해요.
           </p>
+          <button type="button" class="btn small" onclick={() => prefs.set({ startTab: 'home' })}>
+            시작 화면 기본값(홈)으로 되돌리기
+          </button>
           {#if prefs.saveState !== 'saved'}
             <p class="note warn">설정을 저장하지 못했어요. 현재 탭에는 남아 있어요.</p>
             <button type="button" class="btn small" onclick={() => prefs.retrySave()}>

@@ -127,6 +127,7 @@ test.describe('캐릭터 카드', () => {
       Object.defineProperty(window, 'ClipboardItem', { value: undefined, configurable: true });
     });
     await page.reload();
+    await page.goto(page.url().split('#')[0] + '#card');
     await tick(page, 2000);
     await expect(page.getByRole('button', { name: '이미지 복사' })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'PNG로 저장' })).toBeVisible();

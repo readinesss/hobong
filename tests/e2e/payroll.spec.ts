@@ -56,8 +56,12 @@ test('시작 화면은 기본 홈이며 설정한 화면과 명시 해시를 구
     'page',
   );
   await page.goto(APP_URL + '#home');
-  await page.reload();
   await expect(tabs.getByRole('link', { name: '홈', exact: true })).toHaveAttribute(
+    'aria-current',
+    'page',
+  );
+  await page.reload();
+  await expect(tabs.getByRole('link', { name: '연가', exact: true })).toHaveAttribute(
     'aria-current',
     'page',
   );

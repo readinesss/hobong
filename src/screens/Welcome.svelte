@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { nav } from '../lib/app/nav.svelte.ts';
   import { onMount, tick, type Snippet } from 'svelte';
   import { ProfileDraft } from '../lib/app/draft.svelte.ts';
   import { prefs, type OnboardMode } from '../lib/app/prefs.svelte.ts';
@@ -666,7 +667,10 @@
           {seed}
           {poked}
           meetingMode={prefs.value.onboardMode}
-          onend={() => app.finishHatch()}
+          onend={() => {
+            nav.go('home');
+            app.finishHatch();
+          }}
         />
       {/if}
     </div>
