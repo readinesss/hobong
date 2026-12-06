@@ -760,6 +760,7 @@ export function skinBird(rig: BirdRig, pose: RigPose): Mesh {
     const oa = offsets[v.a]!;
     const ob = offsets[v.b]!;
     const w = v.weight;
+    const rigid = v.a === v.b || w === 0;
     const [x, y, z] = v.p;
     const [nx, ny, nz] = v.n;
     const at = i * 6;
@@ -769,11 +770,16 @@ export function skinBird(rig: BirdRig, pose: RigPose): Mesh {
     for (let k = 0; k < 3; k += 1) {
       const j = k * 3;
       const p1 = a[j]! * x + a[j + 1]! * y + a[j + 2]! * z + oa[k]!;
-      const p2 = b[j]! * x + b[j + 1]! * y + b[j + 2]! * z + ob[k]!;
       const n1 = a[j]! * nx + a[j + 1]! * ny + a[j + 2]! * nz;
-      const n2 = b[j]! * nx + b[j + 1]! * ny + b[j + 2]! * nz;
-      rig.skinned[at + k] = p1 + (p2 - p1) * w;
-      const n = n1 + (n2 - n1) * w;
+      let n = n1;
+      let p = p1;
+      if (!rigid) {
+        const p2 = b[j]! * x + b[j + 1]! * y + b[j + 2]! * z + ob[k]!;
+        const n2 = b[j]! * nx + b[j + 1]! * ny + b[j + 2]! * nz;
+        p += (p2 - p1) * w;
+        n += (n2 - n1) * w;
+      }
+      rig.skinned[at + k] = p;
       if (k === 0) lightX = n;
       else if (k === 1) lightY = n;
       else lightZ = n;

@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { landscapeHeight, landscapeMesh } from '../../src/lib/game/world-landscape.ts';
+import {
+  landscapeBlocks,
+  landscapeHeight,
+  landscapeMesh,
+  scenicTreeMesh,
+} from '../../src/lib/game/world-landscape.ts';
 import {
   cloudMesh,
   CLOUD_LEVELS,
@@ -56,6 +61,19 @@ describe('world atmosphere', () => {
     expect(maySeeClouds(40, 1.36)).toBe(true);
     expect(maySeeClouds(NaN, 0.64)).toBe(true);
   });
+  it('uses fewer triangles for scenic trees without changing the fallback landscape', () => {
+    const fallback = landscapeBlocks('spring');
+    const trees = fallback.filter((block) => block.color === '#816750').length;
+    const mesh = scenicTreeMesh('spring');
+    expect(trees).toBeGreaterThan(0);
+    expect(landscapeBlocks('spring', true)).toEqual([]);
+    expect(mesh.length / 18).toBeLessThan(trees * 36);
+    expect(mesh.every(Number.isFinite)).toBe(true);
+    expect(mesh.every((v, i) => i % 6 < 3 || (v >= 0 && v <= 1))).toBe(true);
+    expect(scenicTreeMesh('spring')).toEqual(mesh);
+    expect(scenicTreeMesh('winter')).not.toEqual(mesh);
+  });
+
   it('frames the companion while ascending and labels the sky bands', () => {
     expect(flightView(40).distance).toBeLessThan(flightView(1.7).distance);
     expect(flightView(40).distance).toBeGreaterThan(6);

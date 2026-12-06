@@ -35,7 +35,7 @@
   import { cameraAngle } from '../../lib/game/world-controls.ts';
   import { cabinMesh, combineMeshes } from '../../lib/game/world-architecture.ts';
   import { natureMesh } from '../../lib/game/world-nature.ts';
-  import { landscapeBlocks, landscapeMesh } from '../../lib/game/world-landscape.ts';
+  import { landscapeMesh, scenicTreeMesh } from '../../lib/game/world-landscape.ts';
   import { meshBlocks } from '../../lib/game/world-mesh.ts';
   import type { Vec } from '../../lib/game/world-leg-ik.ts';
   import { createGait, gaitTooFar, stepGait, type Gait } from '../../world/render/gait.ts';
@@ -111,11 +111,9 @@
     indoors
       ? meshBlocks(roomBlocks(living?.decoration ?? 'plain'))
       : combineMeshes(
-          meshBlocks([
-            ...landscapeBlocks(season, true),
-            ...worldBlocks(season, living, undefined, true),
-          ]),
+          meshBlocks(worldBlocks(season, living, undefined, true)),
           landscapeMesh(season),
+          scenicTreeMesh(season),
           cabinMesh(season),
         ),
   );
