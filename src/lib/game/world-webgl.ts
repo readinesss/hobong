@@ -62,6 +62,7 @@ uniform float uNight;
 uniform mediump float uTime;
 uniform mediump float uActor;
 uniform vec3 uActorPosition;
+uniform vec3 uCameraPosition;
 uniform vec3 uResidentPosition;
 uniform float uHasResident;
 uniform float uQuality;
@@ -80,8 +81,14 @@ void main() {
     warm = mix(warm, mix(vec3(0.86,0.96,0.94),vec3(0.35,0.55,0.77),uNight),glint*0.48);
     if (uQuality > 1.5) {
       float ripple = sin(vWorld.x*3.4 - vWorld.y*5.1 + uTime*0.7);
+      // Approximate sky reflection at grazing angles; no extra texture or geometry.
+      vec3 eye = uCameraPosition - vWorld;
+      float facing = clamp(eye.z / max(length(eye), 0.01), 0.0, 1.0);
+      float fresnel = 1.0 - facing;
+      fresnel *= fresnel;
       float sheen = smoothstep(0.1,0.95,ripple) * (1.0-smoothstep(9.0,24.0,vDepth));
-      warm = mix(warm, mix(vec3(0.63,0.85,0.88),vec3(0.22,0.39,0.60),uNight),sheen*0.15);
+      vec3 reflection = mix(vec3(0.72,0.88,0.95),vec3(0.25,0.36,0.58),uNight);
+      warm = mix(warm, reflection, 0.08 + fresnel*0.35 + sheen*0.12);
     }
   }
   // World-space fine vegetation and soil shading, not screen-space noise.
@@ -188,6 +195,7 @@ export function createWorldRenderer(canvas: HTMLCanvasElement): WorldRenderer | 
   const aspect = uniform('uAspect');
   const actorMode = uniform('uActor');
   const actorPosition = uniform('uActorPosition');
+  const cameraPosition = uniform('uCameraPosition');
   const residentPosition = uniform('uResidentPosition');
   const hasResident = uniform('uHasResident');
   const sky = uniform('uSky');
@@ -246,6 +254,13 @@ export function createWorldRenderer(canvas: HTMLCanvasElement): WorldRenderer | 
       gl.uniform2f(pitch, Math.cos(camera.pitch), Math.sin(camera.pitch));
       gl.uniform1f(aspect, canvas.width / canvas.height);
       gl.uniform3f(actorPosition, actor.x, actor.y, actor.z);
+      const horizontalDistance = camera.distance * Math.cos(camera.pitch);
+      gl.uniform3f(
+        cameraPosition,
+        camera.x + horizontalDistance * Math.sin(camera.yaw),
+        camera.y + horizontalDistance * Math.cos(camera.yaw),
+        camera.z + camera.distance * Math.sin(camera.pitch),
+      );
       gl.uniform1f(hasResident, resident ? 1 : 0);
       if (resident) gl.uniform3f(residentPosition, resident.x, resident.y, resident.z);
       gl.uniform1f(actorMode, 0);
