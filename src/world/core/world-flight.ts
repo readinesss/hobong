@@ -45,6 +45,8 @@ export function airAdvance(
     x,
     y,
     altitude,
+    // An immediate altitude-only action must not cancel the existing cruise velocity.
+    ...(directions.length === 0 ? { vx: state.vx, vy: state.vy } : {}),
     lastLand: walkable(tile) ? tile : state.lastLand,
   };
 }

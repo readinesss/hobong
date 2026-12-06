@@ -132,6 +132,8 @@ describe('compensableDays: 방법 ①, 20일 이내, 끝자리 시간은 보상�
     expect(compensableDays(L.compensation, 200, 0, 8)).toBe(20);
     expect(compensableDays(L.compensation, 120, 85, 8)).toBe(4);
     expect(compensableDays(L.compensation, 168, 200, 8)).toBe(0);
+    expect(compensableDays(L.compensation, 490 / 60, 10 / 60, 8)).toBe(1);
+    expect(compensableDays(L.compensation, 489 / 60, 10 / 60, 8)).toBe(0);
   });
 });
 

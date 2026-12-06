@@ -50,7 +50,9 @@ export function compensableDays(
   usedHours: number,
   hoursPerDay: number,
 ): number {
-  const days = Math.floor((grantedHours - usedHours) / hoursPerDay);
+  const days = Math.floor(
+    (minutesOf(grantedHours) - minutesOf(usedHours)) / minutesOf(hoursPerDay),
+  );
   return Math.max(0, Math.min(rule.maxDays, days));
 }
 
@@ -216,7 +218,7 @@ export function compensationYear(input: CompensationYearInput): CompensationYear
   const cap = Math.min(rule.maxDays, plan.capDays ?? rule.maxDays);
   /** 보상하지 않는 일수(넣었을 때)를 뺀, 보상 또는 저축할 수 있는 날의 상한(예규 (6)가) */
   const unpaidCap = (book: CompLedger) =>
-    Math.max(0, Math.floor(book.grantedHours / hpd) - (plan.unpaidDays ?? 0));
+    Math.max(0, Math.floor(minutesOf(book.grantedHours) / minutesOf(hpd)) - (plan.unpaidDays ?? 0));
   const choose = (max: number) => {
     const want = plan.compDays ?? null;
     const chosenDays = want === null ? max : Math.max(0, Math.min(max, want));
@@ -581,7 +583,7 @@ export function yearEndSplit(i: YearEndInput): YearEndSplit {
     };
   }
   const hpd = i.hoursPerDay;
-  const wholeDays = Math.floor(remaining / hpd);
+  const wholeDays = Math.floor(minutesOf(remaining) / minutesOf(hpd));
   // 끝자리는 '보상하지 않는 일수를 뺀 나머지 연가' 안의 것만 저절로 저축한다(예규 (6)가 "나머지 연가일수 중 8시간 미만의
   // 잔여연가는 자동으로 이월·저축"). 보상하지 않는 일수만큼 쓰지 못했으면 나머지는 부여 − 보상하지 않는 일수다
   const savableHours = Math.max(0, Math.min(remaining, i.grantedHours - (i.unpaidDays ?? 0) * hpd));
@@ -589,7 +591,7 @@ export function yearEndSplit(i: YearEndInput): YearEndSplit {
     i.retiringThisYear || i.autoCarryUnderDay !== true
       ? 0
       : (minutesOf(savableHours) % minutesOf(hpd)) / 60;
-  const grantedDays = Math.floor(i.grantedHours / hpd);
+  const grantedDays = Math.floor(minutesOf(i.grantedHours) / minutesOf(hpd));
   const poolDays = Math.min(wholeDays, Math.max(0, grantedDays - (i.unpaidDays ?? 0)));
   return {
     remainingHours: remaining,

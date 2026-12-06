@@ -40,7 +40,8 @@ describe('개인별 명세', () => {
     const c = appendStatement(b, { ...statement, declaredNet: null });
     if (!c) throw new Error('record');
     expect(c.length).toBe(3);
-    expect(latestStatements(c)).toHaveLength(2);
+    expect(latestStatements(c)).toEqual([c[2], c[1]]);
+    expect(latestStatements(c)[0]?.kind).toBe('actual');
     expect(appendStatement(c, c[2]!)).toBe(c);
     expect(readLife(JSON.stringify({ ...emptyLife(), payroll: c }))?.payroll).toEqual(c);
   });
