@@ -138,6 +138,11 @@ test('같은 웹 출처의 앱과 독립 월드에서 여정을 공유하고 인
   const world = readFileSync(join(ROOT, 'dist', 'world.html'));
   const server = createServer((request, response) => {
     const path = request.url?.split('?')[0];
+    if (path === '/seed.html') {
+      response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+      response.end('<!doctype html><title>Test fixture</title>');
+      return;
+    }
     if (path !== '/index.html' && path !== '/world.html') {
       response.writeHead(404).end();
       return;
@@ -151,12 +156,19 @@ test('같은 웹 출처의 앱과 독립 월드에서 여정을 공유하고 인
   try {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await independent.emulateMedia({ reducedMotion: 'reduce' });
-    await page.goto(origin + '/index.html#home');
+    // Seed before the app starts, and fix the visit date. The old fixture deliberately
+    // triggers the return dialog; close it as a real returning user would.
+    await page.clock.install({ time: new Date('2026-12-05T10:30:00+09:00') });
+    await page.goto(origin + '/seed.html');
     await page.evaluate(
       (seed) => localStorage.setItem('hobong.data', seed),
       fixture('backup-v7.json'),
     );
-    await page.reload();
+    await page.goto(origin + '/index.html#home');
+    const welcome = page.getByRole('dialog', { name: '다시 만나서 반가워요' });
+    await expect(welcome).toBeVisible();
+    await welcome.getByRole('button', { name: '확인', exact: true }).click();
+    await expect(welcome).toBeHidden();
     await page.getByRole('button', { name: '호봉월드 입장' }).click();
     await page.getByRole('button', { name: '메뉴 ☰', exact: true }).click();
     await expect(page.getByLabel('집 꾸미기')).toBeEnabled();
@@ -178,6 +190,13 @@ test('같은 웹 출처의 앱과 독립 월드에서 여정을 공유하고 인
     await independent.getByRole('button', { name: '메뉴 ☰', exact: true }).click();
     await expect(independent.getByLabel('집 꾸미기')).toHaveValue('lantern');
     await independent.getByLabel('집 꾸미기').selectOption('books');
+    await expect
+      .poll(() =>
+        independent.evaluate(
+          () => JSON.parse(localStorage.getItem('hobong.world.v1') ?? '{}').life?.decoration,
+        ),
+      )
+      .toBe('books');
     await expect(page.getByLabel('집 꾸미기')).toHaveValue('books');
     expect(
       await page.evaluate(() => JSON.parse(localStorage.getItem('hobong.data')!).data.profile),
