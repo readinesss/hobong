@@ -24,9 +24,7 @@ export function groundMesh(season: Season): Mesh {
   const water = colorOf('#72abc5');
   function color(x: number, y: number, tile: string | undefined, blend: number): V {
     const patch =
-      0.97 +
-      Math.sin(x * 0.48 + y * 0.21) * 0.035 +
-      Math.sin(y * 0.62 - x * 0.31) * 0.025;
+      0.97 + Math.sin(x * 0.48 + y * 0.21) * 0.035 + Math.sin(y * 0.62 - x * 0.31) * 0.025;
     const green = grass.map((v) => Math.min(1, v * patch)) as V;
     if (tile === '~') {
       const shallow = 0.97 + Math.sin(x * 0.77 + y * 0.65) * 0.03;
