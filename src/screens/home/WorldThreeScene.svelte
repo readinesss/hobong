@@ -31,6 +31,7 @@
   import { worldBlocks } from '../../lib/game/world-voxel.ts';
   import { roomBlocks, ROOM_POINT } from '../../lib/game/world-room.ts';
   import { safeCameraDistance } from '../../lib/game/world-camera.ts';
+  import { flightView } from '../../world/render/atmosphere.ts';
   import { cameraAngle } from '../../lib/game/world-controls.ts';
   import { cabinMesh, combineMeshes } from '../../lib/game/world-architecture.ts';
   import { natureMesh } from '../../lib/game/world-nature.ts';
@@ -257,23 +258,29 @@
     const ground = surfaceHeight(WORLD_MAP[Math.round(goal.y)]?.[Math.round(goal.x)], inRoom);
     const targetHeight = flying ? altitude : ground + 0.02;
     const portrait = surfaceSize.height > surfaceSize.width;
+    const aerial = flightView(targetHeight);
     const distance = inRoom
       ? 7
-      : zoom === 1
-        ? 52
-        : zoom > 2
+      : flying
+        ? zoom > 2
           ? 3.3
-          : flying
-            ? 8.8
+          : aerial.distance
+        : zoom === 1
+          ? 52
+          : zoom > 2
+            ? 3.3
             : portrait
               ? 5.6
               : 6.5;
     const pitch = inRoom
       ? 0.79
-      : Math.max(0.2, Math.min(1.15, (zoom > 2 ? 0.35 : 0.64) + pitchOffset));
+      : Math.max(
+          0.2,
+          Math.min(1.15, (zoom > 2 ? 0.35 : flying ? aerial.pitch : 0.64) + pitchOffset),
+        );
     const dark = night;
     const inFlight = flying;
-    const overview = !inRoom && zoom === 1;
+    const overview = !inRoom && !flying && zoom === 1;
     // Commit a single frame even when the camera controls scroll the canvas offscreen.
     // Keep continuous animation suspended until the scene is visible again.
     const reduced =
@@ -349,7 +356,7 @@
       const focus = {
         x: overview ? WORLD_WIDTH / 2 : x + 0.5,
         y: overview ? WORLD_HEIGHT / 2 : y + 0.5,
-        z: overview ? 0 : zoom > 2 ? height + 0.55 : height * 0.65 + 0.15,
+        z: overview ? 0 : zoom > 2 ? height + 0.55 : height + 0.15,
         yaw: cameraYaw,
         pitch: cameraPitch,
         distance,
@@ -468,6 +475,7 @@
         time,
         npc,
         renderTier === 'high' ? 2 : renderTier === 'low' ? 0 : 1,
+        !inRoom,
       );
       reportAngle?.(cameraYaw);
       const unsettled =

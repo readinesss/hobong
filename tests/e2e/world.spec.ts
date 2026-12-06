@@ -153,6 +153,33 @@ test('3D 그래픽과 연속 비행 조작은 화면 전환 후에도 정상 동
   await expect(map).toHaveAttribute('data-voxel', 'false');
 });
 
+test('높은 비행 고도에서 구름층을 지나 안전하게 착지한다', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await openApp(page, { seed: fixture('backup-v7.json'), hash: 'world' });
+  const map = page.getByRole('button', { name: /^탐험 지도/ });
+  const canvas = map.locator('canvas');
+  await expect(canvas).toHaveAttribute('data-renderer', /^(webgl|canvas)$/);
+  const webgl = (await canvas.getAttribute('data-renderer')) === 'webgl';
+  await holdClock(page);
+  await map.press('f');
+  await expect(map).toHaveAttribute('data-flight', 'true');
+  await page.keyboard.down('r');
+  await tick(page, 8000);
+  await page.keyboard.up('r');
+  await expect(map).toHaveAttribute('data-altitude', '40');
+  if (webgl) {
+    await expect(canvas).toHaveAttribute('data-atmosphere', 'clouds');
+    const ok = await canvas.evaluate((element: HTMLCanvasElement) => {
+      const gl = element.getContext('webgl');
+      return !!gl && !gl.isContextLost() && gl.getError() === gl.NO_ERROR;
+    });
+    expect(ok).toBe(true);
+  }
+  await map.press('f');
+  await expect(map).toHaveAttribute('data-flight', 'false');
+  await expect(map).toHaveAttribute('data-altitude', '0');
+});
+
 test('높은 그래픽 품질의 WebGL 장면은 회전과 낮밤 전환을 유지한다', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await openApp(page, { seed: fixture('backup-v7.json'), hash: 'world' });
