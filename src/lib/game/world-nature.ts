@@ -128,8 +128,8 @@ export function natureMesh(season: Season): Mesh {
             const dy = Math.sin(a);
             triangle(
               [fx - dy * 0.022, fy + dx * 0.022, h],
-              [fx + dx * 0.061, fy + dy * 0.061, h + 0.019],
               [fx + dy * 0.022, fy - dx * 0.022, h],
+              [fx + dx * 0.061, fy + dy * 0.061, h + 0.019],
               petal,
             );
           }
