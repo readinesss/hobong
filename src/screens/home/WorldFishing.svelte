@@ -2,14 +2,16 @@
   import { onMount } from 'svelte';
   let {
     count,
+    available,
     disabled = false,
     oncatch,
   }: {
     count: number;
+    available: number;
     disabled?: boolean;
-    oncatch: () => void;
+    oncatch: () => Promise<string>;
   } = $props();
-  let phase = $state<'ready' | 'waiting' | 'bite'>('ready');
+  let phase = $state<'ready' | 'waiting' | 'bite' | 'saving'>('ready');
   let timer: ReturnType<typeof setTimeout> | undefined;
   let line = $state('물가에서 천천히 낚시해요.');
 
@@ -21,7 +23,7 @@
   }
   onMount(() => {
     function pause() {
-      if (document.hidden && phase !== 'ready') cancel();
+      if (document.hidden && (phase === 'waiting' || phase === 'bite')) cancel();
     }
     document.addEventListener('visibilitychange', pause);
     return () => {
@@ -30,7 +32,7 @@
     };
   });
   function cast() {
-    if (disabled || phase !== 'ready' || count >= 3) return;
+    if (disabled || phase !== 'ready' || available === 0) return;
     phase = 'waiting';
     line = '찌가 물 위에 떠 있어요. 잠시 기다려 볼까요?';
     timer = setTimeout(() => {
@@ -38,11 +40,16 @@
       line = '물고기가 왔어요! 천천히 낚싯줄을 감아 보세요.';
     }, 1700);
   }
-  function reel() {
-    if (phase !== 'bite' || disabled || count >= 3) return;
-    phase = 'ready';
-    oncatch();
-    line = '물고기를 관찰하고 강으로 돌려보냈어요.';
+  async function reel() {
+    if (phase !== 'bite' || disabled || available === 0) return;
+    phase = 'saving';
+    try {
+      line = await oncatch();
+    } catch {
+      line = '기록을 남기지 못했어요. 다시 시도해 주세요.';
+    } finally {
+      phase = 'ready';
+    }
   }
 </script>
 
@@ -62,9 +69,14 @@
   </div>
   <p class="cap" role="status">{line}</p>
   {#if phase === 'ready'}
-    <button type="button" class="btn primary" disabled={disabled || count >= 3} onclick={cast}>
-      {count >= 3 ? '도감 완성' : '낚시하기 · 찌 던지기'}
+    {#if available === 0 && count < 3}
+      <p class="cap">이곳의 물고기는 모두 만났어요. 다른 물가도 찾아가 보세요.</p>
+    {/if}
+    <button type="button" class="btn primary" disabled={disabled || available === 0} onclick={cast}>
+      {count >= 3 ? '도감 완성' : available === 0 ? '이곳 관찰 완료' : '낚시하기 · 찌 던지기'}
     </button>
+  {:else if phase === 'saving'}
+    <p class="cap">관찰 기록을 저장하고 있어요.</p>
   {:else}
     <div class="btn-row wrap">
       <button

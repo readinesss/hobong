@@ -44,11 +44,12 @@
     type Direction,
     type Point,
   } from '../../lib/game/world.ts';
-  import { itemName } from '../../world/content/index.ts';
+  import { itemName, WORLD_ITEMS } from '../../world/content/index.ts';
 
   import {
     SEASONS,
     DECORATIONS,
+    fishAt,
     worldActivity,
     takeOff,
     flyTo,
@@ -606,6 +607,27 @@
       })
     )
       message = line;
+  }
+  async function catchFish(location: string): Promise<string> {
+    if (flight || indoors || place?.id !== location) return '다시 물가에서 낚시해 주세요.';
+    automatic = false;
+    target = null;
+    let caught = '';
+    const saved = await commit({
+      kind: 'edit',
+      apply: (current) => {
+        const fish = fishAt(location, current.life.fish)[0];
+        if (!fish) return current;
+        caught = fish;
+        return { ...current, life: worldActivity(current.life, { type: 'fish', place: location }) };
+      },
+    });
+    if (!saved) return '관찰 기록을 저장하지 못했어요. 다시 시도해 주세요.';
+    const line = caught
+      ? itemName('fish', caught) + '를 만나고 물로 돌려보냈어요!'
+      : '이곳의 물고기는 모두 기록했어요. 다른 물가도 찾아가 보세요.';
+    if (place?.id === location) message = line;
+    return line;
   }
   async function interact() {
     if (indoors) {
@@ -1203,11 +1225,15 @@
             </button>
           </div>
         {:else if place?.water}
-          <WorldFishing
-            count={living?.fish.length ?? 0}
-            disabled={!snapshot.writable}
-            oncatch={() => activity({ type: 'fish' }, '물고기를 관찰하고 기록했어요!')}
-          />
+          {@const location = place.id}
+          {#key location}
+            <WorldFishing
+              count={living?.fish.length ?? 0}
+              available={fishAt(location, living?.fish ?? []).length}
+              disabled={!snapshot.writable}
+              oncatch={() => catchFish(location)}
+            />
+          {/key}
         {/if}
       {/if}
       {#if onremember}
@@ -1223,6 +1249,20 @@
         <summary>생활 도감</summary>
         <p>정원: {gardenNames[living?.garden ?? 'empty']}</p>
         <p>물고기 관찰: {living?.fish.length ?? 0}/3</p>
+        <ul class="postcards">
+          {#each WORLD_ITEMS.filter((item) => item.kind === 'fish') as fish (fish.id)}
+            {@const found = living?.fish.some((key) => key === fish.key)}
+            <li class:collected={found}>
+              <strong>{fish.name} · {found ? '관찰 완료' : '미발견'}</strong>
+              <span class="cap">{fish.desc}</span>
+              <span class="cap">
+                서식지: {PLACES.filter((p) => fish.habitat.includes(p.id))
+                  .map((p) => p.name)
+                  .join(' · ')}
+              </span>
+            </li>
+          {/each}
+        </ul>
         <p>
           솔잎 주민: {living?.greeted ? '인사를 나눴어요' : '아직 만나지 않았어요'} · {residentActivity}
         </p>

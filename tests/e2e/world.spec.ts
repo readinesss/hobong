@@ -73,6 +73,31 @@ test('호봉월드 활공과 생활 도감은 재입장 후에도 보존된다',
   await expect(dialog.getByText('정원: 꽃이 활짝')).toBeVisible();
 });
 
+test('물결 다리의 낚시 관찰은 도감에 저장되고 다른 물가로 안내한다', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await openApp(page, { seed: fixture('backup-v7.json'), hash: 'world' });
+  const before = (await storedData(page))?.profile;
+  const map = page.getByRole('button', { name: /^탐험 지도/ });
+  await menu(page);
+  await page.getByRole('button', { name: '2D 지도 보기' }).click();
+  for (let i = 0; i < 2; i += 1) await map.press('ArrowDown');
+  for (let i = 0; i < 6; i += 1) await map.press('ArrowRight');
+  await expect(map).toHaveAttribute('data-world-x', '7');
+  await expect(map).toHaveAttribute('data-world-y', '3');
+  const fishing = page.getByRole('region', { name: '강변 낚시' });
+  await fishing.getByRole('button', { name: '낚시하기 · 찌 던지기' }).click();
+  await tick(page, 1800);
+  await fishing.getByRole('button', { name: '낚싯줄 감기' }).click();
+  await expect(fishing.getByRole('status')).toContainText('은빛 물고기');
+  await expect(fishing.getByRole('button', { name: '이곳 관찰 완료' })).toBeDisabled();
+  await expect(fishing.getByText('다른 물가도 찾아가 보세요.', { exact: false })).toBeVisible();
+  await page.reload();
+  await menu(page);
+  await page.getByText('생활 도감', { exact: true }).click();
+  await expect(page.getByText('은빛 물고기 · 관찰 완료', { exact: true })).toBeVisible();
+  expect((await storedData(page))?.profile).toEqual(before);
+});
+
 test('입체 월드와 평면 지도 전환은 위치와 조작을 보존한다', async ({ page }) => {
   await openApp(page, { seed: fixture('backup-v7.json'), hash: 'home' });
   await page.getByRole('button', { name: '호봉월드 입장' }).click();

@@ -5,19 +5,19 @@
       "id": "fish.silver",
       "name": "은빛 물고기",
       "desc": "햇빛을 받으면 비늘이 반짝여요.",
-      "habitat": ["place.bridge", "place.shore", "place.lake"]
+      "habitat": ["place.bridge", "place.shore"]
     },
     {
       "id": "fish.gold",
       "name": "금빛 물고기",
       "desc": "천천히 헤엄치며 물풀 사이를 지나가요.",
-      "habitat": ["place.bridge", "place.shore", "place.lake"]
+      "habitat": ["place.shore"]
     },
     {
       "id": "fish.blue",
       "name": "푸른 물고기",
       "desc": "깊은 물을 좋아하는 조용한 물고기예요.",
-      "habitat": ["place.bridge", "place.shore", "place.lake"]
+      "habitat": ["place.lake"]
     },
     {
       "id": "decor.plain",
