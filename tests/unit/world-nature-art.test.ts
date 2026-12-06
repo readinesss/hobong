@@ -64,6 +64,23 @@ describe('world nature art', () => {
     expect(visibleNature(chunk, [4, 4, 10], 0, Math.PI / 2, 0)).toBe(true);
   });
 
+  it('keeps actual chunk geometry inside the conservative culling volume', () => {
+    for (const season of ['spring', 'winter'] as const) {
+      const lod = natureLod(season);
+      for (const range of lod.ranges) {
+        for (let i = range.nearStart; i < range.nearStart + range.nearCount; i += 1) {
+          const x = lod.mesh[i * 6]!;
+          const y = lod.mesh[i * 6 + 1]!;
+          const z = lod.mesh[i * 6 + 2]!;
+          const dx = x - range.x - range.width / 2;
+          const dy = y - range.y - range.height / 2;
+          const radius = Math.hypot(range.width / 2 + 1, range.height / 2 + 1, 1.7);
+          if (Math.hypot(dx, dy, z - 1.5) > radius) throw new Error('chunk bound');
+        }
+      }
+    }
+  });
+
   it('generates deterministic finite seasonal meshes within a bounded triangle budget', () => {
     const spring = natureMesh('spring');
     const winter = natureMesh('winter');

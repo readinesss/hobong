@@ -38,6 +38,7 @@
   import type { Vec } from '../../lib/game/world-leg-ik.ts';
   import { createGait, gaitTooFar, stepGait, type Gait } from '../../world/render/gait.ts';
   import {
+    blinkWeight,
     createBirdRig,
     skinBird,
     type Clip,
@@ -419,7 +420,7 @@
           time,
           previous: previousClip,
           blend: reduced ? 1 : Math.min(1, (now - clipStarted) / 220),
-          blink: look.canBlink && !reduced && time % 4.7 > 4.55,
+          blinkWeight: look.canBlink && !reduced ? blinkWeight(time) : 0,
           feet,
           bank,
           mood,
@@ -453,6 +454,7 @@
           skinBird(npcRig, {
             clip: movingNPC ? 'walk' : 'idle',
             time,
+            blinkWeight: reduced ? 0 : blinkWeight(time + 1.7),
             stridePhase: residentStride,
           }),
         );

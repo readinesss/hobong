@@ -3,6 +3,7 @@ import type { Look } from '../../src/lib/character/look.ts';
 import { characterRules } from '../../src/lib/character/rules.ts';
 import { rigProps } from '../../src/lib/game/world-rig-props.ts';
 import {
+  blinkWeight,
   boneTransforms,
   createBirdRig,
   flightRhythm,
@@ -74,6 +75,36 @@ describe('호봉월드 3D 리깅', () => {
     for (const time of [0, 0.6, 2.1, 3, 4.6]) {
       expect(skinBird(rig, { clip: 'fly', time }).every(Number.isFinite)).toBe(true);
     }
+  });
+
+  it('눈이 머리의 로컬 축을 따라 닫히고 열리며 몸통은 변하지 않는다', () => {
+    expect(blinkWeight(0)).toBe(0);
+    expect(blinkWeight(4.53)).toBeCloseTo(1);
+    expect(blinkWeight(4.7)).toBe(0);
+    expect(blinkWeight(NaN)).toBe(0);
+    for (let i = 0; i < 470; i += 1) {
+      expect(Math.abs(blinkWeight(i / 100) - blinkWeight((i + 1) / 100))).toBeLessThan(0.16);
+    }
+    const rig = createBirdRig(look(forms[3]!), characterRules.palette);
+    const pose = { clip: 'fly' as const, time: 1.2, bank: 0.4 };
+    const eye = JOINTS.indexOf('eyeL');
+    const transform = boneTransforms(rig, pose)[eye]!;
+    skinBird(rig, pose);
+    const before = Array.from(rig.skinned);
+    skinBird(rig, { ...pose, blinkWeight: 1 });
+    const after = rig.skinned;
+    const localUp = [transform.r[2], transform.r[5], transform.r[8]];
+    const project = (vertices: ArrayLike<number>, at: number) =>
+      localUp.reduce((sum, v, k) => sum + v! * (vertices[at + k]! - transform.p[k]!), 0);
+    for (const [i, vertex] of rig.vertices.entries()) {
+      const at = i * 6;
+      if (vertex.a === eye) {
+        expect(project(after, at)).toBeCloseTo(project(before, at) * 0.12, 6);
+      } else if (vertex.a !== JOINTS.indexOf('eyeR')) {
+        expect(Array.from(after.slice(at, at + 3))).toEqual(before.slice(at, at + 3));
+      }
+    }
+    expect(after.every(Number.isFinite)).toBe(true);
   });
 
   it('관절 회전이 자식 관절로 전달되고 클립 혼합의 양 끝이 일치한다', () => {
