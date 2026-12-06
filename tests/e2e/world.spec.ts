@@ -164,10 +164,15 @@ test('높은 그래픽 품질의 WebGL 장면은 회전과 낮밤 전환을 유�
   await menu(page);
   await page.getByLabel('그래픽 품질').selectOption('high');
   await expect(canvas).toHaveAttribute('data-quality', 'high');
+  await expect(canvas).toHaveAttribute('data-static-shadows', /^(active|unavailable)$/);
+  if (page.context().browser()?.browserType().name() === 'chromium') {
+    await expect(canvas).toHaveAttribute('data-static-shadows', 'active');
+  }
   await page.getByRole('button', { name: '카메라 회전', exact: true }).click();
   await page.getByRole('button', { name: '밤 풍경 보기' }).click();
   await expect(canvas).toHaveAttribute('data-renderer', 'webgl');
   await expect(canvas).toHaveClass(/night/);
+  await expect(canvas).toHaveAttribute('data-static-shadows', 'off');
   const ok = await canvas.evaluate((element: HTMLCanvasElement) => {
     const gl = element.getContext('webgl');
     return !!gl && !gl.isContextLost() && gl.getError() === gl.NO_ERROR;

@@ -1,4 +1,5 @@
 import type { Mesh } from './world-mesh.ts';
+import { LIGHT_CLIP, createStaticShadowMap } from './world-shadows.ts';
 
 export interface Camera3D {
   x: number;
@@ -30,6 +31,8 @@ uniform mediump float uActor;
 varying vec3 vColor;
 varying float vDepth;
 varying mediump vec3 vWorld;
+varying mediump vec3 vLight;
+${LIGHT_CLIP}
 void main() {
   vec3 p = aPosition;
   if (uNature > 0.5) {
@@ -53,6 +56,7 @@ void main() {
   vColor = aColor;
   vDepth = depth;
   vWorld = p + uOffset;
+  vLight = lightClip(vWorld) * 0.5 + 0.5;
 }
 `;
 const FRAGMENT = `
@@ -66,9 +70,17 @@ uniform vec3 uCameraPosition;
 uniform vec3 uResidentPosition;
 uniform float uHasResident;
 uniform float uQuality;
+uniform sampler2D uShadowMap;
+uniform float uShadowEnabled;
 varying vec3 vColor;
 varying float vDepth;
 varying mediump vec3 vWorld;
+varying mediump vec3 vLight;
+float shadowTap(vec2 offset) {
+  vec2 packed = texture2D(uShadowMap, vLight.xy + offset / 1024.0).rg;
+  float depth = packed.x + packed.y / 255.0;
+  return step(depth + 0.0028, vLight.z);
+}
 void main() {
   vec3 light = mix(vec3(1.0, 0.98, 0.94), vec3(0.51, 0.63, 0.89), uNight);
   float fog = smoothstep(15.0, 60.0, vDepth);
@@ -113,6 +125,14 @@ void main() {
     float neighborShadow = (1.0-smoothstep(0.09,0.34,length(vWorld.xy-uResidentPosition.xy))) *
       (1.0-smoothstep(0.16,0.48,vWorld.z)) * 0.22;
     shadow = max(shadow, neighborShadow);
+  }
+  // Static buildings and trees cast a soft directional shadow on the scene.
+  if (uShadowEnabled > 0.5 && vDepth < 30.0 &&
+      all(greaterThan(vLight, vec3(0.004))) && all(lessThan(vLight, vec3(0.996)))) {
+    float shade = (shadowTap(vec2(-0.7,-0.7)) + shadowTap(vec2(0.7,-0.7)) +
+      shadowTap(vec2(-0.7,0.7)) + shadowTap(vec2(0.7,0.7))) * 0.25;
+    shade *= 1.0 - smoothstep(23.0,30.0,vDepth);
+    warm *= mix(vec3(1.0),vec3(0.66,0.73,0.84),shade);
   }
   gl_FragColor = vec4(mix(warm*(1.0-shadow), uSky, fog * 0.92), 1.0);
 }
@@ -203,6 +223,11 @@ export function createWorldRenderer(canvas: HTMLCanvasElement): WorldRenderer | 
   const timeMode = uniform('uTime');
   const nightMode = uniform('uNight');
   const qualityMode = uniform('uQuality');
+  const shadowEnabled = uniform('uShadowEnabled');
+  const shadowSampler = uniform('uShadowMap');
+  let staticShadow: ReturnType<typeof createStaticShadowMap>;
+  let shadowAttempted = false;
+  let shadowDirty = true;
   let terrainCount = 0;
   let actorCount = 0;
   let natureCount = 0;
@@ -227,10 +252,16 @@ export function createWorldRenderer(canvas: HTMLCanvasElement): WorldRenderer | 
   gl.enableVertexAttribArray(color);
   return {
     terrain(mesh) {
-      if (!disposed) terrainCount = upload(terrainBuffer, mesh);
+      if (!disposed) {
+        terrainCount = upload(terrainBuffer, mesh);
+        shadowDirty = true;
+      }
     },
     nature(mesh) {
-      if (!disposed) natureCount = upload(natureBuffer, mesh);
+      if (!disposed) {
+        natureCount = upload(natureBuffer, mesh);
+        shadowDirty = true;
+      }
     },
     companion(mesh) {
       if (!disposed) actorCount = upload(actorBuffer, mesh, true);
@@ -240,6 +271,29 @@ export function createWorldRenderer(canvas: HTMLCanvasElement): WorldRenderer | 
     },
     draw(camera, actor, night, time = 0, resident, quality = 1) {
       if (disposed || gl.isContextLost()) return;
+      const wantsShadow = quality > 1.5 && !night;
+      if (wantsShadow && !shadowAttempted) {
+        shadowAttempted = true;
+        staticShadow = createStaticShadowMap(gl);
+      }
+      if (wantsShadow && staticShadow && shadowDirty) {
+        staticShadow.render(
+          [
+            [terrainBuffer, terrainCount],
+            [natureBuffer, natureCount],
+          ],
+          [position, color],
+        );
+        shadowDirty = false;
+      }
+      gl.useProgram(program);
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, staticShadow?.texture ?? null);
+      gl.uniform1i(shadowSampler, 0);
+      const castsShadow = wantsShadow && !!staticShadow && !shadowDirty;
+      gl.uniform1f(shadowEnabled, castsShadow ? 1 : 0);
+      const shadowState = wantsShadow ? (castsShadow ? 'active' : 'unavailable') : 'off';
+      if (canvas.dataset.staticShadows !== shadowState) canvas.dataset.staticShadows = shadowState;
       const tint: [number, number, number] = night ? [0.13, 0.19, 0.31] : [0.62, 0.78, 0.82];
       gl.viewport(0, 0, canvas.width, canvas.height);
       gl.clearColor(0, 0, 0, 0);
@@ -287,6 +341,7 @@ export function createWorldRenderer(canvas: HTMLCanvasElement): WorldRenderer | 
       gl.deleteBuffer(actorBuffer);
       gl.deleteBuffer(natureBuffer);
       gl.deleteBuffer(residentBuffer);
+      staticShadow?.dispose();
       gl.deleteProgram(program);
     },
   };
