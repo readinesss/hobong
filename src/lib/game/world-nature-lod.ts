@@ -1,6 +1,6 @@
 import type { Season } from './world-life.ts';
 import type { Mesh } from './world-mesh.ts';
-import { natureMesh } from './world-nature.ts';
+import { natureChunkMesh } from './world-nature.ts';
 import { WORLD_HEIGHT, WORLD_WIDTH } from './world.ts';
 
 export interface NatureRange {
@@ -33,8 +33,8 @@ export function natureLod(season: Season): NatureLod {
       const width = Math.min(size, WORLD_WIDTH - x);
       const height = Math.min(size, WORLD_HEIGHT - y);
       const bounds = { x, y, width, height };
-      const a = natureMesh(season, bounds);
-      const b = natureMesh(season, bounds, true);
+      const a = natureChunkMesh(season, bounds);
+      const b = natureChunkMesh(season, bounds, true);
       ranges.push({
         ...bounds,
         nearStart: fullCount,

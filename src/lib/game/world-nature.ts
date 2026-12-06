@@ -37,9 +37,13 @@ export function flowerSites(x: number, y: number, season: Season): Pair[] {
 }
 
 /** Explicit low-poly natural geometry; the collision grid remains unchanged. */
-export function natureMesh(
+export function natureMesh(season: Season): Mesh {
+  return natureChunkMesh(season, { x: 0, y: 0, width: WORLD_WIDTH, height: WORLD_HEIGHT });
+}
+
+export function natureChunkMesh(
   season: Season,
-  bounds = { x: 0, y: 0, width: WORLD_WIDTH, height: WORLD_HEIGHT },
+  bounds: { x: number; y: number; width: number; height: number },
   distant = false,
 ): Mesh {
   const out: number[] = [];
