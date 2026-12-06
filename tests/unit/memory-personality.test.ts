@@ -31,6 +31,22 @@ describe('추억에서 발견하는 호봉이의 성격', () => {
     expect(JSON.stringify(records)).toBe(before);
   });
 
+  it('미래와 교감 날짜에 없는 행동은 성격에 반영하지 않는다', () => {
+    const records: Memory[] = [
+      { day: '2026-12-03', action: 'care' },
+      { day: '2026-12-01', action: 'learn' },
+      { day: '2026-12-02', action: 'learn' },
+      { day: '2027-01-01', action: 'play' },
+      { day: '2027-01-02', action: 'play' },
+      { day: '2026-12-04', action: 'play' },
+    ];
+    const days = ['2026-12-01', '2026-12-02', '2026-12-03', '2027-01-01', '2027-01-02'];
+    const before = JSON.stringify(records);
+    expect(memoryPersonality(records, { days, today: '2026-12-06' })).toBe('curious');
+    expect(memoryPersonality(records, { days, today: '2026-12-02' })).toBeNull();
+    expect(JSON.stringify(records)).toBe(before);
+  });
+
   it('사용자가 선택해야만 발견한 성격을 자율 행동에 반영한다', () => {
     const nest = { ...newNest(), personality: 'curious' as const };
     expect(effectivePersonality(nest, 'lively')).toBe('curious');

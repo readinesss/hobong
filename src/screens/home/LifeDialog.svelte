@@ -131,7 +131,9 @@
   const minutes = $derived(workMinutes({ ...work, rest: work.rest ?? null }));
   const todayDone = $derived(data.days.includes(clock.today));
   const career = $derived(recordedCareer(data.history, data.current, clock.today));
-  const discovered = $derived(memoryPersonality(data.memories));
+  const discovered = $derived(
+    memoryPersonality(data.memories, { days: data.days, today: clock.today }),
+  );
   const personality = $derived(effectivePersonality(prefs.value.nest, discovered));
   const style = $derived(
     mainPlayStyle(

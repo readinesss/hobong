@@ -1,5 +1,6 @@
 import type { CareAction, Memory } from './life.ts';
 import type { NestState, Personality } from './nest.ts';
+import { recentMemories } from './recent-memories.ts';
 
 const STYLE: Record<CareAction, Personality> = {
   care: 'calm',
@@ -9,8 +10,13 @@ const STYLE: Record<CareAction, Personality> = {
 };
 
 /** 최근 30개의 기록일만 본다. 미접속 기간에는 기록 자체가 줄지 않는다. */
-export function memoryPersonality(memories: readonly Memory[]): Personality | null {
-  const recent = memories.slice(-30);
+export function memoryPersonality(
+  memories: readonly Memory[],
+  context?: { days: readonly string[]; today: string },
+): Personality | null {
+  const recent = context
+    ? recentMemories(memories, context.days, context.today)
+    : memories.slice(-30);
   if (recent.length < 3) return null;
   const counts: Record<Personality, number> = { calm: 0, lively: 0, curious: 0 };
   for (const memory of recent) counts[STYLE[memory.action]] += 1;

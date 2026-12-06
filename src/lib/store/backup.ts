@@ -4,6 +4,7 @@
  */
 import type { Ymd } from '../calc/date.ts';
 import { migrateEnvelope } from './migrate.ts';
+import { exceedsUtf8Limit } from './utf8-limit.ts';
 import { APP_ID, SCHEMA_VERSION, type Envelope, type Settings, type UserData } from './schema.ts';
 import { validateUserData, type ProfileContext } from './validate.ts';
 
@@ -48,7 +49,7 @@ export function parseBackup(text: string, ctx: ParseContext): ParseResult {
   if (typeof text !== 'string' || text.trim().length === 0) {
     return { ok: false, reason: '파일이 비어 있어요.', details: [] };
   }
-  if (text.length > MAX_BACKUP_BYTES) {
+  if (exceedsUtf8Limit(text, MAX_BACKUP_BYTES)) {
     return {
       ok: false,
       reason: '파일이 너무 커요. 임용정보 패키지 파일이 맞는지 확인해 주세요.',

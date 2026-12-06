@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { bond, emptyLife, emptyWork, recordWork } from '../../src/lib/character/life.ts';
 import { newNest, changeNest } from '../../src/lib/character/nest.ts';
+import { exceedsUtf8Limit } from '../../src/lib/store/utf8-limit.ts';
 import {
   exportCompanion,
   inspectCompanion,
@@ -105,6 +106,14 @@ describe('동반자 패키지', () => {
     const nestIncoming = inspectCompanion(exportCompanion(emptyLife(), { nest: leaf }));
     if (!nestIncoming) throw new Error('invalid');
     expect(mergeCompanion(emptyLife(), { nest: sun }, nestIncoming)).toBeNull();
+  });
+  it('한글과 이모지의 실제 UTF-8 바이트 제한을 검사한다', () => {
+    expect(exceedsUtf8Limit('가🐦a', 8)).toBe(false);
+    expect(exceedsUtf8Limit('가🐦a', 7)).toBe(true);
+    expect(exceedsUtf8Limit('\ud800', 3)).toBe(false);
+    const raw = exportCompanion(emptyLife(), {});
+    const oversized = raw.slice(0, -1) + ',"extra":"' + '가'.repeat(1_000_001) + '"}';
+    expect(inspectCompanion(oversized)).toBeNull();
   });
   it('미래 버전과 변조된 알 상태를 거부한다', () => {
     expect(inspectCompanion('{"format":"hobong-companion","version":2}')).toBeNull();

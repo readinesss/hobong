@@ -54,6 +54,10 @@ class LifeStore {
         return;
       }
       localStorage.setItem(LIFE_KEY, next);
+      if (localStorage.getItem(LIFE_KEY) !== next) {
+        this.status = 'conflict';
+        return;
+      }
       this.#base = next;
       this.#pending = false;
       this.status = 'saved';
