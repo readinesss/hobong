@@ -31,7 +31,8 @@ export function airAdvance(
   const length = Math.hypot(dx, dy) || 1;
   const scale = (seconds * AIR_SPEED) / length;
   const tileBefore = airTile(state);
-  const requested = Math.max(1.2, Math.min(5, state.altitude + rise * seconds * 2));
+  const vertical = Number.isFinite(rise) ? rise : 0;
+  const requested = Math.max(1.2, Math.min(5, state.altitude + vertical * seconds * 2));
   const altitude =
     WORLD_MAP[tileBefore.y]?.[tileBefore.x] === '#'
       ? Math.max(CANOPY_CLEARANCE, requested)
@@ -89,7 +90,8 @@ function airCruiseVector(state: AirState, input: Point, dt: number, rise: number
   let vy = (state.vy ?? 0) + (dy * AIR_SPEED - (state.vy ?? 0)) * ease;
   if (Math.abs(vx) < 0.035) vx = 0;
   if (Math.abs(vy) < 0.035) vy = 0;
-  const requestedAltitude = Math.max(1.2, Math.min(5, state.altitude + rise * seconds * 2));
+  const vertical = Number.isFinite(rise) ? rise : 0;
+  const requestedAltitude = Math.max(1.2, Math.min(5, state.altitude + vertical * seconds * 2));
   const current = airTile(state);
   const altitude =
     WORLD_MAP[current.y]?.[current.x] === '#'

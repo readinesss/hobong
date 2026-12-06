@@ -8,6 +8,7 @@ export function stickVector(x: number, y: number): Point {
 }
 
 export function rotateStick(v: Point, angle: number): Point {
+  if (!Number.isFinite(angle)) return { x: 0, y: 0 };
   return {
     x: v.x * Math.cos(angle) + v.y * Math.sin(angle),
     y: -v.x * Math.sin(angle) + v.y * Math.cos(angle),

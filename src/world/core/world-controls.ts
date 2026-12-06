@@ -14,6 +14,7 @@ export function cameraAngle(yaw: number): number {
 
 /** Inverse horizontal projection: screen right = (cos,-sin), down = (sin,cos). */
 export function screenVector(directions: readonly Direction[], angle = 0): Point {
+  if (!Number.isFinite(angle)) return { x: 0, y: 0 };
   let x = 0;
   let y = 0;
   for (const direction of new Set(directions)) {
