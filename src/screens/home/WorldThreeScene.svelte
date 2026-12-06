@@ -1,6 +1,14 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import {
+    angleStep,
+    approachDistance,
+    delightActive,
+    delightAt,
+    smoothing,
+    visualDelta,
+  } from '../../world/render/motion.ts';
+  import {
     createAdaptiveQuality,
     renderSize,
     type QualityMode,
@@ -171,7 +179,9 @@
       renderer = null;
     }
     function visibility() {
-      visible = !document.hidden && inView;
+      const next = !document.hidden && inView;
+      if (!next) lastFrame = 0;
+      visible = next;
     }
     document.addEventListener('visibilitychange', visibility);
     visibility();
@@ -275,9 +285,6 @@
       }
     }
     let frame = 0;
-    function angleStep(from: number, to: number, t: number) {
-      return from + Math.atan2(Math.sin(to - from), Math.cos(to - from)) * t;
-    }
     function draw(now: number) {
       if (!engine || document.hidden || !displayed) return;
       const pendingMove = Math.hypot(goal.x - displayed.x, goal.y - displayed.y) > 0.015;
@@ -285,7 +292,9 @@
         Math.abs(Math.sin((cameraYaw - wanted) / 2)) > 0.005 ||
         Math.abs(height - targetHeight) > 0.01 ||
         Math.abs(cameraPitch - pitch) > 0.005;
-      const active = inFlight || clip !== 'idle' || zoom > 2 || pendingMove || cameraMoving;
+      const emotional = pleased && delightActive(now - pleasedStart);
+      const active =
+        inFlight || clip !== 'idle' || zoom > 2 || pendingMove || cameraMoving || emotional;
       const frameInterval = active ? 32 : 80;
       if (!reduced && now - lastRender < frameInterval) {
         frame = requestAnimationFrame(draw);
@@ -296,9 +305,9 @@
         const next = cadence.observe(now, active && !reduced);
         if (next) autoTier = next;
       }
-      const dt = Math.max(0.016, Math.min(0.08, (now - lastFrame) / 1000));
+      const dt = visualDelta(now, lastFrame);
       lastFrame = now;
-      const t = reduced ? 1 : 1 - Math.exp(-dt * 14);
+      const t = smoothing(dt, reduced);
       const dx = goal.x - displayed.x;
       const dy = goal.y - displayed.y;
       const length = Math.hypot(dx, dy);
@@ -329,10 +338,7 @@
         distance,
       };
       const clearDistance = overview || inRoom ? distance : safeCameraDistance(focus);
-      cameraDistance = Math.min(
-        clearDistance,
-        cameraDistance + (clearDistance - cameraDistance) * t,
-      );
+      cameraDistance = approachDistance(cameraDistance, clearDistance, t);
       const moving = Math.hypot(goal.x - x, goal.y - y) > 0.015;
       const desired: Clip = inFlight
         ? height < targetHeight - 0.35
@@ -351,13 +357,7 @@
         clipStarted = now;
       }
       const time = reduced ? 0 : now / 1000;
-      const delight = pleased
-        ? Math.min(
-            1,
-            Math.max(0, (now - pleasedStart) / 120),
-            Math.max(0, (1500 - (now - pleasedStart)) / 250),
-          )
-        : 0;
+      const delight = pleased ? delightAt(now - pleasedStart) : 0;
       let feet: [Vec, Vec] | undefined;
       if (inRoom || inFlight || height > ground + 0.15 || rig.egg || reduced) {
         plants = null;
@@ -480,7 +480,7 @@
         Math.abs(Math.sin((cameraYaw - wanted) / 2)) > 0.005 ||
         Math.abs(cameraPitch - pitch) > 0.005 ||
         Math.abs(Math.sin((heading - facing) / 2)) > 0.005;
-      if (!reduced && (unsettled || inFlight || !overview || (pleased && delight > 0)))
+      if (!reduced && (unsettled || inFlight || !overview || emotional))
         frame = requestAnimationFrame(draw);
     }
     draw(performance.now());
