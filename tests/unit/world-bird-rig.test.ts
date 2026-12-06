@@ -5,6 +5,7 @@ import { rigProps } from '../../src/lib/game/world-rig-props.ts';
 import {
   boneTransforms,
   createBirdRig,
+  flightRhythm,
   JOINTS,
   skinBird,
   type Clip,
@@ -55,6 +56,23 @@ describe('호봉월드 3D 리깅', () => {
           expect(animated).toBeCloseTo(len, 6);
         }
       }
+    }
+  });
+
+  it('날갯짓과 활공이 부드럽게 이어지며 기존 비행 관절을 유지한다', () => {
+    expect(flightRhythm(0).power).toBe(1);
+    expect(flightRhythm(3).glide).toBe(1);
+    expect(flightRhythm(3).power).toBeCloseTo(0.12);
+    expect(flightRhythm(4.8)).toEqual(flightRhythm(0));
+    expect(flightRhythm(NaN)).toEqual(flightRhythm(0));
+    for (let i = 0; i < 480; i += 1) {
+      const a = flightRhythm(i / 100);
+      const b = flightRhythm((i + 1) / 100);
+      expect(Math.abs(a.glide - b.glide)).toBeLessThan(0.03);
+    }
+    const rig = createBirdRig(look(forms[3]!), characterRules.palette);
+    for (const time of [0, 0.6, 2.1, 3, 4.6]) {
+      expect(skinBird(rig, { clip: 'fly', time }).every(Number.isFinite)).toBe(true);
     }
   });
 

@@ -520,13 +520,26 @@ export interface RigPose {
   /** Travel-distance-driven cycle; omitted for idle and existing callers. */
   stridePhase?: number;
 }
+/** A smooth flap/glide rhythm; takeoff keeps full wing power and landing spreads wings. */
+export function flightRhythm(time: number) {
+  const t = Number.isFinite(time) ? time : 0;
+  const cycle = ((t % 4.8) + 4.8) % 4.8;
+  const glide =
+    smooth(Math.max(0, Math.min(1, (cycle - 1.8) / 0.65))) *
+    smooth(Math.max(0, Math.min(1, (4.55 - cycle) / 0.65)));
+  return { glide, power: 1 - glide * 0.88 };
+}
+
 function angles(name: Joint, clip: Clip, t: number, stridePhase?: number): V {
   const side = name.endsWith('L') ? -1 : 1;
   const wave = Math.sin(stridePhase ?? t * 9);
-  const flap = Math.sin(t * 8);
+  const rhythm = flightRhythm(t);
+  const glide = clip === 'fly' ? rhythm.glide : 0;
+  const power = clip === 'fly' ? rhythm.power : 1;
+  const flap = Math.sin(t * 8) * power;
   if (name === 'body') {
     const pitch = { idle: 0, walk: 0, takeoff: -0.12, fly: -0.2, land: 0.17, rest: 0.12 };
-    return [pitch[clip], clip === 'walk' ? wave * 0.035 : 0, 0];
+    return [pitch[clip] + glide * 0.11, clip === 'walk' ? wave * 0.035 : 0, 0];
   }
   if (name === 'head')
     return [
@@ -538,7 +551,11 @@ function angles(name: Joint, clip: Clip, t: number, stridePhase?: number): V {
   if (name.startsWith('feather')) {
     const s = name.includes('L') ? -1 : 1;
     const n = Number(name.slice(-1));
-    return [0, s * (clip === 'fly' ? 0.12 * Math.sin(t * 8 - n * 0.55) : 0.06), s * n * 0.08];
+    return [
+      0,
+      s * (clip === 'fly' ? 0.12 * Math.sin(t * 8 - n * 0.55) * power : 0.06),
+      s * n * (0.08 + glide * 0.035),
+    ];
   }
   if (name.startsWith('tail') && name !== 'tail') {
     const n = Number(name.slice(-1)) - 2;
@@ -550,7 +567,7 @@ function angles(name: Joint, clip: Clip, t: number, stridePhase?: number): V {
       0,
       side *
         (clip === 'fly' || clip === 'takeoff'
-          ? flap * 0.85
+          ? flap * 0.85 - glide * 0.12
           : clip === 'land'
             ? -0.38
             : 0.9 + (clip === 'walk' ? wave * 0.08 : 0.05)),
@@ -560,13 +577,18 @@ function angles(name: Joint, clip: Clip, t: number, stridePhase?: number): V {
     const flying = clip === 'fly' || clip === 'takeoff';
     return [
       0,
-      side * (flying ? 0.16 + Math.sin(t * 8 - 0.48) * 0.35 : clip === 'land' ? 0.1 : 0.25),
+      side *
+        (flying
+          ? 0.16 + Math.sin(t * 8 - 0.48) * 0.35 * power - glide * 0.12
+          : clip === 'land'
+            ? 0.1
+            : 0.25),
       side * 0.12,
     ];
   }
   if (name.startsWith('wrist')) {
     const flying = clip === 'fly' || clip === 'takeoff';
-    return [0, side * (flying ? Math.sin(t * 8 - 0.9) * 0.3 : 0.16), 0];
+    return [0, side * (flying ? Math.sin(t * 8 - 0.9) * 0.3 * power : 0.16), 0];
   }
   if (name.startsWith('hip')) {
     const pitch = {
@@ -625,7 +647,8 @@ export function boneTransforms(rig: BirdRig, pose: RigPose): Transform[] {
   const transforms: Transform[] = [];
   const rootHeight = (clip: Clip) => {
     if (clip === 'walk') return Math.abs(Math.sin(pose.stridePhase ?? pose.time * 9)) * 0.025;
-    if (clip === 'fly' || clip === 'takeoff') return Math.sin(pose.time * 8) * 0.025;
+    if (clip === 'fly' || clip === 'takeoff')
+      return Math.sin(pose.time * 8) * 0.025 * (clip === 'fly' ? flightRhythm(pose.time).power : 1);
     if (clip === 'rest') return -0.045;
     if (clip === 'land') return -0.025;
     return Math.sin(pose.time * 2.5) * 0.007;
