@@ -29,12 +29,25 @@ uniform mediump float uTime;
 uniform float uDistance;
 uniform float uAspect;
 uniform mediump float uActor;
+uniform float uSkyMode;
 varying vec3 vColor;
 varying float vDepth;
 varying mediump vec3 vWorld;
 varying mediump vec3 vLight;
 ${LIGHT_CLIP}
 void main() {
+  if (uSkyMode > 0.5) {
+    vec2 screen = aPosition.xy * vec2(uAspect,1.0)/1.8;
+    vec3 forward = vec3(-uAngle.y*uPitch.x,-uAngle.x*uPitch.x,-uPitch.y);
+    vec3 right = vec3(uAngle.x,-uAngle.y,0.0);
+    vec3 up = vec3(-uAngle.y*uPitch.y,-uAngle.x*uPitch.y,uPitch.x);
+    vWorld = forward + right*screen.x + up*screen.y;
+    vColor = vec3(0.0);
+    vDepth = 150.0;
+    vLight = vec3(0.0);
+    gl_Position = vec4(aPosition.xy,1.0,1.0);
+    return;
+  }
   vec3 p = aPosition;
   if (uNature > 0.5) {
     float sway = smoothstep(0.35, 1.6, p.z);
@@ -75,6 +88,7 @@ uniform float uCloud;
 uniform float uOutdoor;
 uniform sampler2D uShadowMap;
 uniform float uShadowEnabled;
+uniform float uSkyMode;
 varying vec3 vColor;
 varying float vDepth;
 varying mediump vec3 vWorld;
@@ -85,6 +99,23 @@ float shadowTap(vec2 offset) {
   return step(depth + 0.0028, vLight.z);
 }
 void main() {
+  if (uSkyMode > 0.5) {
+    vec3 ray = normalize(vWorld);
+    float altitude = smoothstep(5.0,40.0,uCameraPosition.z);
+    float zenith = sqrt(max(0.0,ray.z));
+    vec3 horizon = mix(vec3(0.79,0.88,0.88),vec3(0.65,0.80,0.92),altitude);
+    vec3 blue = mix(vec3(0.34,0.60,0.82),vec3(0.12,0.37,0.69),altitude);
+    vec3 daySky = mix(horizon,blue,zenith);
+    float sunward = max(0.0,dot(ray,vec3(-0.403,0.323,0.857)));
+    daySky = mix(daySky,vec3(1.0,0.91,0.69),pow(sunward,16.0)*0.58);
+    daySky = mix(daySky,vec3(1.0,0.98,0.88),smoothstep(0.9985,0.9997,sunward));
+    vec3 nightSky = mix(vec3(0.23,0.34,0.49),vec3(0.035,0.075,0.18),zenith);
+    float moon = dot(ray,vec3(0.45,-0.45,0.771));
+    nightSky += vec3(0.22,0.25,0.30)*pow(max(0.0,moon),32.0);
+    nightSky = mix(nightSky,vec3(0.93,0.94,0.84),smoothstep(0.998,0.9995,moon));
+    gl_FragColor = vec4(mix(daySky,nightSky,uNight),1.0);
+    return;
+  }
   vec3 light = mix(vec3(1.0, 0.98, 0.94), vec3(0.51, 0.63, 0.89), uNight);
   float heightAir = smoothstep(5.0, 40.0, uCameraPosition.z) * uOutdoor;
   float fog = smoothstep(15.0, 85.0, vDepth);
@@ -246,13 +277,22 @@ export function createWorldRenderer(canvas: HTMLCanvasElement): WorldRenderer | 
   const natureBuffer = gl.createBuffer();
   const residentBuffer = gl.createBuffer();
   const cloudBuffer = gl.createBuffer();
-  if (!terrainBuffer || !actorBuffer || !natureBuffer || !residentBuffer || !cloudBuffer) {
+  const skyBuffer = gl.createBuffer();
+  if (
+    !terrainBuffer ||
+    !actorBuffer ||
+    !natureBuffer ||
+    !residentBuffer ||
+    !cloudBuffer ||
+    !skyBuffer
+  ) {
     gl.deleteProgram(program);
     if (terrainBuffer) gl.deleteBuffer(terrainBuffer);
     if (actorBuffer) gl.deleteBuffer(actorBuffer);
     if (natureBuffer) gl.deleteBuffer(natureBuffer);
     if (residentBuffer) gl.deleteBuffer(residentBuffer);
     if (cloudBuffer) gl.deleteBuffer(cloudBuffer);
+    if (skyBuffer) gl.deleteBuffer(skyBuffer);
     return null;
   }
   const position = gl.getAttribLocation(program, 'aPosition');
@@ -271,6 +311,7 @@ export function createWorldRenderer(canvas: HTMLCanvasElement): WorldRenderer | 
   const residentPosition = uniform('uResidentPosition');
   const hasResident = uniform('uHasResident');
   const sky = uniform('uSky');
+  const skyMode = uniform('uSkyMode');
   const natureMode = uniform('uNature');
   const timeMode = uniform('uTime');
   const nightMode = uniform('uNight');
@@ -305,6 +346,10 @@ export function createWorldRenderer(canvas: HTMLCanvasElement): WorldRenderer | 
   gl.enableVertexAttribArray(position);
   gl.enableVertexAttribArray(color);
   const cloudCount = upload(cloudBuffer, cloudMesh());
+  const skyCount = upload(
+    skyBuffer,
+    Float32Array.of(-1, -1, 0, 0, 0, 0, 3, -1, 0, 0, 0, 0, -1, 3, 0, 0, 0, 0),
+  );
   return {
     terrain(mesh) {
       if (!disposed) {
@@ -357,6 +402,7 @@ export function createWorldRenderer(canvas: HTMLCanvasElement): WorldRenderer | 
       gl.uniform1f(nightMode, night ? 1 : 0);
       gl.uniform1f(qualityMode, quality);
       gl.uniform1f(cloudMode, 0);
+      gl.uniform1f(skyMode, 0);
       gl.uniform1f(outdoorMode, outdoors ? 1 : 0);
       gl.uniform1f(timeMode, time % 600);
       gl.uniform3f(focus, camera.x, camera.y, camera.z);
@@ -391,6 +437,16 @@ export function createWorldRenderer(canvas: HTMLCanvasElement): WorldRenderer | 
         gl.uniform2f(heading, Math.cos(resident.heading), Math.sin(resident.heading));
         batch(residentBuffer, residentCount);
       }
+      // Draw only uncovered sky pixels after opaque geometry, before transparent clouds.
+      if (outdoors) {
+        gl.uniform1f(skyMode, 1);
+        gl.depthMask(false);
+        batch(skyBuffer, skyCount);
+        gl.depthMask(true);
+        gl.uniform1f(skyMode, 0);
+      }
+      const skyState = outdoors ? 'world' : 'off';
+      if (canvas.dataset.skyMode !== skyState) canvas.dataset.skyMode = skyState;
       const visibleClouds = outdoors && maySeeClouds(cameraZ, camera.pitch);
       if (visibleClouds) {
         // One immutable geometry batch; slow world-space drift, no per-frame uploads.
@@ -425,6 +481,7 @@ export function createWorldRenderer(canvas: HTMLCanvasElement): WorldRenderer | 
       gl.deleteBuffer(natureBuffer);
       gl.deleteBuffer(residentBuffer);
       gl.deleteBuffer(cloudBuffer);
+      gl.deleteBuffer(skyBuffer);
       staticShadow?.dispose();
       gl.deleteProgram(program);
     },

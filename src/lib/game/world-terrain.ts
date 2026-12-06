@@ -1,4 +1,4 @@
-import { cabinMesh, combineMeshes } from './world-architecture.ts';
+import { cabinMesh, combineMeshes, landmarkMesh } from './world-architecture.ts';
 import { landscapeMesh, scenicTreeMesh } from './world-landscape.ts';
 import type { Season, WorldLife } from './world-life.ts';
 import { colorOf, meshBlocks, type Mesh } from './world-mesh.ts';
@@ -104,5 +104,6 @@ export function worldSceneTerrain(season: Season, life: WorldLife | null): Mesh 
     landscapeMesh(season),
     scenicTreeMesh(season),
     cabinMesh(season),
+    landmarkMesh(season),
   );
 }
