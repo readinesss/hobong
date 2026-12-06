@@ -130,13 +130,8 @@ void main() {
     float detail = (0.035*blades + 0.055*patch) * (1.0-smoothstep(6.0,16.0,vDepth));
     warm *= 1.0 + detail;
   }
-  // Mineral bands on distant mountains, world-anchored so camera motion never slides the texture.
-  if (uQuality > 0.5 && uActor < 0.5 && vWorld.z > 3.0 && vDepth < 75.0 && uOutdoor > 0.5) {
-    float strata = sin(vWorld.z*3.2 + vWorld.x*0.44 + vWorld.y*0.38);
-    float folds = sin(vWorld.x*1.4 - vWorld.y*1.9 + vWorld.z*0.8);
-    float mineral = 0.94 + (strata*0.045 + folds*0.035)*(1.0-smoothstep(35.0,75.0,vDepth));
-    warm *= mineral;
-  }
+  // Mountain mineral colors are baked into the continuous terrain vertices.
+  // Avoid repeating screen-visible bands and expensive per-fragment trigonometry.
   float radius = 0.37 + uActorPosition.z * 0.10;
   vec2 shadowDelta = vWorld.xy-uActorPosition.xy;
   float opacity = 0.28;
@@ -232,8 +227,10 @@ void main() {
   float forward = delta.x*uAngle.y+delta.y*uAngle.x;
   float up = delta.z*uPitch.x-forward*uPitch.y;
   float depth = uDistance-forward*uPitch.x-delta.z*uPitch.y;
+  float nearPlane = 0.1;
+  float farPlane = 150.0;
   gl_Position = vec4(right*1.8/uAspect,up*1.8,
-    (150.1*depth-30.0)/149.9,depth);
+    ((farPlane+nearPlane)*depth-2.0*farPlane*nearPlane)/(farPlane-nearPlane),depth);
   vDepth = depth;
   vColor = aColor;
 }

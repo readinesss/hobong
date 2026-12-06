@@ -149,14 +149,15 @@ export function landscapeMesh(season: Season): Mesh {
     const haze = Math.max(0, Math.min(1, (edge - 16) / 32));
     const slope = Math.hypot(dx, dy) / 0.2;
     const rock = Math.max(0, Math.min(1, (slope - 0.18) * 1.8));
-    const vein = 0.5 + 0.5 * Math.sin(x * 0.63 + y * 0.37 + h * 0.9);
+    // Broad, non-periodic-looking mineral patches at the actual terrain LOD scale.
+    const vein = 0.5 + 0.25 * Math.sin(x * 0.17 + y * 0.11) + 0.25 * Math.sin(h * 0.3 - y * 0.23);
     const alpine = Math.max(0, Math.min(1, (h - 10 + vein * 2) / 6));
     const distant = [0.42, 0.56, 0.64];
     const stone = [0.53, 0.55, 0.53];
     const snow = [0.83, 0.88, 0.9];
     const rgb = meadow.map((v, i) => {
       const local = (v + (hill[i]! - v) * mix) * shade;
-      const mineral = stone[i]! + (snow[i]! - stone[i]!) * alpine;
+      const mineral = (stone[i]! + (snow[i]! - stone[i]!) * alpine) * (0.94 + 0.12 * vein);
       const textured = local + (mineral * shade - local) * haze * Math.max(rock, alpine);
       return textured + (distant[i]! - textured) * haze * 0.35;
     });
