@@ -91,7 +91,7 @@ export function worldBlocks(
           box(x + 0.12, y + 0.21, -0.122, 0.38 + variation * 0.018, 0.035, 0.012, '#acd7df');
           box(x + 0.46, y + 0.73, -0.122, 0.31, 0.028, 0.012, '#8ec4d6');
         }
-      } else if (tile === '.' && variation < 6 && season !== 'winter') {
+      } else if (!sculpted && tile === '.' && variation < 6 && season !== 'winter') {
         const flower = ['#f6d9a5', '#f3b8c5', '#f4edce', '#c7b9e3'][variation % 4]!;
         for (let i = 0; i < 2; i += 1) {
           const px = x + 0.14 + i * 0.17;
@@ -157,16 +157,18 @@ export function worldBlocks(
   }
   box(10.28, 6.28, 0, 0.44, 0.44, 0.65, '#9d8dc1');
   box(10.35, 6.35, 0.65, 0.3, 0.3, 0.2, '#ffdb76');
-  // Scenic destinations: distinct silhouettes, visible without map labels.
-  box(4.14, 13.14, 0, 0.72, 0.72, 0.18, '#b68c62');
-  box(4.35, 13.35, 0.18, 0.3, 0.3, 0.9, '#815c41');
-  box(4.05, 13.05, 0.9, 0.9, 0.9, 0.55, leaves);
-  box(13.1, 8.1, 0, 0.8, 0.8, 0.2, '#c8b39b');
-  box(13.3, 8.3, 0.2, 0.4, 0.4, 1, '#e8cd9b');
-  box(13.2, 8.2, 1.2, 0.6, 0.6, 0.2, '#f9d67b');
-  box(20.1, 12.1, 0, 0.8, 0.8, 0.18, '#b8b4d2');
-  box(20.3, 12.3, 0.18, 0.4, 0.4, 0.85, '#9a8bc4');
-  box(20.25, 12.25, 1.03, 0.5, 0.5, 0.18, '#ffe7a3');
+  // The fallback keeps its original block landmarks; WebGL uses landmarkMesh.
+  if (!sculpted) {
+    box(4.14, 13.14, 0, 0.72, 0.72, 0.18, '#b68c62');
+    box(4.35, 13.35, 0.18, 0.3, 0.3, 0.9, '#815c41');
+    box(4.05, 13.05, 0.9, 0.9, 0.9, 0.55, leaves);
+    box(13.1, 8.1, 0, 0.8, 0.8, 0.2, '#c8b39b');
+    box(13.3, 8.3, 0.2, 0.4, 0.4, 1, '#e8cd9b');
+    box(13.2, 8.2, 1.2, 0.6, 0.6, 0.2, '#f9d67b');
+    box(20.1, 12.1, 0, 0.8, 0.8, 0.18, '#b8b4d2');
+    box(20.3, 12.3, 0.18, 0.4, 0.4, 0.85, '#9a8bc4');
+    box(20.25, 12.25, 1.03, 0.5, 0.5, 0.18, '#ffe7a3');
+  }
   return blocks;
 }
 

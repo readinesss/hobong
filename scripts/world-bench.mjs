@@ -38,6 +38,8 @@ try {
         const url = new URL('../dist/hobong-world.html?bench=river', import.meta.url);
         url.searchParams.set('resolution', resolution);
         url.searchParams.set('pose', pose);
+        if (process.argv.includes('--flight')) url.searchParams.set('scene', 'flight');
+        if (process.argv.includes('--sync')) url.searchParams.set('sync', '1');
         if (qualityMode) url.searchParams.set('quality', qualityMode);
         await page.goto(url.href);
         const result = page.locator('#world-bench-result');
@@ -45,6 +47,10 @@ try {
         const value = JSON.parse(await result.textContent());
         if (value.status !== 'ok' || !value.timing || value.timing.frames < 1)
           throw new Error(JSON.stringify(value));
+        if (!Number.isInteger(value.submittedFrames) || value.submittedFrames < 1)
+          throw new Error('no confirmed render submissions');
+        if (process.argv.includes('--flight') && value.scene !== 'flight-40m-v1')
+          throw new Error('wrong flight scene');
         if (qualityMode && (value.preset !== qualityMode || value.staticPose))
           throw new Error('invalid quality experiment result');
         runs.push(value);
@@ -71,7 +77,13 @@ const dir = fileURLToPath(new URL('../docs/world/bench/', import.meta.url));
 mkdirSync(dir, { recursive: true });
 const date = new Date().toISOString().slice(0, 10);
 writeFileSync(
-  dir + date + '-' + commit.slice(0, 12) + '.json',
+  dir +
+    date +
+    '-' +
+    commit.slice(0, 12) +
+    (process.argv.includes('--flight') ? '-flight' : '') +
+    (process.argv.includes('--sync') ? '-sync' : '') +
+    '.json',
   JSON.stringify(output, null, 2) + '\n',
 );
 console.log(JSON.stringify(output, null, 2));

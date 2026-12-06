@@ -1,5 +1,6 @@
 import type { Season } from './world-life.ts';
-import { colorOf, type Mesh } from './world-mesh.ts';
+import { colorOf, meshBlocks, type Mesh } from './world-mesh.ts';
+import type { Block } from './world-voxel.ts';
 
 type V = [number, number, number];
 
@@ -36,6 +37,63 @@ export function cabinMesh(season: Season): Mesh {
   quad([x0, y0, eave - 0.07], [x1, y0, eave - 0.07], [x1, y0, eave], [x0, y0, eave], trim);
   quad([x0, y1, eave], [x1, y1, eave], [x1, y1, eave - 0.07], [x0, y1, eave - 0.07], trim);
   return Float32Array.from(out);
+}
+
+/** Landmark shelters with open centers; no collision or destination IDs change. */
+export function landmarkMesh(season: Season): Mesh {
+  const out: number[] = [];
+  const blocks: Block[] = [];
+  function box(x: number, y: number, z: number, w: number, d: number, h: number, color: string) {
+    blocks.push({ x, y, z, w, d, h, color });
+  }
+  function tri(a: V, b: V, c: V, hex: string, shade = 1) {
+    const rgb = colorOf(hex).map((value) => value * shade);
+    for (const p of [a, b, c]) out.push(...p, ...rgb);
+  }
+  function pavilion(x: number, y: number, roof: string, trim: string, floor: string) {
+    box(x + 0.08, y + 0.08, 0, 0.84, 0.84, 0.035, floor);
+    for (const dx of [0.13, 0.79]) {
+      for (const dy of [0.13, 0.79]) {
+        box(x + dx, y + dy, 0.03, 0.08, 0.08, 1.52, '#85694d');
+        box(x + dx - 0.018, y + dy - 0.018, 0.03, 0.116, 0.116, 0.12, floor);
+      }
+    }
+    const points: V[] = [
+      [x + 0.01, y + 0.01, 1.56],
+      [x + 0.99, y + 0.01, 1.56],
+      [x + 0.99, y + 0.99, 1.56],
+      [x + 0.01, y + 0.99, 1.56],
+    ];
+    for (let i = 0; i < 4; i += 1) {
+      const a = points[i]!;
+      const b = points[(i + 1) % 4]!;
+      const middle: V = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, 1.47];
+      const peak: V = [x + 0.5, y + 0.5, 2.08];
+      const shade = [0.85, 0.74, 1, 0.93][i]!;
+      tri(a, middle, peak, roof, shade);
+      tri(middle, b, peak, roof, shade);
+      tri(a, [a[0], a[1], 1.45], middle, trim, shade);
+      tri(middle, [b[0], b[1], 1.45], b, trim, shade);
+    }
+    box(x + 0.46, y + 0.46, 2.06, 0.08, 0.08, 0.11, trim);
+    // Hanging lanterns leave the center of the walkable tile clear.
+    box(x + 0.14, y + 0.14, 1.3, 0.1, 0.1, 0.16, '#ffe2a0');
+    box(x + 0.76, y + 0.76, 1.3, 0.1, 0.1, 0.16, '#ffe2a0');
+  }
+  pavilion(20, 12, season === 'winter' ? '#dce8ec' : '#7682a3', '#595d78', '#b8b4d2');
+  pavilion(13, 8, season === 'winter' ? '#e1e9e8' : '#bc8b53', '#9d6742', '#c8b39b');
+  // A tall forest canopy, away from the center where the companion stands.
+  box(4.08, 13.08, 0, 0.16, 0.16, 1.35, '#815c41');
+  const foliage = season === 'winter' ? '#c4dcd6' : season === 'autumn' ? '#c18d50' : '#689a62';
+  for (let i = 0; i < 9; i += 1) {
+    const angle = (i / 9) * Math.PI * 2;
+    const next = ((i + 1) / 9) * Math.PI * 2;
+    const left: V = [4.3 + Math.cos(angle) * 0.48, 13.3 + Math.sin(angle) * 0.48, 1.65];
+    const right: V = [4.3 + Math.cos(next) * 0.48, 13.3 + Math.sin(next) * 0.48, 1.65];
+    tri(left, right, [4.28, 13.28, 2.34], foliage, 0.85 + (i % 3) * 0.07);
+    tri(right, left, [4.2, 13.2, 1.22], foliage, 0.7);
+  }
+  return combineMeshes(Float32Array.from(out), meshBlocks(blocks));
 }
 
 export function combineMeshes(...meshes: Mesh[]): Mesh {

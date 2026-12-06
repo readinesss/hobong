@@ -237,6 +237,7 @@ test('높은 비행 고도에서 구름층을 지나 안전하게 착지한다',
     await tick(page, 120);
     await expect(canvas).toHaveAttribute('data-atmosphere', 'clouds');
     await expect(canvas).toHaveAttribute('data-cloud-draw', 'active');
+    await expect(canvas).toHaveAttribute('data-cloud-volume', /^(analytic|surface)$/);
     await expect(canvas).toHaveAttribute('data-static-shadows', 'off');
     await expect(canvas).toHaveClass(/aboveClouds/);
     const ok = await canvas.evaluate((element: HTMLCanvasElement) => {
@@ -261,6 +262,7 @@ test('높은 그래픽 품질의 WebGL 장면은 회전과 낮밤 전환을 유�
   await menu(page);
   await page.getByLabel('그래픽 품질').selectOption('high');
   await expect(canvas).toHaveAttribute('data-quality', 'high');
+  await expect(canvas).toHaveAttribute('data-sky-mode', 'world');
   await expect(canvas).toHaveAttribute('data-static-shadows', /^(active|unavailable)$/);
   if (page.context().browser()?.browserType().name() === 'chromium') {
     await expect(canvas).toHaveAttribute('data-static-shadows', 'active');
