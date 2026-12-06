@@ -1,0 +1,36 @@
+# Diagnostic only; never merge into the default branch.
+name: High flight actual scene capture
+on:
+  push:
+    branches: ['chatgpt/diag-flight-atmosphere-20261206']
+permissions:
+  contents: read
+jobs:
+  flight:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Check exact formatting differences and core logic
+        run: |
+          npx prettier --write src/world/core/world-flight.ts src/world/render/atmosphere.ts src/lib/game/world-landscape.ts src/lib/game/world-webgl.ts src/screens/home/WorldThreeScene.svelte src/screens/home/WorldDialog.svelte src/world/ui/AltitudeControls.svelte tests/unit/world-atmosphere.test.ts tests/unit/world-flight.test.ts tests/e2e/world.spec.ts
+          git diff
+          npm run check
+          npx vitest run tests/unit/world-atmosphere.test.ts tests/unit/world-flight.test.ts
+      - run: npx playwright install --with-deps chromium
+      - run: npm run build
+      - name: Capture actual flight scenes on desktop and mobile browser projects
+        run: npx playwright test tests/e2e/world.spec.ts --grep '높은 비행 고도' --output=flight-captures
+        env:
+          E2E_BROWSERS: chromium
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: high-flight-scenes
+          path: flight-captures/
+          if-no-files-found: warn

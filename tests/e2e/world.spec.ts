@@ -153,7 +153,7 @@ test('3D 그래픽과 연속 비행 조작은 화면 전환 후에도 정상 동
   await expect(map).toHaveAttribute('data-voxel', 'false');
 });
 
-test('높은 비행 고도에서 구름층을 지나 안전하게 착지한다', async ({ page }) => {
+test('높은 비행 고도에서 구름층을 지나 안전하게 착지한다', async ({ page }, testInfo) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await openApp(page, { seed: fixture('backup-v7.json'), hash: 'world' });
   const map = page.getByRole('button', { name: /^탐험 지도/ });
@@ -161,10 +161,13 @@ test('높은 비행 고도에서 구름층을 지나 안전하게 착지한다',
   await expect(canvas).toHaveAttribute('data-renderer', /^(webgl|canvas)$/);
   const webgl = (await canvas.getAttribute('data-renderer')) === 'webgl';
   await holdClock(page);
+  await page.screenshot({ path: testInfo.outputPath('ground.png') });
   await map.press('f');
   await expect(map).toHaveAttribute('data-flight', 'true');
   await page.keyboard.down('r');
-  await tick(page, 8000);
+  await tick(page, 3200);
+  await page.screenshot({ path: testInfo.outputPath('cloud-layer.png') });
+  await tick(page, 4800);
   await page.keyboard.up('r');
   await expect(map).toHaveAttribute('data-altitude', '40');
   if (webgl) {
@@ -176,6 +179,10 @@ test('높은 비행 고도에서 구름층을 지나 안전하게 착지한다',
     });
     expect(ok).toBe(true);
   }
+  await page.screenshot({ path: testInfo.outputPath('above-clouds.png') });
+  await menu(page);
+  await page.getByRole('button', { name: '밤 풍경 보기' }).click();
+  await page.screenshot({ path: testInfo.outputPath('above-clouds-night.png') });
   await map.press('f');
   await expect(map).toHaveAttribute('data-flight', 'false');
   await expect(map).toHaveAttribute('data-altitude', '0');
