@@ -374,6 +374,10 @@ describe('불러오기 전 검증: 틀린 파일은 거부한다', () => {
     );
     expect(reason('null')).toContain('호봉 데이터 파일이 아니에요');
     expect(reason('x'.repeat(MAX_BACKUP_BYTES + 1))).toContain('너무 커요');
+    // Older plaintext and encrypted packages could exceed 2 MiB in UTF-8.
+    const legacy = good();
+    legacy.padding = '가'.repeat(Math.floor(MAX_BACKUP_BYTES / 3) + 1);
+    expect(reason(legacy)).toBe('OK');
     expect(reason('{')).toContain('백업 데이터 형식(JSON)이 아니에요');
     // 저장소·붙여넣기에서 읽은 경우에도 맞는 말: '파일'이라고 단정하지 않는다
     expect(reason('{')).toContain('데이터를 읽지 못했어요');

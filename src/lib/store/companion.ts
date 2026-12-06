@@ -11,6 +11,7 @@ import { mergeLineage, readHatchling, readLineage } from '../character/lineage.t
 import { readFamilyProfiles, mergeFamilyProfiles } from '../character/family-profile.ts';
 import { isPlayStyle } from '../character/play-style.ts';
 import type { Prefs } from '../app/prefs.svelte.ts';
+import { exceedsUtf8Limit } from './utf8-limit.ts';
 
 export interface Companion {
   format: 'hobong-companion';
@@ -108,7 +109,7 @@ function strictNest(value: unknown): NestState | null {
 }
 
 export function inspectCompanion(raw: string): Companion | null {
-  if (raw.length > 3_000_000) return null;
+  if (raw.length > 3_000_000 || exceedsUtf8Limit(raw, 9_000_000)) return null;
   try {
     const value = JSON.parse(raw) as Record<string, unknown>;
     if (!value || value.format !== 'hobong-companion' || value.version !== 1) return null;

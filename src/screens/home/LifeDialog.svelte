@@ -11,6 +11,15 @@
     type Companion,
   } from '../../lib/store/companion.ts';
   import { downloadText } from '../../lib/app/files.ts';
+  import { app } from '../../lib/app/state.svelte.ts';
+  import { accessJourney } from '../../world/save/access.ts';
+  import { journeyText } from '../../world/save/journey.ts';
+  import {
+    createTransferBundle,
+    lockTransferBundle,
+    openTransferBundle,
+    type TransferSections,
+  } from '../../lib/store/transfer-bundle.ts';
   import {
     bond,
     DECORATION_NAMES,
@@ -117,7 +126,10 @@
   let idle = $state<IdleAction | null>(null);
   let sceneEl = $state<HTMLElement>();
   let replacement = $state<string | null>(null);
+  let replacementBase = '';
+  let replacementAttempt = 0;
   let companion = $state<Companion | null>(null);
+  let companionAttempt = 0;
   const memoryLabels: Record<CareAction, string> = {
     care: '교감',
     rest: '휴식',
@@ -131,7 +143,9 @@
   const minutes = $derived(workMinutes({ ...work, rest: work.rest ?? null }));
   const todayDone = $derived(data.days.includes(clock.today));
   const career = $derived(recordedCareer(data.history, data.current, clock.today));
-  const discovered = $derived(memoryPersonality(data.memories));
+  const discovered = $derived(
+    memoryPersonality(data.memories, { days: data.days, today: clock.today }),
+  );
   const personality = $derived(effectivePersonality(prefs.value.nest, discovered));
   const style = $derived(
     mainPlayStyle(
@@ -356,6 +370,77 @@
         : action;
   }
 
+  let bundleBusy = $state(false);
+  let bundle = $state<TransferSections | null>(null);
+  let bundlePassword = $state('');
+  let bundleAttempt = 0;
+  async function backupBundle(locked: boolean) {
+    if (bundleBusy) return;
+    const password = bundlePassword;
+    bundlePassword = '';
+    bundleBusy = true;
+    try {
+      life.load();
+      if (life.status !== 'saved') throw new Error('unsaved');
+      const before = exportCompanion(life.value, prefs.transferSnapshot());
+      const personnel = app.exportBackup();
+      const world = await accessJourney();
+      if (!world.writable || !world.data) throw new Error('world');
+      if (
+        life.status !== 'saved' ||
+        before !== exportCompanion(life.value, prefs.transferSnapshot()) ||
+        (personnel.text && !app.isSameContent(personnel.stamp))
+      )
+        throw new Error('changed');
+      const raw = createTransferBundle({
+        ...(personnel.text ? { personnel: personnel.text } : {}),
+        companion: before,
+        journey: journeyText(world.data),
+      });
+      if (!raw) throw new Error('invalid');
+      const body = locked ? await lockTransferBundle(raw, password) : raw;
+      if (!body) {
+        message = '암호(8글자 이상), 파일 크기 또는 브라우저 암호화 지원을 확인해 주세요.';
+        return;
+      }
+      message = downloadText(
+        body,
+        locked ? 'hobong-transfer-v1-locked.json' : 'hobong-transfer-v1.json',
+      )
+        ? '통합 이동 파일 내려받기를 시작했어요. 기존 개별 복구 메뉴에서 꺼내 쓸 수 있어요.'
+        : '내려받지 못했어요.';
+      // Do not mark personnel backed up until a dedicated verified restore flow exists.
+    } catch {
+      message = '기록이 바뀌었거나 저장 상태를 확인하지 못했어요. 기존 파일을 보관해 주세요.';
+    } finally {
+      bundleBusy = false;
+    }
+  }
+
+  async function loadBundle(event: Event) {
+    const input = event.currentTarget as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    const attempt = ++bundleAttempt;
+    const password = bundlePassword;
+    bundlePassword = '';
+    bundle = null;
+    if (!file || file.size > 24_000_000) {
+      message = '통합 이동 파일 크기를 확인해 주세요.';
+      return;
+    }
+    try {
+      const next = await openTransferBundle(await file.text(), password);
+      if (attempt !== bundleAttempt) return;
+      bundle = next;
+      message = next
+        ? '구획을 확인하고 필요한 파일만 꺼내세요.'
+        : '암호가 틀렸거나 지원하지 않는 통합 파일이에요.';
+    } catch {
+      if (attempt === bundleAttempt) message = '파일을 읽지 못했어요.';
+    }
+  }
+
   function backupCompanion() {
     const raw = exportCompanion(data, prefs.transferSnapshot());
     message = downloadText(raw, 'hobong-companion.json')
@@ -367,22 +452,29 @@
     const input = event.currentTarget as HTMLInputElement;
     const file = input.files?.[0];
     input.value = '';
+    const attempt = ++companionAttempt;
     companion = null;
-    if (!file || file.size > 3_000_000) {
+    if (!file || file.size > 9_000_000) {
       message = '동반자 파일 크기를 확인해 주세요.';
       return;
     }
     try {
-      companion = inspectCompanion(await file.text());
+      const next = inspectCompanion(await file.text());
+      if (attempt !== companionAttempt) return;
+      companion = next;
       message = companion ? '가져올 기록을 확인해 주세요.' : '지원하지 않는 동반자 패키지예요.';
     } catch {
-      message = '파일을 읽지 못했어요.';
+      if (attempt === companionAttempt) message = '파일을 읽지 못했어요.';
     }
   }
 
   function applyCompanion() {
     if (!companion) return;
     life.load();
+    if (life.status !== 'saved') {
+      message = '현재 생활 기록을 먼저 저장하거나 백업해 주세요.';
+      return;
+    }
     const currentPrefs = prefs.transferSnapshot();
     const merged = mergeCompanion(data, currentPrefs, companion);
     if (!merged) {
@@ -411,19 +503,45 @@
     const input = event.currentTarget as HTMLInputElement;
     const file = input.files?.[0];
     input.value = '';
-    if (!file || file.size > 600_000) {
+    const attempt = ++replacementAttempt;
+    replacement = null;
+    if (!file || file.size > 1_800_000) {
       message = '파일 크기를 확인해 주세요.';
       return;
     }
     try {
       const raw = await file.text();
+      if (attempt !== replacementAttempt) return;
       if (!readLife(raw)) {
         message = '지원하지 않는 생활 기록이에요. 기존 기록을 유지했어요.';
         return;
       }
+      life.load();
+      if (life.status !== 'saved') {
+        message = '현재 생활 기록을 먼저 저장하거나 백업해 주세요.';
+        return;
+      }
+      replacementBase = JSON.stringify(life.value);
       replacement = raw;
     } catch {
-      message = '파일을 읽지 못했어요.';
+      if (attempt === replacementAttempt) message = '파일을 읽지 못했어요.';
+    }
+  }
+
+  function applyReplacement() {
+    const next = replacement === null ? null : readLife(replacement);
+    if (!next) return;
+    life.load();
+    if (life.status !== 'saved' || JSON.stringify(life.value) !== replacementBase) {
+      replacement = null;
+      message = '확인하는 사이 생활 기록이 바뀌었어요. 파일을 다시 골라 주세요.';
+      return;
+    }
+    if (life.set(next) && life.status === 'saved') {
+      replacement = null;
+      message = '생활 기록을 불러왔어요.';
+    } else {
+      message = '생활 기록 저장을 확인하지 못했어요. 원본 파일을 보관해 주세요.';
     }
   }
 </script>
@@ -953,6 +1071,61 @@
         동반자 패키지는 생활·둥지·알·도감·미니게임 기록을 포함해요. 공무원 인사정보·기존 외형은 기존
         임용정보 패키지로 별도 보관해 주세요. 암호화되지 않으니 안전하게 보관해 주세요.
       </p>
+      <details>
+        <summary>통합 이동 파일 (시험 기능)</summary>
+        <p class="cap muted">
+          임용정보(있는 경우), 동반자, 월드 여정을 한 파일에 담아요. 일괄 덮어쓰지 않아요. 꺼낸
+          구획은 암호화되지 않으니 안전하게 보관하고 기존 복구 메뉴에서 각각 확인해 적용하세요.
+        </p>
+        <label class="stack">
+          통합 파일 암호
+          <input type="password" autocomplete="off" bind:value={bundlePassword} />
+        </label>
+        <p class="cap muted">
+          암호 파일은 8글자 이상, 평문 2Mi 글자 이하에서 지원해요. 열기 전에 암호를 입력하세요.
+        </p>
+        <button
+          type="button"
+          class="btn"
+          disabled={bundleBusy || bundlePassword.length < 8}
+          onclick={() => backupBundle(true)}
+        >
+          암호화 통합 파일 내려받기
+        </button>
+        <button type="button" class="btn" disabled={bundleBusy} onclick={() => backupBundle(false)}>
+          암호 없이 통합 이동 파일 내려받기
+        </button>
+        <label class="stack">
+          통합 이동 파일 열기 <input type="file" accept=".json" onchange={loadBundle} />
+        </label>
+        {#if bundle}
+          {#if bundle.personnel}
+            <button
+              type="button"
+              class="btn"
+              onclick={() =>
+                bundle?.personnel && downloadText(bundle.personnel, 'hobong-package.json')}
+            >
+              임용정보 파일 꺼내기
+            </button>
+          {/if}
+          <button
+            type="button"
+            class="btn"
+            onclick={() => bundle && downloadText(bundle.companion, 'hobong-companion.json')}
+          >
+            동반자 파일 꺼내기
+          </button>
+          <button
+            type="button"
+            class="btn"
+            onclick={() => bundle && downloadText(bundle.journey, 'hobong-journey-v1.json')}
+          >
+            월드 여정 파일 꺼내기
+          </button>
+          <button type="button" class="btn" onclick={() => (bundle = null)}>닫기</button>
+        {/if}
+      </details>
       <button type="button" class="btn" onclick={backupCompanion}>동반자 패키지 내려받기</button>
       <label class="stack">
         동반자 패키지 불러오기 <input type="file" accept=".json" onchange={loadCompanion} />
@@ -986,16 +1159,7 @@
       </label>
       {#if replacement !== null}
         <p class="note warn">현재 생활 기록을 대체해요. 먼저 백업해 주세요.</p>
-        <button
-          type="button"
-          class="btn"
-          onclick={() => {
-            const next = replacement === null ? null : readLife(replacement);
-            if (next && life.set(next)) replacement = null;
-          }}
-        >
-          확인 후 불러오기
-        </button>
+        <button type="button" class="btn" onclick={applyReplacement}> 확인 후 불러오기 </button>
         <button type="button" class="btn" onclick={() => (replacement = null)}>
           불러오기 취소
         </button>

@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { readFileSync } from 'node:fs';
 import { collectErrors, fixture, openApp, storedData } from './helpers.ts';
 
 test('인사정보 없이 생활 성장, 직종 전환과 교감 보존', async ({ page }) => {
@@ -263,4 +264,87 @@ test('추억 성격 연동은 선택 사항이며 직접 설정하면 해제된�
   expect(
     await page.evaluate(() => JSON.parse(localStorage.getItem('hobong.prefs') ?? '{}').nest),
   ).toMatchObject({ personality: 'lively', followMemory: false });
+});
+
+test('암호화 통합 이동 파일에서 동반자 기록을 추출해 기존 복구 기능으로 가져온다', async ({
+  page,
+}) => {
+  await openApp(page, { seed: fixture('backup-v7.json'), hash: 'home' });
+  await page.getByRole('button', { name: '나의 생활 성장' }).click();
+  const dialog = page.getByRole('dialog', { name: '호봉이와 나의 생활' });
+  await dialog.getByRole('button', { name: '학습', exact: true }).click();
+  const before = await page.evaluate(() => localStorage.getItem('hobong.life.v1'));
+  const profile = (await storedData(page))?.profile;
+  await dialog.getByText('생활 기록 백업·관리', { exact: true }).click();
+  await dialog.getByText('통합 이동 파일 (시험 기능)', { exact: true }).click();
+  const password = dialog.getByLabel('통합 파일 암호');
+  await password.fill('hobong-transfer-test');
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    dialog.getByRole('button', { name: '암호화 통합 파일 내려받기' }).click(),
+  ]);
+  expect(download.suggestedFilename()).toBe('hobong-transfer-v1-locked.json');
+  const raw = readFileSync(await download.path(), 'utf8');
+  expect(JSON.parse(raw).format).toBe('hobong-transfer-locked');
+  expect(raw).not.toContain('schemaVersion');
+  const input = dialog.getByLabel('통합 이동 파일 열기');
+  const file = { name: 'transfer.json', mimeType: 'application/json', buffer: Buffer.from(raw) };
+  await password.fill('wrong-password');
+  await input.setInputFiles(file);
+  await expect(dialog.getByText('암호가 틀렸거나 지원하지 않는 통합 파일이에요.')).toBeVisible();
+  await expect(dialog.getByRole('button', { name: '동반자 파일 꺼내기' })).toHaveCount(0);
+  await password.fill('hobong-transfer-test');
+  await input.setInputFiles(file);
+  const extract = dialog.getByRole('button', { name: '동반자 파일 꺼내기' });
+  await expect(extract).toBeVisible();
+  const [section] = await Promise.all([page.waitForEvent('download'), extract.click()]);
+  const companion = readFileSync(await section.path(), 'utf8');
+  expect(JSON.parse(companion).life.memories).toEqual(JSON.parse(before ?? '{}').memories);
+  await dialog.getByLabel('동반자 패키지 불러오기').setInputFiles({
+    name: 'companion.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(companion),
+  });
+  await dialog.getByRole('button', { name: '동반자 기록 합치기' }).click();
+  await expect(dialog.getByText('동반자 기록을 합쳤어요.')).toBeVisible();
+  expect((await storedData(page))?.profile).toEqual(profile);
+  const after = await page.evaluate(() => localStorage.getItem('hobong.life.v1'));
+  expect(JSON.parse(after ?? '{}').memories).toEqual(JSON.parse(before ?? '{}').memories);
+  const conflict = JSON.parse(companion);
+  conflict.life.memories[0].action = 'play';
+  await dialog.getByLabel('동반자 패키지 불러오기').setInputFiles({
+    name: 'conflict.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify(conflict)),
+  });
+  await dialog.getByRole('button', { name: '동반자 기록 합치기' }).click();
+  await expect(dialog.getByText(/자동으로 합치지 않았어요/)).toBeVisible();
+  expect(await page.evaluate(() => localStorage.getItem('hobong.life.v1'))).toBe(after);
+});
+
+test('생활 기록 복원 확인 중 다른 탭의 변경이 있으면 덮어쓰지 않는다', async ({ page }) => {
+  await openApp(page);
+  await page.getByRole('button', { name: '공통 생활 모드 열기' }).click();
+  const dialog = page.getByRole('dialog', { name: '호봉이와 나의 생활' });
+  await dialog.getByRole('button', { name: '학습', exact: true }).click();
+  const raw = await page.evaluate(() => localStorage.getItem('hobong.life.v1'));
+  const incoming = JSON.parse(raw ?? '{}');
+  incoming.memories[0].action = 'play';
+  await dialog.getByText('생활 기록 백업·관리', { exact: true }).click();
+  await dialog.getByLabel('생활 기록 불러오기').setInputFiles({
+    name: 'life.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify(incoming)),
+  });
+  const confirm = dialog.getByRole('button', { name: '확인 후 불러오기' });
+  await expect(confirm).toBeVisible();
+  const changed = JSON.parse(raw ?? '{}');
+  changed.memories[0].action = 'rest';
+  const latest = JSON.stringify(changed);
+  await page.evaluate((value) => localStorage.setItem('hobong.life.v1', value), latest);
+  await confirm.click();
+  await expect(
+    dialog.getByText('확인하는 사이 생활 기록이 바뀌었어요. 파일을 다시 골라 주세요.'),
+  ).toBeVisible();
+  expect(await page.evaluate(() => localStorage.getItem('hobong.life.v1'))).toBe(latest);
 });

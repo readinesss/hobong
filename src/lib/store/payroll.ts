@@ -152,7 +152,17 @@ export function statementKey(s: PayStatement): string {
   return JSON.stringify([s.month, s.paidOn, s.label, s.kind]);
 }
 export function latestStatements(records: PayStatement[]): PayStatement[] {
-  return [...new Map(records.map((s) => [statementKey(s), s])).values()].reverse();
+  // A correction is the most recent revision, not the first insertion of its key.
+  const seen = new Set<string>();
+  const latest: PayStatement[] = [];
+  for (let i = records.length - 1; i >= 0; i -= 1) {
+    const statement = records[i]!;
+    const key = statementKey(statement);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    latest.push(statement);
+  }
+  return latest;
 }
 export function appendStatement(
   records: PayStatement[],

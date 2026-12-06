@@ -8,6 +8,13 @@ describe('world render quality', () => {
     expect(renderSize(2000, 1000, 3, 'high')).toEqual({ width: 1600, height: 800 });
   });
 
+  it('uses a finite safe buffer for invalid resize and device-pixel inputs', () => {
+    expect(renderSize(0, 0, 1, 'balanced')).toEqual({ width: 2, height: 2 });
+    expect(renderSize(Infinity, 540, 1, 'balanced')).toEqual({ width: 2, height: 2 });
+    expect(renderSize(960, 540, -1, 'balanced')).toEqual({ width: 960, height: 540 });
+    expect(renderSize(960, 540, NaN, 'low')).toEqual({ width: 576, height: 324 });
+  });
+
   it('ignores idle time and recovers only after three good windows', () => {
     const quality = createAdaptiveQuality();
     let now = 0;

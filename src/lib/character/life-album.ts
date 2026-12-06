@@ -1,5 +1,6 @@
 import { isValidYmd } from '../calc/date.ts';
 import type { CareAction, LifeData } from './life.ts';
+import { recentMemories } from './recent-memories.ts';
 
 export interface CivilAlbumDates {
   hireDate: string;
@@ -105,19 +106,10 @@ export function companionHobby(data: LifeData, today: string) {
   const recordedDays = [
     ...new Set(data.days.filter((day) => isValidYmd(today) && isValidYmd(day) && day <= today)),
   ].sort();
-  const knownDays = new Set(recordedDays);
-  const memories = data.memories
-    .filter((memory) => knownDays.has(memory.day))
-    .sort((a, b) => a.day.localeCompare(b.day));
+  const memories = recentMemories(data.memories, recordedDays, today);
   const days = recordedDays.length;
   const counts: Record<CareAction, number> = { care: 0, rest: 0, learn: 0, play: 0 };
-  const seen = new Set<string>();
-  for (const memory of memories.slice().reverse()) {
-    if (seen.has(memory.day)) continue;
-    seen.add(memory.day);
-    counts[memory.action] += 1;
-    if (seen.size >= 30) break;
-  }
+  for (const memory of memories) counts[memory.action] += 1;
   const ranked = (Object.keys(counts) as CareAction[]).sort((a, b) => counts[b] - counts[a]);
   const top = ranked[0] as CareAction;
   const second = ranked[1] as CareAction;

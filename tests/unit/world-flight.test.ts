@@ -30,6 +30,15 @@ describe('연속 자유 비행', () => {
     expect(air.altitude).toBe(1.2);
     expect(walkable(airLand(air))).toBe(true);
   });
+  it('고도만 조절할 때 기존 순항 속도를 잃지 않는다', () => {
+    const moving = airCruise(airStart({ x: 6, y: 2 }), ['right'], 0.05);
+    const raised = airAdvance(moving, [], 0.05, 1);
+    expect(raised.altitude).toBeGreaterThan(moving.altitude);
+    expect(raised.x).toBe(moving.x);
+    expect(raised.vx).toBe(moving.vx);
+    expect(raised.vy).toBe(moving.vy);
+    expect(airCruise(raised, ['right'], 0.05).x).toBeGreaterThan(raised.x);
+  });
   it('연속 비행의 가속·감속은 유한하며 정지와 충돌을 보장한다', () => {
     let air = airStart({ x: 1, y: 1 });
     air = airCruise(air, ['right'], 0.05);

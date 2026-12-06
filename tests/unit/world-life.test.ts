@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { SPAWN, walkable } from '../../src/lib/game/world.ts';
+import { residentStep } from '../../src/world/core/world-resident.ts';
 import {
   cameraOffset,
   emptyWorldLife,
@@ -53,6 +54,25 @@ describe('호봉월드 생활과 활공', () => {
       expect(walkable(point)).toBe(true);
     }
     expect(point).toEqual(target);
+  });
+
+  it('주민은 플레이어가 길을 막으면 다른 길을 찾고 목적지가 막히면 기다린다', () => {
+    const player = { x: 2, y: 1 };
+    let point = SPAWN;
+    const target = { x: 3, y: 4 };
+    expect(residentStep(point, 0, player).point).toEqual({ x: 1, y: 2 });
+    for (let i = 0; i < 12; i += 1) {
+      if (point.x === target.x && point.y === target.y) break;
+      point = residentStep(point, 0, player).point;
+      expect(walkable(point)).toBe(true);
+      expect(point).not.toEqual(player);
+    }
+    expect(point).toEqual(target);
+    expect(residentStep(SPAWN, 0, target)).toMatchObject({
+      point: SPAWN,
+      index: 0,
+      activity: '잠깐 쉬는 중',
+    });
   });
 
   it('정원, 낚시, 장식은 제한된 생활 기록에만 반영된다', () => {

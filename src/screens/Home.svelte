@@ -194,7 +194,19 @@
     dragFrom = dragOver = null;
   }
 
-  onMount(() => cancelDrag);
+  onMount(() => {
+    function syncOrder(event: StorageEvent) {
+      if (event.key !== 'hobong.home-layout.v1' && event.key !== null) return;
+      cancelDrag();
+      selected = null;
+      order = loadHomeOrder(event.key === null ? null : event.newValue);
+    }
+    window.addEventListener('storage', syncOrder);
+    return () => {
+      window.removeEventListener('storage', syncOrder);
+      cancelDrag();
+    };
+  });
 
   function moveByKey(event: KeyboardEvent, index: number) {
     if (event.key === 'Escape') {
