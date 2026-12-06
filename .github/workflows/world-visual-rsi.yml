@@ -1,0 +1,63 @@
+# Diagnostic only. Never merge into the default branch.
+name: World water visual comparison
+on:
+  push:
+    branches: ['chatgpt/diag-water-quality-20261206']
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - name: Install browser and dependencies
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+      - name: Compare the two immutable revisions on one runner
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/water-rsi"
+          for sha in c413da3d3f207055a16959fe5d7f65de352bc4f5 56e188fc4b77fdce4b7c9adac9edf0cb7e4b7307; do
+            git checkout --detach "$sha"
+            npm run build
+            npm run world:bench -- --quality
+            cp docs/world/bench/*-"${sha:0:12}".json "$RUNNER_TEMP/water-rsi/$sha.json"
+            SHA="$sha" node --input-type=module <<'JS'
+          import { chromium } from '@playwright/test';
+          import { pathToFileURL } from 'node:url';
+          import { resolve } from 'node:path';
+          const browser = await chromium.launch({
+            args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
+          });
+          try {
+            const page = await browser.newPage({ viewport: { width: 960, height: 540 }, deviceScaleFactor: 1 });
+            const url = pathToFileURL(resolve('dist/hobong-world.html'));
+            url.searchParams.set('bench', 'river');
+            url.searchParams.set('resolution', 'full');
+            url.searchParams.set('pose', 'dynamic');
+            url.searchParams.set('quality', 'high');
+            await page.goto(url.href);
+            const result = page.locator('#world-bench-result');
+            await result.filter({ hasText: /"status"/ }).waitFor({ timeout: 45000 });
+            const value = JSON.parse(await result.textContent());
+            if (value.status !== 'ok' || value.preset !== 'high') throw new Error(JSON.stringify(value));
+            await page.screenshot({ path: process.env.RUNNER_TEMP + '/water-rsi/' + process.env.SHA + '.png' });
+          } finally {
+            await browser.close();
+          }
+          JS
+          done
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: water-rsi-comparison
+          path: ${{ runner.temp }}/water-rsi/
+          if-no-files-found: error
