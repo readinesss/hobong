@@ -1,4 +1,5 @@
 import type { Mesh } from './world-mesh.ts';
+import { cloudMesh } from '../../world/render/atmosphere.ts';
 
 export interface Camera3D {
   x: number;
@@ -46,7 +47,7 @@ void main() {
   float up = delta.z * uPitch.x - forward * uPitch.y;
   float depth = uDistance - forward * uPitch.x - delta.z * uPitch.y;
   float nearPlane = 0.1;
-  float farPlane = 100.0;
+  float farPlane = 150.0;
   gl_Position = vec4(right * 1.8 / uAspect, up * 1.8,
     ((farPlane + nearPlane) * depth - 2.0 * farPlane * nearPlane) /
     (farPlane - nearPlane), depth);
@@ -66,12 +67,33 @@ uniform vec3 uCameraPosition;
 uniform vec3 uResidentPosition;
 uniform float uHasResident;
 uniform float uQuality;
+uniform float uCloud;
+uniform float uOutdoor;
 varying vec3 vColor;
 varying float vDepth;
 varying mediump vec3 vWorld;
 void main() {
   vec3 light = mix(vec3(1.0, 0.98, 0.94), vec3(0.51, 0.63, 0.89), uNight);
-  float fog = smoothstep(15.0, 60.0, vDepth);
+  float heightAir = smoothstep(5.0, 40.0, uCameraPosition.z) * uOutdoor;
+  float fog = smoothstep(15.0, 85.0, vDepth);
+  // Depth-based aerial perspective on all tiers; angular tint only in high quality.
+  float lowAir = 1.0-smoothstep(0.0,22.0,vWorld.z);
+  float optical = smoothstep(10.0,85.0,vDepth)*lowAir*uOutdoor;
+  vec3 scatter = uSky;
+  if (uQuality > 1.5 && uOutdoor > 0.5) {
+    vec3 ray = vWorld-uCameraPosition;
+    float sunward = max(0.0, dot(ray/max(length(ray),0.01),vec3(-0.4,0.3,0.866)));
+    scatter = mix(uSky,vec3(0.87,0.83,0.70),sunward*sunward*(1.0-uNight)*0.3);
+  }
+  if (uCloud > 0.5) {
+    float nearFade = smoothstep(0.5, 4.0, length(vWorld-uCameraPosition));
+    float actorFade = smoothstep(0.6, 3.0, length(vWorld-uActorPosition));
+    vec3 cloud = mix(vColor, vColor * vec3(0.38,0.49,0.72), uNight);
+    gl_FragColor = vec4(mix(cloud,scatter,fog*0.5), nearFade*actorFade*(0.52+0.12*uNight));
+    return;
+  }
+  fog = max(fog, heightAir * smoothstep(12.0,55.0,vDepth) * 0.52 * (1.0-uActor));
+  fog = max(fog,optical*0.55*(1.0-uActor));
   vec3 warm = mix(vColor * light, vec3(1.0,0.87,0.64)*vColor, (1.0-uNight)*0.10);
   // Water has a shallow, blue surface; highlights move without shifting collision geometry.
   if (uActor < 0.5 && vWorld.z < -0.075 && vWorld.z > -0.17 && vColor.b > vColor.r*1.19 && vColor.b > vColor.g) {
@@ -108,13 +130,14 @@ void main() {
     warm *= mix(1.0, 0.94+0.10*smoothstep(0.0,1.8,vWorld.z),1.0-uNight);
   }
   float shadow = (1.0-smoothstep(radius*0.22,radius,length(shadowDelta))) *
-    (1.0-uActor) * (1.0-smoothstep(0.16,0.48,vWorld.z)) * opacity;
+    (1.0-uActor) * (1.0-smoothstep(0.16,0.48,vWorld.z)) * opacity *
+    (1.0-smoothstep(8.0,35.0,uActorPosition.z));
   if (uQuality > 1.5 && uHasResident > 0.5 && uActor < 0.5) {
     float neighborShadow = (1.0-smoothstep(0.09,0.34,length(vWorld.xy-uResidentPosition.xy))) *
       (1.0-smoothstep(0.16,0.48,vWorld.z)) * 0.22;
     shadow = max(shadow, neighborShadow);
   }
-  gl_FragColor = vec4(mix(warm*(1.0-shadow), uSky, fog * 0.92), 1.0);
+  gl_FragColor = vec4(mix(warm*(1.0-shadow), scatter, fog * 0.92), 1.0);
 }
 `;
 function shader(gl: WebGLRenderingContext, type: number, source: string): WebGLShader {
@@ -162,6 +185,7 @@ export interface WorldRenderer {
     time?: number,
     resident?: Actor3D,
     quality?: number,
+    outdoors?: boolean,
   ): void;
   dispose(): void;
 }
@@ -175,12 +199,14 @@ export function createWorldRenderer(canvas: HTMLCanvasElement): WorldRenderer | 
   const actorBuffer = gl.createBuffer();
   const natureBuffer = gl.createBuffer();
   const residentBuffer = gl.createBuffer();
-  if (!terrainBuffer || !actorBuffer || !natureBuffer || !residentBuffer) {
+  const cloudBuffer = gl.createBuffer();
+  if (!terrainBuffer || !actorBuffer || !natureBuffer || !residentBuffer || !cloudBuffer) {
     gl.deleteProgram(program);
     if (terrainBuffer) gl.deleteBuffer(terrainBuffer);
     if (actorBuffer) gl.deleteBuffer(actorBuffer);
     if (natureBuffer) gl.deleteBuffer(natureBuffer);
     if (residentBuffer) gl.deleteBuffer(residentBuffer);
+    if (cloudBuffer) gl.deleteBuffer(cloudBuffer);
     return null;
   }
   const position = gl.getAttribLocation(program, 'aPosition');
@@ -203,6 +229,8 @@ export function createWorldRenderer(canvas: HTMLCanvasElement): WorldRenderer | 
   const timeMode = uniform('uTime');
   const nightMode = uniform('uNight');
   const qualityMode = uniform('uQuality');
+  const cloudMode = uniform('uCloud');
+  const outdoorMode = uniform('uOutdoor');
   let terrainCount = 0;
   let actorCount = 0;
   let natureCount = 0;
@@ -225,6 +253,7 @@ export function createWorldRenderer(canvas: HTMLCanvasElement): WorldRenderer | 
   gl.useProgram(program);
   gl.enableVertexAttribArray(position);
   gl.enableVertexAttribArray(color);
+  const cloudCount = upload(cloudBuffer, cloudMesh());
   return {
     terrain(mesh) {
       if (!disposed) terrainCount = upload(terrainBuffer, mesh);
@@ -238,7 +267,7 @@ export function createWorldRenderer(canvas: HTMLCanvasElement): WorldRenderer | 
     resident(mesh) {
       if (!disposed) residentCount = upload(residentBuffer, mesh, true);
     },
-    draw(camera, actor, night, time = 0, resident, quality = 1) {
+    draw(camera, actor, night, time = 0, resident, quality = 1, outdoors = true) {
       if (disposed || gl.isContextLost()) return;
       const tint: [number, number, number] = night ? [0.13, 0.19, 0.31] : [0.62, 0.78, 0.82];
       gl.viewport(0, 0, canvas.width, canvas.height);
@@ -247,6 +276,8 @@ export function createWorldRenderer(canvas: HTMLCanvasElement): WorldRenderer | 
       gl.uniform3f(sky, ...tint);
       gl.uniform1f(nightMode, night ? 1 : 0);
       gl.uniform1f(qualityMode, quality);
+      gl.uniform1f(cloudMode, 0);
+      gl.uniform1f(outdoorMode, outdoors ? 1 : 0);
       gl.uniform1f(timeMode, time % 600);
       gl.uniform3f(focus, camera.x, camera.y, camera.z);
       gl.uniform2f(angle, Math.cos(camera.yaw), Math.sin(camera.yaw));
@@ -279,6 +310,28 @@ export function createWorldRenderer(canvas: HTMLCanvasElement): WorldRenderer | 
         gl.uniform2f(heading, Math.cos(resident.heading), Math.sin(resident.heading));
         batch(residentBuffer, residentCount);
       }
+      if (outdoors) {
+        // One immutable geometry batch; slow world-space drift, no per-frame uploads.
+        gl.uniform1f(actorMode, 0);
+        gl.uniform1f(cloudMode, 1);
+        gl.uniform3f(offset, Math.sin(time * 0.025) * 1.4, Math.sin(time * 0.018) * 0.8, 0);
+        gl.enable(gl.BLEND);
+        gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+        gl.depthMask(false);
+        // Render only outward-facing surfaces to avoid double-opacity back faces.
+        gl.enable(gl.CULL_FACE);
+        gl.cullFace(gl.BACK);
+        // The world camera's XY/Z projection reverses conventional face winding.
+        gl.frontFace(gl.CW);
+        batch(cloudBuffer, cloudCount);
+        gl.frontFace(gl.CCW);
+        gl.disable(gl.CULL_FACE);
+        gl.depthMask(true);
+        gl.disable(gl.BLEND);
+        gl.uniform1f(cloudMode, 0);
+      }
+      const atmosphere = outdoors ? 'clouds' : 'off';
+      if (canvas.dataset.atmosphere !== atmosphere) canvas.dataset.atmosphere = atmosphere;
     },
     dispose() {
       if (disposed) return;
@@ -287,6 +340,7 @@ export function createWorldRenderer(canvas: HTMLCanvasElement): WorldRenderer | 
       gl.deleteBuffer(actorBuffer);
       gl.deleteBuffer(natureBuffer);
       gl.deleteBuffer(residentBuffer);
+      gl.deleteBuffer(cloudBuffer);
       gl.deleteProgram(program);
     },
   };

@@ -799,6 +799,7 @@
       data-world-x={point.x}
       data-world-y={point.y}
       data-flight={flight !== null}
+      data-altitude={air?.altitude ?? 0}
       data-season={season}
       data-voxel={voxel}
       data-indoors={indoors}
