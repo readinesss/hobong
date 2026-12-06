@@ -107,8 +107,8 @@ test('그래픽 프리셋은 조작 영역을 바꾸지 않고 렌더 해상도�
   await expect(map).toHaveAttribute('data-flight', 'false');
 });
 
-test('RSI 고고도 비교: 실제 상승 버튼과 구름 렌더링', async ({ page }, testInfo) => {
-  test.setTimeout(120000);
+test('RSI 운영 원본 고고도·그림자·모바일 회전', async ({ page }, testInfo) => {
+  test.setTimeout(180_000);
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await openApp(page, { seed: fixture('backup-v7.json'), hash: 'world' });
   const map = page.getByRole('button', { name: /^탐험 지도/ });
@@ -118,8 +118,9 @@ test('RSI 고고도 비교: 실제 상승 버튼과 구름 렌더링', async ({ 
   await page.getByLabel('그래픽 품질').selectOption('high');
   await page.getByRole('button', { name: '게임 계속' }).click();
   await expect(canvas).toHaveAttribute('data-quality', 'high');
+  await expect(canvas).toHaveAttribute('data-static-shadows', 'active');
   await page.clock.pauseAt(await page.evaluate(() => Date.now() + 5000));
-  await page.screenshot({ path: testInfo.outputPath('ground.png') });
+  await page.screenshot({ path: testInfo.outputPath('ground-shadow.png') });
   await page.getByRole('button', { name: '비행 (F)', exact: true }).click();
   const up = page.getByRole('button', { name: '상승 (R)', exact: true });
   const box = (await up.boundingBox())!;
@@ -129,16 +130,54 @@ test('RSI 고고도 비교: 실제 상승 버튼과 구름 렌더링', async ({ 
   await page.screenshot({ path: testInfo.outputPath('cloud-layer.png') });
   await tick(page, 4800);
   await page.mouse.up();
+  await tick(page, 160);
   await expect(map).toHaveAttribute('data-altitude', '40');
   await expect(canvas).toHaveAttribute('data-atmosphere', 'clouds');
+  await expect(canvas).toHaveAttribute('data-cloud-draw', 'active');
+  await expect(canvas).toHaveAttribute('data-static-shadows', 'off');
   await expect(canvas).toHaveClass(/aboveClouds/);
+  await page.screenshot({ path: testInfo.outputPath('above-clouds.png') });
+  if (testInfo.project.name === 'mobile') {
+    await page.setViewportSize({ width: 844, height: 390 });
+    await tick(page, 200);
+    await expect(map).toHaveAttribute('data-altitude', '40');
+    const rect = (await map.boundingBox())!;
+    expect(rect.width).toBeGreaterThanOrEqual(842);
+    expect(rect.height).toBeGreaterThanOrEqual(388);
+    await page.screenshot({ path: testInfo.outputPath('landscape-flight.png') });
+  }
   const ok = await canvas.evaluate((element: HTMLCanvasElement) => {
     const gl = element.getContext('webgl');
     return !!gl && !gl.isContextLost() && gl.getError() === gl.NO_ERROR;
   });
   expect(ok).toBe(true);
-  await page.screenshot({ path: testInfo.outputPath('above-clouds.png') });
   await page.getByRole('button', { name: '착지 (F)', exact: true }).click();
   await expect(map).toHaveAttribute('data-flight', 'false');
   await expect(map).toHaveAttribute('data-altitude', '0');
+});
+
+test('RSI 운영 원본 날갯짓과 활공 프레임', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'desktop', 'desktop close-up capture only');
+  test.setTimeout(120_000);
+  const seed = JSON.parse(fixture('backup-v7.json'));
+  seed.data.settings.reduceMotion = false;
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await openApp(page, { seed: JSON.stringify(seed), hash: 'world' });
+  const map = page.getByRole('button', { name: /^탐험 지도/ });
+  const canvas = map.locator('canvas');
+  await expect(canvas).toHaveAttribute('data-renderer', 'webgl');
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 100));
+  await page.getByRole('button', { name: '메뉴 ☰', exact: true }).click();
+  await page.getByRole('button', { name: '호봉이 가까이 보기', exact: true }).click();
+  await page.getByRole('button', { name: '게임 계속' }).click();
+  await map.press('f');
+  await expect(map).toHaveAttribute('data-flight', 'true');
+  await tick(page, 1000);
+  const phase = await page.evaluate(() => performance.now() % 4800);
+  await tick(page, (500 - phase + 4800) % 4800);
+  await page.screenshot({ path: testInfo.outputPath('wingbeat.png') });
+  await tick(page, 2500);
+  await page.screenshot({ path: testInfo.outputPath('glide.png') });
+  await map.press('f');
+  await expect(map).toHaveAttribute('data-flight', 'false');
 });
