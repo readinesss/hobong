@@ -1,4 +1,4 @@
-# Diagnostic only: compare immutable CI artifacts, no production deployment.
+# Diagnostic only. Pair immutable artifacts in the same runner, no production write.
 name: High flight actual scene capture
 on:
   push:
@@ -18,34 +18,39 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: npm
-      - name: Use candidate source for test harness
+      - name: Use split shader candidate harness
         run: |
           cp tests/e2e/world-mobile.spec.ts "$RUNNER_TEMP/flight-test.ts"
-          git checkout --detach 635d0a2667cf2084a94476b51fb24520f9b14086
+          git checkout --detach 5dc17ad9f5a0e58586859d065dcd202965117fb3
           cp "$RUNNER_TEMP/flight-test.ts" tests/e2e/world-mobile.spec.ts
+          git show 635d0a2667cf2084a94476b51fb24520f9b14086:scripts/world-bench.mjs > scripts/world-bench-legacy.mjs
           npm ci
       - run: npx playwright install --with-deps chromium
-      - name: Capture and compare exact CI artifacts
+      - name: Compare exact CI artifacts and real frame submissions
         env:
           GH_TOKEN: ${{ github.token }}
           E2E_BROWSERS: chromium
         run: |
           mkdir -p "$RUNNER_TEMP/comparison" dist
           for version in prior candidate; do
-            if [ "$version" = prior ]; then run=47712832246; else run=47713619035; fi
+            if [ "$version" = prior ]; then run=47713619035; else run=47714815160; fi
             gh run download "$run" --repo "$GITHUB_REPOSITORY" --name hobong-html --dir "$RUNNER_TEMP/$version"
             cp "$RUNNER_TEMP/$version/hobong.html" dist/index.html
             cp "$RUNNER_TEMP/$version/hobong-world.html" dist/hobong-world.html
             sha256sum dist/index.html dist/hobong-world.html
-            RSI_ANALYTIC=$([ "$version" = candidate ] && echo 1 || echo 0) npx playwright test tests/e2e/world-mobile.spec.ts --grep 'RSI 운영 원본' --workers=1 --output="$RUNNER_TEMP/comparison/$version" || touch "$RUNNER_TEMP/comparison/$version-failed"
-            npm run world:bench -- --smoke
-            cp docs/world/bench/*-635d0a2667cf.json "$RUNNER_TEMP/comparison/$version-bench.json"
+            RSI_ANALYTIC=1 npx playwright test tests/e2e/world-mobile.spec.ts --grep 'RSI 운영 원본|RSI 실제 프레임' --workers=1 --output="$RUNNER_TEMP/comparison/$version" || touch "$RUNNER_TEMP/comparison/$version-failed"
+            for repeat in 1 2 3; do
+              node scripts/world-bench-legacy.mjs --smoke
+              cp docs/world/bench/*-5dc17ad9f5a0.json "$RUNNER_TEMP/comparison/$version-bench-$repeat.json"
+            done
           done
+          npm run world:bench -- --smoke --flight --sync
+          cp docs/world/bench/*-5dc17ad9f5a0-flight-sync.json "$RUNNER_TEMP/comparison/candidate-flight-sync.json"
           test ! -e "$RUNNER_TEMP/comparison/prior-failed"
           test ! -e "$RUNNER_TEMP/comparison/candidate-failed"
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: analytic-cloud-comparison
+          name: split-shader-real-comparison
           path: ${{ runner.temp }}/comparison/
           if-no-files-found: warn

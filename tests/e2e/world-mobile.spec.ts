@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { writeFileSync } from 'node:fs';
 import { fixture, openApp, tick } from './helpers.ts';
 
 test('모바일은 입장 즉시 가로·세로 화면 전체를 게임으로 사용한다', async ({ page }) => {
@@ -162,7 +163,7 @@ test('RSI 운영 원본 고고도·그림자·모바일 회전', async ({ page }
 
 test('RSI 운영 원본 날갯짓과 활공 프레임', async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== 'desktop', 'desktop close-up capture only');
-  test.setTimeout(120_000);
+  test.setTimeout(150_000);
   const seed = JSON.parse(fixture('backup-v7.json'));
   seed.data.settings.reduceMotion = false;
   await page.emulateMedia({ reducedMotion: 'no-preference' });
@@ -170,7 +171,7 @@ test('RSI 운영 원본 날갯짓과 활공 프레임', async ({ page }, testInf
   const map = page.getByRole('button', { name: /^탐험 지도/ });
   const canvas = map.locator('canvas');
   await expect(canvas).toHaveAttribute('data-renderer', 'webgl');
-  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 100));
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 5000));
   await page.getByRole('button', { name: '메뉴 ☰', exact: true }).click();
   await page.getByRole('button', { name: '호봉이 가까이 보기', exact: true }).click();
   await page.getByRole('button', { name: '게임 계속' }).click();
@@ -186,8 +187,39 @@ test('RSI 운영 원본 날갯짓과 활공 프레임', async ({ page }, testInf
   await expect(map).toHaveAttribute('data-flight', 'false');
 });
 
-test('RSI 운영 원본 실시간 고고도 프레임', async ({ page }, testInfo) => {
-  test.setTimeout(120_000);
+test('RSI 실제 프레임 제출과 고고도 장면 비교', async ({ page }, testInfo) => {
+  test.setTimeout(180_000);
+  // Instrument only the diagnostic browser. The production app and save data remain unchanged.
+  await page.addInitScript(() => {
+    const nativeNow = performance.now.bind(performance);
+    const state = { active: false, marks: [] as number[] };
+    const globals = window as typeof window & {
+      __rsiCapture?: typeof state;
+    };
+    globals.__rsiCapture = state;
+    const proto = WebGLRenderingContext.prototype;
+    const bind = proto.bindFramebuffer;
+    const clear = proto.clear;
+    const draw = proto.drawArrays;
+    const offscreen = new WeakMap<WebGLRenderingContext, boolean>();
+    const pending = new WeakMap<WebGLRenderingContext, boolean>();
+    proto.bindFramebuffer = function (target, framebuffer) {
+      bind.call(this, target, framebuffer);
+      offscreen.set(this, framebuffer !== null);
+    };
+    proto.clear = function (mask) {
+      clear.call(this, mask);
+      if (!offscreen.get(this) && (mask & this.COLOR_BUFFER_BIT) && (mask & this.DEPTH_BUFFER_BIT))
+        pending.set(this, true);
+    };
+    proto.drawArrays = function (mode, first, count) {
+      draw.call(this, mode, first, count);
+      if (!pending.get(this) || offscreen.get(this) || count === 0) return;
+      pending.set(this, false);
+      if (state.active && this.canvas instanceof HTMLCanvasElement &&
+          this.canvas.dataset.renderer === 'webgl') state.marks.push(nativeNow());
+    };
+  });
   const seed = JSON.parse(fixture('backup-v7.json'));
   seed.data.settings.reduceMotion = false;
   await page.emulateMedia({ reducedMotion: 'no-preference' });
@@ -206,43 +238,41 @@ test('RSI 운영 원본 실시간 고고도 프레임', async ({ page }, testInf
   await tick(page, 8000);
   await page.mouse.up();
   await expect(map).toHaveAttribute('data-altitude', '40');
+  await expect(canvas).toHaveAttribute('data-cloud-volume', 'analytic');
   await page.clock.resume();
-  const samples = await page.evaluate(async () => {
-    // page.clock virtualizes performance/RAF. Use a real monotonic clock outside the
-    // application via Playwright's host below for duration; collect callback intervals.
-    const intervals: number[] = [];
-    await new Promise<void>((resolve) => {
-      let start = 0;
-      let previous = 0;
-      function next(now: number) {
-        if (!start) start = now;
-        if (previous) intervals.push(now - previous);
-        previous = now;
-        if (now - start >= 6000) resolve();
-        else requestAnimationFrame(next);
-      }
-      requestAnimationFrame(next);
+  const samples: { frames: number; fps: number; p95: number; intervals: number[] }[] = [];
+  for (let repeat = 0; repeat < 3; repeat += 1) {
+    await page.evaluate(() => {
+      const state = (window as typeof window & { __rsiCapture: { active: boolean; marks: number[] } }).__rsiCapture;
+      state.marks.length = 0;
+      state.active = true;
     });
-    return intervals;
-  });
-  const total = samples.reduce((sum, v) => sum + v, 0);
-  const sorted = [...samples].sort((a, b) => a - b);
-  await testInfo.attach('airborne-frame-cadence', {
-    body: JSON.stringify({
-      metric: 'requestAnimationFrame callback cadence, not exact rendered FPS',
-      project: testInfo.project.name,
-      frames: samples.length,
-      fps: (samples.length * 1000) / total,
-      p95: sorted[Math.max(0, Math.ceil(sorted.length * 0.95) - 1)],
-      intervals: samples,
-    }),
-    contentType: 'application/json',
-  });
-  expect(samples.length).toBeGreaterThan(0);
+    await page.waitForTimeout(6000);
+    const marks = await page.evaluate(() => {
+      const state = (window as typeof window & { __rsiCapture: { active: boolean; marks: number[] } }).__rsiCapture;
+      state.active = false;
+      return state.marks.slice();
+    });
+    const intervals = marks.slice(1).map((mark, i) => mark - marks[i]!);
+    expect(intervals.length).toBeGreaterThan(0);
+    const sorted = [...intervals].sort((a,b) => a-b);
+    const total = intervals.reduce((sum, v) => sum + v, 0);
+    samples.push({
+      frames: intervals.length,
+      fps: intervals.length * 1000 / total,
+      p95: sorted[Math.ceil(sorted.length * 0.95)-1]!,
+      intervals,
+    });
+  }
+  await page.screenshot({ path: testInfo.outputPath('airborne-realtime.png') });
+  writeFileSync(testInfo.outputPath('submitted-frames.json'), JSON.stringify({
+    metric: 'actual main-frame WebGL draw submission intervals; not presented/display FPS',
+    project: testInfo.project.name,
+    samples,
+  }, null, 2));
   const valid = await canvas.evaluate((element: HTMLCanvasElement) => {
     const gl = element.getContext('webgl');
     return !!gl && !gl.isContextLost() && gl.getError() === gl.NO_ERROR;
   });
   expect(valid).toBe(true);
-  await page.screenshot({ path: testInfo.outputPath('airborne-realtime.png') });
 });
