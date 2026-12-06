@@ -5,6 +5,8 @@ import {
   delightActive,
   delightAt,
   smoothing,
+  surfaceHeight,
+  travelWeight,
   visualDelta,
 } from '../../src/world/render/motion.ts';
 
@@ -39,5 +41,20 @@ describe('render motion', () => {
     expect(delightAt(1375)).toBe(0.5);
     expect(delightAt(1500)).toBe(0);
     expect(delightActive(1500)).toBe(false);
+  });
+
+  it('snaps distant ground relocations without interpolating through the map', () => {
+    expect(travelWeight(12, 0.016, false, false)).toEqual({ weight: 1, relocated: true });
+    expect(travelWeight(1, 0.05, false, false).weight).toBeCloseTo(0.19);
+    expect(travelWeight(1, 0.05, false, true).weight).toBe(1);
+    expect(travelWeight(12, 0.016, true, false).relocated).toBe(false);
+    expect(travelWeight(12, 0.016, true, false).weight).toBeLessThan(1);
+  });
+
+  it('uses the bridge deck for both actors but a separate indoor floor', () => {
+    expect(surfaceHeight('+')).toBe(0.16);
+    expect(surfaceHeight('.')).toBe(0);
+    expect(surfaceHeight(undefined)).toBe(0);
+    expect(surfaceHeight('+', true)).toBe(0.04);
   });
 });
