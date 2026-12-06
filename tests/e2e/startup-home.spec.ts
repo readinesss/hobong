@@ -10,6 +10,10 @@ test('기본 홈: 업적을 본 뒤 새로 고쳐도 홈과 기존 캐릭터가 
   });
   await page.reload();
   await expect(current(page)).toHaveAttribute('href', '#home');
+  // Simulate the unmarked address written by the old production version.
+  await page.evaluate(() => history.replaceState(null, '', '#badges'));
+  await page.reload();
+  await expect(current(page)).toHaveAttribute('href', '#home');
   await page.locator('nav.tabs a[href="#badges"]').click();
   await expect(current(page)).toHaveAttribute('href', '#badges');
   await page.reload();

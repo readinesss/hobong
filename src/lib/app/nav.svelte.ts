@@ -31,10 +31,23 @@ class Nav {
   start(preferred: TabId = 'home', ready = true): void {
     const hash = location.hash;
     const internal = history.state?.hobongTab === hash;
-    this.tab = internal ? preferred : fromHash(hash, preferred);
-    // The bare app URL is canonical. An explicit incoming link can open a screen once.
-    // Retain it while onboarding has no profile (including import/reload).
-    if (ready && TABS.some((t) => hash === '#' + t.id || hash === '#/' + t.id)) this.clearRoute();
+    const explicit = history.state?.hobongIncoming === hash;
+    const restored = performance.getEntriesByType('navigation').some((entry) => {
+      const type = (entry as PerformanceNavigationTiming).type;
+      return type === 'reload' || type === 'back_forward';
+    });
+    const route = TABS.some((t) => hash === '#' + t.id || hash === '#/' + t.id);
+    // Older versions wrote unmarked hashes; a restored/reloaded legacy tab
+    // must also respect the configured startup screen.
+    this.tab = internal || (ready && restored && !explicit) ? preferred : fromHash(hash, preferred);
+    if (ready && route) this.clearRoute();
+    else if (!ready && route && !internal) {
+      try {
+        history.replaceState({ ...history.state, hobongIncoming: hash }, '');
+      } catch {
+        // Direct links remain available when history state is restricted.
+      }
+    }
     window.addEventListener('hashchange', () => {
       this.tab = fromHash(location.hash, preferred);
       this.rememberRoute();
@@ -43,7 +56,7 @@ class Nav {
 
   private clearRoute(): void {
     try {
-      history.replaceState({ ...history.state, hobongTab: null }, '', location.href.split('#')[0]);
+      history.replaceState({ ...history.state, hobongTab: null, hobongIncoming: null }, '', location.href.split('#')[0]);
     } catch {
       // file:// 등에서 막히면 내부 화면은 그대로 사용할 수 있다.
       this.rememberRoute();
@@ -62,7 +75,7 @@ class Nav {
     this.tab = tab;
     const hash = `#${tab}`;
     try {
-      history.replaceState({ ...history.state, hobongTab: hash }, '', hash);
+      history.replaceState({ ...history.state, hobongTab: hash, hobongIncoming: null }, '', hash);
     } catch {
       this.rememberRoute();
     }
