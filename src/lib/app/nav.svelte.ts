@@ -1,4 +1,5 @@
-/** 화면(탭) 전환. 주소의 #조각으로 기억해 새로 고쳐도 같은 탭이 열린다. */
+/** 화면 전환과 시작 화면을 분리한다. 주소의 직접 링크는 한 번 열 수 있지만
+ * 내부 탭 이동의 주소가 다음 실행의 시작 설정을 덮어쓰지 않는다. */
 
 export const TABS = [
   { id: 'home', label: '홈', icon: 'icon-home' },
@@ -27,22 +28,44 @@ class Nav {
   /** 설정 화면을 열면서 '호봉이 꾸미기' 고르는 창도 바로 열어 달라는 요청(홈 안내 창의 [호봉이 꾸미기]) */
   lookRequested = $state(false);
 
-  start(preferred: TabId = 'home'): void {
-    this.tab = fromHash(location.hash, preferred);
+  start(preferred: TabId = 'home', ready = true): void {
+    const hash = location.hash;
+    const internal = history.state?.hobongTab === hash;
+    this.tab = internal ? preferred : fromHash(hash, preferred);
+    // The bare app URL is canonical. An explicit incoming link can open a screen once.
+    // Retain it while onboarding has no profile (including import/reload).
+    if (ready && TABS.some((t) => hash === '#' + t.id || hash === '#/' + t.id))
+      this.clearRoute();
     window.addEventListener('hashchange', () => {
-      this.tab = fromHash(location.hash);
+      this.tab = fromHash(location.hash, preferred);
+      this.rememberRoute();
     });
+  }
+
+  private clearRoute(): void {
+    try {
+      history.replaceState({ ...history.state, hobongTab: null }, '', location.href.split('#')[0]);
+    } catch {
+      // file:// 등에서 막히면 내부 화면은 그대로 사용할 수 있다.
+      this.rememberRoute();
+    }
+  }
+
+  private rememberRoute(): void {
+    try {
+      history.replaceState({ ...history.state, hobongTab: location.hash }, '');
+    } catch {
+      // 주소 변경 제한과 화면 상태는 별개다.
+    }
   }
 
   go(tab: TabId): void {
     this.tab = tab;
     const hash = `#${tab}`;
-    if (location.hash !== hash) {
-      try {
-        history.replaceState(null, '', hash);
-      } catch {
-        // file:// 등에서 막히면 주소는 그대로 둔다
-      }
+    try {
+      history.replaceState({ ...history.state, hobongTab: hash }, '', hash);
+    } catch {
+      this.rememberRoute();
     }
     window.scrollTo({ top: 0 });
   }

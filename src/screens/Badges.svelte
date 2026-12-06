@@ -41,7 +41,8 @@
     characterRules.forms.map((form, index) => {
       // 직급은 내려가지 않으니, 지금보다 아래 직급의 모습은 지나온 것으로 친다(높은 직급으로 시작한 사람도)
       const passed = index < currentIndex;
-      const known = seen.has(form.id) || form.id === currentForm || passed;
+      // The first form is the common starting character; never hide it or the current form.
+      const known = index === 0 || seen.has(form.id) || form.id === currentForm || passed;
       const gradeLabel = labels[form.id] ?? '';
       return {
         form,
@@ -111,7 +112,7 @@
       {#snippet aside()}{seenCount} / {forms.length}{/snippet}
       <ul class="dex">
         {#each forms as item (item.form.id)}
-          <li class="well" class:current={item.current}>
+          <li class="well" class:current={item.current} data-form={item.form.id}>
             {#if item.known}
               <!-- 만난 모습은 눌러서 돌려 볼 수 있다(#22) -->
               <button
@@ -124,7 +125,8 @@
                 <span class="turn-mark" aria-hidden="true"><Icon name="icon-turn" /></span>
               </button>
             {:else}
-              <div class="pic">
+              <div class="pic locked-form">
+                <span class="turn-mark" aria-hidden="true"><Icon name="icon-lock" /></span>
                 <Sprite
                   look={item.look}
                   scale={2}
@@ -134,7 +136,7 @@
                 />
               </div>
             {/if}
-            <strong>{item.known ? item.form.name : '???'}</strong>
+            <strong>{item.known ? item.form.name : '미발견 모습'}</strong>
             <span class="cap muted">{item.gradeLabel}</span>
             {#if item.current}<span class="tag blue">지금</span>{:else if item.passed}<span
                 class="tag"
@@ -300,6 +302,9 @@
     place-items: end center;
     width: 96px;
     height: 96px;
+  }
+  .locked-form {
+    position: relative;
   }
   .turnable {
     position: relative;
