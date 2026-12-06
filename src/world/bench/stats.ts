@@ -30,3 +30,27 @@ export function riverCamera(phase: number) {
   const angle = Math.max(0, Math.min(1, phase)) * Math.PI * 2;
   return { x: 7.5, y: 3.5, z: 0.3, yaw: angle, distance: 8.8, pitch: 0.65 };
 }
+
+/** Controlled experiment parameters. Unknown modes fall back to the original baseline. */
+export function benchPreset(search: string) {
+  const params = new URLSearchParams(search);
+  const half = params.get('resolution') === 'half';
+  const staticPose = params.get('pose') === 'static';
+  return {
+    width: half ? 480 : 960,
+    height: half ? 270 : 540,
+    staticPose,
+    name: (half ? 'half' : 'full') + (staticPose ? '-static' : '-dynamic'),
+  };
+}
+
+/** CPU durations can be zero at the browser's timer resolution; never infer GPU duration. */
+export function cpuStats(samples: readonly number[]) {
+  if (!samples.length || samples.some((ms) => !Number.isFinite(ms) || ms < 0)) return null;
+  const sorted = [...samples].sort((a, b) => a - b);
+  return {
+    count: sorted.length,
+    mean: sorted.reduce((sum, ms) => sum + ms, 0) / sorted.length,
+    p95: sorted[Math.ceil(sorted.length * 0.95) - 1]!,
+  };
+}

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount, type Snippet } from 'svelte';
-  import { groundTile, walkAnalog } from '../../lib/game/world-analog.ts';
+  import { createFixedLoop, TICK_SECONDS } from '../../world/core/loop.ts';
+  import { stepGround, stepAir } from '../../world/core/actions.ts';
   import { SvelteMap } from 'svelte/reactivity';
   import { env } from '../../lib/fx/core.ts';
   import type { Look } from '../../lib/character/look.ts';
@@ -23,10 +24,8 @@
   import WorldJourneyPanel from './WorldJourneyPanel.svelte';
   import {
     airAdvance,
-    airCruise,
     airLand,
     airStart,
-    airStick,
     airTile,
     type AirState,
   } from '../../lib/game/world-flight.ts';
@@ -291,6 +290,7 @@
   let air = $state<AirState | null>(null);
   let held: Direction[] = [];
   let nextWalkAt = 0;
+  const movementLoop = createFixedLoop();
   const pressedPointers = new SvelteMap<number, Direction>();
   let climb = 0;
   const living = $derived(snapshot.data?.life ?? null);
@@ -396,51 +396,37 @@
     window.addEventListener('blur', clearInput);
     document.addEventListener('visibilitychange', clearInput);
     document.addEventListener('visibilitychange', audioVisibility);
-    let lastFlightTick = performance.now();
+    movementLoop.reset(performance.now());
     const flightTimer = window.setInterval(() => {
-      const now = performance.now();
-      const dt = Math.min(0.15, Math.max(0, (now - lastFlightTick) / 1000));
-      lastFlightTick = now;
-      if (document.hidden) return;
-      if (stickId !== null && !indoors && !flight) {
-        let next = groundPosition ?? point;
-        let remaining = dt;
-        while (remaining > 0.000001) {
-          const step = Math.min(0.05, remaining);
-          next = walkAnalog(next, stick, inputAngle(), step);
-          remaining -= step;
+      movementLoop.advance(performance.now(), document.hidden, (now) => {
+        if (stickId !== null && !indoors && !flight) {
+          const next = stepGround(groundPosition ?? point, stick, inputAngle());
+          groundPosition = next.position;
+          if (next.tile.x !== point.x || next.tile.y !== point.y) {
+            point = next.tile;
+            message = placeAt(next.tile)?.line ?? '호봉이와 산책 중이에요.';
+          }
+          return;
         }
-        groundPosition = next;
-        const tile = groundTile(next);
-        if (tile.x !== point.x || tile.y !== point.y) {
-          point = tile;
-          message = placeAt(tile)?.line ?? '호봉이와 산책 중이에요.';
+        if (air && stickId !== null) {
+          air = stepAir(air, { kind: 'stick', value: stick }, inputAngle(), climb);
+          const tile = airTile(air);
+          if (tile.x !== point.x || tile.y !== point.y) point = tile;
+          return;
         }
-        return;
-      }
-      if (air && stickId !== null) {
-        let next = air;
-        let remaining = dt;
-        while (remaining > 0.000001) {
-          const step = Math.min(0.05, remaining);
-          next = airStick(next, stick, step, climb, inputAngle());
-          remaining -= step;
+        if (!air) {
+          if (held.length && now >= nextWalkAt) {
+            nextWalkAt = now + WALK_REPEAT_MS;
+            moveHeld(held);
+          }
+          return;
         }
-        air = next;
-        const tile = airTile(next);
+        if (!held.length && climb === 0 && !air.vx && !air.vy) return;
+        air = stepAir(air, { kind: 'keys', value: held }, inputAngle(), climb);
+        const tile = airTile(air);
         if (tile.x !== point.x || tile.y !== point.y) point = tile;
-        return;
-      }
-      if (!air) {
-        if (held.length && now >= nextWalkAt) {
-          nextWalkAt = now + WALK_REPEAT_MS;
-          moveHeld(held);
-        }
-        return;
-      }
-      if (!held.length && climb === 0 && !air.vx && !air.vy) return;
-      advanceAir([...held], dt, climb, true);
-    }, 33);
+      });
+    }, TICK_SECONDS * 1000);
     const residentTimer = window.setInterval(() => {
       if (document.hidden || env.reduced || resident || indoors) return;
       const next = residentStep(residentPoint, residentIndex, point);
@@ -507,19 +493,18 @@
     pressedPointers.clear();
     releaseCaptures();
     nextWalkAt = 0;
+    movementLoop.reset(performance.now());
     climb = 0;
     if (air) air = { ...air, vx: 0, vy: 0 };
   }
-  function advanceAir(directions: Direction[], dt: number, rise = 0, smooth = false) {
+  function advanceAir(directions: Direction[], dt: number, rise = 0) {
     if (!air) return;
     let next = air;
     let remaining = Math.min(0.15, dt);
     const angle = inputAngle();
     while (remaining > 0.000001) {
       const step = Math.min(0.05, remaining);
-      next = smooth
-        ? airCruise(next, directions, step, rise, angle)
-        : airAdvance(next, directions, step, rise, angle);
+      next = airAdvance(next, directions, step, rise, angle);
       remaining -= step;
     }
     air = next;

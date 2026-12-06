@@ -198,8 +198,16 @@ test.describe('임용정보 패키지 안내', () => {
   test('안내의 [자세히] 안 [호봉이 꾸미기]는 설정의 꾸미기 창을 바로 연다', async ({ page }) => {
     await openApp(page);
     await onboard(page);
-    await guide(page).getByRole('button', { name: '자세히' }).click();
-    await guide(page).getByRole('button', { name: '호봉이 꾸미기' }).click();
+    // The welcome animation uses a fake clock. Let it finish before using the disclosure.
+    await tick(page, 500);
+    const more = guide(page).getByRole('button', { name: '자세히' });
+    await expect(more).toHaveAttribute('aria-expanded', 'false');
+    await more.focus();
+    await more.press('Enter');
+    await expect(more).toHaveAttribute('aria-expanded', 'true');
+    const customize = guide(page).getByRole('button', { name: '호봉이 꾸미기' });
+    await expect(customize).toBeVisible();
+    await customize.click();
     await expect(page.getByRole('dialog', { name: '호봉이 꾸미기' })).toBeVisible();
     await expect(page).toHaveTitle('설정 · 호봉');
   });
