@@ -319,7 +319,10 @@ export function createWorldRenderer(canvas: HTMLCanvasElement): WorldRenderer | 
         // Render only outward-facing surfaces to avoid double-opacity back faces.
         gl.enable(gl.CULL_FACE);
         gl.cullFace(gl.BACK);
+        // The world camera's XY/Z projection reverses conventional face winding.
+        gl.frontFace(gl.CW);
         batch(cloudBuffer, cloudCount);
+        gl.frontFace(gl.CCW);
         gl.disable(gl.CULL_FACE);
         gl.depthMask(true);
         gl.disable(gl.BLEND);

@@ -19,7 +19,10 @@ const CLIMB_SPEED = 6;
 function nextAltitude(state: AirState, rise: number, seconds: number): number {
   const vertical = Number.isFinite(rise) ? Math.max(-5, Math.min(5, rise)) : 0;
   const altitude = Number.isFinite(state.altitude) ? state.altitude : 1.7;
-  return Math.max(MIN_ALTITUDE, Math.min(MAX_ALTITUDE, altitude + vertical * seconds * CLIMB_SPEED));
+  return Math.max(
+    MIN_ALTITUDE,
+    Math.min(MAX_ALTITUDE, altitude + vertical * seconds * CLIMB_SPEED),
+  );
 }
 export function airStart(point: Point): AirState {
   return { ...point, altitude: 1.7, lastLand: point };
