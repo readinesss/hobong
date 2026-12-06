@@ -305,11 +305,7 @@ function shader(gl: WebGLRenderingContext, type: number, source: string): WebGLS
   }
   return s;
 }
-function programOf(
-  gl: WebGLRenderingContext,
-  vertex: string,
-  fragment: string,
-): WebGLProgram {
+function programOf(gl: WebGLRenderingContext, vertex: string, fragment: string): WebGLProgram {
   const v = shader(gl, gl.VERTEX_SHADER, vertex);
   let f: WebGLShader | undefined;
   let program: WebGLProgram | null = null;
@@ -583,7 +579,9 @@ export function createWorldRenderer(canvas: HTMLCanvasElement): WorldRenderer | 
         // One immutable geometry batch; slow world-space drift, no per-frame uploads.
         gl.useProgram(cloudProgram);
         gl.uniform3f(cloudPass.focus, camera.x, camera.y, camera.z);
-        gl.uniform3f(cloudPass.offset, Math.sin(time * 0.025) * 1.4, Math.sin(time * 0.018) * 0.8, 0);
+        const driftX = Math.sin(time * 0.025) * 1.4;
+        const driftY = Math.sin(time * 0.018) * 0.8;
+        gl.uniform3f(cloudPass.offset, driftX, driftY, 0);
         gl.uniform2f(cloudPass.angle, Math.cos(camera.yaw), Math.sin(camera.yaw));
         gl.uniform2f(cloudPass.pitch, Math.cos(camera.pitch), Math.sin(camera.pitch));
         gl.uniform1f(cloudPass.distance, camera.distance);
