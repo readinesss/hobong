@@ -55,6 +55,18 @@ describe('통합 이동 파일', () => {
     expect(inspectTransferBundle('{"\\u0076ersion":2,' + raw.slice(1))).toBeNull();
   });
 
+  it('BOM이 붙은 인사 구획도 원문을 바꾸지 않고 이동한다', async () => {
+    const original = { ...sections, personnel: '\uFEFF' + sections.personnel };
+    const raw = createTransferBundle(original);
+    expect(raw).not.toBeNull();
+    expect(inspectTransferBundle(raw!)).toEqual(original);
+    const password = 'hobong-transfer-test';
+    const locked = await lockTransferBundle(raw!, password);
+    expect(locked).not.toBeNull();
+    expect(await openTransferBundle(locked!, password)).toEqual(original);
+    expect(createTransferBundle({ ...sections, personnel: '\uFEFF{}' })).toBeNull();
+  });
+
   it('암호 파일의 중복 겉봉 키는 암호가 맞아도 거부한다', async () => {
     const raw = createTransferBundle(sections)!;
     const password = 'hobong-transfer-test';

@@ -98,6 +98,45 @@ test('물결 다리의 낚시 관찰은 도감에 저장되고 다른 물가로 
   expect((await storedData(page))?.profile).toEqual(before);
 });
 
+test('낚시 중 다른 기록의 갱신으로 서식지가 완료되면 다시 시작 상태로 돌아간다', async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await openApp(page, { seed: fixture('backup-v7.json'), hash: 'world' });
+  const before = (await storedData(page))?.profile;
+  const map = page.getByRole('button', { name: /^탐험 지도/ });
+  await menu(page);
+  await page.getByRole('button', { name: '2D 지도 보기' }).click();
+  for (let i = 0; i < 2; i += 1) await map.press('ArrowDown');
+  for (let i = 0; i < 6; i += 1) await map.press('ArrowRight');
+  await expect(map).toHaveAttribute('data-world-x', '7');
+  await expect(map).toHaveAttribute('data-world-y', '3');
+  const fishing = page.getByRole('region', { name: '강변 낚시' });
+  await fishing.getByRole('button', { name: '낚시하기 · 찌 던지기' }).click();
+  await tick(page, 1800);
+  await expect(fishing.getByRole('button', { name: '낚싯줄 감기' })).toBeEnabled();
+  await page.evaluate(() => {
+    const key = 'hobong.world.v1';
+    const raw = localStorage.getItem(key);
+    const data = raw
+      ? JSON.parse(raw)
+      : {
+          version: 1,
+          postcards: [],
+          scenery: [],
+          life: { garden: 'empty', decoration: 'plain', fish: [], greeted: false },
+          legacy: { postcards: null, scenery: null, life: null },
+        };
+    data.life.fish = ['silver'];
+    const updated = JSON.stringify(data);
+    localStorage.setItem(key, updated);
+    window.dispatchEvent(new StorageEvent('storage', { key, newValue: updated }));
+  });
+  await expect(fishing.getByRole('button', { name: '이곳 관찰 완료' })).toBeDisabled();
+  await expect(fishing.getByRole('status')).toContainText('이미 모두 기록했어요');
+  expect((await storedData(page))?.profile).toEqual(before);
+});
+
 test('입체 월드와 평면 지도 전환은 위치와 조작을 보존한다', async ({ page }) => {
   await openApp(page, { seed: fixture('backup-v7.json'), hash: 'home' });
   await page.getByRole('button', { name: '호봉월드 입장' }).click();
