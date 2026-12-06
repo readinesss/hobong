@@ -62,6 +62,8 @@ uniform float uNight;
 uniform mediump float uTime;
 uniform mediump float uActor;
 uniform vec3 uActorPosition;
+uniform vec3 uResidentPosition;
+uniform float uHasResident;
 uniform float uQuality;
 varying vec3 vColor;
 varying float vDepth;
@@ -100,6 +102,11 @@ void main() {
   }
   float shadow = (1.0-smoothstep(radius*0.22,radius,length(shadowDelta))) *
     (1.0-uActor) * (1.0-smoothstep(0.16,0.48,vWorld.z)) * opacity;
+  if (uQuality > 1.5 && uHasResident > 0.5 && uActor < 0.5) {
+    float neighborShadow = (1.0-smoothstep(0.09,0.34,length(vWorld.xy-uResidentPosition.xy))) *
+      (1.0-smoothstep(0.16,0.48,vWorld.z)) * 0.22;
+    shadow = max(shadow, neighborShadow);
+  }
   gl_FragColor = vec4(mix(warm*(1.0-shadow), uSky, fog * 0.92), 1.0);
 }
 `;
@@ -181,6 +188,8 @@ export function createWorldRenderer(canvas: HTMLCanvasElement): WorldRenderer | 
   const aspect = uniform('uAspect');
   const actorMode = uniform('uActor');
   const actorPosition = uniform('uActorPosition');
+  const residentPosition = uniform('uResidentPosition');
+  const hasResident = uniform('uHasResident');
   const sky = uniform('uSky');
   const natureMode = uniform('uNature');
   const timeMode = uniform('uTime');
@@ -237,6 +246,8 @@ export function createWorldRenderer(canvas: HTMLCanvasElement): WorldRenderer | 
       gl.uniform2f(pitch, Math.cos(camera.pitch), Math.sin(camera.pitch));
       gl.uniform1f(aspect, canvas.width / canvas.height);
       gl.uniform3f(actorPosition, actor.x, actor.y, actor.z);
+      gl.uniform1f(hasResident, resident ? 1 : 0);
+      if (resident) gl.uniform3f(residentPosition, resident.x, resident.y, resident.z);
       gl.uniform1f(actorMode, 0);
       gl.uniform3f(offset, 0, 0, 0);
       gl.uniform1f(natureMode, 0);

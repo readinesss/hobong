@@ -52,6 +52,10 @@ describe('world render quality', () => {
       now += i === 6 ? 200 : 33;
       expect(quality.observe(now, true)).toBeNull();
     }
+    for (let i = 0; i < 3; i += 1) {
+      now += 33;
+      expect(quality.observe(now, true)).toBeNull();
+    }
     for (let i = 1; i <= 8; i += 1) {
       now += 70;
       expect(quality.observe(now, true)).toBeNull();

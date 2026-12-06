@@ -14,6 +14,7 @@
     monthlyActual,
     monthlyActualItems,
     parsePayTsv,
+    readStatement,
     PAY_ITEMS,
     PAY_KINDS,
     PAY_LABELS,
@@ -150,13 +151,17 @@
       message = '다른 탭에서 명세가 바뀌었어요. 초안을 내려받고 다시 열어 주세요.';
       return;
     }
-    const normalized = {
+    const normalized = readStatement({
       ...draft,
       declaredGross: draft.declaredGross ?? null,
       declaredDeduction: draft.declaredDeduction ?? null,
       declaredNet: draft.declaredNet ?? null,
       rows: draft.rows.map((row) => ({ ...row, amount: row.amount ?? null })),
-    };
+    });
+    if (!normalized) {
+      message = '명세 입력값 또는 저장 한도를 확인해 주세요.';
+      return;
+    }
     if (selected && statementKey(selected) !== statementKey(normalized)) {
       message =
         '정정 시 지급월·지급일·구분·명세 이름은 유지해 주세요. 새 명세는 새로 쓰기로 시작해요.';

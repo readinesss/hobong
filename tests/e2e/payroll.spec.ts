@@ -165,3 +165,25 @@ test('늦게 읽힌 명세 파일이 새 파일의 초안을 덮지 않는다', 
   await expect(dialog.getByLabel('항목명', { exact: true })).toHaveCount(1);
   await expect(dialog.getByLabel('항목명', { exact: true })).toHaveValue('새명세');
 });
+
+test('공백만 다른 명세 이름으로 기존 지급분을 중복 작성하지 않는다', async ({ page }) => {
+  await openApp(page, { seed: fixture('backup-v7.json'), hash: 'home' });
+  await page.getByRole('button', { name: '개인별 보수명세', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: '개인별 보수명세' });
+  await dialog.getByRole('button', { name: '금액 및 명세 입력 보기' }).click();
+  await dialog.getByLabel('명세 이름', { exact: true }).fill('  정기급여  ');
+  await dialog.getByRole('button', { name: '지급 항목 추가' }).click();
+  await dialog.getByLabel('항목명', { exact: true }).fill('기본급');
+  await dialog.getByLabel('금액 (원)', { exact: true }).fill('1000000');
+  await dialog.getByRole('button', { name: '명세 저장' }).click();
+  await expect(dialog.getByText('명세를 저장했어요.', { exact: true })).toBeVisible();
+  await dialog.getByLabel('명세 이름', { exact: true }).fill('정기급여');
+  await dialog.getByLabel('금액 (원)', { exact: true }).fill('1100000');
+  await dialog.getByRole('button', { name: '명세 저장' }).click();
+  await expect(dialog.getByText('명세를 저장했어요.', { exact: true })).toBeVisible();
+  const records = await page.evaluate(
+    () => JSON.parse(localStorage.getItem('hobong.life.v1') ?? '{}').payroll,
+  );
+  expect(records).toHaveLength(2);
+  expect(records.map((item: { label: string }) => item.label)).toEqual(['정기급여', '정기급여']);
+});

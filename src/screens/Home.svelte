@@ -173,7 +173,11 @@
   function directUp(event: PointerEvent) {
     if (!direct || !pointer || pointer.id !== event.pointerId || event.pointerType !== 'mouse')
       return;
-    if (dragFrom !== null && dragOver !== null) exchange(dragFrom, dragOver);
+    const target = document
+      .elementFromPoint(event.clientX, event.clientY)
+      ?.closest('[data-home-slot]');
+    if (dragFrom !== null && target && dash?.contains(target))
+      exchange(dragFrom, Number(target.getAttribute('data-home-slot')));
     cancelDrag();
   }
   function cancelDrag() {

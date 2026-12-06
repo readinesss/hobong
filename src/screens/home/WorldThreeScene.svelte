@@ -127,6 +127,9 @@
   let cameraYaw = Math.PI / 4;
   let cameraPitch = 0.64;
   let heading = Math.PI / 4;
+  let facing = heading;
+  let lastAffection = 0;
+  let pleasedStart = 0;
   let cameraDistance = 8.8;
   let lastFrame = 0;
   let previousGoal: Point | undefined;
@@ -219,7 +222,10 @@
     const isResting = resting;
     const mood = look.mood;
     const pleased = affection > 0;
-    const pleasedStart = performance.now();
+    if (affection !== lastAffection) {
+      lastAffection = affection;
+      pleasedStart = performance.now();
+    }
     const inRoom = indoors;
     const goal = inRoom ? ROOM_POINT : { x: point.x, y: point.y };
     if (inRoom !== lastIndoors) {
@@ -234,7 +240,7 @@
     previousGoal = goal;
     const wanted = indoors ? Math.PI / 4 : cameraAngle(yaw);
     const reportAngle = onCameraAngle;
-    const facing = moved ? Math.atan2(dx, dy) : heading;
+    if (moved) facing = Math.atan2(dx, dy);
     const ground = WORLD_MAP[Math.round(goal.y)]?.[Math.round(goal.x)] === '+' ? 0.16 : 0;
     const targetHeight = flying ? altitude : ground + 0.02;
     const portrait = surfaceSize.height > surfaceSize.width;
@@ -474,7 +480,8 @@
         Math.abs(Math.sin((cameraYaw - wanted) / 2)) > 0.005 ||
         Math.abs(cameraPitch - pitch) > 0.005 ||
         Math.abs(Math.sin((heading - facing) / 2)) > 0.005;
-      if (!reduced && (unsettled || inFlight || !overview)) frame = requestAnimationFrame(draw);
+      if (!reduced && (unsettled || inFlight || !overview || (pleased && delight > 0)))
+        frame = requestAnimationFrame(draw);
     }
     draw(performance.now());
     return () => cancelAnimationFrame(frame);
