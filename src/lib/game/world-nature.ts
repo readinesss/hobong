@@ -1,8 +1,25 @@
-import { WORLD_MAP, WORLD_WIDTH, WORLD_HEIGHT } from './world.ts';
+import { PLACES, WORLD_MAP, WORLD_WIDTH, WORLD_HEIGHT } from './world.ts';
 import type { Season } from './world-life.ts';
 import { colorOf, type Mesh } from './world-mesh.ts';
 
 type V = [number, number, number];
+type Pair = [number, number];
+
+/** Deterministic clumps on grass beside water, never paths or landmark tiles. */
+export function reedSites(x: number, y: number): Pair[] {
+  if (WORLD_MAP[y]?.[x] !== '.' || PLACES.some((p) => p.x === x && p.y === y)) return [];
+  const sites: Pair[] = [];
+  for (const [dx, dy] of [
+    [-1, 0],
+    [1, 0],
+    [0, -1],
+    [0, 1],
+  ] as const) {
+    if (WORLD_MAP[y + dy]?.[x + dx] !== '~') continue;
+    sites.push([x + 0.5 + dx * 0.35, y + 0.5 + dy * 0.35]);
+  }
+  return sites;
+}
 
 /** Explicit low-poly natural geometry; the collision grid remains unchanged. */
 export function natureMesh(season: Season): Mesh {
@@ -16,12 +33,22 @@ export function natureMesh(season: Season): Mesh {
       0.32 * Math.max(0, (-n[0] * 0.4 + n[1] * 0.32 + n[2] * 0.85) / (Math.hypot(...n) || 1));
     for (const p of [a, b, c]) out.push(...p, ...rgb.map((v) => v * light));
   }
-  function rings(cx: number, cy: number, z: number, profile: readonly V[], hex: string, sides = 7) {
+  function rings(
+    cx: number,
+    cy: number,
+    z: number,
+    profile: readonly V[],
+    hex: string,
+    sides = 7,
+    lean: Pair = [0, 0],
+    crown = false,
+  ) {
     const rgb = colorOf(hex);
     function at(row: number, col: number): V {
       const [rx, ry, h] = profile[row]!;
       const a = (col / sides) * Math.PI * 2 + row * 0.16;
-      return [cx + rx * Math.cos(a), cy + ry * Math.sin(a), z + h];
+      const t = h / (profile[profile.length - 1]![2] || 1);
+      return [cx + rx * Math.cos(a) + lean[0] * t, cy + ry * Math.sin(a) + lean[1] * t, z + h];
     }
     for (let row = 0; row < profile.length - 1; row += 1) {
       for (let col = 0; col < sides; col += 1) {
@@ -29,8 +56,14 @@ export function natureMesh(season: Season): Mesh {
         const b = at(row, col + 1);
         const c = at(row + 1, col);
         const d = at(row + 1, col + 1);
-        if (profile[row]![0] > 0) triangle(a, b, c, rgb);
-        if (profile[row + 1]![0] > 0) triangle(b, d, c, rgb);
+        const height = (row + 0.5) / (profile.length - 1);
+        const tint = crown
+          ? (rgb.map((v, i) =>
+              Math.min(1, v * (0.86 + height * 0.24) + height * (i === 0 ? 0.05 : 0.02)),
+            ) as V)
+          : rgb;
+        if (profile[row]![0] > 0) triangle(a, b, c, tint);
+        if (profile[row + 1]![0] > 0) triangle(b, d, c, tint);
       }
     }
   }
@@ -78,24 +111,53 @@ export function natureMesh(season: Season): Mesh {
           5,
         );
       }
+      if (season !== 'winter') {
+        const reed = colorOf(season === 'autumn' ? '#9e9b51' : '#648b4c');
+        for (const [rx, ry] of reedSites(x, y)) {
+          for (let i = 0; i < 5; i += 1) {
+            const a = i * 2.4 + seed;
+            const dx = Math.cos(a) * 0.04;
+            const dy = Math.sin(a) * 0.04;
+            const h = 0.32 + ((seed + i * 3) % 7) * 0.026;
+            triangle(
+              [rx + dx - 0.018, ry + dy, 0],
+              [rx + dx + 0.018, ry + dy, 0],
+              [rx + dx * 3, ry + dy * 3, h],
+              reed,
+            );
+            triangle(
+              [rx + dx, ry + dy - 0.018, 0],
+              [rx + dx, ry + dy + 0.018, 0],
+              [rx + dx * 3, ry + dy * 3, h],
+              reed,
+            );
+          }
+        }
+      }
       if (tile !== '#' || (y === 0 && (x === 1 || x === 2))) continue;
       const h = 0.68 + seed * 0.045;
       const cx = x + 0.5;
       const cy = y + 0.5;
+      const lean: Pair = [((seed % 5) - 2) * 0.027, (((seed * 3) % 5) - 2) * 0.027];
+      const conifer = seed % 3 === 0;
+      const birch = !conifer && seed % 4 === 1;
       rings(
         cx,
         cy,
         0,
         [
           [0, 0, 0],
-          [0.13, 0.13, 0.01],
-          [0.075, 0.075, h],
+          [0.16, 0.15, 0.01],
+          [0.09, 0.085, 0.18],
+          [0.055, 0.06, h],
           [0, 0, h + 0.02],
         ],
-        '#846347',
+        birch ? '#c4b9a2' : '#846347',
+        7,
+        lean,
       );
       const crown = leaves[seed % 3]!;
-      if (seed % 3 === 0) {
+      if (conifer) {
         for (let tier = 0; tier < 3; tier += 1) {
           const radius = 0.49 - tier * 0.1;
           rings(
@@ -108,7 +170,10 @@ export function natureMesh(season: Season): Mesh {
               [radius * 0.7, radius * 0.7, 0.22],
               [0, 0, 0.58],
             ],
-            crown,
+            leaves[(seed + tier) % 3]!,
+            7,
+            lean,
+            true,
           );
         }
       } else {
@@ -117,19 +182,23 @@ export function natureMesh(season: Season): Mesh {
           [-0.18, 0.1, 0.67],
           [0.15, -0.12, 0.72],
         ]) {
-          const radius = 0.36 * s!;
+          const radius = (birch ? 0.29 : 0.36) * s!;
+          const vertical = birch ? 1.14 : 1;
           rings(
-            cx + dx!,
-            cy + dy!,
-            h * 0.55,
+            cx + dx! + lean[0],
+            cy + dy! + lean[1],
+            h * 0.55 + (birch ? 0.13 : 0),
             [
               [0, 0, 0],
-              [radius * 0.8, radius * 0.8, 0.11],
-              [radius, radius, 0.36],
-              [radius * 0.7, radius * 0.7, 0.62],
-              [0, 0, 0.78],
+              [radius * 0.8, radius * 0.8, 0.11 * vertical],
+              [radius, radius * (birch ? 0.8 : 1), 0.36 * vertical],
+              [radius * 0.7, radius * 0.7, 0.62 * vertical],
+              [0, 0, 0.78 * vertical],
             ],
             crown,
+            7,
+            lean,
+            true,
           );
         }
       }
