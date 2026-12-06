@@ -35,13 +35,23 @@ export function createAdaptiveQuality() {
     }
     if (last !== null) samples.push(Math.min(250, now - last));
     last = now;
+    // Sustained slow frames deserve a fast response; isolated stalls do not.
+    if (
+      tier === 'balanced' &&
+      samples.length >= 12 &&
+      samples.slice(-12).filter((ms) => ms > 50).length >= 9
+    ) {
+      tier = 'low';
+      suspend();
+      return tier;
+    }
     if (samples.length < 30) return null;
     const ordered = samples.sort((a, b) => a - b);
     const p90 = ordered[26]!;
     samples = [];
     if (tier === 'balanced' && p90 > 50) {
       tier = 'low';
-      goodWindows = 0;
+      suspend();
       return tier;
     }
     if (tier === 'low') {
