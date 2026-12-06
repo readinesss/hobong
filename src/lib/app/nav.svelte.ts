@@ -53,12 +53,9 @@ class Nav {
       (seen && state === null);
     // Reloading an active world keeps its scene entry, as before. A new root
     // visit or any other internal tab starts at the configured screen.
-    this.tab =
-      route === 'world' && internal
-        ? 'world'
-        : internal || (ready() && restored && !incoming)
-          ? preferred()
-          : route ?? preferred();
+    if (route === 'world' && internal) this.tab = 'world';
+    else if (internal || (ready() && restored && !incoming)) this.tab = preferred();
+    else this.tab = route ?? preferred();
     if (route) this.rememberRoute(ready(), '#' + this.tab);
     window.addEventListener('hashchange', () => {
       this.tab = fromHash(location.hash, preferred());
