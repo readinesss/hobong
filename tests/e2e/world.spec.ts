@@ -169,6 +169,7 @@ test('높은 비행 고도에서 구름층을 지나 안전하게 착지한다',
   await expect(map).toHaveAttribute('data-altitude', '40');
   if (webgl) {
     await expect(canvas).toHaveAttribute('data-atmosphere', 'clouds');
+    await expect(canvas).toHaveClass(/aboveClouds/);
     const ok = await canvas.evaluate((element: HTMLCanvasElement) => {
       const gl = element.getContext('webgl');
       return !!gl && !gl.isContextLost() && gl.getError() === gl.NO_ERROR;

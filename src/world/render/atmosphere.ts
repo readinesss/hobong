@@ -32,7 +32,11 @@ export function cloudMesh(): Mesh {
     }
     function triangle(a: V, b: V, c: V) {
       for (const p of [a, b, c]) {
-        const light = 0.7 + 0.3 * Math.max(0, Math.min(1, (p[2] - z + rz) / (2 * rz)));
+        const nx = (p[0] - cx) / rx;
+        const ny = (p[1] - cy) / ry;
+        const nz = (p[2] - z) / rz;
+        const sun = Math.max(0, -nx * 0.4 + ny * 0.3 + nz * 0.8);
+        const light = 0.68 + 0.13 * (nz * 0.5 + 0.5) + 0.19 * sun;
         out.push(...p, light * 0.95, light * 0.98, light);
       }
     }
@@ -51,7 +55,7 @@ export function cloudMesh(): Mesh {
     for (let i = 0; i < 7; i += 1) {
       const x = -5 + ((i * 17 + layer * 11) % 49);
       const y = -4 + ((i * 11 + layer * 7) % 31);
-      const size = 1.5 + ((i + layer * 2) % 5) * 0.28;
+      const size = 1.75 + ((i + layer * 2) % 5) * 0.32;
       puff(x, y, height, size * 1.4, size * 0.85, size * 0.52);
       puff(x - size * 0.9, y + 0.2, height - 0.28, size * 0.9, size * 0.7, size * 0.37);
       puff(x + size * 0.9, y - 0.3, height + 0.25, size, size * 0.78, size * 0.62);

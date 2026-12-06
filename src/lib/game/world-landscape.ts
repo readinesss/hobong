@@ -41,9 +41,17 @@ export function landscapeBlocks(season: Season, smooth = false): Block[] {
 export function landscapeHeight(x: number, y: number): number {
   const edge = Math.max(0, -x, -y, x - WORLD_WIDTH, y - WORLD_HEIGHT);
   const fade = Math.min(1, edge / 13);
-  return (
-    -0.03 + fade * (0.5 + 0.25 * Math.sin(x * 0.24 + y * 0.13) + 0.25 * Math.cos(y * 0.23)) * 2.4
-  );
+  const near =
+    -0.03 + fade * (0.5 + 0.25 * Math.sin(x * 0.24 + y * 0.13) + 0.25 * Math.cos(y * 0.23)) * 2.4;
+  // Keep the original scenery seam and build a continuous ridge beyond the local hills.
+  const t = Math.max(0, Math.min(1, (edge - 16) / 19));
+  const blend = t * t * (3 - 2 * t);
+  const ridge =
+    0.45 +
+    0.23 * Math.sin(x * 0.12 + y * 0.08) +
+    0.18 * Math.cos(y * 0.17 - x * 0.09) +
+    0.14 * Math.sin(x * 0.32 + y * 0.25);
+  return near + blend * (4 + 13 * ridge);
 }
 
 export function landscapeMesh(season: Season): Mesh {
@@ -60,10 +68,18 @@ export function landscapeMesh(season: Season): Mesh {
     const dy = landscapeHeight(x, y + 0.1) - landscapeHeight(x, y - 0.1);
     const shade = 0.82 + Math.max(0, (dx * 0.3 - dy * 0.25 + 0.2) / Math.hypot(dx, dy, 0.2)) * 0.18;
     const mix = Math.max(0, Math.min(1, h / 2));
-    out.push(x, y, h, ...meadow.map((v, i) => (v + (hill[i]! - v) * mix) * shade));
+    const edge = Math.max(0, -x, -y, x - WORLD_WIDTH, y - WORLD_HEIGHT);
+    const haze = Math.max(0, Math.min(1, (edge - 16) / 32));
+    const distant = [0.42, 0.56, 0.64];
+    const rgb = meadow.map((v, i) => {
+      const local = (v + (hill[i]! - v) * mix) * shade;
+      return local + (distant[i]! - local) * haze * 0.65;
+    });
+    out.push(x, y, h, ...rgb);
   }
-  for (let y = -16; y < WORLD_HEIGHT + 16; y += 2) {
-    for (let x = -16; x < WORLD_WIDTH + 16; x += 2) {
+  // A single continuous mesh, with no gaps at the original 16m scenery boundary.
+  for (let y = -44; y < WORLD_HEIGHT + 44; y += 2) {
+    for (let x = -44; x < WORLD_WIDTH + 44; x += 2) {
       if (x >= 0 && x < WORLD_WIDTH && y >= 0 && y < WORLD_HEIGHT) continue;
       vertex(x, y);
       vertex(x + 2, y);

@@ -522,6 +522,7 @@
     width={surfaceSize.width}
     height={surfaceSize.height}
     class:night
+    class:aboveClouds={flying && altitude >= 33}
     data-renderer={renderer ? 'webgl' : 'loading'}
     data-quality={tier}
     data-rig-joints={companion.bones.length}
@@ -539,6 +540,11 @@
     background:
       radial-gradient(ellipse at 21% 19%, #fff4d6aa 0%, transparent 19%),
       linear-gradient(#86b7d3, #d9e8d8 75%, #c8dbc1);
+  }
+  canvas.aboveClouds:not(.night) {
+    background:
+      radial-gradient(ellipse at 21% 19%, #fff7d6aa 0%, transparent 19%),
+      linear-gradient(#397fc6, #a6d1eb 65%, #e1eaf0);
   }
   canvas.night {
     background:
