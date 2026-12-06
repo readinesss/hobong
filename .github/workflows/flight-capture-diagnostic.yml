@@ -1,4 +1,4 @@
-# Diagnostic only: exact CI artifact used by Pages, no rebuild or deployment.
+# Diagnostic only: compare immutable CI artifacts, no production deployment.
 name: High flight actual scene capture
 on:
   push:
@@ -9,7 +9,7 @@ permissions:
 jobs:
   flight:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7
         with:
@@ -18,40 +18,34 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: npm
-      - name: Use exact deployed source and CI artifact
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - name: Use candidate source for test harness
         run: |
           cp tests/e2e/world-mobile.spec.ts "$RUNNER_TEMP/flight-test.ts"
-          git checkout --detach fd8e2a5ef37eaf669f2ac0bd8c58582c8cd10482
-          gh run download 47663099732 --repo "$GITHUB_REPOSITORY" --name hobong-html --dir dist
-          cp dist/hobong.html dist/index.html
-          sha256sum dist/hobong.html dist/hobong-world.html
+          git checkout --detach 163713f358bccc2cf6b2aaca5af9e147a41bf987
           cp "$RUNNER_TEMP/flight-test.ts" tests/e2e/world-mobile.spec.ts
           npm ci
       - run: npx playwright install --with-deps chromium
-      - name: Verify deployed artifact in desktop and mobile browser
-        run: npx playwright test tests/e2e/world-mobile.spec.ts --grep 'RSI 운영 원본' --workers=1 --output=flight-captures
-        env:
-          E2E_BROWSERS: chromium
-      - name: Same-runner ground render performance comparison
-        if: always()
+      - name: Capture and compare exact CI artifacts
         env:
           GH_TOKEN: ${{ github.token }}
+          E2E_BROWSERS: chromium
         run: |
-          mkdir -p "$RUNNER_TEMP/flight-bench"
-          for version in prior current; do
-            if [ "$version" = prior ]; then run=47658460430; else run=47663099732; fi
+          mkdir -p "$RUNNER_TEMP/comparison" dist
+          for version in prior candidate; do
+            if [ "$version" = prior ]; then run=47712187221; else run=47712832246; fi
             gh run download "$run" --repo "$GITHUB_REPOSITORY" --name hobong-html --dir "$RUNNER_TEMP/$version"
+            cp "$RUNNER_TEMP/$version/hobong.html" dist/index.html
             cp "$RUNNER_TEMP/$version/hobong-world.html" dist/hobong-world.html
+            sha256sum dist/index.html dist/hobong-world.html
+            npx playwright test tests/e2e/world-mobile.spec.ts --grep 'RSI 운영 원본' --workers=1 --output="$RUNNER_TEMP/comparison/$version" || touch "$RUNNER_TEMP/comparison/$version-failed"
             npm run world:bench -- --quality
-            cp docs/world/bench/*-fd8e2a5ef37e.json "$RUNNER_TEMP/flight-bench/$version.json"
+            cp docs/world/bench/*-163713f358bc.json "$RUNNER_TEMP/comparison/$version-bench.json"
           done
+          test ! -e "$RUNNER_TEMP/comparison/prior-failed"
+          test ! -e "$RUNNER_TEMP/comparison/candidate-failed"
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: deployed-flight-scenes
-          path: |
-            flight-captures/
-            ${{ runner.temp }}/flight-bench/
+          name: terrain-sky-comparison
+          path: ${{ runner.temp }}/comparison/
           if-no-files-found: warn
