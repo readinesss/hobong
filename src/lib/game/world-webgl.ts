@@ -1,6 +1,7 @@
 import type { Mesh } from './world-mesh.ts';
 import { cloudVolumeMesh, maySeeClouds } from '../../world/render/atmosphere.ts';
 import { LIGHT_CLIP, createStaticShadowMap } from './world-shadows.ts';
+import { nearNature, visibleNature, type NatureLod } from './world-nature-lod.ts';
 
 export interface Camera3D {
   x: number;
@@ -328,7 +329,7 @@ function programOf(gl: WebGLRenderingContext, vertex: string, fragment: string):
 }
 export interface WorldRenderer {
   terrain(mesh: Mesh): void;
-  nature(mesh: Mesh): void;
+  nature(mesh: Mesh | NatureLod): void;
   companion(mesh: Mesh): void;
   resident(mesh: Mesh): void;
   draw(
@@ -442,6 +443,8 @@ export function createWorldRenderer(canvas: HTMLCanvasElement): WorldRenderer | 
   let terrainCount = 0;
   let actorCount = 0;
   let natureCount = 0;
+  let natureRanges: NatureLod['ranges'] = [];
+  let nearChunks: boolean[] = [];
   let residentCount = 0;
   let disposed = false;
   function upload(buffer: WebGLBuffer, mesh: Mesh, dynamic = false) {
@@ -478,7 +481,15 @@ export function createWorldRenderer(canvas: HTMLCanvasElement): WorldRenderer | 
     },
     nature(mesh) {
       if (!disposed) {
-        natureCount = upload(natureBuffer, mesh);
+        if (mesh instanceof Float32Array) {
+          natureCount = upload(natureBuffer, mesh);
+          natureRanges = [];
+        } else {
+          upload(natureBuffer, mesh.mesh);
+          natureCount = mesh.fullCount;
+          natureRanges = mesh.ranges;
+        }
+        nearChunks = natureRanges.map(() => true);
         shadowDirty = true;
       }
     },
@@ -543,7 +554,28 @@ export function createWorldRenderer(canvas: HTMLCanvasElement): WorldRenderer | 
       gl.uniform1f(natureMode, 0);
       batch(terrainBuffer, terrainCount);
       gl.uniform1f(natureMode, 1);
-      batch(natureBuffer, natureCount);
+      let drawnNature = 0;
+      if (natureRanges.length) {
+        gl.bindBuffer(gl.ARRAY_BUFFER, natureBuffer);
+        gl.vertexAttribPointer(position, 3, gl.FLOAT, false, 24, 0);
+        gl.vertexAttribPointer(color, 3, gl.FLOAT, false, 24, 12);
+        for (const [i, range] of natureRanges.entries()) {
+          if (!visibleNature(range, eye, camera.yaw, camera.pitch, canvas.width / canvas.height))
+            continue;
+          const near = nearNature(range, eye, quality, nearChunks[i] ?? true);
+          nearChunks[i] = near;
+          const first = near ? range.nearStart : range.farStart;
+          const count = near ? range.nearCount : range.farCount;
+          if (count) gl.drawArrays(gl.TRIANGLES, first, count);
+          drawnNature += count;
+        }
+      } else {
+        batch(natureBuffer, natureCount);
+        drawnNature = natureCount;
+      }
+      const natureBudget = String(drawnNature / 3);
+      if (canvas.dataset.natureTriangles !== natureBudget)
+        canvas.dataset.natureTriangles = natureBudget;
       gl.uniform1f(natureMode, 0);
       gl.uniform1f(actorMode, 1);
       gl.uniform3f(offset, actor.x, actor.y, actor.z);

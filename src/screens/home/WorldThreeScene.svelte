@@ -33,7 +33,7 @@
   import { safeCameraDistance } from '../../lib/game/world-camera.ts';
   import { flightView } from '../../world/render/atmosphere.ts';
   import { cameraAngle } from '../../lib/game/world-controls.ts';
-  import { natureMesh } from '../../lib/game/world-nature.ts';
+  import { natureLod, type NatureLod } from '../../lib/game/world-nature-lod.ts';
   import { meshBlocks } from '../../lib/game/world-mesh.ts';
   import type { Vec } from '../../lib/game/world-leg-ik.ts';
   import { createGait, gaitTooFar, stepGait, type Gait } from '../../world/render/gait.ts';
@@ -110,7 +110,7 @@
       ? meshBlocks(roomBlocks(living?.decoration ?? 'plain'))
       : worldSceneTerrain(season, living),
   );
-  const nature = $derived(indoors ? new Float32Array(0) : natureMesh(season));
+  const nature = $derived(indoors ? new Float32Array(0) : natureLod(season));
   const companion = $derived(createBirdRig(look, characterRules.palette));
   const residentRig = $derived(
     createBirdRig(
@@ -137,7 +137,7 @@
   let lastFrame = 0;
   let previousGoal: Point | undefined;
   let uploadedTerrain: Float32Array | undefined;
-  let uploadedNature: Float32Array | undefined;
+  let uploadedNature: Float32Array | NatureLod | undefined;
   let clip: Clip = 'idle';
   let previousClip: Clip = 'idle';
   let clipStarted = 0;
