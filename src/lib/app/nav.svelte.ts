@@ -50,7 +50,7 @@ class Nav {
       }) ||
       performance.navigation?.type === 1 ||
       performance.navigation?.type === 2 ||
-      (seen && state === null);
+      (seen && state === null && !hash.startsWith('#/'));
     // Reloading an active world keeps its scene entry, as before. A new root
     // visit or any other internal tab starts at the configured screen.
     if (route === 'world' && internal) this.tab = 'world';
