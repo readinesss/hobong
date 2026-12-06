@@ -11,6 +11,10 @@
     type Companion,
   } from '../../lib/store/companion.ts';
   import { downloadText } from '../../lib/app/files.ts';
+  import { app } from '../../lib/app/state.svelte.ts';
+  import { accessJourney } from '../../world/save/access.ts';
+  import { journeyText } from '../../world/save/journey.ts';
+  import { createTransferBundle, inspectTransferBundle } from '../../lib/store/transfer-bundle.ts';
   import {
     bond,
     DECORATION_NAMES,
@@ -358,6 +362,62 @@
         : action;
   }
 
+  let bundleBusy = $state(false);
+  let bundle = $state<ReturnType<typeof inspectTransferBundle>>(null);
+  let bundleAttempt = 0;
+  async function backupBundle() {
+    if (bundleBusy) return;
+    bundleBusy = true;
+    try {
+      life.load();
+      if (life.status !== 'saved') throw new Error('unsaved');
+      const before = exportCompanion(life.value, prefs.transferSnapshot());
+      const personnel = app.exportBackup();
+      const world = await accessJourney();
+      if (!world.writable || !world.data) throw new Error('world');
+      if (
+        life.status !== 'saved' ||
+        before !== exportCompanion(life.value, prefs.transferSnapshot()) ||
+        (personnel.text && !app.isSameContent(personnel.stamp))
+      )
+        throw new Error('changed');
+      const raw = createTransferBundle({
+        ...(personnel.text ? { personnel: personnel.text } : {}),
+        companion: before,
+        journey: journeyText(world.data),
+      });
+      if (!raw) throw new Error('invalid');
+      message = downloadText(raw, 'hobong-transfer-v1.json')
+        ? '통합 이동 파일 내려받기를 시작했어요. 기존 개별 복구 메뉴에서 꺼내 쓸 수 있어요.'
+        : '내려받지 못했어요.';
+      // Do not mark personnel backed up until a dedicated verified restore flow exists.
+    } catch {
+      message = '기록이 바뀌었거나 저장 상태를 확인하지 못했어요. 기존 파일을 보관해 주세요.';
+    } finally {
+      bundleBusy = false;
+    }
+  }
+
+  async function loadBundle(event: Event) {
+    const input = event.currentTarget as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    const attempt = ++bundleAttempt;
+    bundle = null;
+    if (!file || file.size > 24_000_000) {
+      message = '통합 이동 파일 크기를 확인해 주세요.';
+      return;
+    }
+    try {
+      const next = inspectTransferBundle(await file.text());
+      if (attempt !== bundleAttempt) return;
+      bundle = next;
+      message = next ? '구획을 확인하고 필요한 파일만 꺼내세요.' : '지원하지 않는 통합 파일이에요.';
+    } catch {
+      if (attempt === bundleAttempt) message = '파일을 읽지 못했어요.';
+    }
+  }
+
   function backupCompanion() {
     const raw = exportCompanion(data, prefs.transferSnapshot());
     message = downloadText(raw, 'hobong-companion.json')
@@ -370,7 +430,7 @@
     const file = input.files?.[0];
     input.value = '';
     companion = null;
-    if (!file || file.size > 3_000_000) {
+    if (!file || file.size > 9_000_000) {
       message = '동반자 파일 크기를 확인해 주세요.';
       return;
     }
@@ -955,6 +1015,39 @@
         동반자 패키지는 생활·둥지·알·도감·미니게임 기록을 포함해요. 공무원 인사정보·기존 외형은 기존
         임용정보 패키지로 별도 보관해 주세요. 암호화되지 않으니 안전하게 보관해 주세요.
       </p>
+      <details>
+        <summary>통합 이동 파일 (시험 기능)</summary>
+        <p class="cap muted">
+          임용정보(있는 경우), 동반자, 월드 여정을 한 파일에 담아요. 암호화되지 않으며
+          일괄 덮어쓰지 않아요. 꺼낸 구획은 기존 복구 메뉴에서 각각 확인해 적용하세요.
+        </p>
+        <button type="button" class="btn" disabled={bundleBusy} onclick={backupBundle}>
+          통합 이동 파일 내려받기
+        </button>
+        <label class="stack">
+          통합 이동 파일 열기 <input type="file" accept=".json" onchange={loadBundle} />
+        </label>
+        {#if bundle}
+          {#if bundle.personnel}
+            <button
+              type="button"
+              class="btn"
+              onclick={() => bundle?.personnel && downloadText(bundle.personnel, 'hobong-package.json')}
+            >임용정보 파일 꺼내기</button>
+          {/if}
+          <button
+            type="button"
+            class="btn"
+            onclick={() => bundle && downloadText(bundle.companion, 'hobong-companion.json')}
+          >동반자 파일 꺼내기</button>
+          <button
+            type="button"
+            class="btn"
+            onclick={() => bundle && downloadText(bundle.journey, 'hobong-journey-v1.json')}
+          >월드 여정 파일 꺼내기</button>
+          <button type="button" class="btn" onclick={() => (bundle = null)}>닫기</button>
+        {/if}
+      </details>
       <button type="button" class="btn" onclick={backupCompanion}>동반자 패키지 내려받기</button>
       <label class="stack">
         동반자 패키지 불러오기 <input type="file" accept=".json" onchange={loadCompanion} />

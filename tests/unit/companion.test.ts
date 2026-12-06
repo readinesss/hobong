@@ -113,7 +113,8 @@ describe('동반자 패키지', () => {
     expect(exceedsUtf8Limit('\ud800', 3)).toBe(false);
     const raw = exportCompanion(emptyLife(), {});
     const oversized = raw.slice(0, -1) + ',"extra":"' + '가'.repeat(1_000_001) + '"}';
-    expect(inspectCompanion(oversized)).toBeNull();
+    expect(inspectCompanion(oversized)).toEqual(inspectCompanion(raw));
+    expect(inspectCompanion('가'.repeat(3_000_001))).toBeNull();
   });
   it('미래 버전과 변조된 알 상태를 거부한다', () => {
     expect(inspectCompanion('{"format":"hobong-companion","version":2}')).toBeNull();

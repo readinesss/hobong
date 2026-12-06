@@ -109,7 +109,7 @@ function strictNest(value: unknown): NestState | null {
 }
 
 export function inspectCompanion(raw: string): Companion | null {
-  if (exceedsUtf8Limit(raw, 3_000_000)) return null;
+  if (raw.length > 3_000_000 || exceedsUtf8Limit(raw, 9_000_000)) return null;
   try {
     const value = JSON.parse(raw) as Record<string, unknown>;
     if (!value || value.format !== 'hobong-companion' || value.version !== 1) return null;
