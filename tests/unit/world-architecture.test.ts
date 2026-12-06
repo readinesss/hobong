@@ -23,7 +23,6 @@ describe('입체 건축물', () => {
     }
   });
 
-
   it('경사 지붕과 박공은 실제 삼각형이며 겨울 색상이 달라진다', () => {
     const summer = cabinMesh('summer');
     const winter = cabinMesh('winter');
