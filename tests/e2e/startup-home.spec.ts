@@ -4,7 +4,11 @@ import { APP_URL, fixture, openApp } from './helpers.ts';
 const current = (page: Page) => page.locator('nav.tabs a[aria-current="page"]');
 
 test('기본 홈: 업적을 본 뒤 새로 고쳐도 홈과 기존 캐릭터가 열린다', async ({ page }) => {
-  await openApp(page, { seed: fixture('backup-v7.json') });
+  const seed = JSON.parse(fixture('backup-v7.json'));
+  seed.data.profile.rank = '9';
+  seed.data.character.seenForms = [];
+  seed.data.character.lastRank = '9';
+  await openApp(page, { seed: JSON.stringify(seed) });
   await page.evaluate(() => {
     localStorage.removeItem('hobong.prefs');
   });
