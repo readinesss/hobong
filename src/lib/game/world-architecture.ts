@@ -80,24 +80,11 @@ export function landmarkMesh(season: Season): Mesh {
     box(x + 0.14, y + 0.14, 1.3, 0.1, 0.1, 0.16, '#ffe2a0');
     box(x + 0.76, y + 0.76, 1.3, 0.1, 0.1, 0.16, '#ffe2a0');
   }
-  pavilion(
-    20,
-    12,
-    season === 'winter' ? '#dce8ec' : '#7682a3',
-    '#595d78',
-    '#b8b4d2',
-  );
-  pavilion(
-    13,
-    8,
-    season === 'winter' ? '#e1e9e8' : '#bc8b53',
-    '#9d6742',
-    '#c8b39b',
-  );
+  pavilion(20, 12, season === 'winter' ? '#dce8ec' : '#7682a3', '#595d78', '#b8b4d2');
+  pavilion(13, 8, season === 'winter' ? '#e1e9e8' : '#bc8b53', '#9d6742', '#c8b39b');
   // A tall forest canopy, away from the center where the companion stands.
   box(4.08, 13.08, 0, 0.16, 0.16, 1.35, '#815c41');
-  const foliage =
-    season === 'winter' ? '#c4dcd6' : season === 'autumn' ? '#c18d50' : '#689a62';
+  const foliage = season === 'winter' ? '#c4dcd6' : season === 'autumn' ? '#c18d50' : '#689a62';
   for (let i = 0; i < 9; i += 1) {
     const angle = (i / 9) * Math.PI * 2;
     const next = ((i + 1) / 9) * Math.PI * 2;
