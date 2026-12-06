@@ -169,6 +169,19 @@ describe('접지·깃털·메시 토폴로지', () => {
 });
 
 describe('3D 소품 카탈로그', () => {
+  it('안경 프레임은 작은 구체를 반복하지 않고 연결된 곡면으로 유지한다', () => {
+    const base = look(forms[3]!);
+    const plain = createBirdRig(base, characterRules.palette);
+    for (const sprite of ['item-glasses', 'item-sunglasses']) {
+      const rig = createBirdRig({ ...base, parts: [{ sprite }] }, characterRules.palette);
+      expect(rig.accessoryCount).toBe(1);
+      const addedTriangles = (rig.indices.length - plain.indices.length) / 3;
+      expect(addedTriangles).toBeGreaterThan(576);
+      expect(addedTriangles).toBeLessThan(1500);
+      expect(rig.vertices.length - plain.vertices.length).toBeLessThan(800);
+      expect(skinBird(rig, { clip: 'fly', time: 3 }).every(Number.isFinite)).toBe(true);
+    }
+  });
   it('기존 모든 정적 착용 아이템과 직렬 소품·장식·기분 소품의 입체 형상이 존재한다', () => {
     const sprites = new Set([
       ...characterRules.items.map((item) => item.sprite),

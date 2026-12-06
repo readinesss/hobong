@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { natureMesh, reedSites } from '../../src/lib/game/world-nature.ts';
+import { flowerSites, natureMesh, reedSites } from '../../src/lib/game/world-nature.ts';
 import { PLACES, WORLD_MAP, WORLD_WIDTH, WORLD_HEIGHT } from '../../src/lib/game/world.ts';
 
 describe('world nature art', () => {
@@ -20,6 +20,26 @@ describe('world nature art', () => {
       }
     }
     expect(count).toBeGreaterThan(0);
+  });
+
+  it('places stable seasonal wildflowers only on open grass and never in winter', () => {
+    let count = 0;
+    for (let y = 0; y < WORLD_HEIGHT; y += 1) {
+      for (let x = 0; x < WORLD_WIDTH; x += 1) {
+        const sites = flowerSites(x, y, 'spring');
+        expect(flowerSites(x, y, 'summer')).toEqual(sites);
+        expect(flowerSites(x, y, 'winter')).toEqual([]);
+        for (const [fx, fy] of sites) {
+          count += 1;
+          expect(WORLD_MAP[y]?.[x]).toBe('.');
+          expect(PLACES.some((p) => p.x === x && p.y === y)).toBe(false);
+          expect(Math.floor(fx)).toBe(x);
+          expect(Math.floor(fy)).toBe(y);
+        }
+      }
+    }
+    expect(count).toBeGreaterThan(0);
+    expect(count).toBeLessThan(150);
   });
 
   it('generates deterministic finite seasonal meshes within a bounded triangle budget', () => {
