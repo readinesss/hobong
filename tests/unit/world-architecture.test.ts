@@ -7,11 +7,16 @@ describe('입체 건축물', () => {
     expect(mesh.length / 18).toBeLessThan(500);
     expect(mesh.every(Number.isFinite)).toBe(true);
     expect(landmarkMesh('winter')).not.toEqual(mesh);
-    for (const [x, y] of [[13, 8], [20, 12]]) {
-      const vertices = [];
+    const places = [
+      { x: 13, y: 8 },
+      { x: 20, y: 12 },
+    ];
+    for (const { x, y } of places) {
+      const vertices: number[] = [];
       for (let i = 0; i < mesh.length; i += 6) {
-        if (Math.abs(mesh[i]! - x! - 0.5) < 0.1 && Math.abs(mesh[i + 1]! - y! - 0.5) < 0.1)
-          vertices.push(mesh[i + 2]!);
+        const dx = Math.abs(mesh[i]! - x - 0.5);
+        const dy = Math.abs(mesh[i + 1]! - y - 0.5);
+        if (dx < 0.1 && dy < 0.1) vertices.push(mesh[i + 2]!);
       }
       expect(vertices.some((z) => z > 1.4)).toBe(true);
       expect(vertices.every((z) => z < 0.05 || z > 1.4)).toBe(true);
