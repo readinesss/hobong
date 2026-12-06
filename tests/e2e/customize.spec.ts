@@ -469,8 +469,8 @@ test('꾸미기 견본 그림과 이름이 좁은 화면에서도 같은 칸에 
   }
   await dialog.getByRole('radio', { name: '꽃핀' }).check();
   await expect(dialog.locator('[role="img"]').first()).toHaveAttribute('aria-label', /꽃핀/);
-  await dialog.getByRole('radio', { name: '축하', exact: true }).check();
+  await dialog.getByRole('radio', { name: '축하', exact: true }).click();
   await expect(dialog.locator('[role="img"]').first()).not.toHaveAttribute('aria-label', /꽃핀/);
-  await dialog.getByRole('radio', { name: '근무 중', exact: true }).check();
+  await dialog.getByRole('radio', { name: '근무 중', exact: true }).click();
   await expect(dialog.locator('[role="img"]').first()).toHaveAttribute('aria-label', /꽃핀/);
 });
