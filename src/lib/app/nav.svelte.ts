@@ -50,11 +50,15 @@ class Nav {
       }) ||
       performance.navigation?.type === 1 ||
       performance.navigation?.type === 2 ||
-      (seen && state === null);
+      (seen && state === null && !hash.startsWith('#/'));
     // Reloading an active world keeps its scene entry, as before. A new root
     // visit or any other internal tab starts at the configured screen.
     if (route === 'world' && internal) this.tab = 'world';
-    else if (internal || (ready() && restored && !incoming)) this.tab = preferred();
+    // Legacy #tab addresses were written by ordinary navigation. On a cold
+    // start they cannot distinguish a restored bookmark from a direct link.
+    // Only #/tab is an explicit entry link; in-app hashchange still works.
+    else if (internal || (ready() && (!hash.startsWith('#/') || (restored && !incoming))))
+      this.tab = preferred();
     else this.tab = route ?? preferred();
     if (route) this.rememberRoute(ready(), '#' + this.tab);
     window.addEventListener('hashchange', () => {
