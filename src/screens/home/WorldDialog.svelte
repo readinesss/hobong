@@ -10,7 +10,7 @@
   import Sprite from '../../lib/ui/Sprite.svelte';
   import Modal from '../../lib/ui/Modal.svelte';
   import { cameraAngle, relativeHeldStep, WALK_REPEAT_MS } from '../../lib/game/world-controls.ts';
-  import { residentStep } from '../../lib/game/world-resident.ts';
+  import { residentGreeting, residentStep } from '../../lib/game/world-resident.ts';
   import { WorldAmbience } from '../../lib/game/world-ambience.ts';
   import WorldThreeScene from './WorldThreeScene.svelte';
   import WorldFishing from './WorldFishing.svelte';
@@ -642,9 +642,7 @@
       return;
     }
     if (resident) {
-      const line = living?.greeted
-        ? '솔잎: 또 만났네요! 오늘은 ' + seasonNames[season] + ' 풍경을 같이 구경해요.'
-        : '솔잎: 반가워요! 다리 건너 달빛 호수에도 꼭 가 보세요.';
+      const line = residentGreeting(living?.greeted ?? false, seasonNames[season], living?.fish);
       activity({ type: 'greet' }, line);
       return;
     }

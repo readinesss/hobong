@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { SPAWN, walkable } from '../../src/lib/game/world.ts';
-import { residentStep } from '../../src/world/core/world-resident.ts';
+import { residentGreeting, residentStep } from '../../src/world/core/world-resident.ts';
 import {
   cameraOffset,
   emptyWorldLife,
@@ -74,6 +74,15 @@ describe('호봉월드 생활과 활공', () => {
       index: 0,
       activity: '잠깐 쉬는 중',
     });
+  });
+
+  it('주민이 실제 미발견 물고기의 다음 서식지를 안내한다', () => {
+    expect(residentGreeting(false, '봄', [])).toContain('반가워요');
+    expect(residentGreeting(true, '봄', [])).toContain('물결 다리');
+    expect(residentGreeting(true, '봄', ['silver'])).toContain('별빛 강변');
+    expect(residentGreeting(true, '봄', ['silver', 'gold'])).toContain('달빛 호수');
+    expect(residentGreeting(true, '봄', ['silver', 'gold', 'blue'])).toContain('봄 풍경');
+    expect(residentGreeting(true, '봄')).toContain('봄 풍경');
   });
 
   it('서식지를 탐험하면서 물고기를 수집하고 이전 관찰은 보존한다', () => {

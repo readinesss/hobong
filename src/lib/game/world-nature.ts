@@ -21,6 +21,21 @@ export function reedSites(x: number, y: number): Pair[] {
   return sites;
 }
 
+/** Stable wildflower patches on open grass, absent in winter and clear of landmarks. */
+export function flowerSites(x: number, y: number, season: Season): Pair[] {
+  if (
+    season === 'winter' ||
+    WORLD_MAP[y]?.[x] !== '.' ||
+    PLACES.some((p) => p.x === x && p.y === y) ||
+    (x * 11 + y * 7 + x * y * 3) % 17 !== 2
+  )
+    return [];
+  return [
+    [x + 0.32, y + 0.39],
+    [x + 0.66, y + 0.63],
+  ];
+}
+
 /** Explicit low-poly natural geometry; the collision grid remains unchanged. */
 export function natureMesh(season: Season): Mesh {
   const out: number[] = [];
@@ -94,6 +109,47 @@ export function natureMesh(season: Season): Mesh {
               grass,
             );
           }
+        }
+      }
+      const flowers = flowerSites(x, y, season);
+      if (flowers.length) {
+        const stem = colorOf('#60884b');
+        const petal = colorOf(
+          season === 'spring' ? '#f2b4cc' : season === 'summer' ? '#f8d879' : '#df9960',
+        );
+        const pollen = colorOf('#f6d690');
+        for (const [i, [fx, fy]] of flowers.entries()) {
+          const h = 0.16 + i * 0.035;
+          triangle([fx - 0.012, fy, 0], [fx + 0.012, fy, 0], [fx, fy, h], stem);
+          triangle([fx, fy - 0.012, 0], [fx, fy + 0.012, 0], [fx, fy, h], stem);
+          for (let j = 0; j < 5; j += 1) {
+            const a = (j * Math.PI * 2) / 5 + seed;
+            const dx = Math.cos(a);
+            const dy = Math.sin(a);
+            triangle(
+              [fx - dy * 0.022, fy + dx * 0.022, h],
+              [fx + dx * 0.061, fy + dy * 0.061, h + 0.019],
+              [fx + dy * 0.022, fy - dx * 0.022, h],
+              petal,
+            );
+          }
+          rings(
+            fx,
+            fy,
+            h,
+            [
+              [0.019, 0.019, 0],
+              [0, 0, 0.026],
+            ],
+            '#f6d690',
+            5,
+          );
+          triangle(
+            [fx - 0.015, fy - 0.015, h + 0.012],
+            [fx + 0.015, fy - 0.015, h + 0.012],
+            [fx, fy + 0.018, h + 0.022],
+            pollen,
+          );
         }
       }
       if (tile === '.' && seed === 11) {

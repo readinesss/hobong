@@ -258,6 +258,45 @@ export function createBirdRig(look: Look, palette: readonly string[]): BirdRig {
       }
     }
   }
+  /** Continuous elliptical frame, with shared seam vertices and no intersecting beads. */
+  function glassesRing(center: V, rx: number, rz: number, rgb: V) {
+    const segments = 24;
+    const sides = 6;
+    const first = vertices.length;
+    const head = index('head');
+    for (let i = 0; i < segments; i += 1) {
+      const u = (i / segments) * Math.PI * 2;
+      const cu = Math.cos(u);
+      const su = Math.sin(u);
+      for (let j = 0; j < sides; j += 1) {
+        const v = (j / sides) * Math.PI * 2;
+        const cv = Math.cos(v);
+        const sv = Math.sin(v);
+        vertices.push({
+          p: [
+            center[0] + (rx + 0.012 * cv) * cu,
+            center[1] + 0.019 * sv,
+            center[2] + (rz + 0.012 * cv) * su,
+          ],
+          n: unit([cu * cv, sv * (0.012 / 0.019), su * cv]),
+          c: rgb,
+          a: head,
+          b: head,
+          weight: 0,
+        });
+      }
+    }
+    const at = (i: number, j: number) => first + (i % segments) * sides + (j % sides);
+    for (let i = 0; i < segments; i += 1) {
+      for (let j = 0; j < sides; j += 1) {
+        const a = at(i, j);
+        const b = at(i + 1, j);
+        const c = at(i, j + 1);
+        const d = at(i + 1, j + 1);
+        indices.push(a, c, b, b, c, d);
+      }
+    }
+  }
   // Single connected body/head surface, rather than two intersecting ellipsoids.
   // The neck uses continuous weights and shared rings, and the head retains its face anchors.
   const rings = 24;
@@ -469,15 +508,7 @@ export function createBirdRig(look: Look, palette: readonly string[]): BirdRig {
         const x = side * 0.108 * size;
         const y = 0.265 * size;
         const z = headZ + 0.035;
-        for (let i = 0; i < 20; i += 1) {
-          const angle = (i / 20) * Math.PI * 2;
-          ellipsoid(
-            [x + Math.cos(angle) * 0.09 * size, y, z + Math.sin(angle) * 0.069 * size],
-            [0.012, 0.019, 0.012],
-            frame,
-            'head',
-          );
-        }
+        glassesRing([x, y, z], 0.09 * size, 0.069 * size, frame);
         if (prop.sprite === 'item-sunglasses')
           ellipsoid([x, y - 0.005, z], [0.085 * size, 0.019, 0.064 * size], lens, 'head');
         ellipsoid([side * 0.22 * size, y - 0.09, z], [0.019, 0.12, 0.018], frame, 'head');
