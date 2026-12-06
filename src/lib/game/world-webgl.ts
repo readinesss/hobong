@@ -123,7 +123,9 @@ void main() {
     float wave = sin(vWorld.x*6.8 + vWorld.y*4.6 + uTime*2.1) +
       sin(vWorld.y*11.5 - vWorld.x*2.4 - uTime*1.4);
     float glint = smoothstep(1.42,1.98,wave);
-    warm = mix(warm, mix(vec3(0.86,0.96,0.94),vec3(0.35,0.55,0.77),uNight),glint*0.48);
+    float depthTint = 0.5 + 0.5*sin(vWorld.x*0.9 + vWorld.y*0.75);
+    warm = mix(warm*0.86,warm*vec3(0.95,1.07,1.08),depthTint);
+    warm = mix(warm, mix(vec3(0.86,0.96,0.94),vec3(0.35,0.55,0.77),uNight),glint*0.38);
     if (uQuality > 1.5) {
       float ripple = sin(vWorld.x*3.4 - vWorld.y*5.1 + uTime*0.7);
       // Approximate sky reflection at grazing angles; no extra texture or geometry.
@@ -133,7 +135,9 @@ void main() {
       fresnel *= fresnel;
       float sheen = smoothstep(0.1,0.95,ripple) * (1.0-smoothstep(9.0,24.0,vDepth));
       vec3 reflection = mix(vec3(0.72,0.88,0.95),vec3(0.25,0.36,0.58),uNight);
+      float glimmer = pow(max(0.0,ripple*0.5+wave*0.25),4.0) * (1.0-uNight);
       warm = mix(warm, reflection, 0.08 + fresnel*0.35 + sheen*0.12);
+      warm += vec3(0.15,0.13,0.08)*glimmer*(1.0-smoothstep(10.0,30.0,vDepth));
     }
   }
   // World-space fine vegetation and soil shading, not screen-space noise.
@@ -142,6 +146,13 @@ void main() {
     float patch = sin(vWorld.x*2.3 + vWorld.y*1.7)*sin(vWorld.y*2.9);
     float detail = (0.035*blades + 0.055*patch) * (1.0-smoothstep(6.0,16.0,vDepth));
     warm *= 1.0 + detail;
+  }
+  // Mineral bands on distant mountains, world-anchored so camera motion never slides the texture.
+  if (uQuality > 0.5 && uActor < 0.5 && vWorld.z > 3.0 && vDepth < 75.0 && uOutdoor > 0.5) {
+    float strata = sin(vWorld.z*3.2 + vWorld.x*0.44 + vWorld.y*0.38);
+    float folds = sin(vWorld.x*1.4 - vWorld.y*1.9 + vWorld.z*0.8);
+    float mineral = 0.94 + (strata*0.045 + folds*0.035)*(1.0-smoothstep(35.0,75.0,vDepth));
+    warm *= mineral;
   }
   float radius = 0.37 + uActorPosition.z * 0.10;
   vec2 shadowDelta = vWorld.xy-uActorPosition.xy;

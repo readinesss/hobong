@@ -1,12 +1,9 @@
 import { characterRules as C } from '../../lib/character/rules.ts';
 import { resolveLook } from '../../lib/character/look.ts';
-import { cabinMesh, combineMeshes } from '../../lib/game/world-architecture.ts';
 import { createBirdRig, skinBird } from '../../lib/game/world-bird-rig.ts';
-import { landscapeBlocks, landscapeMesh } from '../../lib/game/world-landscape.ts';
 import { emptyWorldLife } from '../../lib/game/world-life.ts';
-import { meshBlocks } from '../../lib/game/world-mesh.ts';
 import { natureMesh } from '../../lib/game/world-nature.ts';
-import { worldBlocks } from '../../lib/game/world-voxel.ts';
+import { worldSceneTerrain } from '../../lib/game/world-terrain.ts';
 import { createWorldRenderer } from '../../lib/game/world-webgl.ts';
 import { benchPreset, cpuStats, frameStats, meshCounts, riverCamera } from './stats.ts';
 import { createAdaptiveQuality, renderSize, type QualityTier } from '../render/quality.ts';
@@ -44,14 +41,7 @@ export function runRiverBench(target: HTMLElement) {
       finish({ status: 'unsupported', renderer: 'webgl' });
       return;
     }
-    const terrain = combineMeshes(
-      meshBlocks([
-        ...landscapeBlocks('spring', true),
-        ...worldBlocks('spring', emptyWorldLife(), undefined, true),
-      ]),
-      landscapeMesh('spring'),
-      cabinMesh('spring'),
-    );
+    const terrain = worldSceneTerrain('spring', emptyWorldLife());
     const nature = natureMesh('spring');
     const rig = createBirdRig(resolveLook(C, 'bird', 1, 'work'), C.palette);
     const resident = createBirdRig(resolveLook(C, 'fledgling', 1, 'work'), C.palette);

@@ -28,14 +28,12 @@
     type Point,
   } from '../../lib/game/world.ts';
   import type { Season, WorldLife } from '../../lib/game/world-life.ts';
-  import { worldBlocks } from '../../lib/game/world-voxel.ts';
+  import { worldSceneTerrain } from '../../lib/game/world-terrain.ts';
   import { roomBlocks, ROOM_POINT } from '../../lib/game/world-room.ts';
   import { safeCameraDistance } from '../../lib/game/world-camera.ts';
   import { flightView } from '../../world/render/atmosphere.ts';
   import { cameraAngle } from '../../lib/game/world-controls.ts';
-  import { cabinMesh, combineMeshes } from '../../lib/game/world-architecture.ts';
   import { natureMesh } from '../../lib/game/world-nature.ts';
-  import { landscapeMesh, scenicTreeMesh } from '../../lib/game/world-landscape.ts';
   import { meshBlocks } from '../../lib/game/world-mesh.ts';
   import type { Vec } from '../../lib/game/world-leg-ik.ts';
   import { createGait, gaitTooFar, stepGait, type Gait } from '../../world/render/gait.ts';
@@ -110,12 +108,7 @@
   const terrain = $derived(
     indoors
       ? meshBlocks(roomBlocks(living?.decoration ?? 'plain'))
-      : combineMeshes(
-          meshBlocks(worldBlocks(season, living, undefined, true)),
-          landscapeMesh(season),
-          scenicTreeMesh(season),
-          cabinMesh(season),
-        ),
+      : worldSceneTerrain(season, living),
   );
   const nature = $derived(indoors ? new Float32Array(0) : natureMesh(season));
   const companion = $derived(createBirdRig(look, characterRules.palette));

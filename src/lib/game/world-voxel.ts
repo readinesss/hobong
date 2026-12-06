@@ -91,7 +91,7 @@ export function worldBlocks(
           box(x + 0.12, y + 0.21, -0.122, 0.38 + variation * 0.018, 0.035, 0.012, '#acd7df');
           box(x + 0.46, y + 0.73, -0.122, 0.31, 0.028, 0.012, '#8ec4d6');
         }
-      } else if (tile === '.' && variation < 6 && season !== 'winter') {
+      } else if (!sculpted && tile === '.' && variation < 6 && season !== 'winter') {
         const flower = ['#f6d9a5', '#f3b8c5', '#f4edce', '#c7b9e3'][variation % 4]!;
         for (let i = 0; i < 2; i += 1) {
           const px = x + 0.14 + i * 0.17;
