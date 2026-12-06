@@ -84,6 +84,7 @@
   }
 
   let pointer: { index: number; x: number; y: number; id: number } | null = null;
+  let captureTarget: HTMLElement | null = null;
   let suppressClick = false;
   let direct = false;
   let floatingPanel: HTMLElement | null = null;
@@ -94,7 +95,8 @@
     if (event.button !== 0 || !event.isPrimary) return;
     direct = true;
     pointer = { index, x: event.clientX, y: event.clientY, id: event.pointerId };
-    (event.currentTarget as HTMLElement).setPointerCapture?.(event.pointerId);
+    captureTarget = event.currentTarget as HTMLElement;
+    captureTarget.setPointerCapture?.(event.pointerId);
   }
 
   function up(event: PointerEvent) {
@@ -175,6 +177,12 @@
     cancelDrag();
   }
   function cancelDrag() {
+    const id = pointer?.id;
+    const captured = captureTarget;
+    captureTarget = null;
+    if (id !== undefined && captured?.hasPointerCapture?.(id)) {
+      captured.releasePointerCapture(id);
+    }
     floatingPanel?.remove();
     floatingPanel = null;
     direct = false;
@@ -366,6 +374,12 @@
         onpointercancel={() => {
           cancelDrag();
           suppressClick = false;
+        }}
+        onlostpointercapture={(event) => {
+          if (captureTarget === event.currentTarget && pointer?.id === event.pointerId) {
+            suppressClick = dragFrom !== null;
+            cancelDrag();
+          }
         }}
         onclick={() => {
           if (suppressClick) {

@@ -33,6 +33,7 @@
   let visible = $state(false);
   let paste = $state('');
   let editingBase = '';
+  let fileAttempt = 0;
   let currentPay = $state<number | undefined>();
   let promotedPay = $state<number | undefined>();
   let selected = $state<PayStatement | null>(null);
@@ -93,6 +94,7 @@
     const input = event.currentTarget as HTMLInputElement;
     const file = input.files?.[0];
     const before = JSON.stringify(draft);
+    const attempt = ++fileAttempt;
     input.value = '';
     if (!file || file.size > 96000 || !/\.(tsv|txt)$/i.test(file.name)) {
       message = '96KB 이하의 탭 구분 텍스트 파일을 선택해 주세요.';
@@ -100,6 +102,7 @@
     }
     try {
       const raw = await file.text();
+      if (attempt !== fileAttempt) return;
       if (before !== JSON.stringify(draft)) {
         message = '초안이 바뀌었어요. 파일을 다시 선택해 주세요.';
         return;
@@ -113,18 +116,27 @@
       draft.complete = false;
       message = '기기 안에서 읽었어요. 원본과 대조한 뒤 저장해 주세요.';
     } catch {
-      message = '파일을 읽지 못했어요.';
+      if (attempt === fileAttempt) message = '파일을 읽지 못했어요.';
     }
   }
   function open(s: PayStatement) {
     life.load();
+    const current = latestStatements(life.value.payroll).find(
+      (item) => statementKey(item) === statementKey(s),
+    );
+    if (!current || JSON.stringify(current) !== JSON.stringify(s)) {
+      message = '다른 탭에서 명세가 바뀌었어요. 최신 명세를 다시 선택해 주세요.';
+      return;
+    }
+    fileAttempt += 1;
     editingBase = JSON.stringify(records);
-    draft = JSON.parse(JSON.stringify(s));
-    selected = s;
+    draft = JSON.parse(JSON.stringify(current));
+    selected = current;
     visible = true;
     message = '수정 후 저장하면 이전 명세도 보존해요.';
   }
   function reset() {
+    fileAttempt += 1;
     life.load();
     draft = emptyStatement(clock.today.slice(0, 7));
     selected = null;
@@ -132,6 +144,7 @@
     message = '';
   }
   function save() {
+    fileAttempt += 1;
     life.load();
     if (editingBase !== JSON.stringify(records)) {
       message = '다른 탭에서 명세가 바뀌었어요. 초안을 내려받고 다시 열어 주세요.';
