@@ -21,6 +21,15 @@
     phase = 'ready';
     line = '낚싯대를 거뒀어요. 언제든 다시 시작할 수 있어요.';
   }
+  // A storage refresh can exhaust this habitat while a cast is in progress.
+  $effect(() => {
+    if ((phase === 'waiting' || phase === 'bite') && (disabled || available === 0)) {
+      cancel();
+      line = disabled
+        ? '기록을 저장할 수 없어 낚싯대를 거뒀어요.'
+        : '이곳의 물고기는 이미 모두 기록했어요.';
+    }
+  });
   onMount(() => {
     function pause() {
       if (document.hidden && (phase === 'waiting' || phase === 'bite')) cancel();
@@ -82,7 +91,7 @@
       <button
         type="button"
         class="btn primary"
-        disabled={phase !== 'bite' || disabled}
+        disabled={phase !== 'bite' || disabled || available === 0}
         onclick={reel}
       >
         낚싯줄 감기

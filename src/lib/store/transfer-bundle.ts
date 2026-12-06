@@ -39,7 +39,7 @@ function uniqueEnvelopeKeys(raw: string): boolean {
 function validPersonnel(raw: unknown): raw is string {
   if (typeof raw !== 'string' || raw.length > MAX_BACKUP_BYTES) return false;
   try {
-    const value = JSON.parse(raw);
+    const value = JSON.parse(raw.replace(/^\uFEFF/, ''));
     // This is not a personnel validation; the existing importer must validate the extracted file.
     return (
       value?.app === 'hobong' && Number.isInteger(value.schemaVersion) && value.schemaVersion > 0
