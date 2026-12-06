@@ -1159,9 +1159,7 @@
       </label>
       {#if replacement !== null}
         <p class="note warn">현재 생활 기록을 대체해요. 먼저 백업해 주세요.</p>
-        <button type="button" class="btn" onclick={applyReplacement}>
-          확인 후 불러오기
-        </button>
+        <button type="button" class="btn" onclick={applyReplacement}> 확인 후 불러오기 </button>
         <button type="button" class="btn" onclick={() => (replacement = null)}>
           불러오기 취소
         </button>
