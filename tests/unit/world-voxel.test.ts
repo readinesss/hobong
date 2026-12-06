@@ -7,6 +7,7 @@ import {
   worldBlocks,
 } from '../../src/lib/game/world-voxel.ts';
 import { emptyWorldLife } from '../../src/lib/game/world-life.ts';
+import { WORLD_MAP } from '../../src/lib/game/world.ts';
 
 describe('호봉월드 복셀 투영', () => {
   it('카메라는 추적 지점 중심을 유지하고 높이가 화면 위쪽으로 투영된다', () => {
@@ -35,5 +36,38 @@ describe('호봉월드 복셀 투영', () => {
         true,
       );
     }
+  });
+
+  it('adds shallow water only along real shoreline edges in the 3D scene', () => {
+    const scene = worldBlocks('spring', null, undefined, true);
+    const fallback = worldBlocks('spring', null);
+    const bands = scene.filter((block) => block.color === '#8dc9cf');
+    let edges = 0;
+    for (let y = 0; y < WORLD_MAP.length; y += 1) {
+      for (let x = 0; x < WORLD_MAP[y]!.length; x += 1) {
+        if (WORLD_MAP[y]![x] !== '~') continue;
+        for (const [dx, dy] of [
+          [-1, 0],
+          [1, 0],
+          [0, -1],
+          [0, 1],
+        ] as const) {
+          const neighbor = WORLD_MAP[y + dy]?.[x + dx];
+          if (neighbor !== undefined && neighbor !== '~' && neighbor !== '+') edges += 1;
+        }
+      }
+    }
+    expect(edges).toBeGreaterThan(0);
+    expect(bands).toHaveLength(edges);
+    for (const band of bands) {
+      const x = Math.floor(band.x);
+      const y = Math.floor(band.y);
+      expect(WORLD_MAP[y]?.[x]).toBe('~');
+      expect(band.x + band.w).toBeLessThan(x + 1);
+      expect(band.y + band.d).toBeLessThan(y + 1);
+      expect(band.z + band.h).toBeLessThan(0);
+    }
+    expect(fallback.some((block) => block.color === '#8dc9cf')).toBe(false);
+    expect(fallback.some((block) => block.color === '#acd7df')).toBe(true);
   });
 });

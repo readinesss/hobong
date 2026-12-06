@@ -75,8 +75,22 @@ export function worldBlocks(
         box(x, y + 0.03, 0.16, 1, 0.08, 0.24, '#795b42');
         box(x, y + 0.89, 0.16, 1, 0.08, 0.24, '#795b42');
       } else if (water) {
-        box(x + 0.12, y + 0.21, -0.122, 0.38 + variation * 0.018, 0.035, 0.012, '#acd7df');
-        box(x + 0.46, y + 0.73, -0.122, 0.31, 0.028, 0.012, '#8ec4d6');
+        if (sculpted) {
+          // Shallow water follows the actual shoreline, not the edges of every tile.
+          const shore = (dx: number, dy: number) => {
+            const neighbor = WORLD_MAP[y + dy]?.[x + dx];
+            return neighbor !== undefined && neighbor !== '~' && neighbor !== '+';
+          };
+          const band = (bx: number, by: number, w: number, d: number) =>
+            box(x + bx, y + by, -0.128, w, d, 0.004, '#8dc9cf');
+          if (shore(-1, 0)) band(0.015, 0.12, 0.13, 0.76);
+          if (shore(1, 0)) band(0.855, 0.12, 0.13, 0.76);
+          if (shore(0, -1)) band(0.16, 0.015, 0.68, 0.13);
+          if (shore(0, 1)) band(0.16, 0.855, 0.68, 0.13);
+        } else {
+          box(x + 0.12, y + 0.21, -0.122, 0.38 + variation * 0.018, 0.035, 0.012, '#acd7df');
+          box(x + 0.46, y + 0.73, -0.122, 0.31, 0.028, 0.012, '#8ec4d6');
+        }
       } else if (tile === '.' && variation < 6 && season !== 'winter') {
         const flower = ['#f6d9a5', '#f3b8c5', '#f4edce', '#c7b9e3'][variation % 4]!;
         for (let i = 0; i < 2; i += 1) {

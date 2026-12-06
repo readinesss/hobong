@@ -153,6 +153,28 @@ test('3D 그래픽과 연속 비행 조작은 화면 전환 후에도 정상 동
   await expect(map).toHaveAttribute('data-voxel', 'false');
 });
 
+test('높은 그래픽 품질의 WebGL 장면은 회전과 낮밤 전환을 유지한다', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await openApp(page, { seed: fixture('backup-v7.json'), hash: 'world' });
+  const map = page.getByRole('button', { name: /^탐험 지도/ });
+  const canvas = map.locator('canvas');
+  await expect(canvas).toHaveAttribute('data-renderer', /^(webgl|canvas)$/);
+  test.skip((await canvas.getAttribute('data-renderer')) !== 'webgl', 'WebGL unavailable');
+  await holdClock(page);
+  await menu(page);
+  await page.getByLabel('그래픽 품질').selectOption('high');
+  await expect(canvas).toHaveAttribute('data-quality', 'high');
+  await page.getByRole('button', { name: '카메라 회전', exact: true }).click();
+  await page.getByRole('button', { name: '밤 풍경 보기' }).click();
+  await expect(canvas).toHaveAttribute('data-renderer', 'webgl');
+  await expect(canvas).toHaveClass(/night/);
+  const ok = await canvas.evaluate((element: HTMLCanvasElement) => {
+    const gl = element.getContext('webgl');
+    return !!gl && !gl.isContextLost() && gl.getError() === gl.NO_ERROR;
+  });
+  expect(ok).toBe(true);
+});
+
 test('계절 풍경 수첩과 쓰다듬기 반응이 기존 인사기록을 바꾸지 않는다', async ({ page }) => {
   await openApp(page, { seed: fixture('backup-v7.json'), hash: 'world' });
   const before = (await storedData(page))?.profile;
