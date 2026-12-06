@@ -1,4 +1,4 @@
-# Diagnostic only; never merge into the default branch.
+# Diagnostic only. Never merge.
 name: High flight actual scene capture
 on:
   push:
@@ -8,29 +8,37 @@ permissions:
 jobs:
   flight:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
-      - name: Check exact formatting differences and core logic
-        run: |
-          npx prettier --write src/world/core/world-flight.ts src/world/render/atmosphere.ts src/lib/game/world-landscape.ts src/lib/game/world-webgl.ts src/screens/home/WorldThreeScene.svelte src/screens/home/WorldDialog.svelte src/world/ui/AltitudeControls.svelte tests/unit/world-atmosphere.test.ts tests/unit/world-flight.test.ts tests/e2e/world.spec.ts
-          git diff
-          npm run check
-          npx vitest run tests/unit/world-atmosphere.test.ts tests/unit/world-flight.test.ts
       - run: npx playwright install --with-deps chromium
-      - run: npm run build
-      - name: Capture actual flight scenes on desktop and mobile browser projects
-        run: npx playwright test tests/e2e/world.spec.ts --grep '높은 비행 고도' --output=flight-captures
+      - name: Compare two immutable versions in desktop and mobile Chromium
+        run: |
+          set -euo pipefail
+          cp tests/e2e/world-mobile.spec.ts "$RUNNER_TEMP/flight-test.ts"
+          git restore tests/e2e/world-mobile.spec.ts
+          mkdir -p "$RUNNER_TEMP/flight-compare"
+          for sha in a6fe1a586f4c28365a2d62363b7fc2cf409f637f 856caf2a4f97caf578b7a972e7522ab5a957f0de; do
+            git checkout --detach "$sha"
+            npm run build
+            cp "$RUNNER_TEMP/flight-test.ts" tests/e2e/world-mobile.spec.ts
+            npx playwright test tests/e2e/world-mobile.spec.ts --grep 'RSI 고고도 비교' --output="$RUNNER_TEMP/flight-compare/$sha"
+            git restore tests/e2e/world-mobile.spec.ts
+            npm run world:bench -- --smoke
+            cp docs/world/bench/*-"${sha:0:12}".json "$RUNNER_TEMP/flight-compare/$sha.json"
+          done
         env:
           E2E_BROWSERS: chromium
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: high-flight-scenes
-          path: flight-captures/
+          name: high-flight-rsi-comparison
+          path: ${{ runner.temp }}/flight-compare/
           if-no-files-found: warn

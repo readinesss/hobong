@@ -106,3 +106,39 @@ test('그래픽 프리셋은 조작 영역을 바꾸지 않고 렌더 해상도�
   await page.getByRole('button', { name: '게임 계속' }).click();
   await expect(map).toHaveAttribute('data-flight', 'false');
 });
+
+test('RSI 고고도 비교: 실제 상승 버튼과 구름 렌더링', async ({ page }, testInfo) => {
+  test.setTimeout(120000);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await openApp(page, { seed: fixture('backup-v7.json'), hash: 'world' });
+  const map = page.getByRole('button', { name: /^탐험 지도/ });
+  const canvas = map.locator('canvas');
+  await expect(canvas).toHaveAttribute('data-renderer', 'webgl');
+  await page.getByRole('button', { name: '메뉴 ☰', exact: true }).click();
+  await page.getByLabel('그래픽 품질').selectOption('high');
+  await page.getByRole('button', { name: '게임 계속' }).click();
+  await expect(canvas).toHaveAttribute('data-quality', 'high');
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 5000));
+  await page.screenshot({ path: testInfo.outputPath('ground.png') });
+  await page.getByRole('button', { name: '비행 (F)', exact: true }).click();
+  const up = page.getByRole('button', { name: '상승 (R)', exact: true });
+  const box = (await up.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await tick(page, 3200);
+  await page.screenshot({ path: testInfo.outputPath('cloud-layer.png') });
+  await tick(page, 4800);
+  await page.mouse.up();
+  await expect(map).toHaveAttribute('data-altitude', '40');
+  await expect(canvas).toHaveAttribute('data-atmosphere', 'clouds');
+  await expect(canvas).toHaveClass(/aboveClouds/);
+  const ok = await canvas.evaluate((element: HTMLCanvasElement) => {
+    const gl = element.getContext('webgl');
+    return !!gl && !gl.isContextLost() && gl.getError() === gl.NO_ERROR;
+  });
+  expect(ok).toBe(true);
+  await page.screenshot({ path: testInfo.outputPath('above-clouds.png') });
+  await page.getByRole('button', { name: '착지 (F)', exact: true }).click();
+  await expect(map).toHaveAttribute('data-flight', 'false');
+  await expect(map).toHaveAttribute('data-altitude', '0');
+});
