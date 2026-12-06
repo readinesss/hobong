@@ -71,6 +71,7 @@ test.describe('남은 연가 쓰기 페이스(#57)', () => {
     expect(JSON.parse(prefs ?? '{}')).toMatchObject({ leavePace: 'month2' });
     expect(await page.evaluate(() => localStorage.getItem('hobong.data'))).not.toContain('month2');
     await page.reload();
+    await page.goto(page.url().split('#')[0] + '#leave');
     await tick(page);
     await expect(page.locator('#leave-pace-line')).toContainText('월 2일씩이면');
   });

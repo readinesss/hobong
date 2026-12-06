@@ -28,18 +28,17 @@
     type Point,
   } from '../../lib/game/world.ts';
   import type { Season, WorldLife } from '../../lib/game/world-life.ts';
-  import { worldBlocks } from '../../lib/game/world-voxel.ts';
+  import { worldSceneTerrain } from '../../lib/game/world-terrain.ts';
   import { roomBlocks, ROOM_POINT } from '../../lib/game/world-room.ts';
   import { safeCameraDistance } from '../../lib/game/world-camera.ts';
   import { flightView } from '../../world/render/atmosphere.ts';
   import { cameraAngle } from '../../lib/game/world-controls.ts';
-  import { cabinMesh, combineMeshes } from '../../lib/game/world-architecture.ts';
-  import { natureMesh } from '../../lib/game/world-nature.ts';
-  import { landscapeBlocks, landscapeMesh } from '../../lib/game/world-landscape.ts';
+  import { natureLod, type NatureLod } from '../../lib/game/world-nature-lod.ts';
   import { meshBlocks } from '../../lib/game/world-mesh.ts';
   import type { Vec } from '../../lib/game/world-leg-ik.ts';
   import { createGait, gaitTooFar, stepGait, type Gait } from '../../world/render/gait.ts';
   import {
+    blinkWeight,
     createBirdRig,
     skinBird,
     type Clip,
@@ -110,16 +109,9 @@
   const terrain = $derived(
     indoors
       ? meshBlocks(roomBlocks(living?.decoration ?? 'plain'))
-      : combineMeshes(
-          meshBlocks([
-            ...landscapeBlocks(season, true),
-            ...worldBlocks(season, living, undefined, true),
-          ]),
-          landscapeMesh(season),
-          cabinMesh(season),
-        ),
+      : worldSceneTerrain(season, living),
   );
-  const nature = $derived(indoors ? new Float32Array(0) : natureMesh(season));
+  const nature = $derived(indoors ? new Float32Array(0) : natureLod(season));
   const companion = $derived(createBirdRig(look, characterRules.palette));
   const residentRig = $derived(
     createBirdRig(
@@ -146,7 +138,7 @@
   let lastFrame = 0;
   let previousGoal: Point | undefined;
   let uploadedTerrain: Float32Array | undefined;
-  let uploadedNature: Float32Array | undefined;
+  let uploadedNature: Float32Array | NatureLod | undefined;
   let clip: Clip = 'idle';
   let previousClip: Clip = 'idle';
   let clipStarted = 0;
@@ -428,7 +420,7 @@
           time,
           previous: previousClip,
           blend: reduced ? 1 : Math.min(1, (now - clipStarted) / 220),
-          blink: look.canBlink && !reduced && time % 4.7 > 4.55,
+          blinkWeight: look.canBlink && !reduced ? blinkWeight(time) : 0,
           feet,
           bank,
           mood,
@@ -462,6 +454,7 @@
           skinBird(npcRig, {
             clip: movingNPC ? 'walk' : 'idle',
             time,
+            blinkWeight: reduced ? 0 : blinkWeight(time + 1.7),
             stridePhase: residentStride,
           }),
         );

@@ -175,6 +175,7 @@ test.describe('연가 장부', () => {
       .poll(async () => (await storedData(page))?.leave.years)
       .toEqual({ '2026': { unpaidDays: null, capDays: null, midYear: 'none', compDays: 1 } });
     await page.reload();
+    await page.goto(page.url().split('#')[0] + '#leave');
     await tick(page);
     await expect(page.locator('#leave-comp-end-sum')).toContainText('12월에 약 63,810원');
   });

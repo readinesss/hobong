@@ -38,6 +38,10 @@ export async function openApp(page: Page, options: OpenOptions = {}): Promise<vo
     // 새로 고침 뒤 사라질 때가 있다(빈 페이지로 재현: 15번 중 5번). 페이지 스크립트로 쓴 값은 그렇지 않다.
     await page.evaluate((value) => window.localStorage.setItem('hobong.data', value), options.seed);
     await page.reload();
+    // A fixture may have opened an internal route before the seed was replaced.
+    // Explicitly visit the requested tab after startup rather than relying on reload.
+    if (options.hash && new URL(page.url()).hash !== '#' + options.hash)
+      await page.goto(APP_URL + '#' + options.hash);
   }
   await tick(page, options.settle);
 }

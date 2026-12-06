@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { landscapeHeight, landscapeMesh } from '../../src/lib/game/world-landscape.ts';
 import {
+  landscapeBlocks,
+  landscapeHeight,
+  landscapeMesh,
+  scenicTreeMesh,
+} from '../../src/lib/game/world-landscape.ts';
+import {
+  cloudChord,
   cloudMesh,
+  cloudVolumeMesh,
   CLOUD_LEVELS,
   flightView,
   maySeeClouds,
@@ -22,6 +29,19 @@ describe('world atmosphere', () => {
     const z = Array.from(mesh).filter((_, i) => i % 6 === 2);
     for (const height of CLOUD_LEVELS) expect(z.some((v) => Math.abs(v - height) < 1)).toBe(true);
     expect(Math.max(...z)).toBeLessThan(40);
+  });
+  it('integrates bounded optical chords without changing cloud proxy triangles', () => {
+    const surface = cloudMesh();
+    const volume = cloudVolumeMesh();
+    expect(volume.length).toBe(surface.length * 2);
+    for (let i = 0; i < volume.length; i += 12) {
+      expect(volume.slice(i, i + 6)).toEqual(surface.slice(i / 2, i / 2 + 6));
+      expect(volume.slice(i + 9, i + 12).every((r) => r > 0)).toBe(true);
+    }
+    expect(cloudChord([2, 0, 0], [-1, 0, 0], [2, 1, 1], 10)).toBeCloseTo(4);
+    expect(cloudChord([0, 1, 0], [-1, 0, 0], [2, 1, 1], 10)).toBe(0);
+    expect(cloudChord([-2, 0, 0], [-1, 0, 0], [2, 1, 1], 1)).toBeCloseTo(1);
+    expect(cloudChord([0, 0, 0], [0, 0, 0], [2, 1, 1], 1)).toBe(0);
   });
   it('extends continuous mountains beyond the original scenery without changing playable ground', () => {
     expect(landscapeHeight(1, 1)).toBe(-0.03);
@@ -56,6 +76,19 @@ describe('world atmosphere', () => {
     expect(maySeeClouds(40, 1.36)).toBe(true);
     expect(maySeeClouds(NaN, 0.64)).toBe(true);
   });
+  it('uses fewer triangles for scenic trees without changing the fallback landscape', () => {
+    const fallback = landscapeBlocks('spring');
+    const trees = fallback.filter((block) => block.color === '#816750').length;
+    const mesh = scenicTreeMesh('spring');
+    expect(trees).toBeGreaterThan(0);
+    expect(landscapeBlocks('spring', true)).toEqual([]);
+    expect(mesh.length / 18).toBeLessThan(trees * 36);
+    expect(mesh.every(Number.isFinite)).toBe(true);
+    expect(mesh.every((v, i) => i % 6 < 3 || (v >= 0 && v <= 1))).toBe(true);
+    expect(scenicTreeMesh('spring')).toEqual(mesh);
+    expect(scenicTreeMesh('winter')).not.toEqual(mesh);
+  });
+
   it('frames the companion while ascending and labels the sky bands', () => {
     expect(flightView(40).distance).toBeLessThan(flightView(1.7).distance);
     expect(flightView(40).distance).toBeGreaterThan(6);

@@ -38,6 +38,14 @@ export function flowerSites(x: number, y: number, season: Season): Pair[] {
 
 /** Explicit low-poly natural geometry; the collision grid remains unchanged. */
 export function natureMesh(season: Season): Mesh {
+  return natureChunkMesh(season, { x: 0, y: 0, width: WORLD_WIDTH, height: WORLD_HEIGHT });
+}
+
+export function natureChunkMesh(
+  season: Season,
+  bounds: { x: number; y: number; width: number; height: number },
+  distant = false,
+): Mesh {
   const out: number[] = [];
   function triangle(a: V, b: V, c: V, rgb: V) {
     const u = b.map((v, i) => v - a[i]!) as V;
@@ -59,6 +67,7 @@ export function natureMesh(season: Season): Mesh {
     crown = false,
   ) {
     const rgb = colorOf(hex);
+    if (distant) sides = Math.min(sides, 4);
     function at(row: number, col: number): V {
       const [rx, ry, h] = profile[row]!;
       const a = (col / sides) * Math.PI * 2 + row * 0.16;
@@ -88,11 +97,11 @@ export function natureMesh(season: Season): Mesh {
     autumn: ['#d39b52', '#b76b42', '#d7ad63'],
     winter: ['#88b4b0', '#a9c9c6', '#e0edeb'],
   }[season];
-  for (let y = 0; y < WORLD_HEIGHT; y += 1) {
-    for (let x = 0; x < WORLD_WIDTH; x += 1) {
+  for (let y = bounds.y; y < Math.min(WORLD_HEIGHT, bounds.y + bounds.height); y += 1) {
+    for (let x = bounds.x; x < Math.min(WORLD_WIDTH, bounds.x + bounds.width); x += 1) {
       const tile = WORLD_MAP[y]?.[x];
       const seed = (x * 19 + y * 31 + x * y * 7) % 13;
-      if (tile === '.' && seed % 3 === 0 && season !== 'winter') {
+      if (!distant && tile === '.' && seed % 3 === 0 && season !== 'winter') {
         const grass = colorOf(season === 'autumn' ? '#aeaa63' : '#6f9c58');
         for (let i = 0; i < 4; i += 1) {
           const gx = x + 0.13 + ((seed * 7 + i * 19) % 73) / 100;
@@ -111,7 +120,7 @@ export function natureMesh(season: Season): Mesh {
           }
         }
       }
-      const flowers = flowerSites(x, y, season);
+      const flowers = distant ? [] : flowerSites(x, y, season);
       if (flowers.length) {
         const stem = colorOf('#60884b');
         const petal = colorOf(
@@ -152,7 +161,7 @@ export function natureMesh(season: Season): Mesh {
           );
         }
       }
-      if (tile === '.' && seed === 11) {
+      if (!distant && tile === '.' && seed === 11) {
         rings(
           x + 0.78,
           y + 0.22,
@@ -167,7 +176,7 @@ export function natureMesh(season: Season): Mesh {
           5,
         );
       }
-      if (season !== 'winter') {
+      if (!distant && season !== 'winter') {
         const reed = colorOf(season === 'autumn' ? '#9e9b51' : '#648b4c');
         for (const [rx, ry] of reedSites(x, y)) {
           for (let i = 0; i < 5; i += 1) {
@@ -233,11 +242,14 @@ export function natureMesh(season: Season): Mesh {
           );
         }
       } else {
-        for (const [dx, dy, s] of [
-          [0, 0, 1],
-          [-0.18, 0.1, 0.67],
-          [0.15, -0.12, 0.72],
-        ]) {
+        const crowns = distant
+          ? [[0, 0, 1.28]]
+          : [
+              [0, 0, 1],
+              [-0.18, 0.1, 0.67],
+              [0.15, -0.12, 0.72],
+            ];
+        for (const [dx, dy, s] of crowns) {
           const radius = (birch ? 0.29 : 0.36) * s!;
           const vertical = birch ? 1.14 : 1;
           rings(

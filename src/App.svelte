@@ -69,7 +69,7 @@
       // Storage restrictions must not prevent startup.
     }
     clock.start();
-    nav.start(prefs.value.startTab ?? 'home', !!app.data);
+    nav.start(() => prefs.value.startTab ?? 'home', () => !!app.data);
 
     const dark = window.matchMedia('(prefers-color-scheme: dark)');
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');

@@ -225,10 +225,13 @@ export function createBirdRig(look: Look, palette: readonly string[]): BirdRig {
         normal[axis] -= ((1 - n[axis] ** 2) * derivative) / (taper * radius[axis]);
       }
       const length = Math.hypot(...normal) || 1;
+      const isFeather = bone.startsWith('feather') || /^tail[0-4]$/.test(bone);
+      const tint =
+        isFeather && tip ? 0.82 + 0.13 * (1 - Math.abs(n[1 - tip.axis]!)) + 0.05 * along : 1;
       return {
         p,
         n: [normal[0] / length, normal[1] / length, normal[2] / length],
-        c: rgb,
+        c: tint === 1 ? rgb : (rgb.map((v) => v * tint) as V),
         a,
         b,
         weight,
@@ -543,6 +546,8 @@ export interface RigPose {
   blend?: number;
   previous?: Clip;
   blink?: boolean;
+  /** Continuous eyelid closure, 0 (open) to 1 (closed). */
+  blinkWeight?: number;
   bind?: boolean;
   feet?: [V, V];
   bank?: number;
@@ -551,6 +556,15 @@ export interface RigPose {
   /** Travel-distance-driven cycle; omitted for idle and existing callers. */
   stridePhase?: number;
 }
+/** Brief asymmetric close/open pulse; no discontinuity at the cycle boundary. */
+export function blinkWeight(time: number): number {
+  if (!Number.isFinite(time)) return 0;
+  const phase = ((time % 4.7) + 4.7) % 4.7;
+  if (phase < 4.43) return 0;
+  const amount = phase < 4.53 ? (phase - 4.43) / 0.1 : (4.7 - phase) / 0.17;
+  return smooth(Math.max(0, Math.min(1, amount)));
+}
+
 /** A smooth flap/glide rhythm; takeoff keeps full wing power and landing spreads wings. */
 export function flightRhythm(time: number) {
   const t = Number.isFinite(time) ? time : 0;
@@ -561,10 +575,15 @@ export function flightRhythm(time: number) {
   return { glide, power: 1 - glide * 0.88 };
 }
 
-function angles(name: Joint, clip: Clip, t: number, stridePhase?: number): V {
+function angles(
+  name: Joint,
+  clip: Clip,
+  t: number,
+  rhythm: ReturnType<typeof flightRhythm>,
+  stridePhase?: number,
+): V {
   const side = name.endsWith('L') ? -1 : 1;
   const wave = Math.sin(stridePhase ?? t * 9);
-  const rhythm = flightRhythm(t);
   const glide = clip === 'fly' ? rhythm.glide : 0;
   const power = clip === 'fly' ? rhythm.power : 1;
   const flap = Math.sin(t * 8) * power;
@@ -676,10 +695,11 @@ function align(from: V, to: V): M {
 }
 export function boneTransforms(rig: BirdRig, pose: RigPose): Transform[] {
   const transforms: Transform[] = [];
+  const rhythm = flightRhythm(pose.time);
   const rootHeight = (clip: Clip) => {
     if (clip === 'walk') return Math.abs(Math.sin(pose.stridePhase ?? pose.time * 9)) * 0.025;
     if (clip === 'fly' || clip === 'takeoff')
-      return Math.sin(pose.time * 8) * 0.025 * (clip === 'fly' ? flightRhythm(pose.time).power : 1);
+      return Math.sin(pose.time * 8) * 0.025 * (clip === 'fly' ? rhythm.power : 1);
     if (clip === 'rest') return -0.045;
     if (clip === 'land') return -0.025;
     return Math.sin(pose.time * 2.5) * 0.007;
@@ -687,7 +707,7 @@ export function boneTransforms(rig: BirdRig, pose: RigPose): Transform[] {
   const blend = Math.max(0, Math.min(1, pose.blend ?? 1));
   for (const [i, bone] of rig.bones.entries()) {
     const name = JOINTS[i]!;
-    const a = angles(name, pose.clip, pose.time, pose.stridePhase);
+    const a = angles(name, pose.clip, pose.time, rhythm, pose.stridePhase);
     const delight = Math.max(0, Math.min(1, pose.delight ?? 0));
     if (name === 'head') a[0] -= delight * 0.12;
     if (name.startsWith('shoulder') && delight > 0) {
@@ -701,13 +721,10 @@ export function boneTransforms(rig: BirdRig, pose: RigPose): Transform[] {
       a[0] -= 0.07;
       a[2] += 0.08 * Math.sin(pose.time * 3);
     }
-    const r = pose.bind
-      ? I
-      : rotation(
-          ...(pose.previous
-            ? mix(angles(JOINTS[i]!, pose.previous, pose.time, pose.stridePhase), a, blend)
-            : a),
-        );
+    const previous = pose.previous
+      ? angles(name, pose.previous, pose.time, rhythm, pose.stridePhase)
+      : a;
+    const r = pose.bind ? I : rotation(...(pose.previous ? mix(previous, a, blend) : a));
     if (bone.parent < 0) {
       const target = rootHeight(pose.clip);
       const before = rootHeight(pose.previous ?? pose.clip);
@@ -749,10 +766,15 @@ export function skinBird(rig: BirdRig, pose: RigPose): Mesh {
   const offsets = transforms.map((t, i) => sub(t.p, apply(t.r, rig.bones[i]!.bind)));
   const eyeL = index('eyeL');
   const eyeR = index('eyeR');
-  const closed = pose.blink || pose.mood === 'sleep';
-  const cheerful =
-    (pose.delight ?? 0) > 0.2 ||
-    ['celebrate', 'payday', 'off', 'lunch', 'vacation'].includes(pose.mood ?? '');
+  const cheerful = ['celebrate', 'payday', 'off', 'lunch', 'vacation'].includes(pose.mood ?? '');
+  const delight = Math.max(0, Math.min(1, pose.delight ?? 0));
+  const closure = Math.max(0, Math.min(1, pose.blinkWeight ?? 0));
+  const baseOpen = pose.mood === 'tired' ? 0.55 : cheerful ? 0.36 : 1 - delight * 0.64;
+  const eyeOpen = pose.bind
+    ? 1
+    : pose.blink || pose.mood === 'sleep'
+      ? 0.12
+      : baseOpen + (0.12 - baseOpen) * closure;
   for (let i = 0; i < rig.vertices.length; i += 1) {
     const v = rig.vertices[i]!;
     const a = transforms[v.a]!.r;
@@ -760,8 +782,14 @@ export function skinBird(rig: BirdRig, pose: RigPose): Mesh {
     const oa = offsets[v.a]!;
     const ob = offsets[v.b]!;
     const w = v.weight;
-    const [x, y, z] = v.p;
-    const [nx, ny, nz] = v.n;
+    const rigid = v.a === v.b || w === 0;
+    const [x, y, bindZ] = v.p;
+    const [nx, ny, bindNz] = v.n;
+    const eye = v.a === eyeL || v.a === eyeR;
+    const center = eye ? rig.bones[v.a]!.bind[2] : 0;
+    // Scale in the eye's bind space before applying its parent rotation.
+    const z = eye ? center + (bindZ - center) * eyeOpen : bindZ;
+    const nz = eye ? bindNz / eyeOpen : bindNz;
     const at = i * 6;
     let lightX = 0;
     let lightY = 0;
@@ -769,19 +797,19 @@ export function skinBird(rig: BirdRig, pose: RigPose): Mesh {
     for (let k = 0; k < 3; k += 1) {
       const j = k * 3;
       const p1 = a[j]! * x + a[j + 1]! * y + a[j + 2]! * z + oa[k]!;
-      const p2 = b[j]! * x + b[j + 1]! * y + b[j + 2]! * z + ob[k]!;
       const n1 = a[j]! * nx + a[j + 1]! * ny + a[j + 2]! * nz;
-      const n2 = b[j]! * nx + b[j + 1]! * ny + b[j + 2]! * nz;
-      rig.skinned[at + k] = p1 + (p2 - p1) * w;
-      const n = n1 + (n2 - n1) * w;
+      let n = n1;
+      let p = p1;
+      if (!rigid) {
+        const p2 = b[j]! * x + b[j + 1]! * y + b[j + 2]! * z + ob[k]!;
+        const n2 = b[j]! * nx + b[j + 1]! * ny + b[j + 2]! * nz;
+        p += (p2 - p1) * w;
+        n += (n2 - n1) * w;
+      }
+      rig.skinned[at + k] = p;
       if (k === 0) lightX = n;
       else if (k === 1) lightY = n;
       else lightZ = n;
-    }
-    if ((closed || cheerful || pose.mood === 'tired') && (v.a === eyeL || v.a === eyeR)) {
-      const center = transforms[v.a]!.p[2];
-      const open = closed ? 0.12 : pose.mood === 'tired' ? 0.55 : 0.36;
-      rig.skinned[at + 2] = center + (rig.skinned[at + 2]! - center) * open;
     }
     const normalLength = Math.hypot(lightX, lightY, lightZ) || 1;
     const key = Math.max(0, (-lightX * 0.3 + lightY * 0.35 + lightZ * 0.8) / normalLength);

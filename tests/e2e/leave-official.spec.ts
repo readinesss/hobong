@@ -87,6 +87,7 @@ test.describe('기관 부여 일수(#47)', () => {
 
     // 새로 고쳐도 같다
     await page.reload();
+    await page.goto(page.url().split('#')[0] + '#leave');
     await tick(page);
     await expect(page.locator('#leave-auto-row')).toContainText('17일');
     await expect(summary).toContainText('(직접 넣은 값)');

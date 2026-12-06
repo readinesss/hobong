@@ -22,6 +22,15 @@ export function maySeeClouds(cameraZ: number, pitch: number): boolean {
 
 /** Original low-poly cumulus shapes in three world-space layers, no textures or network. */
 export function cloudMesh(): Mesh {
+  return cloudGeometry(false);
+}
+
+/** Position, encoded normal, center and radii of each analytic cloud puff. */
+export function cloudVolumeMesh(): Mesh {
+  return cloudGeometry(true);
+}
+
+function cloudGeometry(volume: boolean): Mesh {
   const out: number[] = [];
   type V = [number, number, number];
   function puff(cx: number, cy: number, z: number, rx: number, ry: number, rz: number) {
@@ -50,6 +59,7 @@ export function cloudMesh(): Mesh {
           0.5 + (0.5 * ny) / length,
           0.5 + (0.5 * nz) / length,
         );
+        if (volume) out.push(cx, cy, z, rx, ry, rz);
       }
     }
     for (let row = 0; row < rings; row += 1) {
@@ -74,4 +84,25 @@ export function cloudMesh(): Mesh {
     }
   }
   return Float32Array.from(out);
+}
+
+/** CPU reference for the optical path inside a puff, clipped at the camera. */
+export function cloudChord(
+  point: readonly [number, number, number],
+  direction: readonly [number, number, number],
+  radii: readonly [number, number, number],
+  eyeDistance: number,
+): number {
+  if (radii.some((r) => !Number.isFinite(r) || r <= 0) || !Number.isFinite(eyeDistance)) return 0;
+  const p = point.map((v, i) => v / radii[i]!);
+  const d = direction.map((v, i) => v / radii[i]!);
+  const aa = d.reduce((sum, v) => sum + v * v, 0);
+  if (!Number.isFinite(aa) || aa < 1e-8) return 0;
+  const bb = p.reduce((sum, v, i) => sum + v * d[i]!, 0);
+  const cc = p.reduce((sum, v) => sum + v * v, -1);
+  const discriminant = bb * bb - aa * cc;
+  if (!Number.isFinite(discriminant) || discriminant <= 0) return 0;
+  const root = Math.sqrt(discriminant);
+  const near = Math.max(-Math.max(0, eyeDistance), (-bb - root) / aa);
+  return Math.max(0, (-bb + root) / aa - near);
 }
