@@ -56,7 +56,11 @@ class Nav {
 
   private clearRoute(): void {
     try {
-      history.replaceState({ ...history.state, hobongTab: null, hobongIncoming: null }, '', location.href.split('#')[0]);
+      history.replaceState(
+        { ...history.state, hobongTab: null, hobongIncoming: null },
+        '',
+        location.href.split('#')[0],
+      );
     } catch {
       // file:// 등에서 막히면 내부 화면은 그대로 사용할 수 있다.
       this.rememberRoute();

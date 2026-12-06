@@ -783,15 +783,9 @@
               {/each}
             </select>
           </label>
-          <p class="cap muted">
-            앱을 다시 실행하거나 새로 고치면 이 화면부터 열려요. 기본은 홈이에요.
-            특정 화면의 링크를 직접 열면 한 번만 그 화면으로 이동해요.
-          </p>
-          <button
-            type="button"
-            class="btn small"
-            onclick={() => prefs.set({ startTab: 'home' })}
-          >
+          <p class="cap muted">다시 실행하면 선택한 화면이 열려요. 기본은 홈이에요.</p>
+          <p class="cap muted">직접 연 화면 링크는 한 번만 적용해요.</p>
+          <button type="button" class="btn small" onclick={() => prefs.set({ startTab: 'home' })}>
             시작 화면 기본값(홈)으로 되돌리기
           </button>
           {#if prefs.saveState !== 'saved'}
