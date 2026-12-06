@@ -115,11 +115,12 @@
   type Crop = { x: number; y: number; w: number; h: number };
   const anchorsOf = (form: string) =>
     getSprite(rules.forms.find((f) => f.id === form)?.body ?? '')?.anchors ?? {};
-  const decoCrop = $derived.by((): Record<'pin' | 'chest' | 'cheek', Crop> => {
+  const decoCrop = $derived.by((): Record<'pin' | 'chest' | 'cheek' | 'prop', Crop> => {
     const a = anchorsOf(formId);
     const [hx, hy] = a.head ?? [24, 16];
     const [ex, ey] = a.eyes ?? [24, 24];
     const [cx, cy] = a.chest ?? [29, 32];
+    const [lx, ly] = a.handL ?? [9, 30];
     return {
       // 핀(머리 왼쪽 위)과 눈
       pin: { x: hx - 12, y: hy - 2, w: 20, h: 14 },
@@ -127,6 +128,8 @@
       chest: { x: cx - 13, y: cy - 4, w: 20, h: 14 },
       // 두 눈 아래 볼
       cheek: { x: ex - 10, y: ey - 3, w: 20, h: 9 },
+      // 모든 손 소품(우산 16px 포함)의 앵커 기준 영역을 확대한다.
+      prop: { x: lx - 10, y: ly - 12, w: 20, h: 20 },
     };
   });
 
@@ -162,11 +165,10 @@
     [null, ...c.decos.filter((d) => d.slot === slot)].map((d) => ({
       value: d ? d.id : null,
       name: d ? d.name : '없음',
-      look: swatch(formId, {
-        ...look,
-        prop: 'none',
-        deco: { ...look.deco, [slot]: d ? d.id : null },
-      }),
+      look: swatch(
+        formId,
+        bare({ deco: { pin: null, chest: null, cheek: false, [slot]: d?.id ?? null } }),
+      ),
     }));
   const pins = $derived<Option<string | null>[]>(decoOptions('pin'));
   const chests = $derived<Option<string | null>[]>(decoOptions('chest'));
@@ -176,7 +178,7 @@
       ? [false, true].map((on) => ({
           value: on,
           name: on ? cheekRule.name : '안 함',
-          look: swatch(formId, { ...look, prop: 'none', deco: { ...look.deco, cheek: on } }),
+          look: swatch(formId, bare({ deco: { pin: null, chest: null, cheek: on } })),
         }))
       : [],
   );
@@ -203,14 +205,14 @@
       value: 'auto',
       name: special ? '호봉 따라' : '직렬 따라',
       sub: autoProp.sub,
-      look: swatch(formId, { ...look, prop: autoProp.id }),
+      look: swatch(formId, bare({ prop: autoProp.id })),
     },
-    { value: 'none', name: '들지 않기', look: swatch(formId, { ...look, prop: 'none' }) },
+    { value: 'none', name: '들지 않기', look: swatch(formId, bare({ prop: 'none' })) },
     ...c.props.map((p) => ({
       value: p.id,
       name: p.name,
       sub: p.id === ownTrackProp?.id ? '내 직종' : undefined,
-      look: swatch(formId, { ...look, prop: p.id }),
+      look: swatch(formId, bare({ prop: p.id })),
     })),
   ]);
 
@@ -458,6 +460,7 @@
         propOptions,
         (v) => v === look.prop,
         (v) => set({ prop: v }),
+        decoCrop.prop,
       ),
       special
         ? `${stepProp ? `'호봉 따라'는 ${stepProp.minStep}호봉부터 ${josa(stepProp.name, '을', '를')} 들어요. ` : ''}직종 소품은 직접 고를 때만 들고, 들면 카드와 홈에서 직종이 짐작될 수 있어요. 점심·퇴근 뒤에는 내려놓아요.`
@@ -580,14 +583,11 @@
     display: grid;
     gap: 6px;
   }
-  /* 견본 칸 수는 4·8 로 맞춘다(몸 색 8개가 7+1 로 갈라지지 않게) */
+  /* 60px 확대 견본과 여백을 한 칸 안에 유지한다(화면 폭이 좁으면 줄바꿈). */
   .grid {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(78px, 1fr));
     gap: 6px;
-  }
-  .editor.two .grid {
-    grid-template-columns: repeat(8, minmax(0, 1fr));
   }
   .sw {
     position: relative;
@@ -613,7 +613,8 @@
     align-content: start;
     gap: 3px;
     min-height: 44px;
-    height: 100%;
+    min-width: 0;
+    height: calc(100% - var(--u) * 2);
     padding: 6px 3px;
     margin: var(--u);
     background: var(--btn);

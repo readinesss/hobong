@@ -94,18 +94,23 @@ export function decoNames(custom: Pick<ResolvedCustom, 'pin' | 'chest' | 'cheek'
  */
 export function lookName(
   rules: CharacterRules,
-  look: Pick<Look, 'custom' | 'form'> & Partial<Pick<Look, 'wearing'>>,
+  look: Pick<Look, 'custom' | 'form'> & Partial<Pick<Look, 'wearing' | 'parts' | 'mood'>>,
 ): string {
   const { custom, form } = look;
   const shown = paintShownFrom(rules);
   const parts = [`${custom.body.name} 몸`];
-  if (formAtOrAfter(rules, form, shown.crest)) parts.push(crestName(custom.crest));
+  const headHidden = look.mood !== undefined && rules.moods[look.mood].hide.includes('head');
+  if (!headHidden && formAtOrAfter(rules, form, shown.crest)) parts.push(crestName(custom.crest));
   if (formAtOrAfter(rules, form, shown.plume)) parts.push(plumeName(custom.plume));
-  const decos = decoNames(custom);
+  const visible = (sprite: string) =>
+    look.parts === undefined || look.parts.some((part) => part.sprite === sprite);
+  const decos = [custom.pin, custom.chest, custom.cheek].flatMap((deco) =>
+    deco && visible(deco.sprite) ? [deco.name] : [],
+  );
   const tail: string[] = [];
   if (decos.length > 0) tail.push(`${josa(decos.join('·'), '을', '를')} 단`);
   const held =
-    custom.prop?.name ??
+    (custom.prop && visible(custom.prop.sprite) ? custom.prop.name : undefined) ??
     look.wearing?.find((w) => rules.items.some((i) => i.id === w.id && i.slot === HAND_SLOT))?.name;
   if (held) tail.push(`${josa(held, '을', '를')} 든`);
   if (tail.length === 0 && parts.length > 1) {

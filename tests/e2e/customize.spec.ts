@@ -439,3 +439,38 @@ test.describe('호봉이 꾸미기(#17·#16)', () => {
     expect(errors).toEqual([]);
   });
 });
+
+test('꾸미기 견본 그림과 이름이 좁은 화면에서도 같은 칸에 있고 장식 이름은 실제 표시와 일치한다', async ({
+  page,
+}) => {
+  await openApp(page, { seed: SEED, hash: 'settings' });
+  const dialog = await openEditor(page);
+  for (const width of [320, 390, 900, 1280]) {
+    await page.setViewportSize({ width, height: 800 });
+    await expect
+      .poll(() =>
+        dialog.locator('.sw').evaluateAll((tiles) =>
+          tiles.every((tile) => {
+            const bounds = tile.getBoundingClientRect();
+            const pic = tile.querySelector('canvas')?.getBoundingClientRect();
+            const name = tile.querySelector('.name')?.getBoundingClientRect();
+            return (
+              pic &&
+              name &&
+              pic.left >= bounds.left - 1 &&
+              pic.right <= bounds.right + 1 &&
+              name.left >= bounds.left - 1 &&
+              name.right <= bounds.right + 1
+            );
+          }),
+        ),
+      )
+      .toBe(true);
+  }
+  await dialog.getByRole('radio', { name: '꽃핀' }).check();
+  await expect(dialog.locator('[role="img"]').first()).toHaveAttribute('aria-label', /꽃핀/);
+  await dialog.getByRole('radio', { name: '축하', exact: true }).check();
+  await expect(dialog.locator('[role="img"]').first()).not.toHaveAttribute('aria-label', /꽃핀/);
+  await dialog.getByRole('radio', { name: '근무 중', exact: true }).check();
+  await expect(dialog.locator('[role="img"]').first()).toHaveAttribute('aria-label', /꽃핀/);
+});

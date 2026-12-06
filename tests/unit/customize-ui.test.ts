@@ -67,6 +67,26 @@ describe('미리보기 낭독 이름', () => {
     );
   });
 
+  it('기분으로 가려진 장식·볏과 내려놓은 소품은 이름에서 제외한다', () => {
+    const l = look({
+      crest: 'blue',
+      deco: { pin: 'flower', chest: 'heart', cheek: true },
+      prop: 'book',
+    });
+    const label = (mood: 'work' | 'celebrate' | 'vacation' | 'lunch') =>
+      lookName(C, resolveLook(C, 'bird', 0, mood, l));
+    expect(label('work')).toContain('파랑 볏');
+    expect(label('work')).toContain('꽃핀·하트 배지·볼 터치');
+    expect(label('work')).toContain('책을 든');
+    expect(label('celebrate')).not.toContain('꽃핀');
+    expect(label('celebrate')).not.toContain('파랑 볏');
+    expect(label('vacation')).not.toContain('하트 배지');
+    expect(label('vacation')).not.toContain('책을 든');
+    expect(label('lunch')).not.toContain('책을 든');
+    expect(l.prop).toBe('book');
+    expect(l.deco.pin).toBe('flower');
+  });
+
   it('모르는 id 는 실제로 그린 기본값으로 말한다', () => {
     const l = look({ body: 'galaxy', deco: { pin: 'crown-2', chest: null, cheek: true } });
     expect(lookName(C, resolveLook(C, 'fledgling', 0, 'work', l))).toBe(
