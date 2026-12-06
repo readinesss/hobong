@@ -7,7 +7,11 @@ describe('world atmosphere', () => {
     const mesh = cloudMesh();
     expect(cloudMesh()).toEqual(mesh);
     expect(mesh.length % 18).toBe(0);
-    expect(mesh.length / 18).toBeLessThan(5000);
+    expect(mesh.length / 18).toBeLessThan(6500);
+    for (let i = 0; i < mesh.length; i += 6) {
+      const normal = [mesh[i + 3]!, mesh[i + 4]!, mesh[i + 5]!].map((v) => v * 2 - 1);
+      expect(Math.hypot(...normal)).toBeCloseTo(1, 5);
+    }
     expect(mesh.every(Number.isFinite)).toBe(true);
     const z = Array.from(mesh).filter((_, i) => i % 6 === 2);
     for (const height of CLOUD_LEVELS) expect(z.some((v) => Math.abs(v - height) < 1)).toBe(true);
@@ -40,7 +44,8 @@ describe('world atmosphere', () => {
     expect(Array.from(mesh).some((v, i) => i % 6 === 0 && v === -44)).toBe(true);
   });
   it('frames the companion while ascending and labels the sky bands', () => {
-    expect(flightView(40).distance).toBeGreaterThan(flightView(1.7).distance);
+    expect(flightView(40).distance).toBeLessThan(flightView(1.7).distance);
+    expect(flightView(40).distance).toBeGreaterThan(6);
     expect(flightView(40).pitch).toBeGreaterThan(flightView(1.7).pitch);
     expect(flightView(Infinity)).toEqual(flightView(0));
     expect([skyBand(1.7), skyBand(20), skyBand(40)]).toEqual(['저고도', '구름층', '구름 위']);

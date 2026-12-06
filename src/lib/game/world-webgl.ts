@@ -86,10 +86,18 @@ void main() {
     scatter = mix(uSky,vec3(0.87,0.83,0.70),sunward*sunward*(1.0-uNight)*0.3);
   }
   if (uCloud > 0.5) {
-    float nearFade = smoothstep(0.5, 4.0, length(vWorld-uCameraPosition));
+    vec3 eye = uCameraPosition-vWorld;
+    float distanceToEye = max(length(eye),0.01);
+    float nearFade = smoothstep(0.5, 4.0, distanceToEye);
     float actorFade = smoothstep(0.6, 3.0, length(vWorld-uActorPosition));
-    vec3 cloud = mix(vColor, vColor * vec3(0.38,0.49,0.72), uNight);
-    gl_FragColor = vec4(mix(cloud,scatter,fog*0.5), nearFade*actorFade*(0.52+0.12*uNight));
+    vec3 n = normalize(vColor*2.0-1.0);
+    float facing = clamp(dot(n,eye/distanceToEye),0.0,1.0);
+    // A soft optical silhouette rather than a constant-alpha transparent polygon.
+    float density = smoothstep(0.03,0.7,facing);
+    float sun = max(0.0,dot(n,vec3(-0.4,0.3,0.866)));
+    vec3 cloud = mix(vec3(0.72,0.79,0.88),vec3(1.0,0.98,0.94),sun*0.75+0.15);
+    cloud = mix(cloud,cloud*vec3(0.31,0.44,0.68),uNight);
+    gl_FragColor = vec4(mix(cloud,scatter,fog*0.42), nearFade*actorFade*density*0.84);
     return;
   }
   fog = max(fog, heightAir * smoothstep(12.0,55.0,vDepth) * 0.52 * (1.0-uActor));

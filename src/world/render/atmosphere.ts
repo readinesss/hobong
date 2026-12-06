@@ -11,7 +11,7 @@ export function skyBand(altitude: number): string {
 /** Keep the actor framed at high altitude; camera remains close enough to see its expression. */
 export function flightView(altitude: number) {
   const t = Math.max(0, Math.min(1, ((Number.isFinite(altitude) ? altitude : 0) - 5) / 35));
-  return { distance: 8.8 + 3 * t, pitch: 0.64 + 0.26 * t };
+  return { distance: 8.8 - 1.2 * t, pitch: 0.64 + 0.3 * t };
 }
 
 /** Original low-poly cumulus shapes in three world-space layers, no textures or network. */
@@ -19,8 +19,8 @@ export function cloudMesh(): Mesh {
   const out: number[] = [];
   type V = [number, number, number];
   function puff(cx: number, cy: number, z: number, rx: number, ry: number, rz: number) {
-    const rings = 5;
-    const slices = 8;
+    const rings = 6;
+    const slices = 10;
     function at(row: number, col: number): V {
       const lat = (row / rings - 0.5) * Math.PI;
       const a = (col / slices) * Math.PI * 2;
@@ -32,12 +32,18 @@ export function cloudMesh(): Mesh {
     }
     function triangle(a: V, b: V, c: V) {
       for (const p of [a, b, c]) {
-        const nx = (p[0] - cx) / rx;
-        const ny = (p[1] - cy) / ry;
-        const nz = (p[2] - z) / rz;
-        const sun = Math.max(0, -nx * 0.4 + ny * 0.3 + nz * 0.8);
-        const light = 0.68 + 0.13 * (nz * 0.5 + 0.5) + 0.19 * sun;
-        out.push(...p, light * 0.95, light * 0.98, light);
+        // This cloud-only batch stores encoded ellipsoid surface normals in RGB.
+        // The shader interpolates them to soften the silhouette independently of tessellation.
+        const nx = (p[0] - cx) / (rx * rx);
+        const ny = (p[1] - cy) / (ry * ry);
+        const nz = (p[2] - z) / (rz * rz);
+        const length = Math.hypot(nx, ny, nz) || 1;
+        out.push(
+          ...p,
+          0.5 + (0.5 * nx) / length,
+          0.5 + (0.5 * ny) / length,
+          0.5 + (0.5 * nz) / length,
+        );
       }
     }
     for (let row = 0; row < rings; row += 1) {
@@ -56,9 +62,9 @@ export function cloudMesh(): Mesh {
       const x = -5 + ((i * 17 + layer * 11) % 49);
       const y = -4 + ((i * 11 + layer * 7) % 31);
       const size = 1.75 + ((i + layer * 2) % 5) * 0.32;
-      puff(x, y, height, size * 1.4, size * 0.85, size * 0.52);
-      puff(x - size * 0.9, y + 0.2, height - 0.28, size * 0.9, size * 0.7, size * 0.37);
-      puff(x + size * 0.9, y - 0.3, height + 0.25, size, size * 0.78, size * 0.62);
+      puff(x, y, height, size * 1.55, size * 0.9, size * 0.58);
+      puff(x - size * 0.95, y + 0.2, height - 0.22, size, size * 0.78, size * 0.4);
+      puff(x + size * 0.85, y - 0.35, height + 0.4, size * 1.05, size * 0.82, size * 0.68);
     }
   }
   return Float32Array.from(out);
