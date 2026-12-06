@@ -1,5 +1,5 @@
 import type { Mesh } from './world-mesh.ts';
-import { cloudMesh, maySeeClouds } from '../../world/render/atmosphere.ts';
+import { cloudVolumeMesh, maySeeClouds } from '../../world/render/atmosphere.ts';
 import { LIGHT_CLIP, createStaticShadowMap } from './world-shadows.ts';
 
 export interface Camera3D {
@@ -19,6 +19,9 @@ export interface Actor3D {
 const VERTEX = `
 attribute vec3 aPosition;
 attribute vec3 aColor;
+attribute vec3 aCloudCenter;
+attribute vec3 aCloudRadii;
+uniform mediump float uCloud;
 uniform vec3 uFocus;
 uniform vec3 uOffset;
 uniform vec2 uAngle;
@@ -34,8 +37,16 @@ varying vec3 vColor;
 varying float vDepth;
 varying mediump vec3 vWorld;
 varying mediump vec3 vLight;
+varying mediump vec3 vCloudCenter;
+varying mediump vec3 vCloudRadii;
 ${LIGHT_CLIP}
 void main() {
+  vCloudCenter = vec3(0.0);
+  vCloudRadii = vec3(1.0);
+  if (uCloud > 0.5) {
+    vCloudCenter = aCloudCenter + uOffset;
+    vCloudRadii = aCloudRadii;
+  }
   if (uSkyMode > 0.5) {
     vec2 screen = aPosition.xy * vec2(uAspect,1.0)/1.8;
     vec3 forward = vec3(-uAngle.y*uPitch.x,-uAngle.x*uPitch.x,-uPitch.y);
@@ -51,8 +62,10 @@ void main() {
   vec3 p = aPosition;
   if (uNature > 0.5) {
     float sway = smoothstep(0.35, 1.6, p.z);
-    p.x += sin(uTime*1.5 + p.x*0.67 + p.y*0.53) * sway * 0.055;
-    p.y += cos(uTime*1.1 + p.x*0.44) * sway * 0.032;
+    float blades = smoothstep(0.025,0.32,p.z)*(1.0-smoothstep(0.3,0.65,p.z));
+    float gust = sin(uTime*1.5 + p.x*0.67 + p.y*0.53);
+    p.x += gust * (sway*0.055+blades*0.025);
+    p.y += cos(uTime*1.1 + p.x*0.44) * (sway*0.032+blades*0.014);
   }
   if (uActor > 0.5) {
     p.xy = vec2(p.x * uHeading.x + p.y * uHeading.y, -p.x * uHeading.y + p.y * uHeading.x);
@@ -93,6 +106,8 @@ varying vec3 vColor;
 varying float vDepth;
 varying mediump vec3 vWorld;
 varying mediump vec3 vLight;
+varying mediump vec3 vCloudCenter;
+varying mediump vec3 vCloudRadii;
 float shadowTap(vec2 offset) {
   vec2 encodedDepth = texture2D(uShadowMap, vLight.xy + offset / 1024.0).rg;
   float depth = encodedDepth.x + encodedDepth.y / 255.0;
@@ -137,6 +152,27 @@ void main() {
     float facing = clamp(dot(n,eye/distanceToEye),0.0,1.0);
     // A soft optical silhouette rather than a constant-alpha transparent polygon.
     float density = smoothstep(0.06,0.82,facing);
+    if (uQuality > 0.5) {
+      // Integrate optical depth along the ray inside the analytic ellipsoid.
+      vec3 p = (vWorld-vCloudCenter)/vCloudRadii;
+      vec3 d = (-eye/distanceToEye)/vCloudRadii;
+      float aa = max(dot(d,d),0.0001);
+      float bb = dot(p,d);
+      float cc = dot(p,p)-1.0;
+      float root = sqrt(max(0.0,bb*bb-aa*cc));
+      float entry = max(-distanceToEye,(-bb-root)/aa);
+      float exit = (-bb+root)/aa;
+      float chord = max(0.0,exit-entry);
+      float extinction = 0.72;
+      if (uQuality > 1.5) {
+        vec3 sampleA = p+d*mix(entry,exit,0.3);
+        vec3 sampleB = p+d*mix(entry,exit,0.7);
+        float pockets = sin(dot(sampleA,vec3(4.2,3.1,2.7))) *
+          sin(dot(sampleB,vec3(2.6,-4.1,3.3)));
+        extinction *= 0.92 + pockets*0.16;
+      }
+      density = (1.0-exp(-chord*extinction))*smoothstep(0.0,0.15,facing);
+    }
     // In a steep aerial view, retain gaps through the cloud bank to the village.
     float overhead = smoothstep(0.55,0.94,eye.z/distanceToEye);
     float aerialOpacity = mix(1.0,0.58,overhead);
@@ -297,6 +333,8 @@ export function createWorldRenderer(canvas: HTMLCanvasElement): WorldRenderer | 
   }
   const position = gl.getAttribLocation(program, 'aPosition');
   const color = gl.getAttribLocation(program, 'aColor');
+  const cloudCenter = gl.getAttribLocation(program, 'aCloudCenter');
+  const cloudRadii = gl.getAttribLocation(program, 'aCloudRadii');
   const uniform = (name: string) => gl.getUniformLocation(program, name);
   const focus = uniform('uFocus');
   const offset = uniform('uOffset');
@@ -345,7 +383,10 @@ export function createWorldRenderer(canvas: HTMLCanvasElement): WorldRenderer | 
   gl.useProgram(program);
   gl.enableVertexAttribArray(position);
   gl.enableVertexAttribArray(color);
-  const cloudCount = upload(cloudBuffer, cloudMesh());
+  const volume = cloudVolumeMesh();
+  gl.bindBuffer(gl.ARRAY_BUFFER, cloudBuffer);
+  gl.bufferData(gl.ARRAY_BUFFER, volume, gl.STATIC_DRAW);
+  const cloudCount = volume.length / 12;
   const skyCount = upload(
     skyBuffer,
     Float32Array.of(-1, -1, 0, 0, 0, 0, 3, -1, 0, 0, 0, 0, -1, 3, 0, 0, 0, 0),
@@ -461,13 +502,24 @@ export function createWorldRenderer(canvas: HTMLCanvasElement): WorldRenderer | 
         gl.cullFace(gl.BACK);
         // The world camera's XY/Z projection reverses conventional face winding.
         gl.frontFace(gl.CW);
-        batch(cloudBuffer, cloudCount);
+        gl.bindBuffer(gl.ARRAY_BUFFER, cloudBuffer);
+        gl.vertexAttribPointer(position, 3, gl.FLOAT, false, 48, 0);
+        gl.vertexAttribPointer(color, 3, gl.FLOAT, false, 48, 12);
+        gl.vertexAttribPointer(cloudCenter, 3, gl.FLOAT, false, 48, 24);
+        gl.vertexAttribPointer(cloudRadii, 3, gl.FLOAT, false, 48, 36);
+        gl.enableVertexAttribArray(cloudCenter);
+        gl.enableVertexAttribArray(cloudRadii);
+        gl.drawArrays(gl.TRIANGLES, 0, cloudCount);
+        gl.disableVertexAttribArray(cloudCenter);
+        gl.disableVertexAttribArray(cloudRadii);
         gl.frontFace(gl.CCW);
         gl.disable(gl.CULL_FACE);
         gl.depthMask(true);
         gl.disable(gl.BLEND);
         gl.uniform1f(cloudMode, 0);
       }
+      const volumeMode = visibleClouds ? (quality > 0.5 ? 'analytic' : 'surface') : 'off';
+      if (canvas.dataset.cloudVolume !== volumeMode) canvas.dataset.cloudVolume = volumeMode;
       const cloudDraw = visibleClouds ? 'active' : 'culled';
       if (canvas.dataset.cloudDraw !== cloudDraw) canvas.dataset.cloudDraw = cloudDraw;
       const atmosphere = outdoors ? 'clouds' : 'off';

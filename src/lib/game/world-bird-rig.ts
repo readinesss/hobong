@@ -225,10 +225,13 @@ export function createBirdRig(look: Look, palette: readonly string[]): BirdRig {
         normal[axis] -= ((1 - n[axis] ** 2) * derivative) / (taper * radius[axis]);
       }
       const length = Math.hypot(...normal) || 1;
+      const isFeather = bone.startsWith('feather') || /^tail[0-4]$/.test(bone);
+      const tint =
+        isFeather && tip ? 0.82 + 0.13 * (1 - Math.abs(n[1 - tip.axis]!)) + 0.05 * along : 1;
       return {
         p,
         n: [normal[0] / length, normal[1] / length, normal[2] / length],
-        c: rgb,
+        c: tint === 1 ? rgb : (rgb.map((v) => v * tint) as V),
         a,
         b,
         weight,
@@ -561,10 +564,15 @@ export function flightRhythm(time: number) {
   return { glide, power: 1 - glide * 0.88 };
 }
 
-function angles(name: Joint, clip: Clip, t: number, stridePhase?: number): V {
+function angles(
+  name: Joint,
+  clip: Clip,
+  t: number,
+  rhythm: ReturnType<typeof flightRhythm>,
+  stridePhase?: number,
+): V {
   const side = name.endsWith('L') ? -1 : 1;
   const wave = Math.sin(stridePhase ?? t * 9);
-  const rhythm = flightRhythm(t);
   const glide = clip === 'fly' ? rhythm.glide : 0;
   const power = clip === 'fly' ? rhythm.power : 1;
   const flap = Math.sin(t * 8) * power;
@@ -676,10 +684,11 @@ function align(from: V, to: V): M {
 }
 export function boneTransforms(rig: BirdRig, pose: RigPose): Transform[] {
   const transforms: Transform[] = [];
+  const rhythm = flightRhythm(pose.time);
   const rootHeight = (clip: Clip) => {
     if (clip === 'walk') return Math.abs(Math.sin(pose.stridePhase ?? pose.time * 9)) * 0.025;
     if (clip === 'fly' || clip === 'takeoff')
-      return Math.sin(pose.time * 8) * 0.025 * (clip === 'fly' ? flightRhythm(pose.time).power : 1);
+      return Math.sin(pose.time * 8) * 0.025 * (clip === 'fly' ? rhythm.power : 1);
     if (clip === 'rest') return -0.045;
     if (clip === 'land') return -0.025;
     return Math.sin(pose.time * 2.5) * 0.007;
@@ -687,7 +696,7 @@ export function boneTransforms(rig: BirdRig, pose: RigPose): Transform[] {
   const blend = Math.max(0, Math.min(1, pose.blend ?? 1));
   for (const [i, bone] of rig.bones.entries()) {
     const name = JOINTS[i]!;
-    const a = angles(name, pose.clip, pose.time, pose.stridePhase);
+    const a = angles(name, pose.clip, pose.time, rhythm, pose.stridePhase);
     const delight = Math.max(0, Math.min(1, pose.delight ?? 0));
     if (name === 'head') a[0] -= delight * 0.12;
     if (name.startsWith('shoulder') && delight > 0) {
@@ -701,13 +710,10 @@ export function boneTransforms(rig: BirdRig, pose: RigPose): Transform[] {
       a[0] -= 0.07;
       a[2] += 0.08 * Math.sin(pose.time * 3);
     }
-    const r = pose.bind
-      ? I
-      : rotation(
-          ...(pose.previous
-            ? mix(angles(JOINTS[i]!, pose.previous, pose.time, pose.stridePhase), a, blend)
-            : a),
-        );
+    const previous = pose.previous
+      ? angles(name, pose.previous, pose.time, rhythm, pose.stridePhase)
+      : a;
+    const r = pose.bind ? I : rotation(...(pose.previous ? mix(previous, a, blend) : a));
     if (bone.parent < 0) {
       const target = rootHeight(pose.clip);
       const before = rootHeight(pose.previous ?? pose.clip);

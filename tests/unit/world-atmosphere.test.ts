@@ -6,7 +6,9 @@ import {
   scenicTreeMesh,
 } from '../../src/lib/game/world-landscape.ts';
 import {
+  cloudChord,
   cloudMesh,
+  cloudVolumeMesh,
   CLOUD_LEVELS,
   flightView,
   maySeeClouds,
@@ -27,6 +29,19 @@ describe('world atmosphere', () => {
     const z = Array.from(mesh).filter((_, i) => i % 6 === 2);
     for (const height of CLOUD_LEVELS) expect(z.some((v) => Math.abs(v - height) < 1)).toBe(true);
     expect(Math.max(...z)).toBeLessThan(40);
+  });
+  it('integrates bounded optical chords without changing cloud proxy triangles', () => {
+    const surface = cloudMesh();
+    const volume = cloudVolumeMesh();
+    expect(volume.length).toBe(surface.length * 2);
+    for (let i = 0; i < volume.length; i += 12) {
+      expect(volume.slice(i, i + 6)).toEqual(surface.slice(i / 2, i / 2 + 6));
+      expect(volume.slice(i + 9, i + 12).every((r) => r > 0)).toBe(true);
+    }
+    expect(cloudChord([2, 0, 0], [-1, 0, 0], [2, 1, 1], 10)).toBeCloseTo(4);
+    expect(cloudChord([0, 1, 0], [-1, 0, 0], [2, 1, 1], 10)).toBe(0);
+    expect(cloudChord([-2, 0, 0], [-1, 0, 0], [2, 1, 1], 1)).toBeCloseTo(1);
+    expect(cloudChord([0, 0, 0], [0, 0, 0], [2, 1, 1], 1)).toBe(0);
   });
   it('extends continuous mountains beyond the original scenery without changing playable ground', () => {
     expect(landscapeHeight(1, 1)).toBe(-0.03);
