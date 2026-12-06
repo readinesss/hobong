@@ -23,3 +23,27 @@ export function createDirectionInput() {
     },
   };
 }
+
+/** Opposed physical climb inputs cancel; releasing either restores the other. */
+export function createClimbInput() {
+  const sources = new Map<string, number>();
+  return {
+    press(source: string, sign: number) {
+      sources.set(source, Math.sign(sign));
+    },
+    release(source: string) {
+      sources.delete(source);
+    },
+    value(): number {
+      return Math.sign([...new Set(sources.values())].reduce((sum, sign) => sum + sign, 0));
+    },
+    clearKeys() {
+      for (const source of sources.keys()) {
+        if (source.startsWith('key:')) sources.delete(source);
+      }
+    },
+    clear() {
+      sources.clear();
+    },
+  };
+}

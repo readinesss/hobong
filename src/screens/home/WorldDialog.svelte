@@ -2,7 +2,7 @@
   import { onMount, type Snippet } from 'svelte';
   import { createFixedLoop, TICK_SECONDS } from '../../world/core/loop.ts';
   import { stepGround, stepAir } from '../../world/core/actions.ts';
-  import { createDirectionInput } from '../../world/core/input.ts';
+  import { createClimbInput, createDirectionInput } from '../../world/core/input.ts';
   import type { QualityMode } from '../../world/render/quality.ts';
   import { SvelteMap } from 'svelte/reactivity';
   import { env } from '../../lib/fx/core.ts';
@@ -294,7 +294,7 @@
   let held: Direction[] = [];
   let nextWalkAt = 0;
   const movementLoop = createFixedLoop();
-  let climb = 0;
+  const climbInput = createClimbInput();
   const living = $derived(snapshot.data?.life ?? null);
   let season = $state<Season>('spring');
   let zoom = $state(1.5);
@@ -412,7 +412,7 @@
           return;
         }
         if (air && stickId !== null) {
-          air = stepAir(air, { kind: 'stick', value: stick }, inputAngle(), climb);
+          air = stepAir(air, { kind: 'stick', value: stick }, inputAngle(), climbInput.value());
           const tile = airTile(air);
           if (tile.x !== point.x || tile.y !== point.y) point = tile;
           return;
@@ -424,6 +424,7 @@
           }
           return;
         }
+        const climb = climbInput.value();
         if (!held.length && climb === 0 && !air.vx && !air.vy) return;
         air = stepAir(air, { kind: 'keys', value: held }, inputAngle(), climb);
         const tile = airTile(air);
@@ -496,7 +497,7 @@
     releaseCaptures();
     nextWalkAt = 0;
     movementLoop.reset(performance.now());
-    climb = 0;
+    climbInput.clear();
     if (air) air = { ...air, vx: 0, vy: 0 };
   }
   function advanceAir(directions: Direction[], dt: number, rise = 0) {
@@ -701,8 +702,12 @@
     }
     if (air && (key === 'r' || key === 'v' || key === 'ㄱ' || key === 'ㅍ')) {
       event.preventDefault();
-      climb = key === 'r' || key === 'ㄱ' ? 1 : -1;
-      if (!event.repeat) advanceAir([], 0.05, climb);
+      if (!event.repeat) {
+        const before = climbInput.value();
+        climbInput.press('key:' + (event.code || key), key === 'r' || key === 'ㄱ' ? 1 : -1);
+        const climb = climbInput.value();
+        if (climb !== before && climb !== 0) advanceAir([], 0.05, climb);
+      }
       return;
     }
     const direction = directionForKey(key) ?? directionForKey(event.key);
@@ -714,7 +719,7 @@
   function keyup(event: KeyboardEvent) {
     const key = event.key.toLowerCase();
     release('key:' + (event.code || key));
-    if (key === 'r' || key === 'v' || key === 'ㄱ' || key === 'ㅍ') climb = 0;
+    climbInput.release('key:' + (event.code || key));
   }
   function miniColor(tile: string) {
     if (tile === '~') return '#71bed5';
@@ -790,22 +795,22 @@
         class="btn"
         onpointerdown={(event) => {
           event.preventDefault();
+          if (event.button !== 0) return;
           capture(event);
-          climb = control.sign;
+          climbInput.press('pointer:' + event.pointerId, control.sign);
         }}
         onpointerup={(event) => {
           forgetCapture(event);
-          climb = 0;
+          climbInput.release('pointer:' + event.pointerId);
         }}
         onpointercancel={(event) => {
           forgetCapture(event);
-          climb = 0;
+          climbInput.release('pointer:' + event.pointerId);
         }}
         onlostpointercapture={(event) => {
           forgetCapture(event);
-          climb = 0;
+          climbInput.release('pointer:' + event.pointerId);
         }}
-        onblur={() => (climb = 0)}
         onclick={(event) => {
           if (event.detail === 0) advanceAir([], 0.05, control.sign * 5);
         }}
@@ -842,6 +847,7 @@
       onkeyup={keyup}
       onblur={() => {
         directionInput.clearKeys();
+        climbInput.clearKeys();
         held = directionInput.directions();
         if (!held.length) nextWalkAt = 0;
       }}

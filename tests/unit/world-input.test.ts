@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createDirectionInput } from '../../src/world/core/input.ts';
+import { createClimbInput, createDirectionInput } from '../../src/world/core/input.ts';
 
 describe('world physical input ownership', () => {
   it('retains the direction while either keyboard alias is held', () => {
@@ -33,5 +33,24 @@ describe('world physical input ownership', () => {
     input.clear();
     input.release('pointer:1');
     expect(input.directions()).toEqual([]);
+  });
+});
+
+describe('world vertical input ownership', () => {
+  it('opposed controls cancel and each source owns its release', () => {
+    const input = createClimbInput();
+    input.press('key:KeyR', 1);
+    input.press('pointer:1', 1);
+    input.press('pointer:2', -1);
+    expect(input.value()).toBe(0);
+    input.release('pointer:2');
+    expect(input.value()).toBe(1);
+    input.clearKeys();
+    expect(input.value()).toBe(1);
+    input.release('pointer:1');
+    expect(input.value()).toBe(0);
+    input.press('key:KeyV', -1);
+    input.clear();
+    expect(input.value()).toBe(0);
   });
 });

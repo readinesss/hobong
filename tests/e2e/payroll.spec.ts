@@ -127,3 +127,41 @@ test('명세 텍스트 파일을 기기 내부에서 읽고 확인된 상한만 
   await expect(dialog.getByText('건강보험 본인부담 (3.595%): 107,850원')).toBeVisible();
   expect(errors).toEqual([]);
 });
+
+test('늦게 읽힌 명세 파일이 새 파일의 초안을 덮지 않는다', async ({ page }) => {
+  await openApp(page, { seed: fixture('backup-v7.json'), hash: 'home' });
+  await page.getByRole('button', { name: '개인별 보수명세', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: '개인별 보수명세' });
+  await dialog.getByRole('button', { name: '금액 및 명세 입력 보기' }).click();
+  await dialog.getByText('표 복사해서 붙여넣기', { exact: true }).click();
+  await page.evaluate(() => {
+    const original = File.prototype.text;
+    File.prototype.text = function () {
+      if (this.name !== 'slow.tsv') return original.call(this);
+      return new Promise<string>((resolve) => {
+        Reflect.set(window, '__finishSlowPayFile', resolve);
+      });
+    };
+  });
+  const input = dialog.getByLabel('명세 텍스트 파일 선택');
+  await input.setInputFiles({
+    name: 'slow.tsv',
+    mimeType: 'text/tab-separated-values',
+    buffer: Buffer.from('old'),
+  });
+  await expect
+    .poll(() => page.evaluate(() => typeof Reflect.get(window, '__finishSlowPayFile')))
+    .toBe('function');
+  await input.setInputFiles({
+    name: 'new.tsv',
+    mimeType: 'text/tab-separated-values',
+    buffer: Buffer.from('지급\t새명세\t1200000'),
+  });
+  await expect(dialog.getByLabel('항목명', { exact: true })).toHaveValue('새명세');
+  await page.evaluate(async () => {
+    Reflect.get(window, '__finishSlowPayFile')('지급\t옛명세\t1000000');
+    await Promise.resolve();
+  });
+  await expect(dialog.getByLabel('항목명', { exact: true })).toHaveCount(1);
+  await expect(dialog.getByLabel('항목명', { exact: true })).toHaveValue('새명세');
+});
