@@ -19,7 +19,24 @@ describe('world atmosphere', () => {
     expect(landscapeHeight(-40, 12)).toBeGreaterThan(4);
     const mesh = landscapeMesh('spring');
     expect(mesh.every(Number.isFinite)).toBe(true);
-    expect(mesh.length / 18).toBeLessThan(8000);
+    expect(mesh.length / 18).toBeLessThan(3500);
+    // Both the fine and coarse sides must contain every 2m shared seam edge.
+    const count = new Map<string, number>();
+    for (let i = 0; i < mesh.length; i += 18) {
+      for (let j = 0; j < 3; j += 1) {
+        const a = i + j * 6;
+        const b = i + ((j + 1) % 3) * 6;
+        if (mesh[a] !== -16 || mesh[b] !== -16) continue;
+        const lo = Math.min(mesh[a + 1]!, mesh[b + 1]!);
+        const hi = Math.max(mesh[a + 1]!, mesh[b + 1]!);
+        if (lo >= -16 && hi <= 40 && hi - lo === 2) {
+          const key = lo + ':' + hi;
+          count.set(key, (count.get(key) ?? 0) + 1);
+        }
+      }
+    }
+    expect(count.size).toBe(28);
+    expect([...count.values()].every((n) => n === 2)).toBe(true);
     expect(Array.from(mesh).some((v, i) => i % 6 === 0 && v === -44)).toBe(true);
   });
   it('frames the companion while ascending and labels the sky bands', () => {

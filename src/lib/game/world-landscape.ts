@@ -77,9 +77,9 @@ export function landscapeMesh(season: Season): Mesh {
     });
     out.push(x, y, h, ...rgb);
   }
-  // A single continuous mesh, with no gaps at the original 16m scenery boundary.
-  for (let y = -44; y < WORLD_HEIGHT + 44; y += 2) {
-    for (let x = -44; x < WORLD_WIDTH + 44; x += 2) {
+  // Keep nearby geometry at 2m resolution, then stitch to a coarser distant ring.
+  for (let y = -16; y < WORLD_HEIGHT + 16; y += 2) {
+    for (let x = -16; x < WORLD_WIDTH + 16; x += 2) {
       if (x >= 0 && x < WORLD_WIDTH && y >= 0 && y < WORLD_HEIGHT) continue;
       vertex(x, y);
       vertex(x + 2, y);
@@ -87,6 +87,50 @@ export function landscapeMesh(season: Season): Mesh {
       vertex(x + 2, y);
       vertex(x + 2, y + 2);
       vertex(x, y + 2);
+    }
+  }
+  type Point2 = [number, number];
+  const min = -16;
+  const maxX = WORLD_WIDTH + 16;
+  const maxY = WORLD_HEIGHT + 16;
+  function seam(a: Point2, b: Point2) {
+    return (
+      (a[0] === b[0] &&
+        (a[0] === min || a[0] === maxX) &&
+        Math.min(a[1], b[1]) >= min &&
+        Math.max(a[1], b[1]) <= maxY) ||
+      (a[1] === b[1] &&
+        (a[1] === min || a[1] === maxY) &&
+        Math.min(a[0], b[0]) >= min &&
+        Math.max(a[0], b[0]) <= maxX)
+    );
+  }
+  for (let y = -44; y < WORLD_HEIGHT + 44; y += 4) {
+    for (let x = -44; x < WORLD_WIDTH + 44; x += 4) {
+      if (x >= min && x < maxX && y >= min && y < maxY) continue;
+      const corners: Point2[] = [
+        [x, y],
+        [x + 4, y],
+        [x + 4, y + 4],
+        [x, y + 4],
+      ];
+      const rim: Point2[] = [];
+      for (let i = 0; i < 4; i += 1) {
+        const a = corners[i]!;
+        const b = corners[(i + 1) % 4]!;
+        rim.push(a);
+        if (seam(a, b)) rim.push([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]);
+      }
+      if (rim.length === 4) {
+        for (const i of [0, 1, 3, 1, 2, 3]) vertex(...rim[i]!);
+      } else {
+        // Shared 2m edge samples prevent T-junction cracks between the two LODs.
+        for (let i = 0; i < rim.length; i += 1) {
+          vertex(x + 2, y + 2);
+          vertex(...rim[i]!);
+          vertex(...rim[(i + 1) % rim.length]!);
+        }
+      }
     }
   }
   return Float32Array.from(out);

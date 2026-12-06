@@ -76,13 +76,15 @@ void main() {
   vec3 light = mix(vec3(1.0, 0.98, 0.94), vec3(0.51, 0.63, 0.89), uNight);
   float heightAir = smoothstep(5.0, 40.0, uCameraPosition.z) * uOutdoor;
   float fog = smoothstep(15.0, 85.0, vDepth);
-  vec3 ray = vWorld-uCameraPosition;
-  float rayDistance = max(length(ray),0.01);
-  // Artistic atmospheric scattering: warmer toward sunlight, cooler at long distances.
-  float sunward = max(0.0, dot(ray/rayDistance,vec3(-0.4,0.3,0.866)));
+  // Depth-based aerial perspective on all tiers; angular tint only in high quality.
   float lowAir = 1.0-smoothstep(0.0,22.0,vWorld.z);
-  float optical = (1.0-exp(-rayDistance*0.011))*lowAir*uOutdoor;
-  vec3 scatter = mix(uSky,vec3(0.87,0.83,0.70),sunward*sunward*(1.0-uNight)*0.3);
+  float optical = smoothstep(10.0,85.0,vDepth)*lowAir*uOutdoor;
+  vec3 scatter = uSky;
+  if (uQuality > 1.5 && uOutdoor > 0.5) {
+    vec3 ray = vWorld-uCameraPosition;
+    float sunward = max(0.0, dot(ray/max(length(ray),0.01),vec3(-0.4,0.3,0.866)));
+    scatter = mix(uSky,vec3(0.87,0.83,0.70),sunward*sunward*(1.0-uNight)*0.3);
+  }
   if (uCloud > 0.5) {
     float nearFade = smoothstep(0.5, 4.0, length(vWorld-uCameraPosition));
     float actorFade = smoothstep(0.6, 3.0, length(vWorld-uActorPosition));
