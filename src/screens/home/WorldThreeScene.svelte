@@ -6,6 +6,8 @@
     delightActive,
     delightAt,
     smoothing,
+    surfaceHeight,
+    travelWeight,
     visualDelta,
   } from '../../world/render/motion.ts';
   import {
@@ -155,6 +157,7 @@
   let lastIndoors = false;
   let residentDisplayed: Point | undefined;
   let residentHeading = 0;
+  let residentHeight = 0.02;
   let residentStride = 0;
   let arrivalPlayed = false;
 
@@ -251,7 +254,7 @@
     const wanted = indoors ? Math.PI / 4 : cameraAngle(yaw);
     const reportAngle = onCameraAngle;
     if (moved) facing = Math.atan2(dx, dy);
-    const ground = WORLD_MAP[Math.round(goal.y)]?.[Math.round(goal.x)] === '+' ? 0.16 : 0;
+    const ground = surfaceHeight(WORLD_MAP[Math.round(goal.y)]?.[Math.round(goal.x)], inRoom);
     const targetHeight = flying ? altitude : ground + 0.02;
     const portrait = surfaceSize.height > surfaceSize.width;
     const distance = inRoom
@@ -293,8 +296,20 @@
         Math.abs(height - targetHeight) > 0.01 ||
         Math.abs(cameraPitch - pitch) > 0.005;
       const emotional = pleased && delightActive(now - pleasedStart);
+      const residentMoving =
+        !inRoom &&
+        residentDisplayed !== undefined &&
+        Math.hypot(npcGoal.x - residentDisplayed.x, npcGoal.y - residentDisplayed.y) > 0.015;
+      const blending = previousClip !== clip && now - clipStarted < 220;
       const active =
-        inFlight || clip !== 'idle' || zoom > 2 || pendingMove || cameraMoving || emotional;
+        inFlight ||
+        clip !== 'idle' ||
+        zoom > 2 ||
+        pendingMove ||
+        cameraMoving ||
+        emotional ||
+        residentMoving ||
+        blending;
       const frameInterval = active ? 32 : 80;
       if (!reduced && now - lastRender < frameInterval) {
         frame = requestAnimationFrame(draw);
@@ -311,13 +326,15 @@
       const dx = goal.x - displayed.x;
       const dy = goal.y - displayed.y;
       const length = Math.hypot(dx, dy);
-      // Keep walking speed compatible with stride length; large jumps are teleports.
-      const step =
-        reduced || inFlight || length > 2.5 ? t : Math.min(t, (dt * 3.8) / (length || 1));
-      if (length > 2.5) gait = null;
-      const x = displayed.x + dx * step;
-      const y = displayed.y + dy * step;
-      if (!inFlight && !inRoom && length < 2.5) {
+      const { weight, relocated } = travelWeight(length, dt, inFlight, reduced);
+      if (relocated) {
+        gait = null;
+        stridePhase = 0;
+        bank = 0;
+      }
+      const x = displayed.x + dx * weight;
+      const y = displayed.y + dy * weight;
+      if (!inFlight && !inRoom && !relocated) {
         stridePhase =
           (stridePhase + Math.hypot(x - displayed.x, y - displayed.y) * 16) % (2 * Math.PI);
       }
@@ -404,6 +421,7 @@
         }),
       );
       let npc;
+      let residentUnsettled = false;
       if (!inRoom && residentDisplayed) {
         const rx = npcGoal.x - residentDisplayed.x;
         const ry = npcGoal.y - residentDisplayed.y;
@@ -415,8 +433,15 @@
         };
         if (movingNPC) {
           residentHeading = angleStep(residentHeading, Math.atan2(rx, ry), t);
-          residentStride += Math.hypot(rx, ry) * move * 16;
+          residentStride = (residentStride + Math.hypot(rx, ry) * move * 16) % (2 * Math.PI);
         }
+        const floor = surfaceHeight(
+          WORLD_MAP[Math.round(residentDisplayed.y)]?.[Math.round(residentDisplayed.x)],
+        );
+        residentHeight += (floor + 0.02 - residentHeight) * t;
+        residentUnsettled =
+          Math.hypot(npcGoal.x - residentDisplayed.x, npcGoal.y - residentDisplayed.y) > 0.015 ||
+          Math.abs(floor + 0.02 - residentHeight) > 0.01;
         engine.resident(
           skinBird(npcRig, {
             clip: movingNPC ? 'walk' : 'idle',
@@ -427,7 +452,7 @@
         npc = {
           x: residentDisplayed.x + 0.5,
           y: residentDisplayed.y + 0.5,
-          z: 0.02,
+          z: residentHeight,
           heading: residentHeading,
         };
       }
@@ -452,7 +477,15 @@
         Math.abs(Math.sin((cameraYaw - wanted) / 2)) > 0.005 ||
         Math.abs(cameraPitch - pitch) > 0.005 ||
         Math.abs(Math.sin((heading - facing) / 2)) > 0.005;
-      if (!reduced && (unsettled || inFlight || !overview || emotional))
+      if (
+        !reduced &&
+        (unsettled ||
+          inFlight ||
+          !overview ||
+          emotional ||
+          residentUnsettled ||
+          (previousClip !== clip && now - clipStarted < 220))
+      )
         frame = requestAnimationFrame(draw);
     }
     draw(performance.now());
