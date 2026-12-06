@@ -642,7 +642,13 @@
       return;
     }
     if (resident) {
-      const line = residentGreeting(living?.greeted ?? false, seasonNames[season], living?.fish);
+      const line = residentGreeting(
+        living?.greeted ?? false,
+        seasonNames[season],
+        living?.fish,
+        postcards ?? undefined,
+        point,
+      );
       activity({ type: 'greet' }, line);
       return;
     }

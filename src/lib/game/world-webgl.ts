@@ -105,11 +105,14 @@ void main() {
     vec3 n = normalize(vColor*2.0-1.0);
     float facing = clamp(dot(n,eye/distanceToEye),0.0,1.0);
     // A soft optical silhouette rather than a constant-alpha transparent polygon.
-    float density = smoothstep(0.03,0.7,facing);
+    float density = smoothstep(0.06,0.82,facing);
+    // In a steep aerial view, retain gaps through the cloud bank to the village.
+    float overhead = smoothstep(0.55,0.94,eye.z/distanceToEye);
+    float aerialOpacity = mix(1.0,0.58,overhead);
     float sun = max(0.0,dot(n,vec3(-0.4,0.3,0.866)));
     vec3 cloud = mix(vec3(0.72,0.79,0.88),vec3(1.0,0.98,0.94),sun*0.75+0.15);
     cloud = mix(cloud,cloud*vec3(0.31,0.44,0.68),uNight);
-    gl_FragColor = vec4(mix(cloud,scatter,fog*0.42), nearFade*actorFade*density*0.84);
+    gl_FragColor = vec4(mix(cloud,scatter,fog*0.42), nearFade*actorFade*density*0.84*aerialOpacity);
     return;
   }
   fog = max(fog, heightAir * smoothstep(12.0,55.0,vDepth) * 0.52 * (1.0-uActor));
@@ -134,7 +137,7 @@ void main() {
     }
   }
   // World-space fine vegetation and soil shading, not screen-space noise.
-  if (uQuality > 0.5 && uActor < 0.5 && vWorld.z > -0.045 && vWorld.z < 0.025 && vColor.g > vColor.r * 1.06 && vColor.g > vColor.b * 1.1) {
+  if (uQuality > 0.5 && vDepth < 16.0 && uActor < 0.5 && vWorld.z > -0.045 && vWorld.z < 0.025 && vColor.g > vColor.r * 1.06 && vColor.g > vColor.b * 1.1) {
     float blades = sin(vWorld.x*49.0 + sin(vWorld.y*13.0)) * cos(vWorld.y*37.0);
     float patch = sin(vWorld.x*2.3 + vWorld.y*1.7)*sin(vWorld.y*2.9);
     float detail = (0.035*blades + 0.055*patch) * (1.0-smoothstep(6.0,16.0,vDepth));
@@ -149,9 +152,13 @@ void main() {
     opacity *= 1.0/(1.0+max(0.0,uActorPosition.z)*0.4);
     warm *= mix(1.0, 0.94+0.10*smoothstep(0.0,1.8,vWorld.z),1.0-uNight);
   }
-  float shadow = (1.0-smoothstep(radius*0.22,radius,length(shadowDelta))) *
-    (1.0-uActor) * (1.0-smoothstep(0.16,0.48,vWorld.z)) * opacity *
-    (1.0-smoothstep(8.0,35.0,uActorPosition.z));
+  float shadow = 0.0;
+  if (uActor < 0.5 && vWorld.z < 0.48 && uActorPosition.z < 35.0 &&
+      dot(shadowDelta,shadowDelta) < radius*radius) {
+    shadow = (1.0-smoothstep(radius*0.22,radius,length(shadowDelta))) *
+      (1.0-smoothstep(0.16,0.48,vWorld.z)) * opacity *
+      (1.0-smoothstep(8.0,35.0,uActorPosition.z));
+  }
   if (uQuality > 1.5 && uHasResident > 0.5 && uActor < 0.5) {
     float neighborShadow = (1.0-smoothstep(0.09,0.34,length(vWorld.xy-uResidentPosition.xy))) *
       (1.0-smoothstep(0.16,0.48,vWorld.z)) * 0.22;

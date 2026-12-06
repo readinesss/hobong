@@ -106,3 +106,32 @@ test('그래픽 프리셋은 조작 영역을 바꾸지 않고 렌더 해상도�
   await page.getByRole('button', { name: '게임 계속' }).click();
   await expect(map).toHaveAttribute('data-flight', 'false');
 });
+
+test('모바일 상승 버튼으로 40m에 도달하고 가로 회전 뒤에도 착지한다', async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openApp(page, { seed: fixture('backup-v7.json'), hash: 'world' });
+  const map = page.getByRole('button', { name: /^탐험 지도/ });
+  const canvas = map.locator('canvas');
+  await expect(canvas).toHaveAttribute('data-renderer', /^(webgl|canvas)$/);
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 5000));
+  await page.getByRole('button', { name: '비행 (F)', exact: true }).click();
+  const up = page.getByRole('button', { name: '상승 (R)', exact: true });
+  const box = (await up.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await tick(page, 8000);
+  await page.mouse.up();
+  await tick(page, 160);
+  await expect(map).toHaveAttribute('data-altitude', '40');
+  await page.setViewportSize({ width: 844, height: 390 });
+  await tick(page, 200);
+  await expect(map).toHaveAttribute('data-altitude', '40');
+  const rect = (await map.boundingBox())!;
+  expect(rect.width).toBeGreaterThanOrEqual(842);
+  expect(rect.height).toBeGreaterThanOrEqual(388);
+  await page.getByRole('button', { name: '착지 (F)', exact: true }).click();
+  await expect(map).toHaveAttribute('data-flight', 'false');
+  await expect(map).toHaveAttribute('data-altitude', '0');
+});

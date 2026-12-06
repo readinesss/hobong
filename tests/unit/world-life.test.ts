@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SPAWN, walkable } from '../../src/lib/game/world.ts';
+import { PLACES, SPAWN, walkable } from '../../src/lib/game/world.ts';
 import { residentGreeting, residentStep } from '../../src/world/core/world-resident.ts';
 import {
   cameraOffset,
@@ -83,6 +83,17 @@ describe('호봉월드 생활과 활공', () => {
     expect(residentGreeting(true, '봄', ['silver', 'gold'])).toContain('달빛 호수');
     expect(residentGreeting(true, '봄', ['silver', 'gold', 'blue'])).toContain('봄 풍경');
     expect(residentGreeting(true, '봄')).toContain('봄 풍경');
+  });
+
+  it('낚시를 마친 주민은 실제 남은 엽서 중 가까운 곳을 안내한다', () => {
+    const target = PLACES[1]!;
+    const collected = PLACES.filter((p) => p.id !== target.id).map((p) => p.id);
+    const fish = ['silver', 'gold', 'blue'] as const;
+    expect(residentGreeting(true, '봄', fish, collected, SPAWN)).toContain(target.name);
+    expect(
+      residentGreeting(true, '봄', fish, PLACES.map((p) => p.id), SPAWN),
+    ).toContain('봄 풍경');
+    expect(residentGreeting(true, '봄', [], collected, SPAWN)).toContain('물고기');
   });
 
   it('서식지를 탐험하면서 물고기를 수집하고 이전 관찰은 보존한다', () => {
