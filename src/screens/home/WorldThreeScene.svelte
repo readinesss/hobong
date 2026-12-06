@@ -1,5 +1,11 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import {
+    createAdaptiveQuality,
+    renderSize,
+    type QualityMode,
+    type QualityTier,
+  } from '../../world/render/quality.ts';
   import { env } from '../../lib/fx/core.ts';
   import { PLAIN_PAINT } from '../../lib/character/regions.ts';
   import type { Look } from '../../lib/character/look.ts';
@@ -48,6 +54,7 @@
     arrival?: boolean;
     indoors?: boolean;
     onCameraAngle?: (angle: number) => void;
+    quality?: QualityMode;
   }
   let {
     look,
@@ -66,9 +73,22 @@
     arrival = false,
     indoors = false,
     onCameraAngle,
+    quality = 'auto',
   }: Props = $props();
   let canvas = $state<HTMLCanvasElement>();
-  let surfaceSize = $state({ width: 960, height: 576 });
+  let cssSize = $state({ width: 960, height: 576 });
+  let pixelRatio = $state(1);
+  let autoTier = $state<QualityTier>('balanced');
+  const cadence = createAdaptiveQuality();
+  const tier = $derived(quality === 'auto' ? autoTier : quality);
+  const surfaceSize = $derived(renderSize(cssSize.width, cssSize.height, pixelRatio, tier));
+  $effect(() => {
+    // New mode or visibility starts a fresh measurement window, not a stale stall.
+    const mode = quality;
+    const inView = visible;
+    cadence.reset();
+    if (mode === 'auto' && inView) autoTier = 'balanced';
+  });
   let renderer = $state<WorldRenderer | null>(null);
   let fallback = $state(false);
   let visible = $state(true);
@@ -134,11 +154,8 @@
         const w = entry?.contentRect.width ?? 0;
         const h = entry?.contentRect.height ?? 0;
         if (w < 2 || h < 2) return;
-        const ratio = Math.min(window.devicePixelRatio || 1, 1.5, 1600 / w, 1200 / h);
-        const width = Math.max(2, Math.round(w * ratio));
-        const height = Math.max(2, Math.round(h * ratio));
-        if (surfaceSize.width !== width || surfaceSize.height !== height)
-          surfaceSize = { width, height };
+        if (cssSize.width !== w || cssSize.height !== h) cssSize = { width: w, height: h };
+        pixelRatio = window.devicePixelRatio || 1;
       });
       resize.observe(element);
     }
@@ -181,6 +198,8 @@
     if (surfaceSize.width < 2 || surfaceSize.height < 2) return;
     if (!engine) return;
     const inView = visible;
+    const renderTier = tier;
+    const automaticQuality = quality === 'auto';
     if (uploadedTerrain !== terrain) {
       engine.terrain(terrain);
       uploadedTerrain = terrain;
@@ -252,12 +271,20 @@
     function draw(now: number) {
       if (!engine || document.hidden || !displayed) return;
       const pendingMove = Math.hypot(goal.x - displayed.x, goal.y - displayed.y) > 0.015;
-      const frameInterval = inFlight || clip !== 'idle' || zoom > 2 || pendingMove ? 32 : 80;
+      const cameraMoving =
+        Math.abs(Math.sin((cameraYaw - wanted) / 2)) > 0.005 ||
+        Math.abs(height - targetHeight) > 0.01;
+      const active = inFlight || clip !== 'idle' || zoom > 2 || pendingMove || cameraMoving;
+      const frameInterval = active ? 32 : 80;
       if (!reduced && now - lastRender < frameInterval) {
         frame = requestAnimationFrame(draw);
         return;
       }
       lastRender = now;
+      if (automaticQuality) {
+        const next = cadence.observe(now, active && !reduced);
+        if (next) autoTier = next;
+      }
       const dt = Math.max(0.016, Math.min(0.08, (now - lastFrame) / 1000));
       lastFrame = now;
       const t = reduced ? 1 : 1 - Math.exp(-dt * 14);
@@ -431,6 +458,7 @@
         dark,
         time,
         npc,
+        renderTier === 'high' ? 2 : renderTier === 'low' ? 0 : 1,
       );
       reportAngle?.(cameraYaw);
       const unsettled =
@@ -468,6 +496,7 @@
     height={surfaceSize.height}
     class:night
     data-renderer={renderer ? 'webgl' : 'loading'}
+    data-quality={tier}
     data-rig-joints={companion.bones.length}
     data-rig-accessories={companion.accessoryCount}
     aria-hidden="true"

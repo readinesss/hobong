@@ -62,6 +62,7 @@ uniform float uNight;
 uniform mediump float uTime;
 uniform mediump float uActor;
 uniform vec3 uActorPosition;
+uniform float uQuality;
 varying vec3 vColor;
 varying float vDepth;
 varying mediump vec3 vWorld;
@@ -75,17 +76,30 @@ void main() {
       sin(vWorld.y*11.5 - vWorld.x*2.4 - uTime*1.4);
     float glint = smoothstep(1.42,1.98,wave);
     warm = mix(warm, mix(vec3(0.86,0.96,0.94),vec3(0.35,0.55,0.77),uNight),glint*0.48);
+    if (uQuality > 1.5) {
+      float ripple = sin(vWorld.x*3.4 - vWorld.y*5.1 + uTime*0.7);
+      float sheen = smoothstep(0.1,0.95,ripple) * (1.0-smoothstep(9.0,24.0,vDepth));
+      warm = mix(warm, mix(vec3(0.63,0.85,0.88),vec3(0.22,0.39,0.60),uNight),sheen*0.15);
+    }
   }
   // World-space fine vegetation and soil shading, not screen-space noise.
-  if (uActor < 0.5 && vWorld.z > -0.045 && vWorld.z < 0.025 && vColor.g > vColor.r * 1.06 && vColor.g > vColor.b * 1.1) {
+  if (uQuality > 0.5 && uActor < 0.5 && vWorld.z > -0.045 && vWorld.z < 0.025 && vColor.g > vColor.r * 1.06 && vColor.g > vColor.b * 1.1) {
     float blades = sin(vWorld.x*49.0 + sin(vWorld.y*13.0)) * cos(vWorld.y*37.0);
     float patch = sin(vWorld.x*2.3 + vWorld.y*1.7)*sin(vWorld.y*2.9);
     float detail = (0.035*blades + 0.055*patch) * (1.0-smoothstep(6.0,16.0,vDepth));
     warm *= 1.0 + detail;
   }
   float radius = 0.37 + uActorPosition.z * 0.10;
-  float shadow = (1.0-smoothstep(radius*0.22,radius,length(vWorld.xy-uActorPosition.xy))) *
-    (1.0-uActor) * (1.0-smoothstep(0.16,0.48,vWorld.z)) * 0.28;
+  vec2 shadowDelta = vWorld.xy-uActorPosition.xy;
+  float opacity = 0.28;
+  if (uQuality > 1.5) {
+    shadowDelta -= vec2(0.18,0.11)*uActorPosition.z;
+    shadowDelta.x *= 0.8;
+    opacity *= 1.0/(1.0+max(0.0,uActorPosition.z)*0.4);
+    warm *= mix(1.0, 0.94+0.10*smoothstep(0.0,1.8,vWorld.z),1.0-uNight);
+  }
+  float shadow = (1.0-smoothstep(radius*0.22,radius,length(shadowDelta))) *
+    (1.0-uActor) * (1.0-smoothstep(0.16,0.48,vWorld.z)) * opacity;
   gl_FragColor = vec4(mix(warm*(1.0-shadow), uSky, fog * 0.92), 1.0);
 }
 `;
@@ -127,7 +141,14 @@ export interface WorldRenderer {
   nature(mesh: Mesh): void;
   companion(mesh: Mesh): void;
   resident(mesh: Mesh): void;
-  draw(camera: Camera3D, actor: Actor3D, night: boolean, time?: number, resident?: Actor3D): void;
+  draw(
+    camera: Camera3D,
+    actor: Actor3D,
+    night: boolean,
+    time?: number,
+    resident?: Actor3D,
+    quality?: number,
+  ): void;
   dispose(): void;
 }
 /** One terrain batch and one character batch, depth-tested in actual perspective. */
@@ -164,6 +185,7 @@ export function createWorldRenderer(canvas: HTMLCanvasElement): WorldRenderer | 
   const natureMode = uniform('uNature');
   const timeMode = uniform('uTime');
   const nightMode = uniform('uNight');
+  const qualityMode = uniform('uQuality');
   let terrainCount = 0;
   let actorCount = 0;
   let natureCount = 0;
@@ -199,7 +221,7 @@ export function createWorldRenderer(canvas: HTMLCanvasElement): WorldRenderer | 
     resident(mesh) {
       if (!disposed) residentCount = upload(residentBuffer, mesh, true);
     },
-    draw(camera, actor, night, time = 0, resident) {
+    draw(camera, actor, night, time = 0, resident, quality = 1) {
       if (disposed || gl.isContextLost()) return;
       const tint: [number, number, number] = night ? [0.13, 0.19, 0.31] : [0.62, 0.78, 0.82];
       gl.viewport(0, 0, canvas.width, canvas.height);
@@ -207,6 +229,7 @@ export function createWorldRenderer(canvas: HTMLCanvasElement): WorldRenderer | 
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
       gl.uniform3f(sky, ...tint);
       gl.uniform1f(nightMode, night ? 1 : 0);
+      gl.uniform1f(qualityMode, quality);
       gl.uniform1f(timeMode, time % 600);
       gl.uniform3f(focus, camera.x, camera.y, camera.z);
       gl.uniform2f(angle, Math.cos(camera.yaw), Math.sin(camera.yaw));

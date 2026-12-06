@@ -1,0 +1,55 @@
+export type QualityTier = 'low' | 'balanced' | 'high';
+export type QualityMode = QualityTier | 'auto';
+
+/** Keep the canvas CSS dimensions unchanged; only the render buffer is scaled. */
+export function renderSize(w: number, h: number, dpr: number, tier: QualityTier) {
+  const cap = Math.min(dpr || 1, 1.5, 1600 / w, 1200 / h);
+  const ratio = cap * (tier === 'low' ? 0.6 : 1);
+  return {
+    width: Math.max(2, Math.round(w * ratio)),
+    height: Math.max(2, Math.round(h * ratio)),
+  };
+}
+
+/** Measure active rendered frame cadence, not idle throttling or background time. */
+export function createAdaptiveQuality() {
+  let tier: QualityTier = 'balanced';
+  let last: number | null = null;
+  let samples: number[] = [];
+  let goodWindows = 0;
+  function reset() {
+    tier = 'balanced';
+    last = null;
+    samples = [];
+    goodWindows = 0;
+  }
+  function observe(now: number, active: boolean): QualityTier | null {
+    if (!active || !Number.isFinite(now) || (last !== null && now <= last)) {
+      last = null;
+      samples = [];
+      goodWindows = 0;
+      return null;
+    }
+    if (last !== null) samples.push(Math.min(250, now - last));
+    last = now;
+    if (samples.length < 30) return null;
+    const ordered = samples.sort((a, b) => a - b);
+    const p90 = ordered[26]!;
+    samples = [];
+    if (tier === 'balanced' && p90 > 50) {
+      tier = 'low';
+      goodWindows = 0;
+      return tier;
+    }
+    if (tier === 'low') {
+      goodWindows = p90 <= 36 ? goodWindows + 1 : 0;
+      if (goodWindows >= 3) {
+        tier = 'balanced';
+        goodWindows = 0;
+        return tier;
+      }
+    }
+    return null;
+  }
+  return { reset, observe };
+}

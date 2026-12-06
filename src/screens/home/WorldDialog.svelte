@@ -3,6 +3,7 @@
   import { createFixedLoop, TICK_SECONDS } from '../../world/core/loop.ts';
   import { stepGround, stepAir } from '../../world/core/actions.ts';
   import { createDirectionInput } from '../../world/core/input.ts';
+  import type { QualityMode } from '../../world/render/quality.ts';
   import { SvelteMap } from 'svelte/reactivity';
   import { env } from '../../lib/fx/core.ts';
   import type { Look } from '../../lib/character/look.ts';
@@ -300,6 +301,7 @@
   let mapButton = $state<HTMLButtonElement>();
   let target = $state<Point | null>(null);
   let voxel = $state(true);
+  let quality = $state<QualityMode>('auto');
   let yaw = $state(0);
   let renderedAngle = cameraAngle(0);
   function reportCameraAngle(angle: number) {
@@ -866,6 +868,7 @@
           {resting}
           {yaw}
           {pitchOffset}
+          {quality}
           onCameraAngle={reportCameraAngle}
           {zoom}
         />
@@ -1137,6 +1140,15 @@
           <button type="button" class="btn" onclick={() => rotateCamera(-1)}>왼쪽 회전</button>
           <button type="button" class="btn" onclick={() => rotateCamera(1)}>카메라 회전</button>
           <button type="button" class="btn" onclick={resetCamera}>시점 초기화</button>
+          <label class="row">
+            그래픽 품질
+            <select class="input" bind:value={quality}>
+              <option value="auto">자동</option>
+              <option value="low">가벼움</option>
+              <option value="balanced">균형</option>
+              <option value="high">높음</option>
+            </select>
+          </label>
         {/if}
         <button type="button" class="btn" disabled={indoors} onclick={() => toggleFlight()}>
           {flight ? '착지' : '활공 시작'}
