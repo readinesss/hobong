@@ -34,7 +34,8 @@
   import { natureMesh } from '../../lib/game/world-nature.ts';
   import { landscapeBlocks, landscapeMesh } from '../../lib/game/world-landscape.ts';
   import { meshBlocks } from '../../lib/game/world-mesh.ts';
-  import { newPlant, stepPlant, type FootPlant, type Vec } from '../../lib/game/world-leg-ik.ts';
+  import type { Vec } from '../../lib/game/world-leg-ik.ts';
+  import { createGait, gaitTooFar, stepGait, type Gait } from '../../world/render/gait.ts';
   import {
     createBirdRig,
     skinBird,
@@ -147,11 +148,10 @@
   let previousClip: Clip = 'idle';
   let clipStarted = 0;
   let lastRender = 0;
-  let plants: [FootPlant, FootPlant] | null = null;
+  let gait: Gait | null = null;
   let plantRig: BirdRig | null = null;
   let bank = 0;
   let stridePhase = 0;
-  let nextFoot = 0;
   let lastIndoors = false;
   let residentDisplayed: Point | undefined;
   let residentHeading = 0;
@@ -240,7 +240,7 @@
     const goal = inRoom ? ROOM_POINT : { x: point.x, y: point.y };
     if (inRoom !== lastIndoors) {
       displayed = goal;
-      plants = null;
+      gait = null;
       lastIndoors = inRoom;
     }
     displayed ??= goal;
@@ -314,7 +314,7 @@
       // Keep walking speed compatible with stride length; large jumps are teleports.
       const step =
         reduced || inFlight || length > 2.5 ? t : Math.min(t, (dt * 3.8) / (length || 1));
-      if (length > 2.5) plants = null;
+      if (length > 2.5) gait = null;
       const x = displayed.x + dx * step;
       const y = displayed.y + dy * step;
       if (!inFlight && !inRoom && length < 2.5) {
@@ -360,7 +360,7 @@
       const delight = pleased ? delightAt(now - pleasedStart) : 0;
       let feet: [Vec, Vec] | undefined;
       if (inRoom || inFlight || height > ground + 0.15 || rig.egg || reduced) {
-        plants = null;
+        gait = null;
       } else {
         const cx = x + 0.5;
         const cy = y + 0.5;
@@ -377,44 +377,16 @@
           const floor = WORLD_MAP[Math.floor(wy)]?.[Math.floor(wx)] === '+' ? 0.16 : 0;
           return [wx, wy, floor + 0.055];
         }) as [Vec, Vec];
-        if (
-          !plants ||
-          plantRig !== rig ||
-          plants.some((p) => Math.hypot(p.anchor[0] - cx, p.anchor[1] - cy) > 0.65)
-        ) {
-          plants = [newPlant(desired[0]), newPlant(desired[1])];
+        if (!gait || plantRig !== rig || gaitTooFar(gait, cx, cy)) {
+          gait = createGait(desired);
           plantRig = rig;
-          nextFoot = 0;
         }
         const local = (v: Vec): Vec => {
           const dx = v[0] - cx;
           const dy = v[1] - cy;
           return [dx * cos - dy * sin, dx * sin + dy * cos, v[2] - height];
         };
-        const leftWasSwinging = plants[0].swingTo !== null;
-        const rightWasSwinging = plants[1].swingTo !== null;
-        const left = stepPlant(
-          plants[0],
-          desired[0],
-          dt,
-          0.08,
-          nextFoot === 0 && !rightWasSwinging,
-        );
-        const right = stepPlant(
-          plants[1],
-          desired[1],
-          dt,
-          0.08,
-          nextFoot === 1 && !leftWasSwinging,
-        );
-        if (leftWasSwinging && !plants[0].swingTo) nextFoot = 1;
-        else if (rightWasSwinging && !plants[1].swingTo) nextFoot = 0;
-        else if (!plants[0].swingTo && !plants[1].swingTo) {
-          const lag = (i: 0 | 1) =>
-            Math.hypot(desired[i][0] - plants![i].anchor[0], desired[i][1] - plants![i].anchor[1]);
-          if (lag(nextFoot === 0 ? 1 : 0) > 0.085 && lag(nextFoot === 0 ? 0 : 1) <= 0.085)
-            nextFoot = 1 - nextFoot;
-        }
+        const [left, right] = stepGait(gait, desired, dt);
         feet = [local(left), local(right)];
       }
       engine.companion(

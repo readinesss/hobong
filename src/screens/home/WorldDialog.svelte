@@ -14,6 +14,7 @@
   import { WorldAmbience } from '../../lib/game/world-ambience.ts';
   import WorldThreeScene from './WorldThreeScene.svelte';
   import WorldFishing from './WorldFishing.svelte';
+  import AltitudeControls from '../../world/ui/AltitudeControls.svelte';
   import { SCENERY_IDS, type SceneryId } from '../../lib/game/world-scenery.ts';
   import { accessJourney } from '../../world/save/access.ts';
   import {
@@ -354,10 +355,6 @@
             ? '일어나기'
             : '잠깐 쉬기',
   );
-  const altitudeControls = [
-    { label: '상승 (R)', sign: 1 },
-    { label: '하강 (V)', sign: -1 },
-  ] as const;
   const controls = [
     { direction: 'up', label: '위', mark: '▲' },
     { direction: 'left', label: '왼쪽', mark: '◀' },
@@ -786,41 +783,6 @@
   }
 </script>
 
-{#snippet altitudeButtons(altitude: number)}
-  <div class="row wrap altitude-row">
-    <strong>고도 {altitude.toFixed(1)}m</strong>
-    {#each altitudeControls as control (control.sign)}
-      <button
-        type="button"
-        class="btn"
-        onpointerdown={(event) => {
-          event.preventDefault();
-          if (event.button !== 0) return;
-          capture(event);
-          climbInput.press('pointer:' + event.pointerId, control.sign);
-        }}
-        onpointerup={(event) => {
-          forgetCapture(event);
-          climbInput.release('pointer:' + event.pointerId);
-        }}
-        onpointercancel={(event) => {
-          forgetCapture(event);
-          climbInput.release('pointer:' + event.pointerId);
-        }}
-        onlostpointercapture={(event) => {
-          forgetCapture(event);
-          climbInput.release('pointer:' + event.pointerId);
-        }}
-        onclick={(event) => {
-          if (event.detail === 0) advanceAir([], 0.05, control.sign * 5);
-        }}
-      >
-        {control.label}
-      </button>
-    {/each}
-  </div>
-{/snippet}
-
 {#snippet content()}
   <div
     class="stack wide world"
@@ -988,7 +950,20 @@
       ></span>
     </button>
     <div class="game-actions">
-      {#if air}{@render altitudeButtons(air.altitude)}{/if}
+      {#if air}
+        <AltitudeControls
+          altitude={air.altitude}
+          onpress={(event, sign) => {
+            capture(event);
+            climbInput.press('pointer:' + event.pointerId, sign);
+          }}
+          onrelease={(event) => {
+            forgetCapture(event);
+            climbInput.release('pointer:' + event.pointerId);
+          }}
+          onstep={(sign) => advanceAir([], 0.05, sign * 5)}
+        />
+      {/if}
       <button
         type="button"
         class="game-action"
@@ -1423,16 +1398,6 @@
     align-items: flex-end;
     gap: 8px;
   }
-  .game-actions .altitude-row {
-    flex-direction: column;
-    align-items: flex-end;
-    color: white;
-    text-shadow: 0 1px 4px #19352f;
-  }
-  .game-actions .altitude-row .btn {
-    min-height: 44px;
-    touch-action: none;
-  }
   .game-toast {
     position: absolute;
     bottom: calc(8px + env(safe-area-inset-bottom));
@@ -1513,9 +1478,6 @@
     .game-actions {
       flex-direction: row;
       align-items: flex-end;
-    }
-    .game-actions .altitude-row {
-      flex-direction: row;
     }
     .game-name strong {
       font-size: 13px;

@@ -111,6 +111,14 @@ describe('개인별 명세', () => {
     expect(parsePayTsv('공제\t수당\t0')?.[0]?.amount).toBe(0);
     expect(readStatement({ ...statement, month: '2026-13' })).toBeNull();
   });
+  it('저장 한도에 도달해도 동일한 명세 재저장은 허용하고 새 정정은 거절한다', () => {
+    const records = Array.from({ length: 240 }, (_, i) => ({
+      ...statement,
+      label: '지급분 ' + i,
+    }));
+    expect(appendStatement(records, records[239]!)).toBe(records);
+    expect(appendStatement(records, { ...records[239]!, declaredNet: null })).toBeNull();
+  });
   it('대우수당 상한만 계산하고 미확인 값을 거부한다', () => {
     expect(seniorAllowanceCap(2000000, 2050000)).toBe(50000);
     expect(seniorAllowanceCap(2000000, 2200000)).toBe(82000);

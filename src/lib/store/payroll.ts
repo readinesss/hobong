@@ -159,11 +159,10 @@ export function appendStatement(
   draft: PayStatement,
 ): PayStatement[] | null {
   const valid = readStatement(draft);
-  if (!valid || records.length >= 240 || summarizeStatement(valid).checks.includes(false))
-    return null;
+  if (!valid || summarizeStatement(valid).checks.includes(false)) return null;
   const last = latestStatements(records).find((s) => statementKey(s) === statementKey(valid));
   if (last && JSON.stringify(last) === JSON.stringify(valid)) return records;
-  return [...records, valid];
+  return records.length >= 240 ? null : [...records, valid];
 }
 export function summarizeStatement(s: PayStatement) {
   const sum = (side: PaySide) => {

@@ -424,7 +424,9 @@
 <svelte:window
   onpointermove={directMove}
   onpointerup={directUp}
-  onpointercancel={cancelDrag}
+  onpointercancel={(event) => {
+    if (pointer?.id === event.pointerId) cancelDrag();
+  }}
   onblur={cancelDrag}
   onkeydown={(event) => {
     if (event.key === 'Escape' && direct) {
