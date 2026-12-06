@@ -4,6 +4,7 @@ import { residentStep } from '../../src/world/core/world-resident.ts';
 import {
   cameraOffset,
   emptyWorldLife,
+  fishAt,
   flyStep,
   land,
   readWorldLife,
@@ -73,6 +74,22 @@ describe('호봉월드 생활과 활공', () => {
       index: 0,
       activity: '잠깐 쉬는 중',
     });
+  });
+
+  it('서식지를 탐험하면서 물고기를 수집하고 이전 관찰은 보존한다', () => {
+    const initial = emptyWorldLife();
+    expect(fishAt('bridge', [])).toEqual(['silver']);
+    expect(fishAt('shore', [])).toEqual(['silver', 'gold']);
+    expect(fishAt('lake', [])).toEqual(['blue']);
+    expect(fishAt('home', [])).toEqual([]);
+    const lake = worldActivity(initial, { type: 'fish', place: 'lake' });
+    const bridge = worldActivity(lake, { type: 'fish', place: 'bridge' });
+    expect(worldActivity(bridge, { type: 'fish', place: 'bridge' })).toBe(bridge);
+    const complete = worldActivity(bridge, { type: 'fish', place: 'shore' });
+    expect(complete.fish).toEqual(['silver', 'gold', 'blue']);
+    expect(readWorldLife(JSON.stringify(lake))).toEqual(lake);
+    expect(readWorldLife(JSON.stringify(complete))).toEqual(complete);
+    expect(initial.fish).toEqual([]);
   });
 
   it('정원, 낚시, 장식은 제한된 생활 기록에만 반영된다', () => {

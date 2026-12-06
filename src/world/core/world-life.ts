@@ -1,4 +1,5 @@
 import { SPAWN, WORLD_MAP, walkable, worldMove, type Direction, type Point } from './world.ts';
+import { WORLD_ITEMS } from '../content/index.ts';
 
 export const SEASONS = ['spring', 'summer', 'autumn', 'winter'] as const;
 export type Season = (typeof SEASONS)[number];
@@ -33,9 +34,20 @@ export function readWorldLife(raw: string | null): WorldLife | null {
 }
 export type WorldActivity =
   | { type: 'garden' }
-  | { type: 'fish' }
+  | { type: 'fish'; place?: string }
   | { type: 'greet' }
   | { type: 'decorate'; value: Decoration };
+
+/** Discover only species present in this location, retaining all prior discoveries. */
+export function fishAt(place: string, collected: readonly Fish[]): Fish[] {
+  return FISH.filter(
+    (fish) =>
+      !collected.includes(fish) &&
+      WORLD_ITEMS.some(
+        (item) => item.kind === 'fish' && item.key === fish && item.habitat.includes(place),
+      ),
+  );
+}
 
 export function worldActivity(value: WorldLife, action: WorldActivity): WorldLife {
   if (action.type === 'garden') {
@@ -44,8 +56,13 @@ export function worldActivity(value: WorldLife, action: WorldActivity): WorldLif
     return { ...value, garden: next };
   }
   if (action.type === 'fish') {
-    const next = FISH.find((fish) => !value.fish.includes(fish));
-    return next ? { ...value, fish: [...value.fish, next] } : value;
+    const next =
+      action.place === undefined
+        ? FISH.find((fish) => !value.fish.includes(fish))
+        : fishAt(action.place, value.fish)[0];
+    return next
+      ? { ...value, fish: FISH.filter((fish) => fish === next || value.fish.includes(fish)) }
+      : value;
   }
   if (action.type === 'greet') return { ...value, greeted: true };
   return DECORATIONS.includes(action.value) ? { ...value, decoration: action.value } : value;
