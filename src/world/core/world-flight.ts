@@ -12,6 +12,18 @@ import { screenVector } from './world-controls.ts';
 
 export type AirState = Point & { altitude: number; lastLand: Point; vx?: number; vy?: number };
 export const AIR_SPEED = 3.6;
+export const MAX_ALTITUDE = 40;
+export const MIN_ALTITUDE = 1.2;
+const CLIMB_SPEED = 6;
+
+function nextAltitude(state: AirState, rise: number, seconds: number): number {
+  const vertical = Number.isFinite(rise) ? Math.max(-5, Math.min(5, rise)) : 0;
+  const altitude = Number.isFinite(state.altitude) ? state.altitude : 1.7;
+  return Math.max(
+    MIN_ALTITUDE,
+    Math.min(MAX_ALTITUDE, altitude + vertical * seconds * CLIMB_SPEED),
+  );
+}
 export function airStart(point: Point): AirState {
   return { ...point, altitude: 1.7, lastLand: point };
 }
@@ -31,8 +43,7 @@ export function airAdvance(
   const length = Math.hypot(dx, dy) || 1;
   const scale = (seconds * AIR_SPEED) / length;
   const tileBefore = airTile(state);
-  const vertical = Number.isFinite(rise) ? rise : 0;
-  const requested = Math.max(1.2, Math.min(5, state.altitude + vertical * seconds * 2));
+  const requested = nextAltitude(state, rise, seconds);
   const altitude =
     WORLD_MAP[tileBefore.y]?.[tileBefore.x] === '#'
       ? Math.max(CANOPY_CLEARANCE, requested)
@@ -90,8 +101,7 @@ function airCruiseVector(state: AirState, input: Point, dt: number, rise: number
   let vy = (state.vy ?? 0) + (dy * AIR_SPEED - (state.vy ?? 0)) * ease;
   if (Math.abs(vx) < 0.035) vx = 0;
   if (Math.abs(vy) < 0.035) vy = 0;
-  const vertical = Number.isFinite(rise) ? rise : 0;
-  const requestedAltitude = Math.max(1.2, Math.min(5, state.altitude + vertical * seconds * 2));
+  const requestedAltitude = nextAltitude(state, rise, seconds);
   const current = airTile(state);
   const altitude =
     WORLD_MAP[current.y]?.[current.x] === '#'

@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { MAX_ALTITUDE } from '../core/world-flight.ts';
+  import { skyBand } from '../render/atmosphere.ts';
   let {
     altitude,
     onpress,
@@ -18,7 +20,9 @@
 </script>
 
 <div class="row wrap altitude-row">
-  <strong>고도 {altitude.toFixed(1)}m</strong>
+  <strong>고도 {altitude.toFixed(1)} / {MAX_ALTITUDE}m</strong>
+  <span class="air-band">{skyBand(altitude)}</span>
+  <progress aria-label="비행 고도" value={altitude} max={MAX_ALTITUDE}></progress>
   {#each controls as control (control.sign)}
     <button
       type="button"
@@ -46,6 +50,14 @@
     align-items: flex-end;
     color: white;
     text-shadow: 0 1px 4px #19352f;
+  }
+  .air-band {
+    font-size: 0.8rem;
+  }
+  progress {
+    width: 84px;
+    height: 5px;
+    accent-color: #c6e9ff;
   }
   .altitude-row .btn {
     min-height: 44px;
