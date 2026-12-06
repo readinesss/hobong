@@ -335,6 +335,7 @@
   const seasonNames = { spring: '봄', summer: '여름', autumn: '가을', winter: '겨울' };
   const gardenNames = { empty: '빈 화단', seed: '씨앗', sprout: '새싹', bloom: '꽃이 활짝' };
   let residentIndex = 1;
+  let residentPause = 0;
   let residentPoint = $state({ x: 3, y: 4 });
   let residentActivity = $state('산책 중');
   const resident = $derived(
@@ -431,8 +432,9 @@
     }, TICK_SECONDS * 1000);
     const residentTimer = window.setInterval(() => {
       if (document.hidden || env.reduced || resident || indoors) return;
-      const next = residentStep(residentPoint, residentIndex, point);
+      const next = residentStep(residentPoint, residentIndex, point, residentPause);
       residentIndex = next.index;
+      residentPause = next.pauseTicks;
       residentPoint = next.point;
       residentActivity = next.activity;
     }, 2200);
@@ -854,6 +856,8 @@
           point={air ?? groundPosition ?? point}
           altitude={air?.altitude ?? 1.7}
           {residentPoint}
+          residentResting={residentActivity === '강가에서 휴식'}
+          residentEngaged={resident && flight === null}
           {affection}
           arrival={arriving}
           {indoors}
