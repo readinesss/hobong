@@ -317,8 +317,10 @@
         emotional ||
         residentMoving ||
         blending;
-      const frameInterval = active ? 32 : 80;
-      if (!reduced && now - lastRender < frameInterval) {
+      // Altitude changes arrive at simulation cadence. Coalesce redraws even in
+      // reduced-motion mode; the final state is still drawn on the next frame.
+      const frameInterval = reduced ? 80 : active ? 32 : 80;
+      if (inView && now - lastRender < frameInterval) {
         frame = requestAnimationFrame(draw);
         return;
       }

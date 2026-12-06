@@ -154,6 +154,8 @@ test('3D 그래픽과 연속 비행 조작은 화면 전환 후에도 정상 동
 });
 
 test('높은 비행 고도에서 구름층을 지나 안전하게 착지한다', async ({ page }) => {
+  // Headless software WebGL renders many real frames during eight seconds of virtual input.
+  test.setTimeout(90_000);
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await openApp(page, { seed: fixture('backup-v7.json'), hash: 'world' });
   const map = page.getByRole('button', { name: /^탐험 지도/ });
