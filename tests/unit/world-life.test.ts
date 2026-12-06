@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { PLACES, SPAWN, walkable } from '../../src/lib/game/world.ts';
-import { RESIDENT_STOPS, residentGreeting, residentStep } from '../../src/world/core/world-resident.ts';
+import {
+  RESIDENT_STOPS,
+  residentGreeting,
+  residentStep,
+} from '../../src/world/core/world-resident.ts';
 import {
   cameraOffset,
   emptyWorldLife,
