@@ -18,9 +18,9 @@ const FRAGMENT = `
 precision highp float;
 void main() {
   float depth = min(gl_FragCoord.z,0.99999);
-  vec2 packed = fract(vec2(1.0,255.0)*depth);
-  packed.x -= packed.y/255.0;
-  gl_FragColor = vec4(packed,0.0,1.0);
+  vec2 encodedDepth = fract(vec2(1.0,255.0)*depth);
+  encodedDepth.x -= encodedDepth.y/255.0;
+  gl_FragColor = vec4(encodedDepth,0.0,1.0);
 }
 `;
 

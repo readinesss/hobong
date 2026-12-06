@@ -77,8 +77,8 @@ varying float vDepth;
 varying mediump vec3 vWorld;
 varying mediump vec3 vLight;
 float shadowTap(vec2 offset) {
-  vec2 packed = texture2D(uShadowMap, vLight.xy + offset / 1024.0).rg;
-  float depth = packed.x + packed.y / 255.0;
+  vec2 encodedDepth = texture2D(uShadowMap, vLight.xy + offset / 1024.0).rg;
+  float depth = encodedDepth.x + encodedDepth.y / 255.0;
   return step(depth + 0.0028, vLight.z);
 }
 void main() {
