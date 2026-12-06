@@ -17,7 +17,9 @@ function validPersonnel(raw: unknown): raw is string {
   try {
     const value = JSON.parse(raw);
     // This is not a personnel validation; the existing importer must validate the extracted file.
-    return value?.app === 'hobong' && Number.isInteger(value.schemaVersion) && value.schemaVersion > 0;
+    return (
+      value?.app === 'hobong' && Number.isInteger(value.schemaVersion) && value.schemaVersion > 0
+    );
   } catch {
     return false;
   }

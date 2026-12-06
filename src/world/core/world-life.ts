@@ -102,8 +102,9 @@ export function cameraOffset(coordinate: number, size: number, zoom: number): nu
   return Math.max(100 - 100 * zoom, Math.min(0, 50 - ((coordinate + 0.5) / size) * 100 * zoom));
 }
 /** Choose a safe next step toward a destination, without changing any records. */
-export function walkToward(point: Point, target: Point): Point {
-  if (!walkable(point) || !walkable(target)) return point;
+export function walkToward(point: Point, target: Point, avoid?: Point): Point {
+  const blocked = (p: Point) => avoid?.x === p.x && avoid?.y === p.y;
+  if (!walkable(point) || !walkable(target) || blocked(target)) return point;
   const directions: Direction[] = ['right', 'down', 'left', 'up'];
   const key = (p: Point) => p.x + ':' + p.y;
   const queue: { point: Point; first: Point }[] = [{ point, first: point }];
@@ -113,7 +114,7 @@ export function walkToward(point: Point, target: Point): Point {
     if (key(current.point) === key(target)) return current.first;
     for (const direction of directions) {
       const next = worldMove(current.point, direction);
-      if (seen.has(key(next))) continue;
+      if (seen.has(key(next)) || blocked(next)) continue;
       seen.add(key(next));
       queue.push({ point: next, first: i === 0 ? next : current.first });
     }

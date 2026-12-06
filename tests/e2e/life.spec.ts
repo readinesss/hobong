@@ -321,3 +321,30 @@ test('암호화 통합 이동 파일에서 동반자 기록을 추출해 기존 
   await expect(dialog.getByText(/자동으로 합치지 않았어요/)).toBeVisible();
   expect(await page.evaluate(() => localStorage.getItem('hobong.life.v1'))).toBe(after);
 });
+
+test('생활 기록 복원 확인 중 다른 탭의 변경이 있으면 덮어쓰지 않는다', async ({ page }) => {
+  await openApp(page);
+  await page.getByRole('button', { name: '공통 생활 모드 열기' }).click();
+  const dialog = page.getByRole('dialog', { name: '호봉이와 나의 생활' });
+  await dialog.getByRole('button', { name: '학습', exact: true }).click();
+  const raw = await page.evaluate(() => localStorage.getItem('hobong.life.v1'));
+  const incoming = JSON.parse(raw ?? '{}');
+  incoming.memories[0].action = 'play';
+  await dialog.getByText('생활 기록 백업·관리', { exact: true }).click();
+  await dialog.getByLabel('생활 기록 불러오기').setInputFiles({
+    name: 'life.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify(incoming)),
+  });
+  const confirm = dialog.getByRole('button', { name: '확인 후 불러오기' });
+  await expect(confirm).toBeVisible();
+  const changed = JSON.parse(raw ?? '{}');
+  changed.memories[0].action = 'rest';
+  const latest = JSON.stringify(changed);
+  await page.evaluate((value) => localStorage.setItem('hobong.life.v1', value), latest);
+  await confirm.click();
+  await expect(
+    dialog.getByText('확인하는 사이 생활 기록이 바뀌었어요. 파일을 다시 골라 주세요.'),
+  ).toBeVisible();
+  expect(await page.evaluate(() => localStorage.getItem('hobong.life.v1'))).toBe(latest);
+});

@@ -43,9 +43,7 @@ describe('통합 이동 파일', () => {
     expect(createTransferBundle({ ...sections, journey: '{}' })).toBeNull();
     expect(createTransferBundle({ ...sections, companion: '{}' })).toBeNull();
     expect(
-      inspectTransferBundle(
-        JSON.stringify({ ...sections, format: 'hobong-transfer', version: 2 }),
-      ),
+      inspectTransferBundle(JSON.stringify({ ...sections, format: 'hobong-transfer', version: 2 })),
     ).toBeNull();
   });
 });

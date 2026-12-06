@@ -126,7 +126,10 @@
   let idle = $state<IdleAction | null>(null);
   let sceneEl = $state<HTMLElement>();
   let replacement = $state<string | null>(null);
+  let replacementBase = '';
+  let replacementAttempt = 0;
   let companion = $state<Companion | null>(null);
+  let companionAttempt = 0;
   const memoryLabels: Record<CareAction, string> = {
     care: '교감',
     rest: '휴식',
@@ -449,22 +452,29 @@
     const input = event.currentTarget as HTMLInputElement;
     const file = input.files?.[0];
     input.value = '';
+    const attempt = ++companionAttempt;
     companion = null;
     if (!file || file.size > 9_000_000) {
       message = '동반자 파일 크기를 확인해 주세요.';
       return;
     }
     try {
-      companion = inspectCompanion(await file.text());
+      const next = inspectCompanion(await file.text());
+      if (attempt !== companionAttempt) return;
+      companion = next;
       message = companion ? '가져올 기록을 확인해 주세요.' : '지원하지 않는 동반자 패키지예요.';
     } catch {
-      message = '파일을 읽지 못했어요.';
+      if (attempt === companionAttempt) message = '파일을 읽지 못했어요.';
     }
   }
 
   function applyCompanion() {
     if (!companion) return;
     life.load();
+    if (life.status !== 'saved') {
+      message = '현재 생활 기록을 먼저 저장하거나 백업해 주세요.';
+      return;
+    }
     const currentPrefs = prefs.transferSnapshot();
     const merged = mergeCompanion(data, currentPrefs, companion);
     if (!merged) {
@@ -493,19 +503,45 @@
     const input = event.currentTarget as HTMLInputElement;
     const file = input.files?.[0];
     input.value = '';
-    if (!file || file.size > 600_000) {
+    const attempt = ++replacementAttempt;
+    replacement = null;
+    if (!file || file.size > 1_800_000) {
       message = '파일 크기를 확인해 주세요.';
       return;
     }
     try {
       const raw = await file.text();
+      if (attempt !== replacementAttempt) return;
       if (!readLife(raw)) {
         message = '지원하지 않는 생활 기록이에요. 기존 기록을 유지했어요.';
         return;
       }
+      life.load();
+      if (life.status !== 'saved') {
+        message = '현재 생활 기록을 먼저 저장하거나 백업해 주세요.';
+        return;
+      }
+      replacementBase = JSON.stringify(life.value);
       replacement = raw;
     } catch {
-      message = '파일을 읽지 못했어요.';
+      if (attempt === replacementAttempt) message = '파일을 읽지 못했어요.';
+    }
+  }
+
+  function applyReplacement() {
+    const next = replacement === null ? null : readLife(replacement);
+    if (!next) return;
+    life.load();
+    if (life.status !== 'saved' || JSON.stringify(life.value) !== replacementBase) {
+      replacement = null;
+      message = '확인하는 사이 생활 기록이 바뀌었어요. 파일을 다시 골라 주세요.';
+      return;
+    }
+    if (life.set(next) && life.status === 'saved') {
+      replacement = null;
+      message = '생활 기록을 불러왔어요.';
+    } else {
+      message = '생활 기록 저장을 확인하지 못했어요. 원본 파일을 보관해 주세요.';
     }
   }
 </script>
@@ -1126,10 +1162,7 @@
         <button
           type="button"
           class="btn"
-          onclick={() => {
-            const next = replacement === null ? null : readLife(replacement);
-            if (next && life.set(next)) replacement = null;
-          }}
+          onclick={applyReplacement}
         >
           확인 후 불러오기
         </button>

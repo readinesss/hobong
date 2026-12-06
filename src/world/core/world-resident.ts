@@ -11,8 +11,8 @@ export function residentStep(point: Point, index: number, player: Point) {
   const goal = RESIDENT_STOPS[index % RESIDENT_STOPS.length]!;
   if (point.x === goal.x && point.y === goal.y)
     return { point, index: (index + 1) % RESIDENT_STOPS.length, activity: goal.activity };
-  const next = walkToward(point, goal);
-  if (!walkable(next) || (next.x === player.x && next.y === player.y))
+  const next = walkToward(point, goal, player);
+  if (!walkable(next) || (next.x === point.x && next.y === point.y))
     return { point, index, activity: '잠깐 쉬는 중' };
   return { point: next, index, activity: '산책 중' };
 }
