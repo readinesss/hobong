@@ -598,7 +598,8 @@ export function createWorldRenderer(canvas: HTMLCanvasElement): WorldRenderer | 
       if (canvas.dataset.natureTriangles !== natureBudget)
         canvas.dataset.natureTriangles = natureBudget;
       const callBudget = String(natureCalls);
-      if (canvas.dataset.natureDrawCalls !== callBudget) canvas.dataset.natureDrawCalls = callBudget;
+      if (canvas.dataset.natureDrawCalls !== callBudget)
+        canvas.dataset.natureDrawCalls = callBudget;
       gl.uniform1f(natureMode, 0);
       gl.uniform1f(actorMode, 1);
       gl.uniform3f(offset, actor.x, actor.y, actor.z);
