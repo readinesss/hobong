@@ -71,8 +71,11 @@ export function parsePrefs(raw: string | null): Prefs {
     if (
       Array.isArray(order) &&
       order.length === 6 &&
-      new Set(order).size === 6 &&
-      order.every((id) => ['home', 'leave', 'world', 'badges', 'card', 'settings'].includes(id))
+      order.every(
+        (id, index) =>
+          order.indexOf(id) === index &&
+          ['home', 'leave', 'world', 'badges', 'card', 'settings'].includes(id),
+      )
     )
       out.tabOrder = order as StartTab[];
     if (typeof dict.onboardMode === 'string' && MODES.includes(dict.onboardMode))
