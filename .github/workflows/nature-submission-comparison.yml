@@ -1,0 +1,127 @@
+name: Actual nature submission and image comparison
+on:
+  push:
+    branches: [chatgpt/diag-nature-submission-20261207]
+    paths: [.github/workflows/nature-submission-comparison.yml]
+permissions:
+  contents: read
+jobs:
+  compare:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - version: baseline
+            ref: b10d250f24ec40fdfc40857f3dd0c2a5763de3ab
+          - version: candidate
+            ref: 36e36f6ad6aed6c5e5c0f10b5cdd20a2f830256f
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ matrix.ref }}
+          path: app
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: app/.nvmrc
+      - name: Build exact source
+        run: |
+          mkdir -p results
+          cd app
+          npm ci
+          npm run build
+          npx playwright install --with-deps chromium
+      - name: Measure real WebGL draws at deterministic scene times
+        env:
+          DIAG_REF: ${{ matrix.ref }}
+        run: |
+          set -euo pipefail
+          cat > app/scripts/nature-diagnostic.mjs <<'JS'
+          import { chromium } from '@playwright/test';
+          import { writeFileSync } from 'node:fs';
+          import { fileURLToPath } from 'node:url';
+          const browser = await chromium.launch({
+            args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
+          });
+          try {
+            for (const altitude of [0, 15, 40]) {
+              const page = await browser.newPage({ viewport: { width: 960, height: 540 }, deviceScaleFactor: 1 });
+              try {
+                await page.addInitScript(() => {
+                  const proto = WebGLRenderingContext.prototype;
+                  const locations = new WeakMap();
+                  const current = new WeakMap();
+                  const nature = new WeakMap();
+                  let ranges = [];
+                  const frames = [];
+                  const images = {};
+                  const originalGet = proto.getUniformLocation;
+                  proto.getUniformLocation = function (program, name) {
+                    const loc = originalGet.call(this, program, name);
+                    if (loc && name === 'uNature') locations.set(loc, program);
+                    return loc;
+                  };
+                  const originalUse = proto.useProgram;
+                  proto.useProgram = function (program) {
+                    current.set(this, program);
+                    return originalUse.call(this, program);
+                  };
+                  const originalUniform = proto.uniform1f;
+                  proto.uniform1f = function (loc, value) {
+                    if (loc && locations.has(loc)) nature.set(locations.get(loc), value > 0.5);
+                    return originalUniform.call(this, loc, value);
+                  };
+                  const originalDraw = proto.drawArrays;
+                  proto.drawArrays = function (mode, first, count) {
+                    if (nature.get(current.get(this)) && mode === this.TRIANGLES) ranges.push([first, count]);
+                    return originalDraw.call(this, mode, first, count);
+                  };
+                  const raf = window.requestAnimationFrame.bind(window);
+                  let i = 0;
+                  window.requestAnimationFrame = (fn) => raf(() => {
+                    const time = i++ * 250;
+                    ranges = [];
+                    fn(time);
+                    const canvas = document.querySelector('canvas');
+                    if (!canvas) return;
+                    frames.push({ time, ranges, calls: ranges.length,
+                      vertices: ranges.reduce((sum, r) => sum + r[1], 0),
+                      telemetry: canvas.dataset.natureDrawCalls ?? null });
+                    if ([3500, 6500, 9500, 12500].includes(time)) images[time] = canvas.toDataURL('image/png');
+                  });
+                  window.__natureDiagnostic = { frames, images };
+                });
+                const url = new URL('../dist/hobong-world.html?bench=river', import.meta.url);
+                if (altitude) {
+                  url.searchParams.set('scene', 'flight');
+                  url.searchParams.set('altitude', String(altitude));
+                }
+                await page.goto(url.href);
+                const result = page.locator('#world-bench-result');
+                await result.filter({hasText: /"status"/}).waitFor({timeout:90000});
+                const bench = JSON.parse(await result.textContent());
+                const {frames,images} = await page.evaluate(() => window.__natureDiagnostic);
+                const sampled = frames.filter(r => r.time >= 3000 && r.time < 13000);
+                if (bench.status !== 'ok' || sampled.length !== 40 || Object.keys(images).length !== 4 ||
+                    !sampled.some(r => r.vertices > 0)) throw new Error('invalid diagnostic '+JSON.stringify({status:bench.status,samples:sampled.length,images:Object.keys(images),altitude}));
+                for (const [time, data] of Object.entries(images)) {
+                  writeFileSync('../results/scene-'+altitude+'-'+time+'.png',Buffer.from(data.split(',')[1],'base64'));
+                }
+                writeFileSync('../results/scene-'+altitude+'.json',JSON.stringify({
+                  altitude, commit: process.env.DIAG_REF, syntheticFrameClock: true, frames: sampled
+                },null,2));
+                console.log(JSON.stringify({altitude, frames: sampled.length,
+                  calls: sampled.reduce((s,r)=>s+r.calls,0), vertices: sampled.reduce((s,r)=>s+r.vertices,0)}));
+              } finally { await page.close(); }
+            }
+          } finally { await browser.close(); }
+          JS
+          cd app
+          node scripts/nature-diagnostic.mjs
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: nature-submission-${{ matrix.version }}
+          path: results/
