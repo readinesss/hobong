@@ -18,6 +18,7 @@
     randomLook,
   } from '../../lib/character/customize.ts';
   import {
+    itemsAt,
     resolveCustom,
     resolveLook,
     resolveProp,
@@ -441,6 +442,26 @@
       '꽃목걸이를 건 날(휴가)에는 가려져요.',
       unknown.chest,
     )}
+    {#if itemsAt(rules, step).some((item) => item.id === 'glasses')}
+      <section class="stack">
+        <h3 class="cap">안경</h3>
+        <label class="row">
+          <input
+            type="checkbox"
+            checked={!look.glassesOff}
+            onchange={(event) => {
+              if (event.currentTarget.checked) {
+                const next = { ...look };
+                delete next.glassesOff;
+                look = next;
+              } else set({ glassesOff: true });
+            }}
+          />
+          안경 착용
+        </label>
+        <p class="cap muted">벗어도 획득한 안경은 없어지지 않아요.</p>
+      </section>
+    {/if}
     {#if cheeks.length > 0}
       {@render tiles(
         'cheek',

@@ -90,7 +90,9 @@ export interface BirdRig {
   egg: boolean;
   motion: Readonly<StageMotion>;
   accessoryCount: number;
+  glassesMesh: boolean;
   torsoIndexCount: number;
+  plumageTriangleCount: number;
 }
 const I: M = [1, 0, 0, 0, 1, 0, 0, 0, 1];
 const add = (a: V, b: V): V => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
@@ -287,6 +289,48 @@ export function createBirdRig(look: Look, palette: readonly string[]): BirdRig {
       }
     }
   }
+  let plumageTriangleCount = 0;
+  /** Closed, tapered feather with a raised central rachis and shaded vanes. */
+  function detailFeather(root: V, tip: V, outward: V, width: number, rgb: V, bone: Joint) {
+    const axis = unit(sub(tip, root));
+    const across = unit(cross(axis, outward));
+    const ridge = unit(cross(across, axis));
+    const start = vertices.length;
+    const joint = index(bone);
+    const vertex = (p: V, n: V, tint: number) => {
+      vertices.push({ p, n, c: rgb.map((v) => v * tint) as V, a: joint, b: joint, weight: 0 });
+    };
+    vertex(root, axis.map((v) => -v) as V, 0.85);
+    for (const [t, w] of [
+      [0.2, 0.75],
+      [0.48, 1],
+      [0.76, 0.56],
+    ] as const) {
+      const center = mix(root, tip, t);
+      for (const [direction, thickness, tint] of [
+        [ridge, 0.45, 1],
+        [across, 1, 0.76],
+        [ridge.map((v) => -v) as V, 0.12, 0.78],
+        [across.map((v) => -v) as V, 1, 0.87],
+      ] as const) {
+        const offset = direction.map((v) => v * width * w * thickness) as V;
+        vertex(add(center, offset), direction, tint);
+      }
+    }
+    const end = vertices.length;
+    vertex(tip, axis, 0.88);
+    for (let i = 0; i < 4; i += 1) {
+      const next = (i + 1) % 4;
+      indices.push(start, start + 1 + next, start + 1 + i);
+      for (let row = 0; row < 2; row += 1) {
+        const a = start + 1 + row * 4 + i;
+        const b = start + 1 + row * 4 + next;
+        indices.push(a, b, a + 4, b, b + 4, a + 4);
+      }
+      indices.push(start + 9 + i, start + 9 + next, end);
+    }
+    plumageTriangleCount += 24;
+  }
   /** Continuous elliptical frame, with shared seam vertices and no intersecting beads. */
   function glassesRing(center: V, rx: number, rz: number, rgb: V) {
     const segments = 24;
@@ -475,6 +519,28 @@ export function createBirdRig(look: Look, palette: readonly string[]): BirdRig {
         );
       }
     }
+    // Layer compact contour feathers over the articulated wing instead of a smooth lump.
+    // Keep the chick's down small; mature forms have longer, staggered coverts.
+    const count = [2, 3, 4, 5, 6][stage]!;
+    for (let i = 0; i < count; i += 1) {
+      const t = (i + 0.5) / count;
+      const joint = t < 0.52 ? shoulder : elbow;
+      const start = add(base, [side * span * (0.08 + t * 0.85), 0.044, 0.06 - t * 0.07]);
+      const tip = add(start, [side * span * 0.24, 0.052, -0.076 - stage * 0.009]);
+      detailFeather(
+        start,
+        tip,
+        [0, 1, 0],
+        span * (0.085 - t * 0.025),
+        stage < 2 ? body : feather,
+        joint,
+      );
+      if (stage >= 2) {
+        const rear = add(base, [side * span * (0.12 + t * 0.78), -0.042, 0.064 - t * 0.055]);
+        const tip = add(rear, [side * span * 0.22, -0.096, -0.038]);
+        detailFeather(rear, tip, [0, -0.4, 1], span * 0.073, feather, joint);
+      }
+    }
     const hip = ('hip' + s) as Joint;
     const knee = ('knee' + s) as Joint;
     const foot = ('foot' + s) as Joint;
@@ -581,6 +647,21 @@ export function createBirdRig(look: Look, palette: readonly string[]): BirdRig {
       );
     }
   }
+  // Staggered back feathers conform to the torso; never cover the face or neckwear.
+  for (let row = 0; row < (stage < 2 ? 1 : 2); row += 1) {
+    const z = bodyZ + (0.02 - row * 0.115) * size;
+    const count = stage < 2 ? 3 : stage === 4 ? 7 : 5;
+    for (let i = 0; i < count; i += 1) {
+      const angle = Math.PI * (1.12 + (0.76 * (i + 0.5)) / count + row * 0.018);
+      const ca = Math.cos(angle);
+      const sa = Math.sin(angle);
+      const p = profile(z);
+      const q = profile(z - 0.11 * size);
+      const root: V = [p.rx * ca, p.cy + p.ry * sa, z];
+      const tip: V = [(q.rx + 0.012) * ca, q.cy + (q.ry + 0.012) * sa, z - 0.11 * size];
+      detailFeather(root, tip, [ca, sa, 0], 0.035 * size, mix(body, shade, 0.22), 'body');
+    }
+  }
   /** Front envelope of the torso, including the older forms' chest plumage. */
   function chestSurface(x: number, z: number) {
     const p = profile(z);
@@ -627,6 +708,7 @@ export function createBirdRig(look: Look, palette: readonly string[]): BirdRig {
   }
   // The cap already has a native curved mesh; never extrude its pixel sprite too.
   const props = rigProps(look, palette).filter((p) => p.sprite !== 'egg-shell-cap');
+  let glassesMesh = false;
   for (const prop of props) {
     const anchor = prop.anchor;
     if (anchor === 'neck' || anchor === 'chest') {
@@ -648,6 +730,7 @@ export function createBirdRig(look: Look, palette: readonly string[]): BirdRig {
     else if (bone === 'body') offset = [0, 0.26 * size, bodyZ + 0.11];
     // Native rounded glasses frames; catalog relief meshes remain the fallback for other items.
     if (prop.sprite === 'item-glasses' || prop.sprite === 'item-sunglasses') {
+      glassesMesh = true;
       const frame = color(0);
       const lens = color(8);
       for (const side of [-1, 1]) {
@@ -679,7 +762,9 @@ export function createBirdRig(look: Look, palette: readonly string[]): BirdRig {
     egg,
     motion: STAGE_MOTION[stage]!,
     accessoryCount: props.length,
+    glassesMesh,
     torsoIndexCount,
+    plumageTriangleCount,
   };
 }
 

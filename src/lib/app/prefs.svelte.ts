@@ -34,6 +34,7 @@ export type StartTab = 'home' | 'leave' | 'badges' | 'card' | 'settings' | 'worl
 
 export interface Prefs {
   startTab?: StartTab;
+  tabOrder?: StartTab[];
   tutorial?: 'pending' | 'skipped' | 'done';
   onboardMode?: OnboardMode;
   packageGuide?: PackageGuide;
@@ -66,6 +67,17 @@ export function parsePrefs(raw: string | null): Prefs {
       ['home', 'leave', 'badges', 'card', 'settings', 'world'].includes(dict.startTab)
     )
       out.startTab = dict.startTab as StartTab;
+    const order = dict.tabOrder;
+    if (
+      Array.isArray(order) &&
+      order.length === 6 &&
+      order.every(
+        (id, index) =>
+          order.indexOf(id) === index &&
+          ['home', 'leave', 'world', 'badges', 'card', 'settings'].includes(id),
+      )
+    )
+      out.tabOrder = order as StartTab[];
     if (typeof dict.onboardMode === 'string' && MODES.includes(dict.onboardMode))
       out.onboardMode = dict.onboardMode as OnboardMode;
     if (typeof dict.packageGuide === 'string' && GUIDES.includes(dict.packageGuide))
@@ -242,10 +254,11 @@ class PrefsStore {
    */
   resetForNewStart(): void {
     const fresh = this.#fresh();
-    const { onboardMode, turnAuto, soundMemo, leavePace, gameBest, startTab } = fresh;
+    const { onboardMode, turnAuto, soundMemo, leavePace, gameBest, startTab, tabOrder } = fresh;
     this.#stage(fresh, {
       ...(onboardMode ? { onboardMode } : {}),
       ...(startTab ? { startTab } : {}),
+      ...(tabOrder ? { tabOrder } : {}),
       ...(turnAuto !== undefined ? { turnAuto } : {}),
       ...(soundMemo ? { soundMemo } : {}),
       ...(leavePace ? { leavePace } : {}),

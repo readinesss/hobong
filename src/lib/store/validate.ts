@@ -158,11 +158,19 @@ export function checkLook(raw: unknown): CharacterLook | null {
     !isLookId(prop) ||
     !(pin === null || isLookId(pin)) ||
     !(chest === null || isLookId(chest)) ||
-    typeof deco.cheek !== 'boolean'
+    typeof deco.cheek !== 'boolean' ||
+    (raw.glassesOff !== undefined && raw.glassesOff !== true)
   ) {
     return null;
   }
-  return { body, crest, plume, deco: { pin, chest, cheek: deco.cheek }, prop };
+  return {
+    body,
+    crest,
+    plume,
+    deco: { pin, chest, cheek: deco.cheek },
+    prop,
+    ...(raw.glassesOff === true ? { glassesOff: true as const } : {}),
+  };
 }
 
 const isVolume = (v: unknown): v is number =>

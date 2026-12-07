@@ -77,6 +77,7 @@ uniform float uQuality;
 uniform float uOutdoor;
 uniform sampler2D uShadowMap;
 uniform float uShadowEnabled;
+uniform float uTrailAlpha;
 varying vec3 vColor;
 varying float vDepth;
 varying mediump vec3 vWorld;
@@ -162,7 +163,7 @@ void main() {
     shade *= 1.0 - smoothstep(23.0,30.0,vDepth);
     warm *= mix(vec3(1.0),vec3(0.66,0.73,0.84),shade);
   }
-  gl_FragColor = vec4(mix(warm*(1.0-shadow), scatter, fog * 0.92), 1.0);
+  gl_FragColor = vec4(mix(warm*(1.0-shadow), scatter, fog * 0.92), uTrailAlpha);
 }
 `;
 // Specialized passes keep expensive cloud/sky branches out of every opaque fragment.
@@ -332,6 +333,7 @@ export interface WorldRenderer {
   nature(mesh: Mesh | NatureLod): void;
   companion(mesh: Mesh): void;
   resident(mesh: Mesh): void;
+  trails?(feet: Mesh, clouds: Mesh): void;
   draw(
     camera: Camera3D,
     actor: Actor3D,
@@ -369,13 +371,17 @@ export function createWorldRenderer(canvas: HTMLCanvasElement): WorldRenderer | 
   const residentBuffer = gl.createBuffer();
   const cloudBuffer = gl.createBuffer();
   const skyBuffer = gl.createBuffer();
+  const footBuffer = gl.createBuffer();
+  const trailBuffer = gl.createBuffer();
   if (
     !terrainBuffer ||
     !actorBuffer ||
     !natureBuffer ||
     !residentBuffer ||
     !cloudBuffer ||
-    !skyBuffer
+    !skyBuffer ||
+    !footBuffer ||
+    !trailBuffer
   ) {
     gl.deleteProgram(program);
     for (const p of extra) gl.deleteProgram(p);
@@ -385,6 +391,8 @@ export function createWorldRenderer(canvas: HTMLCanvasElement): WorldRenderer | 
     if (residentBuffer) gl.deleteBuffer(residentBuffer);
     if (cloudBuffer) gl.deleteBuffer(cloudBuffer);
     if (skyBuffer) gl.deleteBuffer(skyBuffer);
+    if (footBuffer) gl.deleteBuffer(footBuffer);
+    if (trailBuffer) gl.deleteBuffer(trailBuffer);
     return null;
   }
   const position = gl.getAttribLocation(program, 'aPosition');
@@ -446,6 +454,9 @@ export function createWorldRenderer(canvas: HTMLCanvasElement): WorldRenderer | 
   let natureRanges: NatureLod['ranges'] = [];
   let nearChunks: boolean[] = [];
   let residentCount = 0;
+  let footCount = 0;
+  let trailCount = 0;
+  const trailAlpha = uniform('uTrailAlpha');
   let disposed = false;
   function upload(buffer: WebGLBuffer, mesh: Mesh, dynamic = false) {
     gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
@@ -498,6 +509,12 @@ export function createWorldRenderer(canvas: HTMLCanvasElement): WorldRenderer | 
     resident(mesh) {
       if (!disposed) residentCount = upload(residentBuffer, mesh, true);
     },
+    trails(feet, clouds) {
+      if (!disposed) {
+        footCount = upload(footBuffer, feet, true);
+        trailCount = upload(trailBuffer, clouds, true);
+      }
+    },
     draw(camera, actor, night, time = 0, resident, quality = 1, outdoors = true) {
       if (disposed || gl.isContextLost()) return false;
       const wantsShadow = quality > 1.5 && !night && outdoors && actor.z < 16;
@@ -521,6 +538,7 @@ export function createWorldRenderer(canvas: HTMLCanvasElement): WorldRenderer | 
       gl.uniform1i(shadowSampler, 0);
       const castsShadow = wantsShadow && !!staticShadow && !shadowDirty;
       gl.uniform1f(shadowEnabled, castsShadow ? 1 : 0);
+      gl.uniform1f(trailAlpha, 1);
       const shadowState = wantsShadow ? (castsShadow ? 'active' : 'unavailable') : 'off';
       if (canvas.dataset.staticShadows !== shadowState) canvas.dataset.staticShadows = shadowState;
       const tint: [number, number, number] = night ? [0.13, 0.19, 0.31] : [0.62, 0.78, 0.82];
@@ -664,6 +682,23 @@ export function createWorldRenderer(canvas: HTMLCanvasElement): WorldRenderer | 
       gl.useProgram(program);
       gl.enableVertexAttribArray(position);
       gl.enableVertexAttribArray(color);
+      if (outdoors && (footCount || trailCount)) {
+        gl.uniform1f(actorMode, 0);
+        gl.uniform1f(natureMode, 0);
+        gl.uniform3f(offset, 0, 0, 0);
+        gl.enable(gl.BLEND);
+        gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+        gl.depthMask(false);
+        gl.uniform1f(trailAlpha, 0.72);
+        batch(footBuffer, footCount);
+        gl.uniform1f(trailAlpha, 0.22);
+        batch(trailBuffer, trailCount);
+        gl.uniform1f(trailAlpha, 1);
+        gl.depthMask(true);
+        gl.disable(gl.BLEND);
+      }
+      canvas.dataset.footprints = String(outdoors ? footCount / 12 : 0);
+      canvas.dataset.flightTrail = String(outdoors ? trailCount / 36 : 0);
       return true;
     },
     dispose() {
@@ -675,6 +710,8 @@ export function createWorldRenderer(canvas: HTMLCanvasElement): WorldRenderer | 
       gl.deleteBuffer(residentBuffer);
       gl.deleteBuffer(cloudBuffer);
       gl.deleteBuffer(skyBuffer);
+      gl.deleteBuffer(footBuffer);
+      gl.deleteBuffer(trailBuffer);
       staticShadow?.dispose();
       gl.deleteProgram(program);
       for (const p of extra) gl.deleteProgram(p);

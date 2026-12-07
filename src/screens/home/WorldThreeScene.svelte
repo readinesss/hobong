@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import { WorldTrails } from '../../world/render/trails.ts';
   import {
     angleStep,
     approachDistance,
@@ -32,6 +33,7 @@
   import { worldSceneTerrain } from '../../lib/game/world-terrain.ts';
   import { roomBlocks, ROOM_POINT } from '../../lib/game/world-room.ts';
   import { safeCameraDistance } from '../../lib/game/world-camera.ts';
+  import { touchCameraDistance } from '../../lib/game/world-touch.ts';
   import { flightView } from '../../world/render/atmosphere.ts';
   import { cameraAngle } from '../../lib/game/world-controls.ts';
   import { natureLod, type NatureLod } from '../../lib/game/world-nature-lod.ts';
@@ -46,7 +48,11 @@
     type BirdRig,
     JOINTS,
   } from '../../lib/game/world-bird-rig.ts';
-  import { createWorldRenderer, type WorldRenderer } from '../../lib/game/world-webgl.ts';
+  import {
+    createWorldRenderer,
+    type Camera3D,
+    type WorldRenderer,
+  } from '../../lib/game/world-webgl.ts';
   import WorldVoxelScene from './WorldVoxelScene.svelte';
 
   interface Props {
@@ -68,6 +74,7 @@
     arrival?: boolean;
     indoors?: boolean;
     onCameraAngle?: (angle: number) => void;
+    onCameraFrame?: (camera: Camera3D, aspect: number) => void;
     quality?: QualityMode;
   }
   let {
@@ -89,6 +96,7 @@
     arrival = false,
     indoors = false,
     onCameraAngle,
+    onCameraFrame,
     quality = 'auto',
   }: Props = $props();
   let canvas = $state<HTMLCanvasElement>();
@@ -148,6 +156,7 @@
   let previousClip: Clip = 'idle';
   let clipStarted = 0;
   let lastRender = 0;
+  const trails = new WorldTrails();
   let gait: Gait | null = null;
   let plantRig: BirdRig | null = null;
   let bank = 0;
@@ -246,6 +255,7 @@
     const inRoom = indoors;
     const goal = inRoom ? ROOM_POINT : { x: point.x, y: point.y };
     if (inRoom !== lastIndoors) {
+      trails.clear();
       displayed = goal;
       gait = null;
       lastIndoors = inRoom;
@@ -257,6 +267,7 @@
     previousGoal = goal;
     const wanted = indoors ? Math.PI / 4 : cameraAngle(yaw);
     const reportAngle = onCameraAngle;
+    const reportFrame = onCameraFrame;
     if (moved) facing = Math.atan2(dx, dy);
     const ground = surfaceHeight(WORLD_MAP[Math.round(goal.y)]?.[Math.round(goal.x)], inRoom);
     const targetHeight = flying ? altitude : ground + 0.02;
@@ -264,17 +275,9 @@
     const aerial = flightView(targetHeight);
     const distance = inRoom
       ? 7
-      : flying
-        ? zoom > 2
-          ? 3.3
-          : aerial.distance
-        : zoom === 1
-          ? 52
-          : zoom > 2
-            ? 3.3
-            : portrait
-              ? 5.6
-              : 6.5;
+      : !flying && zoom === 1
+        ? 52
+        : touchCameraDistance(zoom, flying ? aerial.distance : portrait ? 5.6 : 6.5);
     const pitch = inRoom
       ? 0.79
       : Math.max(
@@ -347,6 +350,7 @@
       const length = Math.hypot(dx, dy);
       const { weight, relocated } = travelWeight(length, dt, inFlight, reduced);
       if (relocated) {
+        trails.clear();
         gait = null;
         stridePhase = 0;
         bank = 0;
@@ -427,7 +431,10 @@
           const dy = v[1] - cy;
           return [dx * cos - dy * sin, dx * sin + dy * cos, v[2] - height];
         };
-        const [left, right] = stepGait(gait, desired, dt);
+        const [left, right] = stepGait(gait, desired, dt, (position) => {
+          if (moving && walkable({ x: Math.floor(position[0]), y: Math.floor(position[1]) }))
+            trails.foot(position, heading, now);
+        });
         feet = [local(left), local(right)];
       }
       engine.companion(
@@ -495,6 +502,12 @@
           heading: residentHeading,
         };
       }
+      if (reduced || inRoom) trails.clear();
+      else if (inFlight && (moved || moving))
+        trails.fly([x + 0.5, y + 0.5, height + 0.32], heading, now);
+      else if (!inFlight) trails.stopFlight();
+      const marks = trails.mesh(now);
+      engine.trails?.(marks.feet, marks.clouds);
       engine.draw(
         { ...focus, distance: cameraDistance },
         {
@@ -510,6 +523,7 @@
         !inRoom,
       );
       reportAngle?.(cameraYaw);
+      reportFrame?.({ ...focus, distance: cameraDistance }, surfaceSize.width / surfaceSize.height);
       const unsettled =
         moving ||
         Math.abs(height - targetHeight) > 0.01 ||
@@ -559,6 +573,7 @@
     data-quality={tier}
     data-rig-joints={companion.bones.length}
     data-rig-accessories={companion.accessoryCount}
+    data-rig-glasses={companion.glassesMesh}
     aria-hidden="true"
   ></canvas>
 {/if}

@@ -224,7 +224,24 @@
   - 탭이 숨으면 멈춘다. 오디오 파일·외부 요청이 없다.
 - 손댈 곳: `src/world/audio/`, `src/lib/game/world-ambience.ts`(이전), `src/lib/sound/`
 
+### W1-15 · 발자국과 비행운
+- 상태: 진행 · 트랙: R · 크기: M · 의존: W1-09
+- 목표: 실제 발 접지 때 지면에 발자국, 비행 이동 중 공중에 짧은 구름 궤적.
+- 완료 기준:
+  - 월드 위치에 고정하고 수명과 최대 개수를 제한한다.
+  - 실내와 움직임 줄이기에서 제외하고 저장·충돌에 영향을 주지 않는다.
+  - WebGL 실제 화면에서 검증한다.
+- 손댈 곳: `src/world/render/trails.ts`, `src/screens/home/WorldThreeScene.svelte`, `src/lib/game/world-webgl.ts`
+
 ---
+
+### W1-14 · 모바일 터치 이동과 연속 카메라 줌
+- 상태: 진행 · 트랙: U · 크기: M · 의존: W1-12
+- 목표: 3D 지면 탭으로 기존 경로 탐색, 드래그 회전, 두 손가락 핀치 줌.
+- 완료 기준:
+  - 실제 렌더 카메라 투영 역산, 장애물 및 하늘 거부.
+  - 드래그와 핀치 후 이동 없음, 수동 조작 우선, 브라우저 회귀.
+- 손댈 곳: `WorldDialog.svelte`, `WorldThreeScene.svelte`, `world-touch.ts`
 
 ## M2 생활 — v0.16
 
@@ -592,6 +609,15 @@
   - 순위표·남과의 비교가 없다. 시간 제한은 코스 안에서만이다.
   - 코스마다 '연습'(시간 재지 않음)이 있다.
 - 손댈 곳: `data/world/courses.json`, `src/world/core/systems/course.ts`
+
+### W5-12 · 선택형 실제 지역 날씨
+- 상태: 진행 · 트랙: R · 크기: M · 의존: W1-04
+- 목표: 온라인판에서 명시적 위치 허용 후 현재 날씨를 적용하고 HUD를 제공한다.
+- 완료 기준:
+  - 위치 거부·실패·갱신·끄기를 지원한다.
+  - 지역 좌표만 전송하고 온라인판과 오프라인 CSP를 분리한다.
+  - 실제 모바일 화면에서 확인한다.
+- 손댈 곳: `src/world/render/weather.ts`, `src/screens/home/WorldDialog.svelte`, `scripts/online-weather.mjs`
 
 ---
 

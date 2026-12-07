@@ -142,3 +142,70 @@ test('모바일 상승 버튼으로 40m에 도달하고 가로 회전 뒤에도 
   await expect(map).toHaveAttribute('data-flight', 'false');
   await expect(map).toHaveAttribute('data-altitude', '0');
 });
+
+test('모바일 지면 탭은 경로를 따라 이동하고 핀치는 이동 없이 확대한다', async ({
+  page,
+  browserName,
+}, testInfo) => {
+  test.skip(!testInfo.project.use.hasTouch, 'touch device required');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.setViewportSize({ width: 844, height: 390 });
+  await openApp(page, { seed: fixture('backup-v7.json'), hash: 'world', settle: 1800 });
+  const map = page.getByRole('button', { name: /^탐험 지도/ });
+  const canvas = map.locator('canvas');
+  await expect(canvas).toHaveAttribute('data-renderer', /^(webgl|canvas)$/);
+  test.skip((await canvas.getAttribute('data-renderer')) !== 'webgl', 'WebGL unavailable');
+  await expect(map).toHaveAttribute('data-camera-distance', /[0-9]/);
+  const start = await map.evaluate((element) => ({
+    x: Number(element.dataset.worldX),
+    y: Number(element.dataset.worldY),
+  }));
+  const tap = await map.evaluate((element, start) => {
+    const canvas = element.querySelector('canvas')!;
+    const rect = canvas.getBoundingClientRect();
+    const aspect = canvas.width / canvas.height;
+    const width = Math.min(rect.width, rect.height * aspect);
+    const height = width / aspect;
+    const yaw = Number(element.dataset.cameraAngle);
+    const distance = Number(element.dataset.cameraDistance);
+    const pitch = 0.64;
+    // Project neighboring walkable tiles with the actual rendered camera distance.
+    for (const [dx, dy] of [
+      [1, 0],
+      [0, 1],
+      [1, 1],
+    ] as const) {
+      const z = -0.17;
+      const forward = dx * Math.sin(yaw) + dy * Math.cos(yaw);
+      const right = dx * Math.cos(yaw) - dy * Math.sin(yaw);
+      const up = z * Math.cos(pitch) - forward * Math.sin(pitch);
+      const depth = distance - forward * Math.cos(pitch) - z * Math.sin(pitch);
+      if (depth <= 0.1) continue;
+      const x = rect.left + rect.width / 2 + (right * 0.9 * width) / (aspect * depth);
+      const y = rect.top + rect.height / 2 - (up * 0.9 * height) / depth;
+      if (document.elementFromPoint(x, y) === canvas)
+        return { x, y, goalX: start.x + dx, goalY: start.y + dy };
+    }
+    return null;
+  }, start);
+  expect(tap).not.toBeNull();
+  await page.touchscreen.tap(tap!.x, tap!.y);
+  await tick(page, 1600);
+  await expect(map).toHaveAttribute('data-world-x', String(tap!.goalX));
+  await expect(map).toHaveAttribute('data-world-y', String(tap!.goalY));
+  // Chromium's touch protocol exercises a real simultaneous two-finger gesture.
+  if (browserName !== 'chromium') return;
+  const session = await page.context().newCDPSession(page);
+  const points = (span: number) => [
+    { x: 422 - span, y: 185, id: 1 },
+    { x: 422 + span, y: 185, id: 2 },
+  ];
+  await session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: points(40) });
+  await session.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: points(85) });
+  await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await tick(page, 800);
+  expect(Number(await map.getAttribute('data-camera-zoom'))).toBeGreaterThan(1.5);
+  await expect(map).toHaveAttribute('data-world-x', String(tap!.goalX));
+  await expect(map).toHaveAttribute('data-world-y', String(tap!.goalY));
+  await session.detach();
+});

@@ -72,6 +72,8 @@ jobs:
           path: |
             dist/hobong.html
             dist/hobong-world.html
+            dist/index-online.html
+            dist/world-online.html
           if-no-files-found: error
 
   e2e:

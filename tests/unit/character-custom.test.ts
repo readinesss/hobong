@@ -51,6 +51,8 @@ import { rulesFor } from '../../src/lib/rules/index.ts';
 import { TRACK_IDS, type TrackId } from '../../src/lib/rules/types.ts';
 import { DEFAULT_LOOK, defaultLook } from '../../src/lib/store/defaults.ts';
 import type { CharacterLook } from '../../src/lib/store/schema.ts';
+import { checkLook } from '../../src/lib/store/validate.ts';
+import { sameLook } from '../../src/lib/character/customize.ts';
 
 const MOODS = Object.keys(C.moods) as MoodId[];
 const sprite = (name: string): Sprite => {
@@ -874,5 +876,27 @@ describe('직렬 데이터(data/series.json schema 3, 공무원임용령 별표 
     expect(label('세무', '지방세', 'localGeneral')).toBe('세무 · 지방세 직류');
     // 카드·소품에는 직류 없이 직렬 이름만
     expect(seriesNameOf('행정', 'national')).toBe('행정');
+  });
+});
+
+describe('earned glasses can be removed without changing growth', () => {
+  it('preserves old defaults and removes the actual sprite and wearing label', () => {
+    const normal = defaultLook();
+    const removed = { ...normal, glassesOff: true as const };
+    expect(checkLook(normal)).toEqual(normal);
+    expect(checkLook(removed)).toEqual(removed);
+    expect(checkLook({ ...normal, glassesOff: 'yes' })).toBeNull();
+    expect(sameLook(normal, removed)).toBe(false);
+    for (const form of C.forms) {
+      const before = resolveLook(C, form.id, 6, 'work', normal);
+      const after = resolveLook(C, form.id, 6, 'work', removed);
+      expect(before.wearing.some((item) => item.id === 'glasses')).toBe(true);
+      expect(after.wearing.some((item) => item.id === 'glasses')).toBe(false);
+      expect(after.parts).toEqual(before.parts.filter((part) => part.sprite !== 'item-glasses'));
+      expect(after.form).toEqual(before.form);
+      expect(resolveLook(C, form.id, 5, 'work', normal).wearing).toEqual(
+        resolveLook(C, form.id, 5, 'work', removed).wearing,
+      );
+    }
   });
 });

@@ -12,7 +12,7 @@
  *
  * 이 파일은 DOM·저장소를 만지지 않는다(순수 함수).
  */
-import type { CharacterRules, Look } from '../../lib/character/look.ts';
+import { resolveLook, type CharacterRules, type Look } from '../../lib/character/look.ts';
 import type { CharacterLook } from '../../lib/store/schema.ts';
 
 export const APPEARANCE_FORMAT = 'hobong-appearance';
@@ -24,7 +24,7 @@ export const APPEARANCE_MAX_BYTES = 8 * 1024;
 
 export interface AppearanceDto {
   format: typeof APPEARANCE_FORMAT;
-  version: typeof APPEARANCE_VERSION;
+  version: typeof APPEARANCE_VERSION | 2;
   appearance: {
     /** 성장 형태(character.json forms) */
     form: string;
@@ -42,6 +42,8 @@ export interface AppearanceDto {
     cheek: boolean;
     /** 손 소품(custom.props) 또는 'none'. 호봉에 따라 드는 소품(결재판)은 담지 않는다 */
     prop: string;
+    /** v2 only: visible glasses choice; no pay step or personnel data. */
+    glasses?: true;
   };
 }
 
@@ -88,9 +90,10 @@ export function appearanceCatalog(rules: CharacterRules): AppearanceCatalog {
 /** 앱이 그린 모습(Look) → 외형 DTO. 해석이 끝난 값(실제로 칠한 색·장식·소품)만 옮긴다 */
 export function appearanceOf(look: Look): AppearanceDto {
   const c = look.custom;
+  const glasses = look.glassesEquipped ?? look.wearing.some((item) => item.id === 'glasses');
   return {
     format: APPEARANCE_FORMAT,
-    version: APPEARANCE_VERSION,
+    version: glasses ? 2 : APPEARANCE_VERSION,
     appearance: {
       form: look.form.id,
       body: c.body.id,
@@ -100,6 +103,7 @@ export function appearanceOf(look: Look): AppearanceDto {
       chest: c.chest?.id ?? 'none',
       cheek: c.cheek !== null,
       prop: c.prop?.id ?? 'none',
+      ...(glasses ? { glasses: true as const } : {}),
     },
   };
 }
@@ -118,6 +122,19 @@ export function characterLookOf(dto: AppearanceDto): CharacterLook {
     },
     prop: a.prop,
   };
+}
+
+/** Reconstruct only cosmetics, never infer a pay step from a transferred appearance. */
+export function appearanceLook(dto: AppearanceDto, rules: CharacterRules): Look {
+  return resolveLook(
+    rules,
+    dto.appearance.form,
+    1,
+    'work',
+    characterLookOf(dto),
+    {},
+    dto.appearance.glasses === true,
+  );
 }
 
 /** 기본 호봉이(외형이 없거나 거절됐을 때) */
@@ -160,6 +177,7 @@ export function serializeAppearance(dto: AppearanceDto): string {
       chest: a.chest,
       cheek: a.cheek,
       prop: a.prop,
+      ...(dto.version === 2 && a.glasses === true ? { glasses: true } : {}),
     },
   });
 }
@@ -238,9 +256,12 @@ export function parseAppearance(raw: string, rules: CharacterRules): ParseResult
   if (!isPlainObject(parsed) || !sameKeys(parsed, ROOT_KEYS))
     return fail('최상위 키가 맞지 않아요.');
   if (parsed.format !== APPEARANCE_FORMAT) return fail('외형 파일이 아니에요.');
-  if (parsed.version !== APPEARANCE_VERSION) return fail('모르는 버전이에요.');
+  if (parsed.version !== APPEARANCE_VERSION && parsed.version !== 2)
+    return fail('모르는 버전이에요.');
   const a = parsed.appearance;
-  if (!isPlainObject(a) || !sameKeys(a, APPEARANCE_KEYS)) return fail('외형 키가 맞지 않아요.');
+  const keys = parsed.version === 2 ? [...APPEARANCE_KEYS, 'glasses'].sort() : APPEARANCE_KEYS;
+  if (!isPlainObject(a) || !sameKeys(a, keys)) return fail('외형 키가 맞지 않아요.');
+  if (parsed.version === 2 && a.glasses !== true) return fail('안경 값이 맞지 않아요.');
   const catalog = appearanceCatalog(rules);
   const pick = (field: keyof AppearanceCatalog): string | null => {
     const v = a[field];
@@ -260,8 +281,18 @@ export function parseAppearance(raw: string, rules: CharacterRules): ParseResult
     ok: true,
     value: {
       format: APPEARANCE_FORMAT,
-      version: APPEARANCE_VERSION,
-      appearance: { form, body, crest, plume, pin, chest, cheek: a.cheek, prop },
+      version: parsed.version,
+      appearance: {
+        form,
+        body,
+        crest,
+        plume,
+        pin,
+        chest,
+        cheek: a.cheek,
+        prop,
+        ...(parsed.version === 2 ? { glasses: true as const } : {}),
+      },
     },
   };
 }
