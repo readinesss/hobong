@@ -237,8 +237,13 @@ test('실제 발자국과 수직 비행운이 생기고 착지 후 비행운이 
   await tick(page, 1000);
   await page.keyboard.up('r');
   await expect.poll(() => count('data-flight-trail')).toBeGreaterThan(0);
+  await expect(canvas).toHaveAttribute('data-rig-clip', /^(fly|takeoff)$/);
+  await expect(canvas).toHaveAttribute('data-foot-contact', '0.000');
   await map.press('f');
   await expect(map).toHaveAttribute('data-flight', 'false');
   await tick(page, 5000);
   await expect.poll(() => count('data-flight-trail')).toBe(0);
+  await expect(canvas).toHaveAttribute('data-rig-clip', /^(idle|walk|rest)$/);
+  await expect(canvas).toHaveAttribute('data-foot-contact', '1.000');
+  await expect.poll(() => count('data-foot-error')).toBeLessThan(0.04);
 });
