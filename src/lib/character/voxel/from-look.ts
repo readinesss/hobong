@@ -62,10 +62,11 @@ export function voxelInput(
   const items: VoxelItem[] = [];
   const halos: [Uint8Array, number, number][] = [];
   const medal = seniorMedalSprite(look.seniorMedal);
-  const parts = [...look.parts, ...(medal ? [{ sprite: medal.name }] : [])];
+  const parts: Look['parts'] = [...look.parts, ...(medal ? [{ sprite: medal.name }] : [])];
   for (const part of parts) {
     if (part.animated || part.sprite === shadow) continue;
-    const raw = part.sprite === medal?.name ? medal : src.getSprite(fittedSpriteName(look.form.id, part.sprite));
+    const raw =
+      part.sprite === medal?.name ? medal : src.getSprite(fittedSpriteName(look.form.id, part.sprite));
     if (!raw) continue;
     const sprite = skinSprite(raw, look.paint.body);
     const st = stamp(sprite, base, part.remap);

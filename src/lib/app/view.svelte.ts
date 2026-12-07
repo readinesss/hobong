@@ -824,18 +824,25 @@ class View {
   handHeld = $derived(holdsOwnProp(characterRules, this.characterLook, this.propOwner));
   nextUnlock = $derived(nextUnlock(characterRules, this.step, this.handHeld));
   seniorMedal = $derived(
-    this.senior.applicable && !this.retired && this.senior.qualifyDate !== null &&
-      this.senior.qualifyDate <= this.today ? seniorMedalRank(this.senior.targetRank) : undefined,
+    this.senior.applicable &&
+      !this.retired &&
+      this.senior.qualifyDate !== null &&
+      this.senior.qualifyDate <= this.today
+      ? seniorMedalRank(this.senior.targetRank)
+      : undefined,
   );
   baseLook = $derived(
-    withSeniorMedal(resolveLook(
-      characterRules,
-      this.formId,
-      this.step,
-      this.mood,
-      this.characterLook,
-      this.propOwner,
-    ), this.seniorMedal),
+    withSeniorMedal(
+      resolveLook(
+        characterRules,
+        this.formId,
+        this.step,
+        this.mood,
+        this.characterLook,
+        this.propOwner,
+      ),
+      this.seniorMedal,
+    ),
   );
   look = $derived(withAdventureEquipment(this.baseLook, worldEquipment.value, characterRules));
   line = $derived.by(() => {

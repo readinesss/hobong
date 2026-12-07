@@ -214,18 +214,23 @@
   const pending = $derived(app.celebration && !app.celebrationRevealed ? app.celebration : null);
   const look = $derived(
     pending
-      ? withSeniorMedal(resolveLook(
-          characterRules,
-          pending.fromForm,
-          pending.fromStep,
-          view.look.mood,
-          view.characterLook,
-          view.propOwner,
-        ), view.seniorMedal)
+      ? withSeniorMedal(
+          resolveLook(
+            characterRules,
+            pending.fromForm,
+            pending.fromStep,
+            view.look.mood,
+            view.characterLook,
+            view.propOwner,
+          ),
+          view.seniorMedal,
+        )
       : view.look,
   );
   const shownStep = $derived(pending ? pending.fromStep : view.step);
-  const glasses = $derived(itemsAt(characterRules, shownStep).find((item) => item.id === 'glasses'));
+  const glasses = $derived(
+    itemsAt(characterRules, shownStep).find((item) => item.id === 'glasses'),
+  );
   const hasGlasses = $derived(!!glasses);
   function toggleGlasses() {
     const next = { ...view.characterLook };
@@ -295,13 +300,20 @@
         </button>
       </div>
       {#if seniorEligible}
-        <button type="button" class="btn small" aria-label="대우공무원" aria-expanded={seniorNotice} onclick={() => (seniorNotice = !seniorNotice)}>
+        <button
+          type="button"
+          class="btn small"
+          aria-label="대우공무원"
+          aria-expanded={seniorNotice}
+          onclick={() => (seniorNotice = !seniorNotice)}
+        >
           {view.seniorMedal ? `${view.seniorMedal}급 대우 메달` : '대우공무원 안내'}
         </button>
       {/if}
       {#if seniorEligible && seniorNotice}
         <p class="cap" role="status">
-          {view.seniorMedal ? `${view.seniorMedal}급 대우공무원` : '대우공무원'} · 근무기간 요건 충족. 실제 선발 여부는 인사기록을 확인해 주세요.
+          {view.seniorMedal ? `${view.seniorMedal}급 대우공무원` : '대우공무원'} · 근무기간 요건 충족. 실제
+          선발 여부는 인사기록을 확인해 주세요.
         </p>
       {/if}
     </div>
@@ -350,7 +362,9 @@
         </p>
         <p class="cap muted">{look.form.blurb}</p>
         {#if hasGlasses}
-          <p class="cap muted">{glasses?.minStep}호봉 성장 선물 · {glasses?.blurb} 마음에 드는 모습으로 언제든 바꿀 수 있어요.</p>
+          <p class="cap muted">
+            {glasses?.minStep}호봉 성장 선물 · {glasses?.blurb} 마음에 드는 모습으로 언제든 바꿀 수 있어요.
+          </p>
           <button type="button" class="btn small" onclick={toggleGlasses}>
             {view.characterLook.glassesOff ? '안경 다시 쓰기' : '안경 벗기'}
           </button>
