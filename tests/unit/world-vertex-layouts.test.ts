@@ -5,7 +5,10 @@ function fixture(fail = false) {
   const first = {} as WebGLVertexArrayObjectOES;
   const second = {} as WebGLVertexArrayObjectOES;
   const ext = {
-    createVertexArrayOES: vi.fn().mockReturnValueOnce(first).mockReturnValueOnce(fail ? null : second),
+    createVertexArrayOES: vi
+      .fn()
+      .mockReturnValueOnce(first)
+      .mockReturnValueOnce(fail ? null : second),
     bindVertexArrayOES: vi.fn(),
     deleteVertexArrayOES: vi.fn(),
   };
@@ -23,7 +26,8 @@ function fixture(fail = false) {
     stride: 24,
     attributes: [[0, 0], [1, 12]] as [number, number][],
   }));
-  return { gl, context: gl as unknown as WebGLRenderingContext, ext, specs, buffers, first, second };
+  const context = gl as unknown as WebGLRenderingContext;
+  return { gl, context, ext, specs, buffers, first, second };
 }
 
 describe('optional WebGL vertex layouts', () => {
