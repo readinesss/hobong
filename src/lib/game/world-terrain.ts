@@ -110,16 +110,37 @@ export function worldSceneTerrain(season: Season, life: WorldLife | null): Mesh 
 
 /** Branch tops and ridge rock tops are the exact contact plane in the simulation. */
 export function landingSiteMesh(): Mesh {
-  const blocks: Block[] = [];
+  const out: number[] = [];
+  function tri(a: V, b: V, c: V, hex: string, shade = 1) {
+    const rgb = colorOf(hex).map(v => v * shade);
+    for (const p of [a,b,c]) out.push(...p,...rgb);
+  }
   for (const site of BRANCH_SITES) {
     const x = site.x + 0.5;
     const y = site.y + 0.5;
     const trunk = site.tree!.x + 0.5;
-    blocks.push({ x: x - 0.38, y: y - 0.26, z: site.top - 0.24, w: trunk-x+0.44, d: 0.52, h: 0.24, color: '#856345' });
-    blocks.push({ x: x + 0.28, y: y - 0.11, z: site.top - 0.52, w: trunk-x-0.12, d: 0.22, h: 0.28, color: '#78563d' });
+    // Octagonal tapered wooden cross section; the top is a real flat grip surface.
+    const shape = [[-0.25,0],[0.25,0],[0.36,-0.08],[0.36,-0.23],[0.23,-0.31],[-0.23,-0.31],[-0.36,-0.23],[-0.36,-0.08]];
+    const ring = (px: number, scale: number): V[] => shape.map(([dy,dz]) => [px,y+dy!*scale,site.top+dz!*scale]);
+    const a=ring(x-0.42,1), b=ring(trunk+0.12,1.25);
+    for (let j=0;j<a.length;j+=1) {
+      const k=(j+1)%a.length;
+      const tint=j===0?1:j===1||j===7?0.88:0.73;
+      tri(a[j]!,a[k]!,b[j]!,'#91704c',tint);
+      tri(a[k]!,b[k]!,b[j]!,'#91704c',tint);
+      tri([x-0.42,y,site.top-0.14],a[k]!,a[j]!,'#b08a5e',0.95);
+    }
   }
   for (const site of MOUNTAIN_SITES) {
-    blocks.push({ x: site.x - 0.3, y: site.y - 0.3, z: site.top - 2.5, w: 1.6, d: 1.6, h: 2.5, color: '#777e76' });
+    const x=site.x+0.5,y=site.y+0.5;
+    const ring=(j:number,r:number,z:number):V=>[x+Math.cos(j*Math.PI/4)*r,y+Math.sin(j*Math.PI/4)*r,z];
+    for (let j=0;j<8;j+=1) {
+      const a=ring(j,0.9,site.top),b=ring(j+1,0.9,site.top);
+      const c=ring(j,1.4,site.top-3.2),d=ring(j+1,1.4,site.top-3.2);
+      tri([x,y,site.top],a,b,'#90988d');
+      tri(a,c,b,'#788078',0.88+(j%3)*0.04);
+      tri(b,c,d,'#788078',0.88+(j%3)*0.04);
+    }
   }
-  return meshBlocks(blocks);
+  return Float32Array.from(out);
 }

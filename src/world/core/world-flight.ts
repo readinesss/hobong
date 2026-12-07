@@ -142,7 +142,7 @@ function landingFloor(p: Point) {
 export function planLanding(air: AirState, direction: Point): LandingPlan | null {
   if (![air.x, air.y, air.altitude, direction.x, direction.y].every(Number.isFinite)) return null;
   const speed = Math.hypot(air.vx ?? 0, air.vy ?? 0);
-  const course = speed > 0.2 ? Math.atan2(air.vy!, air.vx!) : Math.atan2(direction.y, direction.x);
+  const course = speed > 0.2 ? Math.atan2(air.vy ?? 0, air.vx ?? 0) : Math.atan2(direction.y, direction.x);
   const reach = Math.min(13, Math.max(2, air.altitude * 0.35 + speed * 0.45));
   const candidates: Point[] = [];
   for (const turn of [0, 0.4, -0.4, 0.8, -0.8, 1.57, -1.57, Math.PI]) {
@@ -191,6 +191,7 @@ export function planLanding(air: AirState, direction: Point): LandingPlan | null
 export function planElevatedLanding(air: AirState): LandingPlan | null {
   const site = siteNear(air, air.altitude, !!air.expedition);
   if (!site || air.altitude < flightFloor(air, !!air.expedition) - 0.001) return null;
+  if (Math.hypot(air.vx ?? 0, air.vy ?? 0) > 1.2) return null;
   const target = { x: site.x, y: site.y };
   return { start: { ...air }, target, floor: site.top + 0.02, seconds: Math.max(0.8, (air.altitude-site.top)*0.4), site };
 }

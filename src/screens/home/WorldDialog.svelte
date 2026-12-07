@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount, type Snippet } from 'svelte';
-  import { siteNear, type LandingSite } from '../../world/core/landing-sites.ts';
+  import { MOUNTAIN_SITES, siteNear, type LandingSite } from '../../world/core/landing-sites.ts';
   import {
     readLocalWeather,
     weatherKind,
@@ -443,7 +443,7 @@
       !placeAt(point),
   );
   let message = $state('바람의 둥지에 도착했어요. 함께 산책해요!');
-  const place = $derived(placeAt(point));
+  const place = $derived(support ? undefined : placeAt(point));
   const cameraX = $derived(cameraOffset(point.x, WORLD_WIDTH, zoom));
   const cameraY = $derived(cameraOffset(point.y, WORLD_HEIGHT, zoom));
   const actionLabel = $derived(
@@ -878,6 +878,7 @@
   }
   function toggleFlight(free = false) {
     if (indoors) return;
+    if (support) free = true;
     automatic = false;
     target = null;
     resting = false;
@@ -902,7 +903,7 @@
   async function activity(action: WorldActivity, line: string) {
     automatic = false;
     target = null;
-    if (flight) return;
+    if (flight || support) return;
     if (
       await commit({
         kind: 'edit',
@@ -912,7 +913,7 @@
       message = line;
   }
   async function collectAdventure(id: string, trace: number[]) {
-    if (flight || indoors || !place) return false;
+    if (support || flight || indoors || !place) return false;
     const location = place.id;
     let found = false;
     const saved = await commit({
@@ -1258,7 +1259,7 @@
       data-support={support?.id ?? 'ground'}
       data-expedition={expedition}
       data-jump-height={jumpHeight}
-      data-altitude={air?.altitude ?? 0}
+      data-altitude={air?.altitude ?? support?.top ?? 0}
       data-season={season}
       data-voxel={voxel}
       data-indoors={indoors}
@@ -1386,7 +1387,11 @@
         </span>
         <span class="scene-mode">
           {support ? support.name + ' 휴식' : flight ? '비행 중' : resting ? '휴식 중' : '탐험 중'}
-          {air ? ' · ' + air.altitude.toFixed(1) + 'm' : ''}
+          {air ? ' · ' + air.altitude.toFixed(1) + 'm' : support ? ' · ' + support.top.toFixed(1) + 'm' : ''}
+          {#if air && expedition}
+            {@const ridge = MOUNTAIN_SITES.reduce((a,b) => Math.hypot(a.x-air!.x,a.y-air!.y) <= Math.hypot(b.x-air!.x,b.y-air!.y) ? a : b)}
+            <small>{ridge.name} · {Math.round(Math.hypot(ridge.x-air.x,ridge.y-air.y))}m · x {ridge.x.toFixed(1)} / y {ridge.y.toFixed(1)}</small>
+          {/if}
         </span>
       </span>
       {#if !indoors}
