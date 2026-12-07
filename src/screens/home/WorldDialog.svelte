@@ -1,5 +1,11 @@
 <script lang="ts">
   import { onMount, type Snippet } from 'svelte';
+  import {
+    readLocalWeather,
+    weatherKind,
+    weatherNames,
+    type LocalWeather,
+  } from '../../world/render/weather.ts';
   import { createFixedLoop, TICK_SECONDS } from '../../world/core/loop.ts';
   import { stepGround, stepAir } from '../../world/core/actions.ts';
   import { createClimbInput, createDirectionInput } from '../../world/core/input.ts';
@@ -116,6 +122,25 @@
   let affection = $state(0);
   let affectionTimer: ReturnType<typeof setTimeout> | undefined;
   let night = $state(false);
+  let liveWeather = $state(false);
+  let weather = $state<LocalWeather | null>(null);
+  let weatherLoading = $state(false);
+  let weatherError = $state(false);
+  const weatherType = $derived(weather ? weatherKind(weather.code) : 'clear');
+
+  function requestWeather() {
+    if (!liveWeather || weatherLoading) return;
+    weatherLoading = true;
+    weatherError = false;
+    window.dispatchEvent(new CustomEvent('hobong-weather-request'));
+  }
+
+  function disableWeather() {
+    weather = null;
+    weatherLoading = false;
+    weatherError = false;
+    window.dispatchEvent(new CustomEvent('hobong-weather-disable'));
+  }
   const fullView = true;
   let menuOpen = $state(false);
   let nativeFull = $state(false);
@@ -371,6 +396,16 @@
   ] as const;
 
   onMount(() => {
+    liveWeather = document.documentElement.dataset.liveWeather === 'true';
+    function weatherResult(event: Event) {
+      const next = readLocalWeather((event as CustomEvent<unknown>).detail);
+      weatherLoading = false;
+      weatherError = !next;
+      weather = next;
+      if (next) night = !next.isDay;
+    }
+    window.addEventListener('hobong-weather-data', weatherResult);
+    window.dispatchEvent(new CustomEvent('hobong-weather-active', { detail: true }));
     arriving = arrival;
     const arrivalTimer = window.setTimeout(() => (arriving = false), 1300);
     document.addEventListener('fullscreenchange', fullscreenChanged);
@@ -483,6 +518,8 @@
       resting = false;
     }, 420);
     return () => {
+      window.dispatchEvent(new CustomEvent('hobong-weather-active', { detail: false }));
+      window.removeEventListener('hobong-weather-data', weatherResult);
       window.removeEventListener('storage', sync);
       window.removeEventListener('focus', refreshVisible);
       window.removeEventListener('pageshow', refreshVisible);
@@ -977,6 +1014,14 @@
           </span>
         </span>
       {/if}
+      {#if weather && !indoors}
+        <span
+          class="weather-veil"
+          data-weather={weatherType}
+          style:--cloud={weather.cloud / 100}
+          aria-hidden="true"
+        ></span>
+      {/if}
       <span class="scene-hud" aria-hidden="true">
         <span class="scene-location">
           {indoors ? '우리 집 안' : (place?.name ?? '바람의 마을')}
@@ -1032,6 +1077,22 @@
       >
         🎒 가방 {inventory.owned.length}
       </button>
+    </div>
+    <div class="weather-panel" aria-label="현지 날씨">
+      {#if weather}
+        <button type="button" class="game-chip" onclick={requestWeather}>
+          {weatherNames[weatherType]} · {Math.round(weather.temperature)}°C
+        </button>
+        <small>Open-Meteo · {new Date(weather.updated).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</small>
+        <button type="button" class="game-chip" onclick={disableWeather}>연동 끄기</button>
+      {:else if liveWeather}
+        <button type="button" class="game-chip" disabled={weatherLoading} onclick={requestWeather}>
+          {weatherLoading ? '날씨 확인 중…' : weatherError ? '날씨 다시 연결' : '현지 날씨 연결'}
+        </button>
+        <small>{weatherError ? '위치 권한 또는 연결을 확인해 주세요.' : '동의 시 대략적인 위치로 조회'}</small>
+      {:else}
+        <small>월드 날씨 · {night ? '밤' : '맑음'} (오프라인)</small>
+      {/if}
     </div>
     <button
       type="button"
@@ -1435,6 +1496,50 @@
     top: calc(66px + env(safe-area-inset-top));
     right: calc(12px + env(safe-area-inset-right));
     width: clamp(85px, 16vw, 150px);
+  }
+  .weather-panel {
+    position: absolute;
+    z-index: 4;
+    top: calc(66px + env(safe-area-inset-top));
+    left: calc(12px + env(safe-area-inset-left));
+    display: grid;
+    justify-items: start;
+    gap: 4px;
+    max-width: 42%;
+    color: white;
+    text-shadow: 0 1px 4px #203528;
+  }
+  .weather-panel small {
+    font-size: 10px;
+    background: #203e38c9;
+    border-radius: 8px;
+    padding: 3px 6px;
+  }
+  .weather-veil {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: rgb(90 100 120 / calc(var(--cloud) * 0.22));
+  }
+  .weather-veil[data-weather='fog'] {
+    background: #d6dce67a;
+  }
+  .weather-veil[data-weather='rain'],
+  .weather-veil[data-weather='storm'] {
+    background: repeating-linear-gradient(110deg, transparent 0 28px, #d7ebff63 29px 30px, transparent 31px 52px), #53657a40;
+    background-size: 100px 120px;
+    animation: weather-fall 0.65s linear infinite;
+  }
+  .weather-veil[data-weather='snow'] {
+    background: radial-gradient(circle, #fff9 1.5px, transparent 2.5px), #d4e4f12b;
+    background-size: 27px 37px;
+    animation: weather-fall 3s linear infinite;
+  }
+  @keyframes weather-fall {
+    to { background-position: 27px 120px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .weather-veil { animation: none !important; }
   }
   .game-top {
     position: absolute;
