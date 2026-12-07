@@ -50,7 +50,7 @@ jobs:
             const version = process.env.RENDER_VERSION!;
             const rows: Record<string, unknown>[] = [];
             await page.emulateMedia({ reducedMotion: 'no-preference' });
-            await page.setViewportSize({ width: 1280, height: 900 });
+            await page.setViewportSize({ width: 960, height: 540 });
             const seed = JSON.parse(fixture('backup-v7.json'));
             seed.data.settings.reduceMotion = false;
             seed.data.profile.rank = '5';
@@ -81,12 +81,14 @@ jobs:
             };
             try {
               await capture('initial');
+              rows.push({label:'appearance',dto:await page.evaluate(()=>localStorage.getItem('hobong.appearance.v1'))});
               await menu.click();
               await expect(menuPanel).toBeVisible({timeout:5000});
               await capture('menu-open');
               const travel = page.getByLabel('목적지 길 안내');
               await expect(travel).toBeVisible({timeout:5000});
-              await travel.selectOption('place.bridge', {timeout:5000});
+              await expect(travel.locator('option[value="bridge"]')).toHaveText('물결 다리');
+              await travel.selectOption('bridge', {timeout:5000});
               await page.getByRole('button', {name:'게임 계속', exact:true}).click();
               await expect(menuPanel).toBeHidden({timeout:5000});
               for(let i=0;i<30;i++){
@@ -101,7 +103,7 @@ jobs:
               await page.getByRole('button',{name:'호봉이 가까이 보기',exact:true}).click();
               await page.getByRole('button',{name:'게임 계속',exact:true}).click();
               await expect(menuPanel).toBeHidden({timeout:5000});
-              await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1500));
+              await page.clock.pauseAt(await page.evaluate(() => Date.now() + 5000));
               await tick(page,500);
               await map.focus();
               await capture('bridge-ground');
