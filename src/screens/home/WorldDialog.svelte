@@ -330,6 +330,7 @@
   }
   let drag: { x: number; y: number; yaw: number; pitch: number; pointer: number } | null = null;
   let skipClick = false;
+  let orbiting = $state(false);
   let automatic = $state(false);
   let destination = 0;
   const seasonNames = { spring: '봄', summer: '여름', autumn: '가을', winter: '겨울' };
@@ -494,6 +495,7 @@
     stopStick();
     if (drag) skipClick = true;
     drag = null;
+    orbiting = false;
     releaseCaptures();
     nextWalkAt = 0;
     movementLoop.reset(performance.now());
@@ -692,13 +694,17 @@
     const dy = event.clientY - drag.y;
     if (Math.hypot(delta, dy) > 5) skipClick = true;
     if (skipClick) {
+      orbiting = true;
       yaw = (((drag.yaw - delta / 110) % 4) + 4) % 4;
       pitchOffset = Math.max(air ? -1.15 : -0.46, Math.min(0.38, drag.pitch + dy / 340));
     }
   }
   function endOrbit(event: PointerEvent) {
     forgetCapture(event);
-    if (drag?.pointer === event.pointerId) drag = null;
+    if (drag?.pointer === event.pointerId) {
+      drag = null;
+      orbiting = false;
+    }
   }
   function mapClick(event: MouseEvent) {
     if (skipClick) {
@@ -868,6 +874,7 @@
           {resting}
           {yaw}
           {pitchOffset}
+          cameraDirect={orbiting}
           {quality}
           onCameraAngle={reportCameraAngle}
           {zoom}
