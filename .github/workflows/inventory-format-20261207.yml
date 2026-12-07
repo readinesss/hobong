@@ -1,0 +1,37 @@
+name: Inventory exact formatter diagnostic
+on:
+  push:
+    branches: [chatgpt/diag-inventory-format-20261207]
+    paths: [.github/workflows/inventory-format-20261207.yml]
+permissions:
+  contents: read
+jobs:
+  format:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: 983940be14b70c8334af75ae0919fbe201b7c547
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      - run: npm ci
+      - name: Format changed files and emit exact replacements
+        run: |
+          set -euo pipefail
+          git diff --name-only -z 7446cbb994b2e33089ee0579c5bcc1bf05bed998 HEAD | xargs -0 npx prettier --write --ignore-unknown
+          node --input-type=module <<'JS'
+          import { execFileSync } from 'node:child_process';
+          import { readFileSync } from 'node:fs';
+          const files=execFileSync('git',['diff','--name-only','-z'],{encoding:'utf8'}).split('\0').filter(Boolean);
+          for(const file of files) {
+            const content=readFileSync(file,'utf8');
+            for(let i=0;i<content.length;i+=1800) console.log('FMT '+JSON.stringify([file,i,content.slice(i,i+1800)]));
+          }
+          console.log('FMT_END '+files.length);
+          JS
+      - run: npm run format:check
+      - run: npm run check
