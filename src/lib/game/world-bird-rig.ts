@@ -854,10 +854,12 @@ export function blinkWeight(time: number): number {
 }
 
 /** A smooth flap/glide rhythm; takeoff keeps full wing power and landing spreads wings. */
-export function flightRhythm(time: number) {
+export function flightRhythm(time: number, forwardFlight = 1) {
   const t = Number.isFinite(time) ? time : 0;
   const cycle = ((t % 4.8) + 4.8) % 4.8;
+  const forward = Number.isFinite(forwardFlight) ? Math.max(0, Math.min(1, forwardFlight)) : 1;
   const glide =
+    smooth(forward) *
     smooth(Math.max(0, Math.min(1, (cycle - 1.8) / 0.65))) *
     smooth(Math.max(0, Math.min(1, (4.55 - cycle) / 0.65)));
   return { glide, power: 1 - glide * 0.88 };
@@ -1066,7 +1068,7 @@ function plantedRotation(r: M, contact: number): M {
 export function boneTransforms(rig: BirdRig, pose: RigPose): Transform[] {
   const transforms: Transform[] = [];
   const flightTime = pose.time * rig.motion.flightRate;
-  const rhythm = flightRhythm(flightTime);
+  const rhythm = flightRhythm(flightTime, pose.forwardFlight);
   const rootHeight = (clip: Clip) => {
     if (clip === 'walk') {
       const phase = pose.stridePhase ?? pose.time * 9;
@@ -1103,7 +1105,7 @@ export function boneTransforms(rig: BirdRig, pose: RigPose): Transform[] {
         ? Math.max(0, Math.min(1, pose.forwardFlight!))
         : 1;
       if (name === 'body') a[0] -= forward * (0.38 + rhythm.glide * 0.38);
-      if (name === 'head') a[0] += forward * (0.2 + rhythm.glide * 0.25);
+      if (name === 'head') a[0] += forward * (0.43 + rhythm.glide * 0.27);
     }
     if (name === 'head') {
       a[0] -= delight * 0.12;
@@ -1114,7 +1116,7 @@ export function boneTransforms(rig: BirdRig, pose: RigPose): Transform[] {
         a[0] += Math.max(-0.12, Math.min(0.12, pitch));
       }
     }
-    if (name.startsWith('shoulder') && delight > 0) {
+    if (name.startsWith('shoulder') && delight > 0 && !airborne && clip !== 'land') {
       const side = name.endsWith('L') ? -1 : 1;
       a[1] = a[1] * (1 - delight) + side * Math.sin(pose.time * 15) * 0.45 * delight;
     }
