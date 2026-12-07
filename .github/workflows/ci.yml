@@ -37,7 +37,7 @@ jobs:
           import { resolveLook } from './src/lib/character/look.ts';
           const q = new URLSearchParams(location.search);
           const site = [...BRANCH_SITES, ...MOUNTAIN_SITES][Number(q.get('site')) || 0]!;
-          const form = characterRules.forms[Number(q.get('form')) || 2]!;
+          const form = characterRules.forms[Number(q.get('form') ?? 2)]!;
           mount(WorldThreeScene, {
             target: document.getElementById('scene')!,
             props: {
