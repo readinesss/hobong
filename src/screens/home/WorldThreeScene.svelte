@@ -502,10 +502,13 @@
           heading: residentHeading,
         };
       }
-      if (reduced || inRoom) trails.clear();
-      else if (inFlight && (moved || moving))
+      if (reduced || inRoom) {
+        trails.clear();
+      } else if (inFlight && !relocated) {
         trails.fly([x + 0.5, y + 0.5, height + 0.32], heading, now);
-      else if (!inFlight) trails.stopFlight();
+      } else if (!inFlight) {
+        trails.stopFlight();
+      }
       const marks = trails.mesh(now);
       engine.trails?.(marks.feet, marks.clouds);
       engine.draw(
@@ -538,6 +541,7 @@
           !overview ||
           emotional ||
           residentUnsettled ||
+          trails.visible ||
           (previousClip !== clip && now - clipStarted < 220))
       )
         frame = requestAnimationFrame(draw);

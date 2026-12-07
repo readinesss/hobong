@@ -291,10 +291,17 @@ export function createBirdRig(look: Look, palette: readonly string[]): BirdRig {
   }
   let plumageTriangleCount = 0;
   /** Closed, tapered feather with a raised central rachis and shaded vanes. */
-  function detailFeather(root: V, tip: V, outward: V, width: number, rgb: V, bone: Joint) {
-    const axis = unit(sub(tip, root));
-    const across = unit(cross(axis, outward));
-    const ridge = unit(cross(across, axis));
+  function detailFeather(
+    root: V,
+    tip: V,
+    outward: V,
+    width: number,
+    rgb: V,
+    bone: Joint,
+    bend?: V,
+  ) {
+    const chord = sub(tip, root);
+    const axis = unit(chord);
     const start = vertices.length;
     const joint = index(bone);
     const vertex = (p: V, n: V, tint: number) => {
@@ -306,7 +313,12 @@ export function createBirdRig(look: Look, palette: readonly string[]): BirdRig {
       [0.48, 1],
       [0.76, 0.56],
     ] as const) {
-      const center = mix(root, tip, t);
+      const tangent = bend ? unit(add(chord, bend.map((v) => v * (1 - 2 * t)) as V)) : axis;
+      const across = unit(cross(tangent, outward));
+      const ridge = unit(cross(across, tangent));
+      const center = bend
+        ? add(mix(root, tip, t), bend.map((v) => v * t * (1 - t)) as V)
+        : mix(root, tip, t);
       for (const [direction, thickness, tint] of [
         [ridge, 0.45, 1],
         [across, 1, 0.76],
@@ -473,7 +485,20 @@ export function createBirdRig(look: Look, palette: readonly string[]): BirdRig {
     const face = 0.025 + 0.235 * size * Math.sqrt(1 - (x / 0.255) ** 2 - (0.15 / 0.24) ** 2);
     ellipsoid([x * size, face, headZ + 0.15 * size], [0.023, 0.024, 0.052], shade, 'head');
   }
-  if (stage > 0) {
+  if (stage === 4) {
+    // A swept crown of separate long feathers, not another round comb.
+    for (const side of [-1, 0, 1]) {
+      detailFeather(
+        [side * 0.045, 0.01, headZ + 0.21 * size],
+        [side * 0.13, -0.15 - (1 - Math.abs(side)) * 0.09, headZ + 0.39 * size],
+        [0, 1, 0],
+        0.048,
+        side === 0 ? crest : mix(crest, feather, 0.36),
+        'crest',
+        [side * 0.045, 0.18, 0.18],
+      );
+    }
+  } else if (stage > 0) {
     const count = stage === 1 ? 1 : stage === 2 ? 2 : 3;
     for (let i = 0; i < count; i += 1) {
       ellipsoid(
@@ -635,16 +660,29 @@ export function createBirdRig(look: Look, palette: readonly string[]): BirdRig {
       const offset = i - (count - 1) / 2;
       const ink = stage === 4 ? [2, 4, 7, 10, 9][i]! : 9;
       const phoenix = stage === 4;
-      const length = phoenix ? 0.42 - Math.abs(offset) * 0.065 : 0.23;
-      const lift = phoenix ? Math.abs(offset) * 0.035 : 0;
-      ellipsoid(
-        [offset * 0.085 * shape.tailSpread, -0.3 - (phoenix ? 0.04 : 0), bodyZ + 0.02 + lift],
-        [phoenix ? 0.09 : 0.105, length, 0.04],
-        color(look.paint.plume[ink] ?? ink),
-        ('tail' + (stage === 4 ? i : i + 1)) as Joint,
-        undefined,
-        { axis: 1, sign: -1 },
-      );
+      const joint = ('tail' + (phoenix ? i : i + 1)) as Joint;
+      const rgb = color(look.paint.plume[ink] ?? ink);
+      if (phoenix) {
+        // Long fan: central plume sweeps back, outer plumes lift and flare.
+        detailFeather(
+          [offset * 0.07, -0.19, bodyZ + 0.03],
+          [offset * 0.17, -1.12 + Math.abs(offset) * 0.14, bodyZ + 0.08 + Math.abs(offset) * 0.08],
+          [0, 0, 1],
+          0.108,
+          rgb,
+          joint,
+          [-offset * 0.075, 0, -0.38 + Math.abs(offset) * 0.07],
+        );
+      } else {
+        ellipsoid(
+          [offset * 0.085 * shape.tailSpread, -0.3, bodyZ + 0.02],
+          [0.105, 0.23, 0.04],
+          rgb,
+          joint,
+          undefined,
+          { axis: 1, sign: -1 },
+        );
+      }
     }
   }
   // Staggered back feathers conform to the torso; never cover the face or neckwear.

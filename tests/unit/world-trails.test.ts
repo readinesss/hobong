@@ -31,3 +31,18 @@ describe('world visual trails', () => {
     expect(trails.mesh(0).feet.length).toBe(0);
   });
 });
+
+it('supports vertical flight and shrinks puffs before expiry', () => {
+  const trails = new WorldTrails();
+  trails.fly([1, 2, 3], 0, 0);
+  trails.fly([1, 2, 3.3], 0, 0);
+  expect(trails.visible).toBe(true);
+  const span = (now: number) => {
+    const points = trails.mesh(now).clouds;
+    const xs = [...points].filter((_, i) => i % 6 === 0);
+    return Math.max(...xs) - Math.min(...xs);
+  };
+  expect(span(4190)).toBeLessThan(span(3000));
+  expect(trails.mesh(4200).clouds.length).toBe(0);
+  expect(trails.visible).toBe(false);
+});

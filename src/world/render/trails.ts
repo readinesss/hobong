@@ -1,6 +1,8 @@
 import type { Vec } from '../../lib/game/world-leg-ik.ts';
 import type { Mesh } from '../../lib/game/world-mesh.ts';
 
+const EMPTY = new Float32Array(0);
+
 interface Mark {
   position: Vec;
   heading: number;
@@ -11,6 +13,10 @@ export class WorldTrails {
   private feet: Mark[] = [];
   private clouds: Mark[] = [];
   private lastCloud: Vec | null = null;
+
+  get visible() {
+    return this.feet.length > 0 || this.clouds.length > 0;
+  }
 
   clear() {
     this.feet = [];
@@ -42,6 +48,7 @@ export class WorldTrails {
   }
 
   mesh(now: number): { feet: Mesh; clouds: Mesh } {
+    if (!this.visible) return { feet: EMPTY, clouds: EMPTY };
     this.feet = this.feet.filter((m) => now - m.time < 18000);
     this.clouds = this.clouds.filter((m) => now - m.time < 4200);
     const feet: number[] = [];
@@ -75,11 +82,22 @@ export class WorldTrails {
     for (const mark of this.clouds) {
       const age = Math.max(0, (now - mark.time) / 4200);
       const [x, y, z] = mark.position;
-      const radius = 0.07 + age * 0.17;
+      // Expand and dissipate smoothly rather than disappearing at full size.
+      const fade = Math.min(1, (1 - age) * 4);
+      const radius = (0.07 + age * 0.17) * fade;
       const rise = age * 0.16;
       const c = 0.92 - age * 0.2;
+      const sin = Math.sin(mark.heading);
+      const cos = Math.cos(mark.heading);
       const vertex = (a: number, b: number, d: number) =>
-        clouds.push(x + a * radius, y + b * radius, z + rise + d * radius, c, c, 1);
+        clouds.push(
+          x + (a * cos + b * sin * 1.45) * radius,
+          y + (-a * sin + b * cos * 1.45) * radius,
+          z + rise + d * radius * 0.65,
+          c,
+          c,
+          1,
+        );
       for (let i = 0; i < 6; i += 1) {
         const a = (i * Math.PI) / 3;
         const b = ((i + 1) * Math.PI) / 3;

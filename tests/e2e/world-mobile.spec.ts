@@ -209,3 +209,31 @@ test('모바일 지면 탭은 경로를 따라 이동하고 핀치는 이동 없
   await expect(map).toHaveAttribute('data-world-y', String(tap!.goalY));
   await session.detach();
 });
+
+test('실제 발자국과 수직 비행운이 생기고 착지 후 비행운이 사라진다', async ({ page }) => {
+  test.setTimeout(90000);
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.setViewportSize({ width: 844, height: 390 });
+  const seed = JSON.parse(fixture('backup-v7.json'));
+  seed.data.settings.reduceMotion = false;
+  await openApp(page, { seed: JSON.stringify(seed), hash: 'world' });
+  const map = page.getByRole('button', { name: /^탐험 지도/ });
+  const canvas = map.locator('canvas');
+  await expect(canvas).toHaveAttribute('data-renderer', /^(webgl|canvas)$/);
+  test.skip((await canvas.getAttribute('data-renderer')) !== 'webgl', 'WebGL unavailable');
+  const count = async (name: string) => Number(await canvas.getAttribute(name));
+  await map.focus();
+  await page.keyboard.down('ArrowRight');
+  await tick(page, 1400);
+  await page.keyboard.up('ArrowRight');
+  await expect.poll(() => count('data-footprints')).toBeGreaterThan(0);
+  await map.press('f');
+  await page.keyboard.down('r');
+  await tick(page, 1000);
+  await page.keyboard.up('r');
+  await expect.poll(() => count('data-flight-trail')).toBeGreaterThan(0);
+  await map.press('f');
+  await expect(map).toHaveAttribute('data-flight', 'false');
+  await tick(page, 5000);
+  await expect.poll(() => count('data-flight-trail')).toBe(0);
+});

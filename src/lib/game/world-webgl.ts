@@ -511,8 +511,8 @@ export function createWorldRenderer(canvas: HTMLCanvasElement): WorldRenderer | 
     },
     trails(feet, clouds) {
       if (!disposed) {
-        footCount = upload(footBuffer, feet, true);
-        trailCount = upload(trailBuffer, clouds, true);
+        if (feet.length || footCount) footCount = upload(footBuffer, feet, true);
+        if (clouds.length || trailCount) trailCount = upload(trailBuffer, clouds, true);
       }
     },
     draw(camera, actor, night, time = 0, resident, quality = 1, outdoors = true) {
