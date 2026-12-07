@@ -189,6 +189,8 @@ test('확장된 세계에서 목적지 길 안내와 수동 조작이 함께 작
   await map.press('f');
   await expect(map).toHaveAttribute('data-flight', 'true');
   await map.press('f');
+  await expect(map).toHaveAttribute('data-landing', 'true');
+  await tick(page, 3000);
   await expect(map).toHaveAttribute('data-flight', 'false');
 });
 
@@ -214,6 +216,8 @@ test('3D 그래픽과 연속 비행 조작은 화면 전환 후에도 정상 동
   await tick(page, 600);
   await page.keyboard.up('r');
   await map.press('f');
+  await expect(map).toHaveAttribute('data-landing', 'true');
+  await tick(page, 3000);
   await expect(map).toHaveAttribute('data-flight', 'false');
   await menu(page);
   await page.getByRole('button', { name: '둥지로 돌아가기' }).click();
@@ -236,9 +240,9 @@ test('높은 비행 고도에서 구름층을 지나 안전하게 착지한다',
   await map.press('f');
   await expect(map).toHaveAttribute('data-flight', 'true');
   await page.keyboard.down('r');
-  await tick(page, 8000);
+  await tick(page, 14000);
   await page.keyboard.up('r');
-  await expect(map).toHaveAttribute('data-altitude', '40');
+  await expect(map).toHaveAttribute('data-altitude', '80');
   if (webgl) {
     await tick(page, 120);
     await expect(canvas).toHaveAttribute('data-atmosphere', 'clouds');
@@ -253,6 +257,8 @@ test('높은 비행 고도에서 구름층을 지나 안전하게 착지한다',
     expect(ok).toBe(true);
   }
   await map.press('f');
+  await expect(map).toHaveAttribute('data-landing', 'true');
+  await tick(page, 15000);
   await expect(map).toHaveAttribute('data-flight', 'false');
   await expect(map).toHaveAttribute('data-altitude', '0');
 });

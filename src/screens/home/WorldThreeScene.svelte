@@ -70,6 +70,7 @@
     pitchOffset?: number;
     zoom: number;
     altitude: number;
+    jumpHeight?: number;
     residentPoint: Point;
     residentResting?: boolean;
     residentEngaged?: boolean;
@@ -92,6 +93,7 @@
     pitchOffset = 0,
     zoom,
     altitude,
+    jumpHeight = 0,
     residentPoint,
     residentResting = false,
     residentEngaged = false,
@@ -275,7 +277,7 @@
     const reportFrame = onCameraFrame;
     if (moved) facing = Math.atan2(dx, dy);
     const ground = surfaceHeight(WORLD_MAP[Math.round(goal.y)]?.[Math.round(goal.x)], inRoom);
-    const targetHeight = flying ? altitude : ground + 0.02;
+    const targetHeight = flying ? altitude : ground + 0.02 + jumpHeight;
     const portrait = surfaceSize.height > surfaceSize.width;
     const aerial = flightView(targetHeight);
     const distance = inRoom
@@ -397,13 +399,15 @@
         ? height < targetHeight - 0.35
           ? 'takeoff'
           : 'fly'
-        : clearance > 0.15
-          ? 'land'
-          : isResting
-            ? 'rest'
-            : moving
-              ? 'walk'
-              : 'idle';
+        : jumpHeight > 0.02 && height < targetHeight - 0.02
+          ? 'takeoff'
+          : clearance > 0.15
+            ? 'land'
+            : isResting
+              ? 'rest'
+              : moving
+                ? 'walk'
+                : 'idle';
       if (clip !== desired) {
         previousClip = clip;
         clip = desired;

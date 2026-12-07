@@ -45,10 +45,15 @@
   import WorldJourneyPanel from './WorldJourneyPanel.svelte';
   import {
     airAdvance,
-    airLand,
     airStart,
     airTile,
+    flightPitchRate,
+    MIN_ALTITUDE,
+    planLanding,
+    sampleLanding,
+    stepJump,
     type AirState,
+    type LandingPlan,
   } from '../../lib/game/world-flight.ts';
   import {
     WORLD_MAP,
@@ -359,6 +364,14 @@
   let resting = $state(false);
   let flight = $state<Flight | null>(null);
   let air = $state<AirState | null>(null);
+  let approach = $state<LandingPlan | null>(null);
+  let approachElapsed = 0;
+  let altitudeGoal = $state<number | null>(null);
+  let lastLandingTry = -Infinity;
+  let flightDirection: Point = { x: 1, y: 0 };
+  let jumpHeight = $state(0);
+  let jumpVelocity = 0;
+  let lastJump = -Infinity;
   const directionInput = createDirectionInput();
   let held: Direction[] = [];
   let nextWalkAt = 0;
@@ -509,6 +522,18 @@
       if ((stickId !== null || held.length || air || sceneTouches.size) && orientationChanged())
         return;
       movementLoop.advance(performance.now(), document.hidden, (now) => {
+        if (jumpVelocity || jumpHeight) {
+          const next = stepJump(jumpHeight, jumpVelocity, TICK_SECONDS);
+          jumpHeight = next.height;
+          jumpVelocity = next.velocity;
+        }
+        if (approach) {
+          approachElapsed += TICK_SECONDS;
+          const sample = sampleLanding(approach, approachElapsed);
+          setAirPosition(sample.state);
+          if (sample.done) completeLanding(sample.state);
+          return;
+        }
         if (stickId !== null && !indoors && !flight) {
           const next = stepGround(groundPosition ?? point, stick, inputAngle());
           groundPosition = next.position;
@@ -519,9 +544,9 @@
           return;
         }
         if (air && stickId !== null) {
-          air = stepAir(air, { kind: 'stick', value: stick }, inputAngle(), climbInput.value());
-          const tile = airTile(air);
-          if (tile.x !== point.x || tile.y !== point.y) point = tile;
+          const climb = climbRate(Math.hypot(stick.x, stick.y) > 0.12);
+          setAirPosition(stepAir(air, { kind: 'stick', value: stick }, inputAngle(), climb));
+          checkAutoLanding(climb, now);
           return;
         }
         if (!air) {
@@ -536,11 +561,10 @@
           }
           return;
         }
-        const climb = climbInput.value();
+        const climb = climbRate(held.length > 0);
         if (!held.length && climb === 0 && !air.vx && !air.vy) return;
-        air = stepAir(air, { kind: 'keys', value: held }, inputAngle(), climb);
-        const tile = airTile(air);
-        if (tile.x !== point.x || tile.y !== point.y) point = tile;
+        setAirPosition(stepAir(air, { kind: 'keys', value: held }, inputAngle(), climb));
+        checkAutoLanding(climb, now);
       });
     }, TICK_SECONDS * 1000);
     const residentTimer = window.setInterval(() => {
@@ -619,10 +643,44 @@
     nextWalkAt = 0;
     movementLoop.reset(performance.now());
     climbInput.clear();
-    if (air) air = { ...air, vx: 0, vy: 0 };
+    altitudeGoal = null;
+    if (air && !approach) air = { ...air, vx: 0, vy: 0 };
+  }
+  function setAirPosition(next: AirState) {
+    if (air) {
+      const dx = next.x - air.x;
+      const dy = next.y - air.y;
+      if (Math.hypot(dx, dy) > 0.001) flightDirection = { x: dx, y: dy };
+    }
+    air = next;
+    const tile = airTile(next);
+    if (tile.x !== point.x || tile.y !== point.y) point = tile;
+  }
+  function climbRate(moving: boolean) {
+    if (!air) return 0;
+    const manual = climbInput.value();
+    if (manual) {
+      altitudeGoal = null;
+      return manual;
+    }
+    if (altitudeGoal !== null) {
+      const difference = altitudeGoal - air.altitude;
+      if (Math.abs(difference) < 0.001) {
+        altitudeGoal = null;
+        return 0;
+      }
+      return Math.max(-1, Math.min(1, difference / (6 * TICK_SECONDS)));
+    }
+    return flightPitchRate(pitchOffset, moving);
+  }
+  function checkAutoLanding(climb: number, now: number) {
+    if (air && climb < 0 && air.altitude <= MIN_ALTITUDE + 0.01 && now - lastLandingTry > 500) {
+      lastLandingTry = now;
+      finishFlight();
+    }
   }
   function advanceAir(directions: Direction[], dt: number, rise = 0) {
-    if (!air) return;
+    if (!air || approach) return;
     let next = air;
     let remaining = Math.min(0.15, dt);
     const angle = inputAngle();
@@ -631,9 +689,8 @@
       next = airAdvance(next, directions, step, rise, angle);
       remaining -= step;
     }
-    air = next;
-    const tile = airTile(next);
-    if (tile.x !== point.x || tile.y !== point.y) point = tile;
+    setAirPosition(next);
+    checkAutoLanding(rise, performance.now());
   }
   function applyGround(next: Point) {
     groundPosition = next;
@@ -759,27 +816,69 @@
     release('pointer:' + event.pointerId);
   }
 
-  function finishFlight() {
-    if (!flight) return;
-    groundPosition = null;
-    point = air ? airLand(air) : land(flight);
+  function completeLanding(state: AirState) {
+    point = airTile(state);
+    groundPosition = { x: state.x, y: state.y };
+    approach = null;
     air = null;
     flight = null;
     pitchOffset = Math.max(-0.46, pitchOffset);
     clearInput();
     message = '안전한 땅에 내려왔어요.';
   }
+  function finishFlight() {
+    if (!flight || approach) return;
+    if (air) {
+      const plan = planLanding(air, flightDirection);
+      if (!plan) {
+        altitudeGoal = null;
+        message = '안전하게 내릴 곳을 찾지 못했어요. 열린 지면으로 이동해 주세요.';
+        return;
+      }
+      approach = plan;
+      approachElapsed = 0;
+      clearInput();
+      message = '앞으로 활공하면서 천천히 내려가요.';
+      return;
+    }
+    groundPosition = null;
+    point = land(flight);
+    flight = null;
+    pitchOffset = Math.max(-0.46, pitchOffset);
+    clearInput();
+    message = '안전한 땅에 내려왔어요.';
+  }
+  function jump() {
+    if (indoors || !voxel || flight || menuOpen || bagOpen) return;
+    const now = performance.now();
+    if (now - lastJump <= 320) {
+      lastJump = -Infinity;
+      toggleFlight(true);
+      return;
+    }
+    lastJump = now;
+    if (jumpHeight > 0) return;
+    jumpVelocity = 3.8;
+    jumpHeight = 0.001;
+    resting = false;
+  }
   function toggleFlight(free = false) {
     if (indoors) return;
     automatic = false;
     target = null;
     resting = false;
-    clearInput();
     if (flight) finishFlight();
     else {
+      clearInput();
+      jumpHeight = 0;
+      jumpVelocity = 0;
+      lastJump = -Infinity;
       flight = takeOff(point, free);
       if (flight) {
-        if (free) air = airStart(point);
+        if (free) {
+          air = airStart(groundPosition ?? point);
+          flightDirection = screenVector(['up'], inputAngle());
+        }
         message = free ? '자유 비행을 시작해요. 원할 때 착지해요.' : '이륙! 다섯 칸을 활공해요.';
       }
     }
@@ -1007,6 +1106,11 @@
   function keys(event: KeyboardEvent) {
     if (event.ctrlKey || event.altKey || event.metaKey || event.isComposing) return;
     const key = event.key.toLowerCase();
+    if (event.code === 'Space' && voxel && !indoors && !flight) {
+      event.preventDefault();
+      if (!event.repeat) jump();
+      return;
+    }
     if (key === 'f' || key === 'ㄹ') {
       event.preventDefault();
       if (!event.repeat) toggleFlight(true);
@@ -1104,6 +1208,10 @@
     point = { ...SPAWN };
     flight = null;
     air = null;
+    approach = null;
+    jumpHeight = 0;
+    jumpVelocity = 0;
+    lastJump = -Infinity;
     clearInput();
     automatic = false;
     resting = false;
@@ -1127,6 +1235,8 @@
       data-world-x={point.x}
       data-world-y={point.y}
       data-flight={flight !== null}
+      data-landing={approach !== null}
+      data-jump-height={jumpHeight}
       data-altitude={air?.altitude ?? 0}
       data-season={season}
       data-voxel={voxel}
@@ -1155,6 +1265,7 @@
           look={adventureLook}
           point={air ?? groundPosition ?? point}
           altitude={air?.altitude ?? 1.7}
+          {jumpHeight}
           {residentPoint}
           residentResting={residentActivity === '강가에서 휴식'}
           residentEngaged={resident && flight === null}
@@ -1342,16 +1453,14 @@
       {#if air}
         <AltitudeControls
           altitude={air.altitude}
-          onpress={(event, sign) => {
-            capture(event);
-            climbInput.press('pointer:' + event.pointerId, sign);
+          target={altitudeGoal}
+          landing={approach !== null}
+          onaltitude={(value) => {
+            altitudeGoal = value;
           }}
-          onrelease={(event) => {
-            forgetCapture(event);
-            climbInput.release('pointer:' + event.pointerId);
-          }}
-          onstep={(sign) => advanceAir([], 0.05, sign * 5)}
         />
+      {:else if voxel && !indoors}
+        <button type="button" class="game-action" onclick={jump}>점프</button>
       {/if}
       <button
         type="button"
@@ -1359,10 +1468,10 @@
         disabled={indoors}
         onclick={() => toggleFlight(true)}
       >
-        {flight ? '착지 (F)' : '비행 (F)'}
+        {approach ? '착륙 중' : flight ? '착지 (F)' : '비행 (F)'}
       </button>
       <button type="button" class="game-action action-main" onclick={interact}>
-        {flight ? '내려가기' : '교감 (E)'}
+        {approach ? '활공 착륙 중' : flight ? '내려가기' : '교감 (E)'}
       </button>
       {#if voxel && place?.id === 'home' && !flight && !menuOpen}
         <button type="button" class="game-chip" onclick={toggleRoom}>
@@ -1480,12 +1589,13 @@
         <span class="cap muted">계절 풍경 {scenery?.length ?? 0}/{SCENERY_IDS.length}</span>
       </div>
       <p class="cap muted">
-        {voxel ? '화면 기준 이동' : '지도 기준 이동'} · WASD·방향키 / F 비행·착지 / E 교감 / Q 또는 마우스
-        드래그 회전 · 터치 화면은 좌우로 밀어 회전
+        {voxel ? '화면 기준 이동' : '지도 기준 이동'} · WASD·방향키 / Space 점프(두 번 이륙) / F 비행·착지
+        / E 교감 / Q 또는 마우스 드래그 회전
       </p>
       {#if air}
         <p class="cap muted">
-          고도 2.8m 이상이면 마을 안의 나무 위를 날 수 있어요. 경계 밖으로는 나갈 수 없어요.
+          고도 슬라이더 또는 R/V로 상승·하강해요. 이동하며 카메라를 위로 기울이면 상승, 아래로
+          기울이면 하강해요. 낮게 내려오면 안전한 곳에 자동 착륙해요.
         </p>
       {/if}
       <label class="row travel-select">
