@@ -1,0 +1,37 @@
+name: Albongi integrated focused browser verification
+on:
+  push:
+    branches: [chatgpt/diag-albongi-integration-20261207]
+    paths: [.github/workflows/albongi-integrated-focus.yml]
+permissions:
+  contents: read
+jobs:
+  focus:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: 8fb030145307a5d1d77a977f1a3331d5e1215a5b
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      - run: npm ci
+      - run: npm run build
+      - run: npx playwright install --with-deps ${{ matrix.browser }}
+      - name: Actual inventory, startup, hatch and responsive regressions
+        env:
+          E2E_BROWSERS: ${{ matrix.browser }}
+        run: npx playwright test tests/e2e/world-inventory.spec.ts tests/e2e/responsive.spec.ts tests/e2e/life.spec.ts tests/e2e/onboarding.spec.ts --grep 'world inventory|spirit hunt|can collect|360px: 인턴|직접 시작과 재방문|부화' --workers=2 --retries=0
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: albongi-focus-${{ matrix.browser }}
+          path: |
+            playwright-report/
+            test-results/
