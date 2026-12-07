@@ -7,6 +7,8 @@
 import { untrack } from 'svelte';
 import { clock } from './clock.svelte.ts';
 import { app } from './state.svelte.ts';
+import { worldEquipment } from './world-equipment.svelte.ts';
+import { withAdventureEquipment } from '../../world/appearance/adventure-look.ts';
 import {
   achievementViews,
   evaluateAchievements,
@@ -820,7 +822,7 @@ class View {
   /** 손 소품을 들고 있어 왼손 호봉 소품(결재판)이 나오지 않는지. 다음 소품 약속·'새로 생김'에서 뺀다 */
   handHeld = $derived(holdsOwnProp(characterRules, this.characterLook, this.propOwner));
   nextUnlock = $derived(nextUnlock(characterRules, this.step, this.handHeld));
-  look = $derived(
+  baseLook = $derived(
     resolveLook(
       characterRules,
       this.formId,
@@ -830,6 +832,7 @@ class View {
       this.propOwner,
     ),
   );
+  look = $derived(withAdventureEquipment(this.baseLook, worldEquipment.value, characterRules));
   line = $derived.by(() => {
     void clock.minute;
     const now = untrack(() => clock.now);

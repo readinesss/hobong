@@ -59,7 +59,7 @@
       look,
       (animated) => {
         departing = false;
-        worldLaunch.show(look, animated);
+        worldLaunch.show(pending ? look : view.baseLook, animated);
       },
       () => {
         departing = false;

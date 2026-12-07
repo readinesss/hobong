@@ -285,14 +285,12 @@
       });
       if (comp) blit(target, comp, ox, oy);
     } else if (name === 'pop') {
-      const body = hatchedPose({ eyes: 'eyes-happy', paint: look.paint });
+      const body = hatchedPose({ eyes: 'eyes-happy', paint: look.paint, cap: false });
       if (body) blit(target, body, ox, oy);
-      // 뚜껑이 튀어 오르며 사라진다
+      // 껍질 모자가 위로 튀었다가 머리 위에 내려앉는다.
       const lid = lidPose();
-      if (lid && t < 1) {
-        blit(target, lid, ox + Math.round(t * 6), oy - Math.round(t * 16), {
-          alpha: t < 0.5 ? 1 : 1 - (t - 0.5) * 2,
-        });
+      if (lid) {
+        blit(target, lid, ox, oy - Math.round(Math.sin(t * Math.PI) * 12));
       }
     } else if (name === 'dissolve') {
       const from = hatchedPose({ eyes: 'eyes-happy', paint: look.paint });

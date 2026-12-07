@@ -8,7 +8,7 @@
  * - 움찔(값을 고쳐야 할 때)은 알을 한 줄 눌러 그린다.
  *
  * 깨어난 순간(hatchedPose)은 egg-hatch 넷째 프레임과 같은 그림을 부품으로 다시 만든다:
- * 뚜껑(넷째 프레임의 머리 위쪽 줄) + 알봉이 몸통(고른 몸 색) + 눈. 기본 모습이면 넷째 프레임과 픽셀 단위로 같다
+ * 독립 껍질 모자 + 알봉이 몸통(고른 몸 색) + 눈. 기본 모습이면 넷째 프레임과 픽셀 단위로 같다
  * (tests/unit/egg.test.ts). 그래서 부화한 알봉이가 고른 몸 색을 따르고, 끝 장면의 호봉이와 그대로 이어진다.
  */
 import { compose, type Composition, type Layer } from './compose.ts';
@@ -139,26 +139,24 @@ export function eggPose(options: EggPoseOptions): Composition | null {
   return comp;
 }
 
-/** 깨어날 때 튀어 오르는 뚜껑: egg-hatch 넷째 프레임에서 알봉이 머리(head 앵커) 위쪽 줄만 */
+/** 부화 때 통통 튀는 모자. 기본 외형과 같은 독립 스프라이트를 쓴다. */
 export function lidPose(): Composition | null {
-  const egg = eggSprite();
-  const frame = egg?.frames[3];
-  if (!egg || !frame) return null;
-  const top = egg.anchors.head?.[1] ?? 22;
-  const pixels = new Uint8Array(W * H).fill(TRANSPARENT);
-  pixels.set(frame.subarray(0, top * W), 0);
-  return { w: W, h: H, pixels };
+  const body = getSprite('body-egg');
+  const cap = getSprite('egg-shell-cap');
+  if (!body || !cap) return null;
+  return compose([{ sprite: cap }], { w: W, h: H, body });
 }
 
 export interface HatchedPoseOptions {
   /** 눈 스프라이트 이름. 기본은 뜬 눈 */
   eyes?: string;
+  cap?: boolean;
   paint?: BodyPaint;
   dx?: number;
   dy?: number;
 }
 
-/** 껍데기에 앉은 알봉이(뚜껑 없이). 기본 모습·뜬 눈이면 egg-hatch 넷째 프레임의 아래쪽과 같다 */
+/** 두 발로 선 알봉이. 기본값은 모자를 쓴 부화 완료 모습이다 */
 export function hatchedPose(options: HatchedPoseOptions = {}): Composition | null {
   const form = characterRules.forms[0];
   const base = form ? getSprite(form.body) : null;
@@ -167,6 +165,8 @@ export function hatchedPose(options: HatchedPoseOptions = {}): Composition | nul
   const layers: Layer[] = [{ sprite: body }];
   const eyes = getSprite(options.eyes ?? characterRules.eyes.default);
   if (eyes) layers.push({ sprite: eyes });
+  const cap = options.cap === false ? null : getSprite('egg-shell-cap');
+  if (cap) layers.push({ sprite: cap });
   return compose(layers, {
     w: W,
     h: H,

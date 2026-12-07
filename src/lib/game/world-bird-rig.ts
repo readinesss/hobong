@@ -120,7 +120,7 @@ export function createBirdRig(look: Look, palette: readonly string[]): BirdRig {
   const egg = stage === 0;
   const size = [0.81, 0.9, 1, 1.1, 1.18][stage]!;
   const span = [0.17, 0.21, 0.31, 0.4, 0.47][stage]!;
-  const bodyZ = egg ? 0.48 : 0.48 * size;
+  const bodyZ = 0.48 * size;
   const headZ = bodyZ + 0.28 * size;
   const bones: Bone[] = [];
   const vertices: Vertex[] = [];
@@ -438,34 +438,89 @@ export function createBirdRig(look: Look, palette: readonly string[]): BirdRig {
     const hip = ('hip' + s) as Joint;
     const knee = ('knee' + s) as Joint;
     const foot = ('foot' + s) as Joint;
-    if (!egg) {
-      ellipsoid(bones[index(knee)]!.bind, [0.043, 0.047, 0.105 * size], beak, hip, {
-        joint: knee,
-        axis: 2,
-        sign: -1,
-      });
-      ellipsoid(bones[index(foot)]!.bind, [0.078, 0.115, 0.054], beak, foot);
-      for (const toe of [-1, 0, 1])
-        ellipsoid(
-          add(bones[index(foot)]!.bind, [toe * 0.038, 0.077, -0.008]),
-          [0.026, 0.061, 0.033],
-          beak,
-          foot,
-        );
-    }
-  }
-  if (egg) {
-    // Half-shell with a jagged rim; no fake walking legs.
-    const shell = color(12);
-    ellipsoid([0, 0, 0.18], [0.31, 0.29, 0.19], shell, 'root');
-    for (let i = 0; i < 10; i += 1) {
-      const a = (i / 10) * 2 * Math.PI;
+    // Hatchlings use the same articulated legs with slightly smaller feet.
+    const footScale = egg ? 0.84 : 1;
+    ellipsoid(bones[index(knee)]!.bind, [0.043, 0.047, 0.105 * size], beak, hip, {
+      joint: knee,
+      axis: 2,
+      sign: -1,
+    });
+    ellipsoid(bones[index(foot)]!.bind, [0.078 * footScale, 0.115 * footScale, 0.054], beak, foot);
+    for (const toe of [-1, 0, 1])
       ellipsoid(
-        [Math.cos(a) * 0.25, Math.sin(a) * 0.235, 0.29 + (i % 2) * 0.055],
-        [0.072, 0.072, 0.084],
-        shell,
-        'root',
+        add(bones[index(foot)]!.bind, [toe * 0.038 * footScale, 0.077 * footScale, -0.008]),
+        [0.026 * footScale, 0.061 * footScale, 0.033],
+        beak,
+        foot,
       );
+  }
+  if (egg && (!look.parts || look.parts.some((p) => p.sprite === 'egg-shell-cap'))) {
+    // A thin curved eggshell: shared seam, jagged rim, inner surface and thickness.
+    // All shell vertices follow the head joint, rather than the world/root.
+    const head = index('head');
+    const slices = 16;
+    const rings = 4;
+    const outer = color(12);
+    const inner = color(13);
+    const first = vertices.length;
+    const capZ = top + 0.05;
+    for (const inside of [false, true]) {
+      const sign = inside ? -1 : 1;
+      const start = vertices.length;
+      vertices.push({
+        p: [0.016, 0.015, capZ - (inside ? 0.008 : 0)],
+        n: [0, 0, sign],
+        c: inside ? inner : outer,
+        a: head,
+        b: head,
+        weight: 0,
+      });
+      for (let row = 1; row <= rings; row += 1) {
+        const t = row / rings;
+        const theta = (t * Math.PI) / 2;
+        for (let i = 0; i < slices; i += 1) {
+          const angle = (i * Math.PI * 2) / slices;
+          const x = Math.cos(angle);
+          const y = Math.sin(angle);
+          const rim = (i % 2 === 0 ? 0.012 : -0.016) * t ** 4;
+          const radius = inside ? 0.12 : 0.128;
+          vertices.push({
+            p: [
+              0.016 + radius * Math.sin(theta) * x,
+              0.015 + radius * 0.88 * Math.sin(theta) * y,
+              capZ - 0.072 * (1 - Math.cos(theta)) + rim - (inside ? 0.008 : 0),
+            ],
+            n: unit([
+              sign * Math.sin(theta) * x,
+              sign * Math.sin(theta) * y,
+              sign * Math.cos(theta),
+            ]),
+            c: inside ? inner : outer,
+            a: head,
+            b: head,
+            weight: 0,
+          });
+        }
+      }
+      const at = (row: number, i: number) => start + 1 + (row - 1) * slices + (i % slices);
+      function face(a: number, b: number, c: number) {
+        if (inside) indices.push(a, c, b);
+        else indices.push(a, b, c);
+      }
+      for (let i = 0; i < slices; i += 1) {
+        face(start, at(1, i), at(1, i + 1));
+        for (let row = 1; row < rings; row += 1) {
+          face(at(row, i), at(row + 1, i), at(row, i + 1));
+          face(at(row, i + 1), at(row + 1, i), at(row + 1, i + 1));
+        }
+      }
+    }
+    const rim = first + 1 + (rings - 1) * slices;
+    const offset = 1 + rings * slices;
+    for (let i = 0; i < slices; i += 1) {
+      const a = rim + i;
+      const b = rim + ((i + 1) % slices);
+      indices.push(a, a + offset, b, b, a + offset, b + offset);
     }
   }
   if (stage >= 3) {
@@ -483,7 +538,8 @@ export function createBirdRig(look: Look, palette: readonly string[]): BirdRig {
       );
     }
   }
-  const props = rigProps(look, palette);
+  // The cap already has a native curved mesh; never extrude its pixel sprite too.
+  const props = rigProps(look, palette).filter((p) => p.sprite !== 'egg-shell-cap');
   for (const prop of props) {
     const anchor = prop.anchor;
     const bone: Joint =
@@ -760,7 +816,6 @@ export function boneTransforms(rig: BirdRig, pose: RigPose): Transform[] {
   if (
     pose.feet &&
     !pose.bind &&
-    !rig.egg &&
     (pose.clip === 'idle' || pose.clip === 'walk' || pose.clip === 'rest')
   ) {
     for (const [side, target] of (['L', 'R'] as const).map(

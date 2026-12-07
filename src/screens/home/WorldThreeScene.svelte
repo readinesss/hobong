@@ -393,7 +393,7 @@
       const time = reduced ? 0 : now / 1000;
       const delight = pleased ? delightAt(now - pleasedStart) : 0;
       let feet: [Vec, Vec] | undefined;
-      if (inRoom || inFlight || height > ground + 0.15 || rig.egg || reduced) {
+      if (inRoom || inFlight || height > ground + 0.15 || reduced) {
         gait = null;
       } else {
         const cx = x + 0.5;

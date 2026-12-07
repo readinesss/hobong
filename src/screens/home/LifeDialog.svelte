@@ -49,6 +49,8 @@
   } from '../../lib/character/life.ts';
   import { resolveLook, type Look } from '../../lib/character/look.ts';
   import { worldLaunch } from '../../lib/app/world-launch.svelte.ts';
+  import { worldEquipment } from '../../lib/app/world-equipment.svelte.ts';
+  import { withAdventureEquipment } from '../../world/appearance/adventure-look.ts';
   import { characterRules } from '../../lib/character/rules.ts';
   import { poseOf } from '../../lib/character/draw.ts';
   import { toRgba } from '../../lib/character/compose.ts';
@@ -139,7 +141,8 @@
   let erase = $state(false);
   const data = $derived(life.value);
   const commonLook = $derived(resolveLook(characterRules, lifeForm(data.days.length), 1, 'off'));
-  const look = $derived(showCareer && careerLook ? careerLook : commonLook);
+  const baseLook = $derived(showCareer && careerLook ? careerLook : commonLook);
+  const look = $derived(withAdventureEquipment(baseLook, worldEquipment.value, characterRules));
   const minutes = $derived(workMinutes({ ...work, rest: work.rest ?? null }));
   const todayDone = $derived(data.days.includes(clock.today));
   const career = $derived(recordedCareer(data.history, data.current, clock.today));
@@ -598,7 +601,7 @@
           onclick={(event) => {
             // 사파리는 누른 단추에 포커스를 주지 않는다. 월드 창을 닫으면 이 단추로 돌아오게 먼저 잡는다
             event.currentTarget.focus({ preventScroll: true });
-            worldLaunch.show(look);
+            worldLaunch.show(baseLook);
           }}
         >
           호봉월드 입장

@@ -12,6 +12,7 @@ import { DEFAULT_LOOK } from '../../src/lib/store/defaults.ts';
 import { LOOK_ID_RE, SERIES_KEY_RE } from '../../src/lib/store/schema.ts';
 import {
   buildSpriteIndex,
+  fittedSpriteName,
   parseSprites,
   TRANSPARENT,
   type Sprite,
@@ -113,6 +114,40 @@ describe('캐릭터 스프라이트', () => {
       expect(need(name).frames.length, name).toBe(2);
     }
     expect(need(C.egg).frames.length).toBe(4);
+  });
+
+  it('shows feet and the separate cap at the end of hatching', () => {
+    const body = need('body-egg');
+    const cap = need('egg-shell-cap');
+    const last = need(C.egg).frames[3]!;
+    expect(cap.attach).toBe('head');
+    expect(cap.frames).toHaveLength(1);
+    expect([...body.frames[0]!].every((ink) => ink !== 12 && ink !== 13)).toBe(true);
+    for (const x of [20, 27]) {
+      expect(body.frames[0]![44 * 48 + x]).toBe(3);
+      expect(last[44 * 48 + x]).toBe(3);
+    }
+    const [ax, ay] = body.anchors.head!;
+    cap.frames[0]!.forEach((ink, i) => {
+      if (ink === TRANSPARENT) return;
+      const x = ax - cap.origin[0] + (i % cap.w);
+      const y = ay - cap.origin[1] + Math.floor(i / cap.w);
+      expect(last[y * 48 + x]).toBe(ink);
+    });
+  });
+
+  it('hatchling neckwear stays above both feet and keeps the original tint palette', () => {
+    const body = need('body-egg');
+    const neck = body.anchors.neck!;
+    for (const name of ['item-lanyard', 'item-tie']) {
+      const fitted = need(fittedSpriteName('egg', name));
+      expect(fitted.attach).toBe('neck');
+      expect(neck[1] - fitted.origin[1] + fitted.h - 1).toBeLessThan(42);
+      expect([...colorsOf(fitted)].sort()).toEqual([...colorsOf(need(name))].sort());
+      for (const form of C.forms.filter((f) => f.id !== 'egg')) {
+        expect(fittedSpriteName(form.id, name)).toBe(name);
+      }
+    }
   });
 
   it('색을 바꿔 쓰는 소품은 약속한 색만 쓴다', () => {

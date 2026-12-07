@@ -495,6 +495,11 @@ export function resolveLook(
     const fix = decoFix(deco.sprite);
     parts.push({ sprite: deco.sprite, remap: chainRemap(undefined, fix && numericRemap(fix)) });
   }
+  // The birth cap is a visual default, never a saved accessory or a reward.
+  const hasGoldCrest = parts.some((p) => p.sprite === 'item-crest-gold');
+  if (form.id === 'egg' && !hidden.has('head') && !hasGoldCrest) {
+    parts.push({ sprite: 'egg-shell-cap' });
+  }
   for (const sprite of moodRule.items) parts.push({ sprite });
   for (const effect of rules.effects) {
     if (effect.minStep <= step) parts.push({ sprite: effect.sprite, animated: true });

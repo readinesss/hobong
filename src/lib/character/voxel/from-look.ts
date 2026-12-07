@@ -8,7 +8,7 @@ import { compose, type Layer } from '../compose.ts';
 import type { CharacterRules, Look } from '../look.ts';
 import { recolorBody, skinSprite, regionsOf, isSkinPixel, REGION } from '../regions.ts';
 import { characterRules } from '../rules.ts';
-import { TRANSPARENT, type Sprite } from '../sprite-format.ts';
+import { fittedSpriteName, TRANSPARENT, type Sprite } from '../sprite-format.ts';
 import { getSprite } from '../sprites.ts';
 import type { BodyAnchors, Point, VoxelInput, VoxelItem } from './input.ts';
 
@@ -62,7 +62,7 @@ export function voxelInput(
   const halos: [Uint8Array, number, number][] = [];
   for (const part of look.parts) {
     if (part.animated || part.sprite === shadow) continue;
-    const raw = src.getSprite(part.sprite);
+    const raw = src.getSprite(fittedSpriteName(look.form.id, part.sprite));
     if (!raw) continue;
     const sprite = skinSprite(raw, look.paint.body);
     const st = stamp(sprite, base, part.remap);
@@ -90,7 +90,7 @@ export function voxelInput(
     }
     const anchor: Point = raw.attach ? (base.anchors[raw.attach] ?? [0, 0]) : [0, 0];
     items.push({
-      name: raw.name,
+      name: part.sprite,
       attach: raw.attach,
       layer: raw.layer,
       w: raw.w,

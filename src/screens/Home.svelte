@@ -483,7 +483,7 @@
   <PayrollDialog onclose={() => (payrollOpen = false)} />
 {/if}
 {#if living}
-  <LifeDialog careerLook={view.look} onclose={() => (living = false)} />
+  <LifeDialog careerLook={view.baseLook} onclose={() => (living = false)} />
 {/if}
 
 <style>

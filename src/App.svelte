@@ -12,6 +12,7 @@
   import { app } from './lib/app/state.svelte.ts';
   import { view } from './lib/app/view.svelte.ts';
   import { worldLaunch } from './lib/app/world-launch.svelte.ts';
+  import { worldEquipment } from './lib/app/world-equipment.svelte.ts';
   import { appearanceOf, serializeAppearance } from './world/appearance/contract.ts';
   import { syncAppearance } from './world/appearance/sync.ts';
   import type { Look } from './lib/character/look.ts';
@@ -54,6 +55,7 @@
 
   onMount(() => {
     app.init();
+    const stopWorldEquipment = worldEquipment.start();
     // Migrate the default once, then retain an explicit user choice.
     try {
       const key = 'hobong.amount-privacy.v1';
@@ -144,6 +146,7 @@
     const stopFx = [initCursor(), initPress(), initBurst(), initTooltip()];
 
     return () => {
+      stopWorldEquipment();
       for (const stop of stopFx) stop();
       unlinkSound();
       unlinkHaptics();
@@ -257,7 +260,7 @@
   // 외형 DTO 를 같은 출처의 호봉월드에 건넨다(W0-05). 기분·시간대는 담지 않아 값이 같으면 쓰지 않는다
   $effect(() => {
     if (!app.canWrite) return;
-    const text = app.data ? serializeAppearance(appearanceOf(view.look)) : null;
+    const text = app.data ? serializeAppearance(appearanceOf(view.baseLook)) : null;
     untrack(() => syncAppearance(text));
   });
 
@@ -513,7 +516,7 @@
       {:else if nav.tab === 'card'}
         <CardMaker />
       {:else if nav.tab === 'world'}
-        {@render worldWindow(view.look, worldArrival, true, () => go('home'))}
+        {@render worldWindow(view.baseLook, worldArrival, true, () => go('home'))}
       {:else}
         <Settings />
       {/if}
