@@ -68,6 +68,7 @@ export function runRiverBench(target: HTMLElement) {
     const submitSamples: number[] = [];
     const completionSamples: number[] = [];
     const submittedNature: number[] = [];
+    const submittedNatureCalls: number[] = [];
     const submittedClouds: number[] = [];
     let submittedFrames = 0;
     const stillBird = skinBird(rig, { clip: 'idle', time: 0 });
@@ -150,6 +151,8 @@ export function runRiverBench(target: HTMLElement) {
         counts = meshCounts([terrain.length, nature.fullCount * 6, bird.length, neighbor.length]);
         if (measuring) {
           submittedNature.push(natureTriangles);
+          const natureCalls = Number(canvas.dataset.natureDrawCalls ?? NaN);
+          if (Number.isFinite(natureCalls)) submittedNatureCalls.push(natureCalls);
           const cloudTriangles = Number(canvas.dataset.cloudTriangles ?? NaN);
           if (Number.isFinite(cloudTriangles)) submittedClouds.push(cloudTriangles);
         }
@@ -162,6 +165,7 @@ export function runRiverBench(target: HTMLElement) {
             cloudTriangles: cpuStats(submittedClouds),
             submittedFrames,
             natureTriangles: cpuStats(submittedNature),
+            natureDrawCalls: cpuStats(submittedNatureCalls),
             fullNatureTriangles: nature.fullCount / 3,
             synchronized,
             completionMs: synchronized ? cpuStats(completionSamples) : null,

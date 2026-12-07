@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { flowerSites, natureMesh, reedSites } from '../../src/lib/game/world-nature.ts';
 import { PLACES, WORLD_MAP, WORLD_WIDTH, WORLD_HEIGHT } from '../../src/lib/game/world.ts';
-import { natureLod, nearNature, visibleNature } from '../../src/lib/game/world-nature-lod.ts';
+import {
+  natureLod,
+  nearNature,
+  submitNatureRanges,
+  visibleNature,
+} from '../../src/lib/game/world-nature-lod.ts';
 
 describe('world nature art', () => {
   it('keeps reed clumps on grass next to water and away from landmarks', () => {
@@ -62,6 +67,55 @@ describe('world nature art', () => {
     expect(visibleNature(chunk, [4, 4, 10], 0, Math.PI / 2, 1)).toBe(true);
     expect(visibleNature(chunk, [4, 4, -20], 0, Math.PI / 2, 1)).toBe(false);
     expect(visibleNature(chunk, [4, 4, 10], 0, Math.PI / 2, 0)).toBe(true);
+  });
+
+  it('merges visible adjacent ranges without changing the ordered submitted vertices', () => {
+    let savedCalls = 0;
+    for (const season of ['spring', 'summer', 'autumn', 'winter'] as const) {
+      const lod = natureLod(season);
+      for (const z of [3, 15, 40]) {
+        for (const quality of [0, 1, 2]) {
+          for (const yaw of [0, Math.PI / 2, Math.PI, (3 * Math.PI) / 2]) {
+            const eye: [number, number, number] = [12, 8, z];
+            const pitch = 0.9;
+            const aspect = 1.6;
+            const expected: number[] = [];
+            const near = lod.ranges.map(() => true);
+            const original = [...near];
+            let originalCalls = 0;
+            for (const [i, range] of lod.ranges.entries()) {
+              if (!visibleNature(range, eye, yaw, pitch, aspect)) continue;
+              const close = nearNature(range, eye, quality, original[i]!);
+              original[i] = close;
+              const start = close ? range.nearStart : range.farStart;
+              const count = close ? range.nearCount : range.farCount;
+              if (count) originalCalls += 1;
+              for (let j = 0; j < count; j += 1) expected.push(start + j);
+            }
+            const actual: number[] = [];
+            const result = submitNatureRanges(
+              lod.ranges,
+              near,
+              eye,
+              yaw,
+              pitch,
+              aspect,
+              quality,
+              (first, count) => {
+                for (let j = 0; j < count; j += 1) actual.push(first + j);
+              },
+            );
+            expect(actual.length).toBe(expected.length);
+            expect(actual.every((v, i) => v === expected[i])).toBe(true);
+            expect(near).toEqual(original);
+            expect(result.vertices).toBe(expected.length);
+            expect(result.calls).toBeLessThanOrEqual(originalCalls);
+            savedCalls += originalCalls - result.calls;
+          }
+        }
+      }
+    }
+    expect(savedCalls).toBeGreaterThan(0);
   });
 
   it('keeps actual chunk geometry inside the conservative culling volume', () => {
