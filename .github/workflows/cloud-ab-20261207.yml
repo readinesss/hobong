@@ -1,0 +1,59 @@
+name: Cloud layer same-runner A-B
+on:
+  push:
+    branches: [chatgpt/diag-cloud-ab-20261207]
+    paths: [.github/workflows/cloud-ab-20261207.yml]
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: c3c2a9dae7bfd5c951f76eb7b8a916dede911d1e
+          path: baseline
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        with:
+          ref: ade972fd4e06178028d92722a9727452e292058c
+          path: candidate
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: baseline/.nvmrc
+      - name: Build both pinned versions
+        run: |
+          set -euo pipefail
+          for version in baseline candidate; do
+            (cd "$version" && npm ci && npm run build)
+          done
+          (cd baseline && npx playwright install --with-deps chromium)
+      - name: Alternate same-runner 40m flight trials
+        run: |
+          set -euo pipefail
+          mkdir -p results
+          for trial in 1 2 3; do
+            order="baseline candidate"
+            if [ "$trial" = 2 ]; then order="candidate baseline"; fi
+            for version in $order; do
+              (cd "$version" && node scripts/world-bench.mjs --smoke --flight) > "results/$version-$trial.json"
+            done
+          done
+          node --input-type=module <<'JS'
+          import { readFileSync, writeFileSync } from 'node:fs';
+          const summary = {};
+          for (const version of ['baseline', 'candidate']) {
+            const runs = [1,2,3].map(i => JSON.parse(readFileSync('results/'+version+'-'+i+'.json','utf8')).runs[0]);
+            if (runs.some(r => r.scene !== 'flight-40m-v1' || r.submittedFrames < 1)) throw Error('invalid flight result');
+            summary[version] = {fps: runs.map(r => r.timing.fps), p95: runs.map(r => r.timing.p95), submittedFrames: runs.map(r => r.submittedFrames)};
+          }
+          console.log(JSON.stringify(summary,null,2));
+          writeFileSync('results/summary.json',JSON.stringify(summary,null,2)+'\n');
+          JS
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: cloud-ab-results
+          path: results/
