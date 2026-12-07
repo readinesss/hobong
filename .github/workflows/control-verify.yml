@@ -1,0 +1,45 @@
+name: Control candidate format and focused verification
+on:
+  push:
+    branches: [chatgpt/diag-control-verify-20261207]
+    paths: [.github/workflows/control-verify.yml]
+permissions:
+  contents: read
+jobs:
+  verify:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - version: ground
+            ref: 9bd1ec9f4a32007bcc6699491ee9527542ec8b16
+          - version: flight
+            ref: 0499c9d2d26bcc40e6f29575920cd6f96b06a9b7
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ matrix.ref }}
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      - run: npm ci
+      - name: Exact formatter patch
+        run: |
+          npm run format > /tmp/format.log
+          echo FORMAT_PATCH_BEGIN
+          git diff --no-color --no-ext-diff
+          echo FORMAT_PATCH_END
+      - name: Check and build exact formatted candidate
+        run: npm run verify
+      - name: Focused browser controls
+        run: |
+          npx playwright install --with-deps chromium
+          E2E_BROWSERS=chromium npx playwright test tests/e2e/world-inventory.spec.ts tests/e2e/world-mobile.spec.ts tests/e2e/world.spec.ts --project=desktop --workers=2 --retries=0
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: control-${{ matrix.version }}
+          path: test-results/
