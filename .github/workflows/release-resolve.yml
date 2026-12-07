@@ -1,0 +1,146 @@
+name: Resolve reviewed release conflicts and stage integrated features
+on:
+  push:
+    branches: [chatgpt/diag-release-all-20261207]
+    paths: [.github/workflows/release-resolve.yml]
+permissions:
+  contents: read
+jobs:
+  assemble:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: f3113fd9079037ef0de6c58248312efb594f2a40
+          fetch-depth: 0
+      - name: Resolve reviewed hunks only
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name 'hobong integration'
+          git config user.email 'actions@users.noreply.github.com'
+          git config core.hooksPath /dev/null
+          git switch -c release-resolve
+          cat >/tmp/resolve.py <<'PY'
+          """Resolve only explicitly reviewed conflict hunks; reject unknown conflicts."""
+          import re, subprocess, sys
+          from pathlib import Path
+          n=int(sys.argv[1])
+          def run(*args):
+              return subprocess.check_output(args,text=True).strip()
+          paths=run("git","diff","--name-only","--diff-filter=U").splitlines()
+          pattern=re.compile(r'^<<<<<<< [^\n]*\n(.*?)^=======\n(.*?)^>>>>>>> [^\n]*\n', re.M|re.S)
+          for path in paths:
+              p=Path(path)
+              source=p.read_text()
+              def resolve(m):
+                  a,b=m.groups()
+                  if all(line.lstrip().startswith("import ") for line in (a+b).splitlines() if line.strip()) and n in (197,194,196,199):
+                      return "\n".join(dict.fromkeys((a+b).splitlines()))+"\n"
+                  if n in (194,196) and path=="scripts/online-weather.mjs" and "position.coords.latitude" in a and "selected.latitude" in b:
+                      return b.replace("cloud_cover,is_day'","cloud_cover,is_day,wind_speed_10m,wind_direction_10m'")
+                  if n==199 and path.endswith("world-webgl.ts") and 'RAY_GLSL' in a and 'OCCLUSION_GLSL' in b:
+                      return a+b
+                  if n==199 and path.endswith("world-mobile.spec.ts") and "jump twice takes off" in a and "카메라 회전 중" in b:
+                      return a+"});\n\n"+b
+                  if n==189 and path.endswith("world-shadows.ts") and "uLightRight" in a and "vec3(32.0,20.0,0.0)" in b:
+                      return a.replace("20.0,12.0","32.0,20.0").replace("/28.0","/47.0").replace("/24.0","/39.0").replace("/32.0","/52.0")
+                  if n==154 and path.endswith("WorldDialog.svelte"):
+                      if "sceneTouches = " in a and "let orbiting" in b: return a+b
+                      if "sceneTouches.clear()" in a and "orbiting = false" in b: return a+b
+                      if "function touchDestination" in a and "orbiting = false" in b: return a.replace("    drag = null;\n","    drag = null;\n    orbiting = false;\n",1)
+                  if n==154 and path.endswith("WorldThreeScene.svelte") and "const lift" in a and "directCamera" in b:
+                      return a.replace("cameraYaw = angleStep(cameraYaw, wanted, t);","cameraYaw = directCamera ? wanted : angleStep(cameraYaw, wanted, t);").replace("cameraPitch += (pitch - cameraPitch) * t;","cameraPitch += (pitch - cameraPitch) * (directCamera ? 1 : t);")
+                  if n==153 and path.endswith("world-webgl.ts"):
+                      if "sunBasis" in a and "createVertexLayouts" in b:
+                          return "import { createVertexLayouts } from '../../world/render/vertex-layouts.ts';\n"+a
+                      if "basis," in a and "layouts ?" in b:
+                          return "          layouts ? [] : [position, color],\n          basis,\n"
+                      if "submitNatureRanges" in a and "bindMain" in b:
+                          return a.replace("        gl.bindBuffer(gl.ARRAY_BUFFER, natureBuffer);\n        gl.vertexAttribPointer(position, 3, gl.FLOAT, false, 24, 0);\n        gl.vertexAttribPointer(color, 3, gl.FLOAT, false, 24, 12);","        bindMain(natureBuffer);")
+                      if "rain = " in a and "if (!layouts)" in b:
+                          return a.replace("      gl.enableVertexAttribArray(position);\n      gl.enableVertexAttribArray(color);",b.rstrip(),1)
+                  if n==153 and path.endswith("world.spec.ts") and "낮 풍경 보기" in a and "data-vertex-layout" in b:
+                      return b+a
+                  raise ValueError(f"unreviewed conflict PR {n} {path}:\n{a}\n===\n{b}")
+              try:
+                  s=pattern.sub(resolve,source)
+                  if re.search(r'^<<<<<<< |^>>>>>>> |^=======$',s,re.M):
+                      raise ValueError("unresolved marker "+path)
+                  p.write_text(s)
+              except ValueError as e:
+                  print(str(e),flush=True)
+                  sys.exit(1)
+              subprocess.check_call(["git","add",path])
+          if n==153:
+              p=Path("src/lib/game/world-webgl.ts")
+              s=p.read_text()
+              old="...[terrainBuffer, natureBuffer, actorBuffer, residentBuffer].map((buffer) => ({"
+              if old not in s: raise ValueError("VAO buffer set changed")
+              s=s.replace(old,"...[terrainBuffer, natureBuffer, actorBuffer, residentBuffer, footBuffer, trailBuffer, rainBuffer].map((buffer) => ({")
+              s=s.replace("      if (wantsShadow && staticShadow && shadowDirty) {\n        staticShadow.render(","      if (wantsShadow && staticShadow && shadowDirty) {\n        layouts?.unbind();\n        staticShadow.render(")
+              p.write_text(s)
+              subprocess.check_call(["git","add",str(p)])
+          
+          PY
+          for entry in '197 187a3a722a5f98baf50fdda75383ce5679f87dc0' '194 b910e6dadd3078507d33ecad9e46f17daa298ace' '196 3fa61a6ab421b37bd2722bb7176a312089d7286f' '199 a1e4d7ae0bf199a4e48b2a8dcf786a6ad46f5718' '189 94098001e08d0ea11ad4349820170d161f1619dd' '154 cc33e210875c40f1e0cfb7edb89cd8ec496aaae2' '153 41a067948c9dd0c639eeb7d278522ed6cd727384'; do
+            read -r n commit <<< "$entry"
+            echo "=== PR $n ==="
+            if git merge --no-commit --no-ff "$commit"; then
+              git commit --no-edit
+              echo "MERGED $n"
+            elif python3 /tmp/resolve.py "$n"; then
+              git commit --no-edit
+              echo "RESOLVED $n"
+            else
+              git merge --abort
+              echo "UNRESOLVED $n"
+            fi
+          done
+          python3 - <<'PY'
+          from pathlib import Path
+          def edit(path,fn):
+              p=Path(path)
+              if p.exists():
+                  s=p.read_text()
+                  p.write_text(fn(s))
+          edit("src/screens/home/StatusWindow.svelte",lambda s:s.replace(chr(36)+"{view.seniorMedal}급",chr(36)+"{view.seniorMedal + '급'}"))
+          edit("src/world/geo/RegionPanel.svelte",lambda s:s.replace("선택 사항입니다.","선택 사항이에요.").replace("기억합니다.","기억해요.").replace("조회합니다.","조회해요."))
+          edit("src/screens/home/WorldDialog.svelte",lambda s:s.replace("realSky(nowUtc, weather?.latitude, weather?.longitude)","realSky(nowUtc, regionOf(region?.region)?.lat, regionOf(region?.region)?.lon)").replace("seasonAt(nowUtc, weather?.longitude, weather?.latitude)","seasonAt(nowUtc, regionOf(region?.region)?.lon, regionOf(region?.region)?.lat)") if "let region =" in s else s)
+          edit("src/world/core/landing-sites.ts",lambda s:s.replace("[-4, 0, 4].flatMap","[-8, -4, 0, 4, 8].flatMap").replace("Math.floor(x / 4) * 4, iy = Math.floor(y / 4) * 4","Math.floor(x / 8) * 8, iy = Math.floor(y / 8) * 8").replace("[ix, ix + 2, ix + 4].flatMap(a => [iy, iy + 2, iy + 4]","[ix, ix + 2, ix + 4, ix + 6, ix + 8].flatMap(a => [iy, iy + 2, iy + 4, iy + 6, iy + 8]"))
+          edit("tests/e2e/world.spec.ts",lambda s:s.replace("Headless software WebGL renders many real frames during eight seconds of virtual input.\n  test.setTimeout(90_000);","Headless software WebGL renders many real frames during climb and glide landing.\n  test.setTimeout(240_000);"))
+          
+          PY
+          git add -A
+          git diff --cached --quiet || git commit -m 'Correct integration copy, regional astronomy and expanded collision bounds'
+          git rev-parse HEAD
+          git push origin HEAD:refs/heads/chatgpt/release-all-20261207
+  verify:
+    needs: assemble
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: chatgpt/release-all-20261207
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      - run: npm ci
+      - name: Format candidate and record exact patch
+        run: |
+          npm run format
+          git diff --no-color --no-ext-diff > /tmp/format.patch
+          git diff --stat
+          cat /tmp/format.patch
+      - name: Integrated static checks and build
+        run: npm run verify
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: integration-format-patch
+          path: /tmp/format.patch
