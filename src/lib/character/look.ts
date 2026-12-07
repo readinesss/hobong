@@ -466,6 +466,7 @@ export function resolveLook(
   const wearing: Look['wearing'] = [];
 
   for (const item of itemsAt(rules, step)) {
+    if (item.id === 'glasses' && look.glassesOff) continue;
     if (hidden.has(item.slot)) continue;
     // 소품을 정했으면(또는 들지 않기면) 왼손의 호봉 소품은 들지 않는다
     if (item.slot === 'handL' && propMode !== 'step') continue;

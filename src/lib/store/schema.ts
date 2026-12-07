@@ -181,6 +181,8 @@ export type PointerSetting = 'pixel' | 'system';
  * 모르는 id 는 저장본에 그대로 두고 그릴 때만 기본값으로 대신한다(LOOK_ID_RE 참고).
  */
 export interface CharacterLook {
+  /** 6호봉에서 얻은 안경을 벗어 두는 선택. 예전 저장본은 자동 착용한다. */
+  glassesOff?: true;
   /** 몸 색(custom.bodies). 기본 'sunny'(햇살) */
   body: string;
   /** 볏 색(custom.crests). 기본 'red'. 깃봉이(7급)부터 보인다 */

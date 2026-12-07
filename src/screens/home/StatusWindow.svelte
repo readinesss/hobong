@@ -24,7 +24,7 @@
   import { worldLaunch } from '../../lib/app/world-launch.svelte.ts';
   import { app } from '../../lib/app/state.svelte.ts';
   import { lookName } from '../../lib/character/customize.ts';
-  import { resolveLook } from '../../lib/character/look.ts';
+  import { itemsAt, resolveLook } from '../../lib/character/look.ts';
   import { characterRules } from '../../lib/character/rules.ts';
   import { view } from '../../lib/app/view.svelte.ts';
   import { formatKorean } from '../../lib/calc/date.ts';
@@ -218,6 +218,15 @@
       : view.look,
   );
   const shownStep = $derived(pending ? pending.fromStep : view.step);
+  const hasGlasses = $derived(
+    itemsAt(characterRules, shownStep).some((item) => item.id === 'glasses'),
+  );
+  function toggleGlasses() {
+    const next = { ...view.characterLook };
+    if (next.glassesOff) delete next.glassesOff;
+    else next.glassesOff = true;
+    app.updateLook(next, app.dataGeneration);
+  }
   const shownLabel = $derived.by(() => {
     const label = view.homeRankStepLabel;
     if (!pending) return label;
@@ -347,6 +356,11 @@
           {shownLabel}{#if !view.raisesAutomatically}<span class="cap muted"> (입력값) </span>{/if}
         </p>
         <p class="cap muted">{look.form.blurb}</p>
+        {#if hasGlasses}
+          <button type="button" class="btn small" onclick={toggleGlasses}>
+            {view.characterLook.glassesOff ? '안경 다시 쓰기' : '안경 벗기'}
+          </button>
+        {/if}
       </div>
 
       {#if view.careerRules.rankProblem}
