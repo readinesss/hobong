@@ -73,7 +73,11 @@ describe('adventure collection and equipment', () => {
   it('round trips v2, preserves a bag on v1 imports and rejects stale edits', () => {
     const store = memoryStore();
     const old = loadJourney(store).data!;
-    const inventory = equip(discover(emptyInventory(), 'nest-ribbon', 'home'), 'pin', 'nest-ribbon');
+    const inventory = equip(
+      discover(emptyInventory(), 'nest-ribbon', 'home'),
+      'pin',
+      'nest-ribbon',
+    );
     const fresh = updateJourney(store, {
       kind: 'edit',
       apply: (current) => ({ ...current, inventory }),
