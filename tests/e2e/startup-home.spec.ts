@@ -95,6 +95,7 @@ test('대우공무원 요건을 충족하면 별도 설정 없이 배지가 표�
   const seed = JSON.parse(fixture('backup-v7.json'));
   // The local track's senior-treatment rule is pending; use a verified national rule.
   seed.data.profile.track = 'general';
+  seed.data.profile.payTable = 'table3';
   seed.data.profile.hireDate = '2015-03-10';
   seed.data.profile.rankDate = '2016-09-01';
   await openApp(page, { seed: JSON.stringify(seed) });
@@ -108,10 +109,12 @@ test('대우공무원 요건을 충족하면 별도 설정 없이 배지가 표�
 test('대우공무원 요건 미충족 또는 규정 준비 중이면 배지를 표시하지 않는다', async ({ page }) => {
   const seed = JSON.parse(fixture('backup-v7.json'));
   seed.data.profile.track = 'general';
+  seed.data.profile.payTable = 'table3';
   await openApp(page, { seed: JSON.stringify(seed) });
   const badge = page.getByRole('button', { name: '대우공무원', exact: true });
   await expect(badge).toHaveCount(0);
   seed.data.profile.track = 'localGeneral';
+  seed.data.profile.payTable = null;
   seed.data.profile.hireDate = '2015-03-10';
   seed.data.profile.rankDate = '2016-09-01';
   await page.evaluate((value) => localStorage.setItem('hobong.data', value), JSON.stringify(seed));
