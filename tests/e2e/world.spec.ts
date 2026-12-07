@@ -26,6 +26,8 @@ test('호봉월드 이동·엽서·재입장과 인사 데이터 분리', async 
   await expect(map).toHaveAttribute('data-world-y', '2');
   await dialog.getByRole('button', { name: '여행 엽서 남기기' }).click();
   await expect(dialog.getByText('엽서 2/7', { exact: true })).toBeVisible();
+  if (await dialog.getByRole('button', { name: '낮 풍경 보기' }).isVisible())
+    await dialog.getByRole('button', { name: '낮 풍경 보기' }).click();
   await dialog.getByRole('button', { name: '밤 풍경 보기' }).click();
   await expect(dialog.getByRole('button', { name: '낮 풍경 보기' })).toBeVisible();
   await dialog.getByRole('button', { name: '닫기', exact: true }).click();
@@ -274,6 +276,9 @@ test('높은 그래픽 품질의 WebGL 장면은 회전과 낮밤 전환을 유�
   await menu(page);
   await page.getByLabel('그래픽 품질').selectOption('high');
   await expect(canvas).toHaveAttribute('data-quality', 'high');
+  if (await page.getByRole('button', { name: '밤 풍경 보기' }).isVisible())
+    await page.getByRole('button', { name: '밤 풍경 보기' }).click();
+  await page.getByRole('button', { name: '낮 풍경 보기' }).click();
   await expect(canvas).toHaveAttribute('data-sky-mode', 'world');
   await expect(canvas).toHaveAttribute('data-static-shadows', /^(active|unavailable)$/);
   if (page.context().browser()?.browserType().name() === 'chromium') {
