@@ -477,9 +477,10 @@ test('꾸미기 견본 그림과 이름이 좁은 화면에서도 같은 칸에 
 
 test('안경을 벗고 다시 쓸 수 있으며 재실행 후에도 유지된다', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await openApp(page, { seed: SEED, hash: 'home' });
+  // The default clock is payday, when glasses are deliberately hidden by the mood.
+  await openApp(page, { seed: SEED, hash: 'home', time: '2026-11-26T10:30:00+09:00' });
   const status = page.locator('#status');
-  const canvas = status.locator('canvas').first();
+  const canvas = status.locator('button.pet canvas');
   const worn = await picture(canvas);
   await status.getByRole('button', { name: '안경 벗기', exact: true }).click();
   await expect(status.getByRole('button', { name: '안경 다시 쓰기' })).toBeVisible();
