@@ -1,3 +1,4 @@
+import { seniorMedalSprite } from '../character/senior-medal.ts';
 import type { Look } from '../character/look.ts';
 import { getSprite } from '../character/sprites.ts';
 import { skinSprite } from '../character/regions.ts';
@@ -15,10 +16,12 @@ export interface PropGeometry {
  */
 export function rigProps(look: Look, palette: readonly string[]): PropGeometry[] {
   const result: PropGeometry[] = [];
-  for (const part of look.parts ?? []) {
+  const medal = seniorMedalSprite(look.seniorMedal);
+  const parts = [...(look.parts ?? []), ...(medal ? [{ sprite: medal.name }] : [])];
+  for (const part of parts) {
     if (part.animated || part.sprite.startsWith('shadow-') || part.sprite === look.form.shadow)
       continue;
-    const original = getSprite(fittedSpriteName(look.form.id, part.sprite));
+    const original = part.sprite === medal?.name ? medal : getSprite(fittedSpriteName(look.form.id, part.sprite));
     if (!original || original.attach === 'ground') continue;
     const sprite = skinSprite(original, look.paint.body);
     const pixels = sprite.frames[0]!;

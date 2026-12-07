@@ -1,3 +1,4 @@
+import { seniorMedalRank, withSeniorMedal } from '../character/senior-medal.ts';
 /**
  * 화면이 쓰는 계산값 모음. 저장된 입력값과 규정 데이터, 시계에서 매번 다시 계산한다(파생 값은 저장하지 않는다).
  * - 날짜가 바뀔 때만 달라지는 값은 clock.today에,
@@ -822,15 +823,19 @@ class View {
   /** 손 소품을 들고 있어 왼손 호봉 소품(결재판)이 나오지 않는지. 다음 소품 약속·'새로 생김'에서 뺀다 */
   handHeld = $derived(holdsOwnProp(characterRules, this.characterLook, this.propOwner));
   nextUnlock = $derived(nextUnlock(characterRules, this.step, this.handHeld));
+  seniorMedal = $derived(
+    this.senior.applicable && !this.retired && this.senior.qualifyDate !== null &&
+      this.senior.qualifyDate <= this.today ? seniorMedalRank(this.senior.targetRank) : undefined,
+  );
   baseLook = $derived(
-    resolveLook(
+    withSeniorMedal(resolveLook(
       characterRules,
       this.formId,
       this.step,
       this.mood,
       this.characterLook,
       this.propOwner,
-    ),
+    ), this.seniorMedal),
   );
   look = $derived(withAdventureEquipment(this.baseLook, worldEquipment.value, characterRules));
   line = $derived.by(() => {

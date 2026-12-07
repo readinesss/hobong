@@ -169,6 +169,8 @@ export interface Look {
   wearing: { id: string; name: string; tint: string | null }[];
   /** Cosmetic choice independent of temporary mood occlusion. */
   glassesEquipped?: boolean;
+  /** Local senior-treatment eligibility medal, never included in public appearance DTOs. */
+  seniorMedal?: number;
   /** 몸통에 칠할 색(regions.ts recolorBody). 기본 모습은 아무것도 바꾸지 않는다 */
   paint: BodyPaint;
   /** 실제로 그린 꾸미기(모르는 id 는 기본값으로 바뀐 뒤). 미리보기 이름·낭독에 쓴다 */
