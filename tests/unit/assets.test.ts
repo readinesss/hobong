@@ -115,6 +115,26 @@ describe('캐릭터 스프라이트', () => {
     expect(need(C.egg).frames.length).toBe(4);
   });
 
+  it('shows feet and the separate cap at the end of hatching', () => {
+    const body = need('body-egg');
+    const cap = need('egg-shell-cap');
+    const last = need(C.egg).frames[3]!;
+    expect(cap.attach).toBe('head');
+    expect(cap.frames).toHaveLength(1);
+    expect([...body.frames[0]!].every((ink) => ink !== 12 && ink !== 13)).toBe(true);
+    for (const x of [20, 27]) {
+      expect(body.frames[0]![44 * 48 + x]).toBe(3);
+      expect(last[44 * 48 + x]).toBe(3);
+    }
+    const [ax, ay] = body.anchors.head!;
+    cap.frames[0]!.forEach((ink, i) => {
+      if (ink === TRANSPARENT) return;
+      const x = ax - cap.origin[0] + (i % cap.w);
+      const y = ay - cap.origin[1] + Math.floor(i / cap.w);
+      expect(last[y * 48 + x]).toBe(ink);
+    });
+  });
+
   it('색을 바꿔 쓰는 소품은 약속한 색만 쓴다', () => {
     // 목걸이 줄(9)과 넥타이(2·1)는 호봉 구간마다 다른 색으로 치환한다.
     expect(colorsOf(need('item-lanyard')).has(9)).toBe(true);
