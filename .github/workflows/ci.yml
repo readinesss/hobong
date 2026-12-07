@@ -80,7 +80,8 @@ jobs:
     name: 브라우저 검증 (${{ matrix.browser }} ${{ matrix.shard }})
     needs: verify
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # Mobile WebKit can exceed 20 minutes before its final world scenarios finish.
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       # WebKit 은 데스크톱·아이폰 두 프로젝트를 돌아 가장 오래 걸린다(20분 남짓) — 둘로 나눠 돌린다
