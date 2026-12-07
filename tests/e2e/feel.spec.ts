@@ -272,6 +272,9 @@ test.describe('손맛', () => {
     page,
     browserName,
   }) => {
+    // WebKit의 소프트웨어 렌더링에서는 120회 실제 포인터 전달에 30초 이상 걸릴 수 있다.
+    // 시험 실행 시간만 분리하고 아래 프레임·유휴 합격 조건과 입력 횟수는 그대로 둔다.
+    if (browserName === 'webkit') test.setTimeout(90_000);
     // 실제 시계로 잰다(가짜 시계는 프레임을 흉내만 낸다)
     await page.addInitScript(() => {
       const w = window as unknown as { __raf: number };
