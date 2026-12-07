@@ -629,14 +629,10 @@ export function createBirdRig(look: Look, palette: readonly string[]): BirdRig {
             ? 'head'
             : 'body';
     const base = bones[index(bone)]!.bind;
-    const offset: V =
-      anchor === 'crown' || anchor === 'head'
-        ? [base[0], base[1], headZ + 0.24 * size]
-        : anchor === 'eyes'
-          ? [0, 0.27 * size, headZ + 0.035]
-          : bone === 'body'
-            ? [0, 0.26 * size, bodyZ + 0.11]
-            : add(base, [0, 0.08, 0]);
+    let offset: V = add(base, [0, 0.08, 0]);
+    if (anchor === 'crown' || anchor === 'head') offset = [base[0], base[1], headZ + 0.24 * size];
+    else if (anchor === 'eyes') offset = [0, 0.27 * size, headZ + 0.035];
+    else if (bone === 'body') offset = [0, 0.26 * size, bodyZ + 0.11];
     // Native rounded glasses frames; catalog relief meshes remain the fallback for other items.
     if (prop.sprite === 'item-glasses' || prop.sprite === 'item-sunglasses') {
       const frame = color(0);
