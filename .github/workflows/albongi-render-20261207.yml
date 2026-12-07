@@ -1,0 +1,140 @@
+name: Albongi before-after actual rendering
+on:
+  push:
+    branches: [chatgpt/diag-albongi-render-20261207]
+    paths: [.github/workflows/albongi-render-20261207.yml]
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: 05378148d50dc434ed6e416f87d7f2258a5a48fc
+          path: baseline
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        with:
+          ref: 41c1f128f45c4b5e7e41cf92da27c4ab04315f3c
+          path: candidate
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: baseline/.nvmrc
+      - name: Exact formatter and 2D sprite renders
+        run: |
+          set -euo pipefail
+          mkdir -p results
+          for version in baseline candidate; do
+            (cd "$version" && npm ci)
+            layers=body-egg,shadow,eyes-open
+            if [ "$version" = candidate ]; then
+              layers="$layers,egg-shell-cap"
+              (cd candidate && npx prettier --write src/lib/character/look.ts src/lib/game/world-bird-rig.ts src/screens/home/WorldThreeScene.svelte tests/unit/character.test.ts tests/unit/assets.test.ts tests/unit/world-bird-rig.test.ts)
+              (cd candidate && node --input-type=module <<'JS'
+          import { execFileSync } from 'node:child_process';
+          import { readFileSync } from 'node:fs';
+          const files=execFileSync('git',['diff','--name-only','-z'],{encoding:'utf8'}).split('\0').filter(Boolean);
+          for(const file of files) {
+            const content=readFileSync(file,'utf8');
+            for(let i=0;i<content.length;i+=1800) console.log('FMT '+JSON.stringify([file,i,content.slice(i,i+1800)]));
+          }
+          console.log('FMT_END '+files.length);
+          JS
+              )
+            fi
+            (cd "$version" && node scripts/sprites-preview.mjs --compose "$layers" --out "../results/$version-2d.png")
+            (cd "$version" && node scripts/sprites-preview.mjs --compose egg-hatch --frame 3 --out "../results/$version-hatch.png")
+          done
+      - name: Build both versions with identical close-up diagnostic
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          for name in ['baseline','candidate']:
+              p=Path(name)/'src/world/bench/river.ts'
+              s=p.read_text()
+              s=s.replace("resolveLook(C, 'bird', 1, 'work')","resolveLook(C, 'egg', 1, 'off')")
+              needle='    requestAnimationFrame(frame);\n  } catch {'
+              assert s.count(needle)==1
+              s=s.replace(needle,'''    if (params.get('portrait') === '1') {
+                    const captures: Record<string, string> = {};
+                    for (const [label, clip, yaw, time, blink] of [
+                      ['front', 'idle', 0, 0, 0],
+                      ['side', 'idle', Math.PI / 2, 0, 0],
+                      ['back', 'idle', Math.PI, 0, 0],
+                      ['walk', 'walk', 0.55, 0.3, 0],
+                      ['fly', 'fly', 0.55, 1.1, 0],
+                      ['land', 'land', 0.55, 0.5, 0],
+                      ['blink', 'idle', 0, 0, 1],
+                    ] as const) {
+                      engine.companion(skinBird(rig, { clip, time, blinkWeight: blink }));
+                      engine.resident(stillNeighbor);
+                      const camera = riverCamera(0);
+                      camera.x = actor.x;
+                      camera.y = actor.y;
+                      camera.z = 0.48;
+                      camera.yaw = yaw;
+                      camera.pitch = 0.15;
+                      camera.distance = 1.8;
+                      if (!engine.draw(camera, actor, false, 0, npc, 1)) throw Error('draw failed');
+                      captures[label] = canvas.toDataURL();
+                    }
+                    const triangles = rig.indices.length / 3;
+                    engine.dispose();
+                    finish({ status: 'portrait', captures, triangles });
+                  } else requestAnimationFrame(frame);
+                } catch {''')
+              p.write_text(s)
+          PY
+          for version in baseline candidate; do
+            (cd "$version" && npm run build)
+          done
+          (cd baseline && npx playwright install --with-deps chromium)
+      - name: Capture actual WebGL character angles and animation frames
+        run: |
+          set -euo pipefail
+          cat > baseline/albongi-compare.mjs <<'JS'
+          import { chromium } from '@playwright/test';
+          import { writeFileSync } from 'node:fs';
+          import { resolve } from 'node:path';
+          import { pathToFileURL } from 'node:url';
+          const browser = await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+          try {
+            for(const version of ['baseline','candidate']){
+              const page=await browser.newPage({viewport:{width:960,height:540},deviceScaleFactor:1});
+              const url=pathToFileURL(resolve(version,'dist/hobong-world.html'));
+              url.searchParams.set('bench','river');
+              url.searchParams.set('portrait','1');
+              url.searchParams.set('quality','balanced');
+              await page.goto(url.href);
+              const result=page.locator('#world-bench-result');
+              await result.filter({hasText:/"status"/}).waitFor({timeout:60000});
+              const data=JSON.parse(await result.textContent());
+              if(data.status!=='portrait') throw Error(JSON.stringify(data));
+              for(const [label,img] of Object.entries(data.captures)){
+                writeFileSync('results/'+version+'-'+label+'.png',Buffer.from(img.split(',')[1],'base64'));
+              }
+              console.log(JSON.stringify({version,triangles:data.triangles,views:Object.keys(data.captures)}));
+              await page.close();
+            }
+          } finally { await browser.close(); }
+          JS
+          node baseline/albongi-compare.mjs
+      - name: Compare performance on same runner
+        run: |
+          set -euo pipefail
+          for trial in 1 2 3; do
+            order="baseline candidate"
+            if [ "$trial" = 2 ]; then order="candidate baseline"; fi
+            for version in $order; do
+              (cd "$version" && node scripts/world-bench.mjs --smoke) > "results/$version-$trial.json"
+            done
+          done
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: albongi-comparison
+          path: results/
