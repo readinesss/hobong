@@ -53,7 +53,8 @@ export function visibleCloudRange(
 ): { first: number; count: number } {
   let first = 0;
   let end = 0;
-  const valid = Number.isFinite(cameraZ) && Number.isFinite(pitch) && Math.abs(pitch) <= Math.PI / 2;
+  const valid =
+    Number.isFinite(cameraZ) && Number.isFinite(pitch) && Math.abs(pitch) <= Math.PI / 2;
   for (const layer of layers) {
     if (valid && pitch >= 0.51 && layer.minZ > cameraZ + 0.02) continue;
     if (valid && pitch <= -0.51 && layer.maxZ < cameraZ - 0.02) continue;
