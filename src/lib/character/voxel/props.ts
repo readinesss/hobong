@@ -86,6 +86,7 @@ export const SHAPES: Readonly<Record<string, Shape>> = {
   'item-sunglasses': { mode: 'face', temple: 15 },
   // 금빛 깃(왕관): 판이 아니라 회전체 — 둥근 테 위에 뿔 넷(앞·뒤·좌·우). 어느 각도에서도 테 + 뿔 두셋으로 읽힌다(crownRing)
   'item-crest-gold': { mode: 'crown', sit: true, group: PG.crown },
+  'egg-shell-cap': { mode: 'round', depth: 0.85, sit: true, group: PG.hat },
   'item-strawhat': { mode: 'round', depth: 0.92, sit: true, group: PG.hat },
   'item-partyhat': { mode: 'round', sit: true, group: PG.hat },
   'item-nightcap': { mode: 'round', sit: true, group: PG.hat },
