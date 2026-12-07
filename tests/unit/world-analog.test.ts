@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { groundClear, groundLineClear, groundToward, stickVector, walkAnalog } from '../../src/lib/game/world-analog.ts';
+import {
+  groundClear,
+  groundLineClear,
+  groundToward,
+  stickVector,
+  walkAnalog,
+} from '../../src/lib/game/world-analog.ts';
 import { airStart, airStick } from '../../src/lib/game/world-flight.ts';
 
 describe('아날로그 모바일 조작', () => {

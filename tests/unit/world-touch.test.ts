@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { groundAtScreen, groundPointAtScreen, pinchZoom, touchCameraDistance } from '../../src/lib/game/world-touch.ts';
+import {
+  groundAtScreen,
+  groundPointAtScreen,
+  pinchZoom,
+  touchCameraDistance,
+} from '../../src/lib/game/world-touch.ts';
 
 describe('월드 터치 카메라', () => {
   it('inverts the center ray at any yaw and aspect', () => {

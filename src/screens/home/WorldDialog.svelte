@@ -207,7 +207,14 @@
     stick = { x: x / scale, y: y / scale };
   }
   function startStick(event: PointerEvent) {
-    if (event.button !== 0 || stickId !== null || indoors || menuOpen || bagOpen || (flight && !air))
+    if (
+      event.button !== 0 ||
+      stickId !== null ||
+      indoors ||
+      menuOpen ||
+      bagOpen ||
+      (flight && !air)
+    )
       return;
     event.preventDefault();
     mapButton?.focus({ preventScroll: true });
@@ -643,7 +650,9 @@
     routeWaypoint = null;
     routeGoal = null;
     resting = false;
-    applyGround(stepGround(groundPosition ?? point, screenVector(directions), inputAngle()).position);
+    applyGround(
+      stepGround(groundPosition ?? point, screenVector(directions), inputAngle()).position,
+    );
   }
   function followGroundRoute() {
     if ((!target && !automatic) || bagOpen || (automatic && env.reduced)) return;
@@ -665,7 +674,10 @@
       routeGoal = exact;
       routeWaypoint = null;
     }
-    if (!routeWaypoint || Math.hypot(from.x - routeWaypoint.x, from.y - routeWaypoint.y) < 0.000001) {
+    if (
+      !routeWaypoint ||
+      Math.hypot(from.x - routeWaypoint.x, from.y - routeWaypoint.y) < 0.000001
+    ) {
       if (groundLineClear(from, exact)) routeWaypoint = exact;
       else if (Math.hypot(from.x - point.x, from.y - point.y) > 0.000001) routeWaypoint = point;
       else routeWaypoint = walkToward(point, goal);
@@ -877,7 +889,7 @@
   }
 
   function beginOrbit(event: PointerEvent) {
-    if (!voxel || indoors || menuOpen || event.button !== 0) return;
+    if (!voxel || indoors || menuOpen || bagOpen || event.button !== 0) return;
     if (event.pointerType === 'touch') {
       sceneTouches.set(event.pointerId, { x: event.clientX, y: event.clientY });
       capture(event);
@@ -940,7 +952,15 @@
   }
 
   function touchDestination(event: PointerEvent) {
-    if (flight || indoors || menuOpen || bagOpen || stickId !== null || held.length || !renderedCamera)
+    if (
+      flight ||
+      indoors ||
+      menuOpen ||
+      bagOpen ||
+      stickId !== null ||
+      held.length ||
+      !renderedCamera
+    )
       return;
     const surface = mapButton?.querySelector<HTMLCanvasElement>('canvas[data-renderer="webgl"]');
     if (!surface) return;
@@ -1214,7 +1234,9 @@
             style:left={tapMark.x + 'px'}
             style:top={tapMark.y + 'px'}
             aria-hidden="true"
-          ><span></span><small>{tapMark.goal.x.toFixed(1)}, {tapMark.goal.y.toFixed(1)}</small></span>
+          >
+            <span></span><small>{tapMark.goal.x.toFixed(1)}, {tapMark.goal.y.toFixed(1)}</small>
+          </span>
         {/key}
       {/if}
       {#if weather && !indoors}
@@ -1910,12 +1932,23 @@
     white-space: nowrap;
   }
   @keyframes destination-pulse {
-    0% { transform: scale(0.45); opacity: 1; }
-    45% { transform: scale(1.15); opacity: 1; }
-    100% { transform: scale(1.5); opacity: 0; }
+    0% {
+      transform: scale(0.45);
+      opacity: 1;
+    }
+    45% {
+      transform: scale(1.15);
+      opacity: 1;
+    }
+    100% {
+      transform: scale(1.5);
+      opacity: 0;
+    }
   }
   @media (prefers-reduced-motion: reduce) {
-    .destination-mark span { animation: none; }
+    .destination-mark span {
+      animation: none;
+    }
   }
   .game-menu {
     position: absolute;
