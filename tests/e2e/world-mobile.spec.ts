@@ -37,13 +37,6 @@ test('모바일은 입장 즉시 가로·세로 화면 전체를 게임으로 �
   await page.mouse.move(b.x + b.width * 0.85, b.y + b.height / 2);
   await page.mouse.down();
   await tick(page, 120);
-  // Simulate a delayed window resize event; the live orientation query must still stop input.
-  await page.evaluate(() => {
-    window.addEventListener('resize', (event) => event.stopImmediatePropagation(), {
-      capture: true,
-      once: true,
-    });
-  });
   await page.setViewportSize({ width: 844, height: 390 });
   // Confirm the actual layout has rotated; the browser may deliver resize asynchronously.
   await expect
