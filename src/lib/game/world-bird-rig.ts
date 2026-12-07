@@ -213,11 +213,7 @@ export function createBirdRig(look: Look, palette: readonly string[]): BirdRig {
     }
   }
   for (let i = 0; i < 5; i += 1) {
-    joint(('tail' + i) as Joint, 'tail', [
-      (i - 2) * 0.085 * shape.tailSpread,
-      -0.24,
-      bodyZ + 0.02,
-    ]);
+    joint(('tail' + i) as Joint, 'tail', [(i - 2) * 0.085 * shape.tailSpread, -0.24, bodyZ + 0.02]);
   }
 
   function ellipsoid(
