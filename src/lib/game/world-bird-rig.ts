@@ -485,13 +485,14 @@ export function createBirdRig(look: Look, palette: readonly string[]): BirdRig {
           const y = Math.sin(angle);
           const rim = (i % 2 === 0 ? 0.012 : -0.016) * t ** 4;
           const radius = inside ? 0.12 : 0.128;
+          const radial = sign * Math.sin(theta);
           vertices.push({
             p: [
               0.016 + radius * Math.sin(theta) * x,
               0.015 + radius * 0.88 * Math.sin(theta) * y,
               capZ - 0.072 * (1 - Math.cos(theta)) + rim - (inside ? 0.008 : 0),
             ],
-            n: unit([sign * Math.sin(theta) * x, sign * Math.sin(theta) * y, sign * Math.cos(theta)]),
+            n: unit([radial * x, radial * y, sign * Math.cos(theta)]),
             c: inside ? inner : outer,
             a: head,
             b: head,
