@@ -496,7 +496,8 @@ export function resolveLook(
     parts.push({ sprite: deco.sprite, remap: chainRemap(undefined, fix && numericRemap(fix)) });
   }
   // The birth cap is a visual default, never a saved accessory or a reward.
-  if (form.id === 'egg' && !hidden.has('head') && !parts.some((p) => p.sprite === 'item-crest-gold')) {
+  const hasGoldCrest = parts.some((p) => p.sprite === 'item-crest-gold');
+  if (form.id === 'egg' && !hidden.has('head') && !hasGoldCrest) {
     parts.push({ sprite: 'egg-shell-cap' });
   }
   for (const sprite of moodRule.items) parts.push({ sprite });
