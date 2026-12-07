@@ -27,6 +27,7 @@
   import { residentGreeting, residentStep } from '../../lib/game/world-resident.ts';
   import { WorldAmbience } from '../../lib/game/world-ambience.ts';
   import WorldThreeScene from './WorldThreeScene.svelte';
+  import { celestialAt } from '../../world/render/celestial.ts';
   import WorldFishing from './WorldFishing.svelte';
   import WorldAdventure from './WorldAdventure.svelte';
   import { discover, emptyInventory, equip, type GearSlot } from '../../world/core/inventory.ts';
@@ -134,7 +135,10 @@
   }
   let affection = $state(0);
   let affectionTimer: ReturnType<typeof setTimeout> | undefined;
-  let night = $state(false);
+  let clock = $state(Date.now());
+  let skyMode = $state<'real' | 'day' | 'night'>('real');
+  const celestial = $derived(skyMode === 'real' ? celestialAt(clock) : undefined);
+  const night = $derived(skyMode === 'night' || (celestial?.night ?? 0) > 0.5);
   let liveWeather = $state(false);
   let weather = $state<LocalWeather | null>(null);
   let weatherLoading = $state(false);
@@ -466,10 +470,10 @@
       weatherError = !next;
       weather = next;
       weatherEnabled = true;
-      if (next) night = !next.isDay;
     }
     window.addEventListener('hobong-weather-data', weatherResult);
     window.dispatchEvent(new CustomEvent('hobong-weather-active', { detail: true }));
+    const clockTimer = window.setInterval(() => (clock = Date.now()), 30000);
     arriving = arrival;
     const arrivalTimer = window.setTimeout(() => (arriving = false), 1300);
     document.addEventListener('fullscreenchange', fullscreenChanged);
@@ -599,6 +603,7 @@
       resting = false;
     }, 420);
     return () => {
+      window.clearInterval(clockTimer);
       window.dispatchEvent(new CustomEvent('hobong-weather-active', { detail: false }));
       window.removeEventListener('hobong-weather-data', weatherResult);
       window.removeEventListener('storage', sync);
@@ -1275,6 +1280,7 @@
           {season}
           {living}
           {night}
+          {celestial}
           flying={flight !== null}
           {resting}
           {yaw}
@@ -1541,10 +1547,12 @@
             type="button"
             class="btn"
             aria-pressed={night}
-            disabled={weather !== null}
-            onclick={() => (night = !night)}
+            onclick={() => (skyMode = night ? 'day' : 'night')}
           >
             {night ? '낮 풍경 보기' : '밤 풍경 보기'}
+          </button>
+          <button type="button" class="btn" aria-pressed={skyMode === 'real'} onclick={() => (skyMode = 'real')}>
+            실제 시간 연동 (서울 기준)
           </button>
         </div>
       </div>
