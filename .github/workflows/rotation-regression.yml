@@ -1,0 +1,35 @@
+name: Mobile rotation regression repeated
+on:
+  push:
+    branches: [chatgpt/diag-rotation-regression-20261207]
+    paths: [.github/workflows/rotation-regression.yml]
+permissions:
+  contents: read
+jobs:
+  rotation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: a245e09de1815d41e5d925a9375f61c68b8b702a
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      - run: npm ci
+      - run: npm run build
+      - run: npx playwright install --with-deps ${{ matrix.browser }}
+      - name: Repeat rotation three times without retries
+        env:
+          E2E_BROWSERS: ${{ matrix.browser }}
+        run: npx playwright test tests/e2e/world-mobile.spec.ts --grep '모바일은 입장 즉시' --repeat-each=3 --workers=1 --retries=0
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: rotation-${{ matrix.browser }}
+          path: test-results/
