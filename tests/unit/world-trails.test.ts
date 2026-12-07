@@ -4,10 +4,19 @@ import { createGait, stepGait } from '../../src/world/render/gait.ts';
 
 describe('world visual trails', () => {
   it('records only completed foot plants', () => {
-    const gait = createGait([[0, 0, 0.055], [0.2, 0, 0.055]]);
+    const gait = createGait([
+      [0, 0, 0.055],
+      [0.2, 0, 0.055],
+    ]);
     const trails = new WorldTrails();
-    stepGait(gait, [[0, 0.25, 0.055], [0.2, 0.25, 0.055]], 0.15, (p) =>
-      trails.foot(p, 0, 0),
+    stepGait(
+      gait,
+      [
+        [0, 0.25, 0.055],
+        [0.2, 0.25, 0.055],
+      ],
+      0.15,
+      (p) => trails.foot(p, 0, 0),
     );
     expect(trails.mesh(1).feet.length).toBe(72);
     expect(trails.mesh(18000).feet.length).toBe(0);

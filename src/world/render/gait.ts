@@ -34,8 +34,7 @@ export function stepGait(
     } else if (rightWasSwinging && !plants[1].swingTo) {
       gait.nextFoot = 0;
       landed?.(plants[1].anchor, 1);
-    }
-    else if (!plants[0].swingTo && !plants[1].swingTo) {
+    } else if (!plants[0].swingTo && !plants[1].swingTo) {
       const lag = (i: 0 | 1) =>
         Math.hypot(desired[i][0] - plants[i].anchor[0], desired[i][1] - plants[i].anchor[1]);
       if (lag(gait.nextFoot === 0 ? 1 : 0) > 0.085 && lag(gait.nextFoot) <= 0.085)
