@@ -1,7 +1,7 @@
 import type { Mesh } from './world-mesh.ts';
 import { cloudVolumeLayers, visibleCloudRange } from '../../world/render/atmosphere.ts';
 import { LIGHT_CLIP, createStaticShadowMap } from './world-shadows.ts';
-import { nearNature, visibleNature, type NatureLod } from './world-nature-lod.ts';
+import { submitNatureRanges, type NatureLod } from './world-nature-lod.ts';
 
 export interface Camera3D {
   x: number;
@@ -572,27 +572,33 @@ export function createWorldRenderer(canvas: HTMLCanvasElement): WorldRenderer | 
       batch(terrainBuffer, terrainCount);
       gl.uniform1f(natureMode, 1);
       let drawnNature = 0;
+      let natureCalls = 0;
       if (natureRanges.length) {
         gl.bindBuffer(gl.ARRAY_BUFFER, natureBuffer);
         gl.vertexAttribPointer(position, 3, gl.FLOAT, false, 24, 0);
         gl.vertexAttribPointer(color, 3, gl.FLOAT, false, 24, 12);
-        for (const [i, range] of natureRanges.entries()) {
-          if (!visibleNature(range, eye, camera.yaw, camera.pitch, canvas.width / canvas.height))
-            continue;
-          const near = nearNature(range, eye, quality, nearChunks[i] ?? true);
-          nearChunks[i] = near;
-          const first = near ? range.nearStart : range.farStart;
-          const count = near ? range.nearCount : range.farCount;
-          if (count) gl.drawArrays(gl.TRIANGLES, first, count);
-          drawnNature += count;
-        }
+        const submitted = submitNatureRanges(
+          natureRanges,
+          nearChunks,
+          eye,
+          camera.yaw,
+          camera.pitch,
+          canvas.width / canvas.height,
+          quality,
+          (first, count) => gl.drawArrays(gl.TRIANGLES, first, count),
+        );
+        drawnNature = submitted.vertices;
+        natureCalls = submitted.calls;
       } else {
         batch(natureBuffer, natureCount);
         drawnNature = natureCount;
+        natureCalls = natureCount ? 1 : 0;
       }
       const natureBudget = String(drawnNature / 3);
       if (canvas.dataset.natureTriangles !== natureBudget)
         canvas.dataset.natureTriangles = natureBudget;
+      const callBudget = String(natureCalls);
+      if (canvas.dataset.natureDrawCalls !== callBudget) canvas.dataset.natureDrawCalls = callBudget;
       gl.uniform1f(natureMode, 0);
       gl.uniform1f(actorMode, 1);
       gl.uniform3f(offset, actor.x, actor.y, actor.z);

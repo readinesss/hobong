@@ -101,3 +101,41 @@ export function visibleNature(
     Math.abs(up) <= depth * vertical + radius * Math.hypot(1, vertical)
   );
 }
+
+/** Coalesce only consecutive visible ranges in their existing draw order.
+ * Never bridge a culled chunk or reorder near/far vertices. */
+export function submitNatureRanges(
+  ranges: readonly NatureRange[],
+  nearChunks: boolean[],
+  eye: readonly [number, number, number],
+  yaw: number,
+  pitch: number,
+  aspect: number,
+  quality: number,
+  draw: (first: number, count: number) => void,
+) {
+  let first = 0;
+  let count = 0;
+  let vertices = 0;
+  let calls = 0;
+  function flush() {
+    if (!count) return;
+    draw(first, count);
+    calls += 1;
+    count = 0;
+  }
+  for (const [i, range] of ranges.entries()) {
+    if (!visibleNature(range, eye, yaw, pitch, aspect)) continue;
+    const near = nearNature(range, eye, quality, nearChunks[i] ?? true);
+    nearChunks[i] = near;
+    const start = near ? range.nearStart : range.farStart;
+    const size = near ? range.nearCount : range.farCount;
+    if (!size) continue;
+    if (count && first + count !== start) flush();
+    if (!count) first = start;
+    count += size;
+    vertices += size;
+  }
+  flush();
+  return { vertices, calls };
+}
