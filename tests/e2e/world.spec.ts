@@ -262,6 +262,7 @@ test('높은 그래픽 품질의 WebGL 장면은 회전과 낮밤 전환을 유�
   await menu(page);
   await page.getByLabel('그래픽 품질').selectOption('high');
   await expect(canvas).toHaveAttribute('data-quality', 'high');
+  await expect(canvas).toHaveAttribute('data-vertex-layout', /^(vao|legacy)$/);
   await expect(canvas).toHaveAttribute('data-sky-mode', 'world');
   await expect(canvas).toHaveAttribute('data-static-shadows', /^(active|unavailable)$/);
   if (page.context().browser()?.browserType().name() === 'chromium') {
