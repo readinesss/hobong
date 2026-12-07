@@ -97,8 +97,8 @@ test.describe('반응형과 조작', () => {
     await resume.press('Enter');
     await expect(home.getByText('생활의 깃 · 1일')).toBeVisible();
     await page.reload();
-    await resume.click();
     await expect(home.getByText('생활의 깃 · 1일')).toBeVisible();
+    await expect(resume).toHaveCount(0);
     expect(await overflow()).toBeLessThanOrEqual(0);
     expect(requests).toEqual([]);
   });
