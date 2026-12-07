@@ -9,6 +9,8 @@
   import type { Look } from '../../lib/character/look.ts';
   import Sprite from '../../lib/ui/Sprite.svelte';
   import Modal from '../../lib/ui/Modal.svelte';
+  import { groundAtScreen, pinchZoom } from '../../lib/game/world-touch.ts';
+  import type { Camera3D } from '../../lib/game/world-webgl.ts';
   import { cameraAngle, relativeHeldStep, WALK_REPEAT_MS } from '../../lib/game/world-controls.ts';
   import { residentGreeting, residentStep } from '../../lib/game/world-resident.ts';
   import { WorldAmbience } from '../../lib/game/world-ambience.ts';
@@ -312,6 +314,10 @@
   let quality = $state<QualityMode>('auto');
   let yaw = $state(0);
   let renderedAngle = cameraAngle(0);
+  let renderedCamera: { camera: Camera3D; aspect: number } | null = null;
+  function reportCameraFrame(camera: Camera3D, aspect: number) {
+    renderedCamera = { camera, aspect };
+  }
   function reportCameraAngle(angle: number) {
     renderedAngle = angle;
     mapButton?.setAttribute('data-camera-angle', String(angle));
@@ -336,6 +342,12 @@
   }
   let drag: { x: number; y: number; yaw: number; pitch: number; pointer: number } | null = null;
   let skipClick = false;
+  const sceneTouches = new SvelteMap<number, Point>();
+  let pinch: { span: number; zoom: number } | null = null;
+  function touchSpan() {
+    const [a, b] = [...sceneTouches.values()];
+    return a && b ? Math.hypot(a.x - b.x, a.y - b.y) : 0;
+  }
   let automatic = $state(false);
   let destination = 0;
   const seasonNames = { spring: '봄', summer: '여름', autumn: '가을', winter: '겨울' };
@@ -460,7 +472,7 @@
       residentActivity = next.activity;
     }, 2200);
     const timer = window.setInterval(() => {
-      if ((!automatic && !target) || document.hidden || flight) return;
+      if ((!automatic && !target) || document.hidden || flight || indoors || menuOpen) return;
       if (automatic && env.reduced) return;
       if (document.activeElement?.matches('input, select, textarea')) return;
       const goal = target ?? PLACES[destination % PLACES.length]!;
@@ -516,8 +528,10 @@
     directionInput.clear();
     held = [];
     stopStick();
-    if (drag) skipClick = true;
+    if (drag || sceneTouches.size) skipClick = true;
     drag = null;
+    sceneTouches.clear();
+    pinch = null;
     releaseCaptures();
     nextWalkAt = 0;
     movementLoop.reset(performance.now());
@@ -728,7 +742,19 @@
   }
 
   function beginOrbit(event: PointerEvent) {
-    if (!voxel || indoors || menuOpen || event.button !== 0 || drag) return;
+    if (!voxel || indoors || menuOpen || event.button !== 0) return;
+    if (event.pointerType === 'touch') {
+      sceneTouches.set(event.pointerId, { x: event.clientX, y: event.clientY });
+      capture(event);
+      if (sceneTouches.size >= 2) {
+        drag = null;
+        skipClick = true;
+        const span = touchSpan();
+        pinch = span > 0 ? { span, zoom } : null;
+        return;
+      }
+    }
+    if (drag) return;
     skipClick = false;
     drag = {
       x: event.clientX,
@@ -737,9 +763,18 @@
       pitch: pitchOffset,
       pointer: event.pointerId,
     };
-    capture(event);
+    if (event.pointerType !== 'touch') capture(event);
   }
   function orbit(event: PointerEvent) {
+    if (sceneTouches.has(event.pointerId)) {
+      sceneTouches.set(event.pointerId, { x: event.clientX, y: event.clientY });
+      if (sceneTouches.size >= 2) {
+        const span = touchSpan();
+        if (!pinch && span > 0) pinch = { span, zoom };
+        if (pinch) zoom = pinchZoom(pinch.zoom, pinch.span, span);
+        return;
+      }
+    }
     if (!drag || event.pointerId !== drag.pointer) return;
     const delta = event.clientX - drag.x;
     const dy = event.clientY - drag.y;
@@ -751,7 +786,44 @@
   }
   function endOrbit(event: PointerEvent) {
     forgetCapture(event);
-    if (drag?.pointer === event.pointerId) drag = null;
+    const touched = sceneTouches.delete(event.pointerId);
+    if (touched && pinch) {
+      const span = touchSpan();
+      pinch = span > 0 ? { span, zoom } : null;
+    }
+    if (drag?.pointer !== event.pointerId) return;
+    const tap =
+      touched &&
+      event.type === 'pointerup' &&
+      !skipClick &&
+      Math.hypot(event.clientX - drag.x, event.clientY - drag.y) <= 5;
+    drag = null;
+    if (touched) skipClick = true;
+    if (tap) touchDestination(event);
+  }
+
+  function touchDestination(event: PointerEvent) {
+    if (flight || indoors || menuOpen || stickId !== null || held.length || !renderedCamera) return;
+    const surface = mapButton?.querySelector<HTMLCanvasElement>('canvas[data-renderer="webgl"]');
+    if (!surface) return;
+    const rect = surface.getBoundingClientRect();
+    const { camera, aspect } = renderedCamera;
+    const width = Math.min(rect.width, rect.height * aspect);
+    const height = width / aspect;
+    if (width <= 0 || height <= 0) return;
+    const u = (event.clientX - rect.left - (rect.width - width) / 2) / width;
+    const v = (event.clientY - rect.top - (rect.height - height) / 2) / height;
+    const goal = groundAtScreen(camera, u, v, aspect);
+    if (!goal) return;
+    if (goal.x === point.x && goal.y === point.y) return;
+    if (walkToward(point, goal) === point) {
+      message = '그곳까지 걸어갈 길이 없어요.';
+      return;
+    }
+    automatic = false;
+    resting = false;
+    target = goal;
+    message = '선택한 곳으로 걸어가요!';
   }
   function mapClick(event: MouseEvent) {
     if (skipClick) {
@@ -887,7 +959,7 @@
       data-indoors={indoors}
       data-ground-x={groundPosition?.x ?? point.x}
       data-ground-y={groundPosition?.y ?? point.y}
-      aria-label="탐험 지도. 위치 {point.x}, {point.y}. 방향키로 이동, Enter로 상호작용"
+      aria-label="탐험 지도. 위치 {point.x}, {point.y}. 터치로 이동, 두 손가락으로 확대, 방향키로 이동, Enter로 상호작용"
       onkeydown={keys}
       onkeyup={keyup}
       onblur={() => {
@@ -923,6 +995,7 @@
           {pitchOffset}
           {quality}
           onCameraAngle={reportCameraAngle}
+          onCameraFrame={reportCameraFrame}
           {zoom}
         />
       {:else}
@@ -1210,6 +1283,7 @@
             arriving = false;
             clearInput();
             renderedAngle = cameraAngle(0);
+            renderedCamera = null;
             voxel = !voxel;
           }}
         >
