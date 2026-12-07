@@ -15,7 +15,7 @@ import {
 describe('호봉월드 강변 탐험', () => {
   it('모든 지도 행의 크기가 같고 물·나무·경계는 통과하지 못한다', () => {
     expect(WORLD_MAP.every((row) => row.length === WORLD_WIDTH)).toBe(true);
-    expect(WORLD_MAP.length * WORLD_WIDTH).toBe(960);
+    expect(WORLD_MAP.length * WORLD_WIDTH).toBe(2560);
     expect(PLACES.length).toBe(7);
     expect(walkable({ x: -1, y: 1 })).toBe(false);
     expect(walkable({ x: 7, y: 2 })).toBe(false);
@@ -41,6 +41,9 @@ describe('호봉월드 강변 탐험', () => {
     }
     expect(seen.has(JSON.stringify({ x: 36, y: 19 }))).toBe(true);
     expect(seen.has(JSON.stringify({ x: 4, y: 20 }))).toBe(true);
+    expect(seen.has(JSON.stringify({ x: 61, y: 36 }))).toBe(true);
+    expect(seen.has(JSON.stringify({ x: 4, y: 36 }))).toBe(true);
+    expect(walkable({ x: 63, y: 36 })).toBe(false);
     for (const place of PLACES) {
       expect(seen.has(JSON.stringify({ x: place.x, y: place.y }))).toBe(true);
       expect(placeAt(place)?.id).toBe(place.id);

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { WORLD_HEIGHT } from '../../src/lib/game/world.ts';
 import {
   landscapeBlocks,
   landscapeHeight,
@@ -61,15 +62,15 @@ describe('world atmosphere', () => {
         if (mesh[a] !== -16 || mesh[b] !== -16) continue;
         const lo = Math.min(mesh[a + 1]!, mesh[b + 1]!);
         const hi = Math.max(mesh[a + 1]!, mesh[b + 1]!);
-        if (lo >= -16 && hi <= 40 && hi - lo === 2) {
+        if (lo >= -16 && hi <= WORLD_HEIGHT + 16 && hi - lo === 2) {
           const key = lo + ':' + hi;
           count.set(key, (count.get(key) ?? 0) + 1);
         }
       }
     }
-    expect(count.size).toBe(28);
+    expect(count.size).toBe((WORLD_HEIGHT + 32) / 2);
     expect([...count.values()].every((n) => n === 2)).toBe(true);
-    expect(Array.from(mesh).some((v, i) => i % 6 === 0 && v === -44)).toBe(true);
+    expect(Array.from(mesh).some((v, i) => i % 6 === 0 && v === -48)).toBe(true);
   });
   it('skips clouds only when the downward view is entirely below the cloud layer', () => {
     expect(maySeeClouds(5, 0.64)).toBe(false);
