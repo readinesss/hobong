@@ -59,6 +59,7 @@
     resting: boolean;
     yaw: number;
     pitchOffset?: number;
+    cameraDirect?: boolean;
     zoom: number;
     altitude: number;
     residentPoint: Point;
@@ -80,6 +81,7 @@
     resting,
     yaw,
     pitchOffset = 0,
+    cameraDirect = false,
     zoom,
     altitude,
     residentPoint,
@@ -258,6 +260,7 @@
     const moved = Math.hypot(dx, dy) > 0.005;
     previousGoal = goal;
     const wanted = indoors ? Math.PI / 4 : cameraAngle(yaw);
+    const directCamera = cameraDirect && !inRoom;
     const reportAngle = onCameraAngle;
     if (moved) facing = Math.atan2(dx, dy);
     const ground = surfaceHeight(WORLD_MAP[Math.round(goal.y)]?.[Math.round(goal.x)], inRoom);
@@ -361,8 +364,9 @@
       }
       displayed = { x, y };
       height += (targetHeight - height) * t;
-      cameraYaw = angleStep(cameraYaw, wanted, t);
-      cameraPitch += (pitch - cameraPitch) * t;
+      // Direct manipulation should not wait for smoothing of gameplay transforms.
+      cameraYaw = directCamera ? wanted : angleStep(cameraYaw, wanted, t);
+      cameraPitch += (pitch - cameraPitch) * (directCamera ? 1 : t);
       const oldHeading = heading;
       heading = angleStep(heading, facing, t);
       const turn = Math.atan2(Math.sin(heading - oldHeading), Math.cos(heading - oldHeading));
