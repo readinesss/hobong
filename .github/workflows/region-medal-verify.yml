@@ -1,0 +1,55 @@
+name: Format and verify regional candidates
+on:
+  push:
+    branches: [chatgpt/diag-region-medal-20261207]
+    paths: [.github/workflows/region-medal-verify.yml]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: medal
+            ref: 1579ec3aff69367427130ef2ec980bdb57856ec4
+          - name: region
+            ref: 2c4a301cc91df6cd9147b1814d787dab380779dd
+          - name: community
+            ref: 377f4ddcdc56cd0c7677e8b32d11cfc5f00e951a
+          - name: terrain
+            ref: 3fa61a6ab421b37bd2722bb7176a312089d7286f
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ matrix.ref }}
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      - run: npm ci
+      - name: Exact formatter patch
+        run: |
+          npm run format > /tmp/format.log
+          echo FORMAT_PATCH_BEGIN
+          git diff --no-color --no-ext-diff
+          echo FORMAT_PATCH_END
+      - name: Actual static checks and unit build
+        run: npm run verify
+      - uses: actions/download-artifact@v7
+        if: ${{ always() && matrix.name == 'terrain' }}
+        with:
+          name: korea-public-dem
+          run-id: 47794399859
+          github-token: ${{ github.token }}
+          path: /tmp/verified-dem
+      - name: Verify exact public elevation bytes
+        if: ${{ always() && matrix.name == 'terrain' }}
+        run: |
+          echo '7d2436f5a5589acec46834e435c1b13efdf910860c13c58fd6059ae0e0aaa260  /tmp/verified-dem/korea-dem.json' | sha256sum -c -
+          echo DEM_JSON_BEGIN
+          cat /tmp/verified-dem/korea-dem.json
+          echo DEM_JSON_END
