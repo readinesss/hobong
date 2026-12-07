@@ -1,8 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  residentPoseDue,
-  residentPoseInterval,
-} from '../../src/world/render/animation-budget.ts';
+import { residentPoseDue, residentPoseInterval } from '../../src/world/render/animation-budget.ts';
 
 describe('resident visual animation budget', () => {
   it('keeps nearby and engaged residents at full pose cadence', () => {
