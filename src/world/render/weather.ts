@@ -41,7 +41,9 @@ export function readLocalWeather(value: unknown): LocalWeather | null {
     ...(typeof v.latitude === 'number' && Number.isFinite(v.latitude) && Math.abs(v.latitude) <= 90
       ? { latitude: Math.round(v.latitude * 10) / 10 }
       : {}),
-    ...(typeof v.longitude === 'number' && Number.isFinite(v.longitude) && Math.abs(v.longitude) <= 180
+    ...(typeof v.longitude === 'number' &&
+    Number.isFinite(v.longitude) &&
+    Math.abs(v.longitude) <= 180
       ? { longitude: Math.round(v.longitude * 10) / 10 }
       : {}),
     ...(typeof v.windSpeed === 'number' &&

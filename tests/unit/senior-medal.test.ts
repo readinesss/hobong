@@ -27,7 +27,8 @@ describe('senior neck medal', () => {
         poseOf(base, { plain: true })?.pixels,
       );
       expect(
-        rigProps(decorated, characterRules.palette).find((p) => p.sprite === 'senior-medal-8')?.anchor,
+        rigProps(decorated, characterRules.palette).find((p) => p.sprite === 'senior-medal-8')
+          ?.anchor,
       ).toBe('neck');
       const rig = createBirdRig(decorated, characterRules.palette);
       expect(rig.accessoryCount).toBe(

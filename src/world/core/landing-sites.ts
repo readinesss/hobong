@@ -27,12 +27,31 @@ export interface LandingSite extends Point {
 export const TREE_SCALE = 2.65;
 /** Selected mature trees are taller, with a wide bough outside their crown. */
 export const BRANCH_SITES: readonly LandingSite[] = [
-  { id: 'bough-river', kind: 'branch', name: '강변 큰나무', x: 9.75, y: 4, top: 2.4, tree: { x: 11, y: 4 } },
-  { id: 'bough-grove', kind: 'branch', name: '숲길 큰나무', x: 14.75, y: 8, top: 2.4, tree: { x: 16, y: 8 } },
+  {
+    id: 'bough-river',
+    kind: 'branch',
+    name: '강변 큰나무',
+    x: 9.75,
+    y: 4,
+    top: 2.4,
+    tree: { x: 11, y: 4 },
+  },
+  {
+    id: 'bough-grove',
+    kind: 'branch',
+    name: '숲길 큰나무',
+    x: 14.75,
+    y: 8,
+    top: 2.4,
+    tree: { x: 16, y: 8 },
+  },
 ];
 function mountainSite(id: string, name: string, x: number, y: number): LandingSite {
   // Far mesh uses 4-unit grid. The rock covers the surrounding sloping triangles.
-  const top = Math.max(...[-8, -4, 0, 4, 8].flatMap(dx => [-4, 0, 4].map(dy => landscapeHeight(x + dx, y + dy)))) + 0.25;
+  const top =
+    Math.max(
+      ...[-8, -4, 0, 4, 8].flatMap((dx) => [-4, 0, 4].map((dy) => landscapeHeight(x + dx, y + dy))),
+    ) + 0.25;
   return { id, name, kind: 'mountain', x: x - 0.5, y: y - 0.5, top };
 }
 export const MOUNTAIN_SITES = [
@@ -41,7 +60,7 @@ export const MOUNTAIN_SITES = [
 ] as const;
 export const LANDING_SITES = [...BRANCH_SITES, ...MOUNTAIN_SITES];
 export function matureTree(x: number, y: number) {
-  return BRANCH_SITES.some(site => site.tree?.x === x && site.tree.y === y);
+  return BRANCH_SITES.some((site) => site.tree?.x === x && site.tree.y === y);
 }
 export function outsideVillage(p: Point) {
   return p.x < 0.5 || p.y < 0.5 || p.x >= WORLD_WIDTH - 1.5 || p.y >= WORLD_HEIGHT - 1.5;
@@ -49,27 +68,39 @@ export function outsideVillage(p: Point) {
 /** Outside the village, check surrounding coarse mesh vertices and a tree margin. */
 const elevationCache = new Map<number, number>();
 export function expeditionFloor(p: Point): number {
-  const x = p.x + 0.5, y = p.y + 0.5;
-  const ix = Math.floor(x / 8) * 8, iy = Math.floor(y / 8) * 8;
+  const x = p.x + 0.5,
+    y = p.y + 0.5;
+  const ix = Math.floor(x / 8) * 8,
+    iy = Math.floor(y / 8) * 8;
   const key = (ix + 48) * 256 + iy + 48;
   let peak = elevationCache.get(key);
   if (peak === undefined) {
-    peak = Math.max(...[ix, ix + 2, ix + 4, ix + 6, ix + 8].flatMap(a => [iy, iy + 2, iy + 4, iy + 6, iy + 8].map(b => landscapeHeight(a,b))));
+    peak = Math.max(
+      ...[ix, ix + 2, ix + 4, ix + 6, ix + 8].flatMap((a) =>
+        [iy, iy + 2, iy + 4, iy + 6, iy + 8].map((b) => landscapeHeight(a, b)),
+      ),
+    );
     if (elevationCache.size < 2048) elevationCache.set(key, peak);
   }
   const edge = Math.max(0, -x, -y, x - WORLD_WIDTH, y - WORLD_HEIGHT);
-  const rock = MOUNTAIN_SITES.find(site => Math.hypot(site.x - p.x, site.y - p.y) < 1.2);
+  const rock = MOUNTAIN_SITES.find((site) => Math.hypot(site.x - p.x, site.y - p.y) < 1.2);
   return Math.max(peak + (edge < 17 ? 3.1 : 0.4), rock ? rock.top + 0.35 : -Infinity, 3.2);
 }
 export function villageFlightFloor(p: Point) {
-  const x = Math.round(p.x), y = Math.round(p.y);
-  if (matureTree(x,y)) return 6.0;
+  const x = Math.round(p.x),
+    y = Math.round(p.y);
+  if (matureTree(x, y)) return 6.0;
   if (WORLD_MAP[y]?.[x] === '#') return 2.8;
-  const branch = BRANCH_SITES.find(s => p.x >= s.x-0.45 && p.x <= s.tree!.x && Math.abs(s.y-p.y) < 0.52);
+  const branch = BRANCH_SITES.find(
+    (s) => p.x >= s.x - 0.45 && p.x <= s.tree!.x && Math.abs(s.y - p.y) < 0.52,
+  );
   return branch ? branch.top + 0.3 : 1.2;
 }
 export function siteNear(p: Point, altitude: number, expedition: boolean) {
-  return LANDING_SITES.filter(s => (s.kind === 'branch' || expedition) &&
-    altitude > s.top + 0.18 && Math.hypot(p.x-s.x,p.y-s.y) <= (s.kind === 'branch' ? 0.24 : 0.55))
-    .sort((a,b)=>Math.hypot(p.x-a.x,p.y-a.y)-Math.hypot(p.x-b.x,p.y-b.y))[0];
+  return LANDING_SITES.filter(
+    (s) =>
+      (s.kind === 'branch' || expedition) &&
+      altitude > s.top + 0.18 &&
+      Math.hypot(p.x - s.x, p.y - s.y) <= (s.kind === 'branch' ? 0.24 : 0.55),
+  ).sort((a, b) => Math.hypot(p.x - a.x, p.y - a.y) - Math.hypot(p.x - b.x, p.y - b.y))[0];
 }

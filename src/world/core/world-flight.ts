@@ -1,4 +1,10 @@
-import { expeditionFloor, outsideVillage, siteNear, villageFlightFloor, type LandingSite } from './landing-sites.ts';
+import {
+  expeditionFloor,
+  outsideVillage,
+  siteNear,
+  villageFlightFloor,
+  type LandingSite,
+} from './landing-sites.ts';
 import {
   WORLD_MAP,
   WORLD_WIDTH,
@@ -11,7 +17,13 @@ import {
 import { groundClear, rotateStick, stickVector } from './world-analog.ts';
 import { screenVector } from './world-controls.ts';
 
-export type AirState = Point & { altitude: number; lastLand: Point; vx?: number; vy?: number; expedition?: boolean };
+export type AirState = Point & {
+  altitude: number;
+  lastLand: Point;
+  vx?: number;
+  vy?: number;
+  expedition?: boolean;
+};
 export const AIR_SPEED = 3.6;
 export const MAX_ALTITUDE = 80;
 export const MIN_ALTITUDE = 1.2;
@@ -70,7 +82,13 @@ export function airPassable(point: Point, altitude: number, expedition = false):
   const { x, y } = airTile(point);
   if (![point.x, point.y, altitude].every(Number.isFinite)) return false;
   if (expedition && outsideVillage(point)) {
-    return point.x >= -42 && point.y >= -42 && point.x < WORLD_WIDTH + 42 && point.y < WORLD_HEIGHT + 42 && altitude >= expeditionFloor(point);
+    return (
+      point.x >= -42 &&
+      point.y >= -42 &&
+      point.x < WORLD_WIDTH + 42 &&
+      point.y < WORLD_HEIGHT + 42 &&
+      altitude >= expeditionFloor(point)
+    );
   }
   if (x <= 0 || y <= 0 || x >= WORLD_WIDTH - 1 || y >= WORLD_HEIGHT - 1) return false;
   return WORLD_MAP[y]?.[x] !== undefined && altitude >= villageFlightFloor(point);
@@ -142,7 +160,8 @@ function landingFloor(p: Point) {
 export function planLanding(air: AirState, direction: Point): LandingPlan | null {
   if (![air.x, air.y, air.altitude, direction.x, direction.y].every(Number.isFinite)) return null;
   const speed = Math.hypot(air.vx ?? 0, air.vy ?? 0);
-  const course = speed > 0.2 ? Math.atan2(air.vy ?? 0, air.vx ?? 0) : Math.atan2(direction.y, direction.x);
+  const course =
+    speed > 0.2 ? Math.atan2(air.vy ?? 0, air.vx ?? 0) : Math.atan2(direction.y, direction.x);
   const reach = Math.min(13, Math.max(2, air.altitude * 0.35 + speed * 0.45));
   const candidates: Point[] = [];
   for (const turn of [0, 0.4, -0.4, 0.8, -0.8, 1.57, -1.57, Math.PI]) {
@@ -170,7 +189,10 @@ export function planLanding(air: AirState, direction: Point): LandingPlan | null
         break;
       }
       // The last part of the approach must stay above a walkable footprint.
-      if ((z < 0.5 && !groundClear(p)) || (villageFlightFloor(p) > MIN_ALTITUDE && z < villageFlightFloor(p))) {
+      if (
+        (z < 0.5 && !groundClear(p)) ||
+        (villageFlightFloor(p) > MIN_ALTITUDE && z < villageFlightFloor(p))
+      ) {
         clear = false;
         break;
       }
@@ -193,7 +215,13 @@ export function planElevatedLanding(air: AirState): LandingPlan | null {
   if (!site || air.altitude < flightFloor(air, !!air.expedition) - 0.001) return null;
   if (Math.hypot(air.vx ?? 0, air.vy ?? 0) > 1.2) return null;
   const target = { x: site.x, y: site.y };
-  return { start: { ...air }, target, floor: site.top + 0.02, seconds: Math.max(0.8, (air.altitude-site.top)*0.4), site };
+  return {
+    start: { ...air },
+    target,
+    floor: site.top + 0.02,
+    seconds: Math.max(0.8, (air.altitude - site.top) * 0.4),
+    site,
+  };
 }
 
 /** Continuous descent and horizontal braking; zero velocity at touchdown. */

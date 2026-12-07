@@ -541,7 +541,15 @@ export function createWorldRenderer(canvas: HTMLCanvasElement): WorldRenderer | 
     [color, 12],
   ];
   const layouts = createVertexLayouts(gl, [
-    ...[terrainBuffer, natureBuffer, actorBuffer, residentBuffer, footBuffer, trailBuffer, rainBuffer].map((buffer) => ({
+    ...[
+      terrainBuffer,
+      natureBuffer,
+      actorBuffer,
+      residentBuffer,
+      footBuffer,
+      trailBuffer,
+      rainBuffer,
+    ].map((buffer) => ({
       buffer,
       stride: 24,
       attributes: mainAttributes,
@@ -645,7 +653,8 @@ export function createWorldRenderer(canvas: HTMLCanvasElement): WorldRenderer | 
       const wet = kind === 'rain' || kind === 'storm' ? 1 : 0;
       const fog = kind === 'fog' ? 1 : wet ? 0.28 : 0;
       const basis = sunBasis(skyData ? sun : undefined);
-      const wantsShadow = quality > 1.5 && nightMix < 0.75 && sun[2] > 0.08 && outdoors && actor.z < 16;
+      const wantsShadow =
+        quality > 1.5 && nightMix < 0.75 && sun[2] > 0.08 && outdoors && actor.z < 16;
       if (lastShadowKey !== basis.key) shadowDirty = true;
       if (wantsShadow && !shadowAttempted) {
         shadowAttempted = true;
@@ -675,7 +684,8 @@ export function createWorldRenderer(canvas: HTMLCanvasElement): WorldRenderer | 
       const rayState = quality > 1.5 && outdoors ? 'analytic' : 'off';
       if (canvas.dataset.rayLighting !== rayState) canvas.dataset.rayLighting = rayState;
       const refreshCount = String(shadowRefreshes);
-      if (canvas.dataset.shadowRefreshes !== refreshCount) canvas.dataset.shadowRefreshes = refreshCount;
+      if (canvas.dataset.shadowRefreshes !== refreshCount)
+        canvas.dataset.shadowRefreshes = refreshCount;
       const castsShadow = wantsShadow && !!staticShadow && !shadowDirty;
       gl.uniform1f(shadowEnabled, castsShadow ? 1 : 0);
       gl.uniform1f(trailAlpha, 1);

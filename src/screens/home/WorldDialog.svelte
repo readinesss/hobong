@@ -3,7 +3,13 @@
   import { MOUNTAIN_SITES, siteNear, type LandingSite } from '../../world/core/landing-sites.ts';
   import RegionPanel from '../../world/geo/RegionPanel.svelte';
   import CommunityPanel from '../../world/geo/CommunityPanel.svelte';
-  import { readRegion, regionOf, saveRegion, REGION_EVENT, REGION_KEY } from '../../world/geo/region.ts';
+  import {
+    readRegion,
+    regionOf,
+    saveRegion,
+    REGION_EVENT,
+    REGION_KEY,
+  } from '../../world/geo/region.ts';
   import {
     readLocalWeather,
     weatherKind,
@@ -146,7 +152,9 @@
   let previewNight = $state<boolean | null>(null);
   let manualSeason = $state(false);
   const celestial = $derived(
-    previewNight === null ? realSky(nowUtc, regionOf(region?.region)?.lat, regionOf(region?.region)?.lon) : null,
+    previewNight === null
+      ? realSky(nowUtc, regionOf(region?.region)?.lat, regionOf(region?.region)?.lon)
+      : null,
   );
   const night = $derived(previewNight ?? (celestial?.daylight ?? 1) < 0.3);
   let liveWeather = $state(false);
@@ -167,7 +175,11 @@
     weatherEnabled = true;
     weatherLoading = true;
     weatherError = false;
-    window.dispatchEvent(new CustomEvent('hobong-weather-request', { detail: { latitude: chosen.lat, longitude: chosen.lon } }));
+    window.dispatchEvent(
+      new CustomEvent('hobong-weather-request', {
+        detail: { latitude: chosen.lat, longitude: chosen.lon },
+      }),
+    );
   }
 
   function stopWeather() {
@@ -491,7 +503,8 @@
     const clock = window.setInterval(() => {
       if (document.hidden) return;
       nowUtc = Date.now();
-      if (!manualSeason) season = seasonAt(nowUtc, regionOf(region?.region)?.lon, regionOf(region?.region)?.lat);
+      if (!manualSeason)
+        season = seasonAt(nowUtc, regionOf(region?.region)?.lon, regionOf(region?.region)?.lat);
     }, 30000);
     function weatherResult(event: Event) {
       if (!region?.weather || !weatherEnabled) return;
@@ -510,7 +523,8 @@
     function regionChanged() {
       stopWeather();
       region = readRegion();
-      if (!manualSeason) season = seasonAt(nowUtc, regionOf(region?.region)?.lon, regionOf(region?.region)?.lat);
+      if (!manualSeason)
+        season = seasonAt(nowUtc, regionOf(region?.region)?.lon, regionOf(region?.region)?.lat);
       if (region?.weather) requestWeather();
     }
     function regionStorage(event: StorageEvent) {
@@ -728,7 +742,12 @@
     return flightPitchRate(pitchOffset, moving);
   }
   function checkAutoLanding(climb: number, now: number) {
-    if (air && climb < 0 && air.altitude <= flightFloor(air, !!air.expedition) + 0.01 && now - lastLandingTry > 500) {
+    if (
+      air &&
+      climb < 0 &&
+      air.altitude <= flightFloor(air, !!air.expedition) + 0.01 &&
+      now - lastLandingTry > 500
+    ) {
       if (!nearbySite && air.altitude > MIN_ALTITUDE + 0.01) return;
       lastLandingTry = now;
       finishFlight();
@@ -756,7 +775,10 @@
     }
   }
   function continuousWalk(directions: readonly Direction[]) {
-    if (support) { message = '비행으로 다시 출발해요.'; return; }
+    if (support) {
+      message = '비행으로 다시 출발해요.';
+      return;
+    }
     automatic = false;
     target = null;
     preciseTarget = null;
@@ -939,7 +961,12 @@
       if (flight) {
         if (free) {
           const start = airStart(groundPosition ?? point);
-          air = { ...start, lastLand: point, altitude: support ? support.top + 1.7 : start.altitude, ...(expedition ? { expedition: true } : {}) };
+          air = {
+            ...start,
+            lastLand: point,
+            altitude: support ? support.top + 1.7 : start.altitude,
+            ...(expedition ? { expedition: true } : {}),
+          };
           support = null;
           flightDirection = screenVector(['up'], inputAngle());
         }
@@ -1016,7 +1043,10 @@
     }
     automatic = false;
     target = null;
-    if (support) { pet(); return; }
+    if (support) {
+      pet();
+      return;
+    }
     if (flight) {
       finishFlight();
       return;
@@ -1439,10 +1469,22 @@
         </span>
         <span class="scene-mode">
           {support ? support.name + ' 휴식' : flight ? '비행 중' : resting ? '휴식 중' : '탐험 중'}
-          {air ? ' · ' + air.altitude.toFixed(1) + 'm' : support ? ' · ' + support.top.toFixed(1) + 'm' : ''}
+          {air
+            ? ' · ' + air.altitude.toFixed(1) + 'm'
+            : support
+              ? ' · ' + support.top.toFixed(1) + 'm'
+              : ''}
           {#if air && expedition}
-            {@const ridge = MOUNTAIN_SITES.reduce((a,b) => Math.hypot(a.x-air!.x,a.y-air!.y) <= Math.hypot(b.x-air!.x,b.y-air!.y) ? a : b)}
-            <small>{ridge.name} · {Math.round(Math.hypot(ridge.x-air.x,ridge.y-air.y))}m · x {ridge.x.toFixed(1)} / y {ridge.y.toFixed(1)}</small>
+            {@const ridge = MOUNTAIN_SITES.reduce((a, b) =>
+              Math.hypot(a.x - air!.x, a.y - air!.y) <= Math.hypot(b.x - air!.x, b.y - air!.y)
+                ? a
+                : b,
+            )}
+            <small>
+              {ridge.name} · {Math.round(Math.hypot(ridge.x - air.x, ridge.y - air.y))}m · x {ridge.x.toFixed(
+                1,
+              )} / y {ridge.y.toFixed(1)}
+            </small>
           {/if}
         </span>
       </span>
@@ -1512,7 +1554,9 @@
         {/if}
       {:else}
         <small>
-          {previewNight === null ? '실제 시간 · 서울 기준' : '풍경 미리보기'} · {night ? '밤' : '낮'}
+          {previewNight === null ? '실제 시간 · 서울 기준' : '풍경 미리보기'} · {night
+            ? '밤'
+            : '낮'}
         </small>
       {/if}
     </div>
@@ -1552,8 +1596,20 @@
       >
         {approach ? '착륙 중' : flight ? '착지 (F)' : '비행 (F)'}
       </button>
-      {#if nearbySite && !approach}<button type="button" class="game-chip" onclick={finishFlight}>{nearbySite.name}에 착지</button>{/if}
-      {#if air && !expedition && !approach}<button type="button" class="game-chip" onclick={() => { expedition = true; if (air) air = { ...air, expedition: true }; message = '동쪽과 서쪽 산마루까지 비행할 수 있어요.'; }}>산악 탐험</button>{/if}
+      {#if nearbySite && !approach}<button type="button" class="game-chip" onclick={finishFlight}>
+          {nearbySite.name}에 착지
+        </button>{/if}
+      {#if air && !expedition && !approach}<button
+          type="button"
+          class="game-chip"
+          onclick={() => {
+            expedition = true;
+            if (air) air = { ...air, expedition: true };
+            message = '동쪽과 서쪽 산마루까지 비행할 수 있어요.';
+          }}
+        >
+          산악 탐험
+        </button>{/if}
       <button type="button" class="game-action action-main" onclick={interact}>
         {approach ? '활공 착륙 중' : flight ? '내려가기' : '교감 (E)'}
       </button>
@@ -1639,7 +1695,11 @@
               previewNight = null;
               manualSeason = false;
               nowUtc = Date.now();
-              season = seasonAt(nowUtc, regionOf(region?.region)?.lon, regionOf(region?.region)?.lat);
+              season = seasonAt(
+                nowUtc,
+                regionOf(region?.region)?.lon,
+                regionOf(region?.region)?.lat,
+              );
             }}
           >
             실제 시간·계절 연동

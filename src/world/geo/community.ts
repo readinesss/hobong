@@ -28,7 +28,10 @@ export function gameAchievements(journey: Journey | null): AchievementId[] {
   if (journey.scenery.length) a.push('first-season');
   return a;
 }
-export function communitySubmission(region: RegionId, journey: Journey | null): CommunitySubmission {
+export function communitySubmission(
+  region: RegionId,
+  journey: Journey | null,
+): CommunitySubmission {
   return { format: 'hobong-community-v1', region, achievements: gameAchievements(journey) };
 }
 export function readCommunity(value: unknown): CommunityEntry[] {
@@ -36,8 +39,20 @@ export function readCommunity(value: unknown): CommunityEntry[] {
   const result: CommunityEntry[] = [];
   const seen = new Set<string>();
   for (const row of value) {
-    if (!row || typeof row !== 'object' || Object.keys(row).sort().join(',') !== 'achievement,count,region') return [];
-    if (!regionOf(row.region) || !ACHIEVEMENTS.some(a => a.id === row.achievement) || !Number.isSafeInteger(row.count) || row.count < 3 || row.count > 10000000) return [];
+    if (
+      !row ||
+      typeof row !== 'object' ||
+      Object.keys(row).sort().join(',') !== 'achievement,count,region'
+    )
+      return [];
+    if (
+      !regionOf(row.region) ||
+      !ACHIEVEMENTS.some((a) => a.id === row.achievement) ||
+      !Number.isSafeInteger(row.count) ||
+      row.count < 3 ||
+      row.count > 10000000
+    )
+      return [];
     const key = row.region + ':' + row.achievement;
     if (seen.has(key)) return [];
     seen.add(key);

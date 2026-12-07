@@ -19,18 +19,30 @@ export const REGIONS = [
   { id: 'jeju', name: '제주', lat: 33.5, lon: 126.53 },
 ] as const;
 export type RegionId = (typeof REGIONS)[number]['id'];
-export type RegionPreference = { version: 1; region: RegionId; mode: 'manual' | 'device'; weather: boolean };
+export type RegionPreference = {
+  version: 1;
+  region: RegionId;
+  mode: 'manual' | 'device';
+  weather: boolean;
+};
 export const REGION_KEY = 'hobong.world.region.v1';
 export const REGION_EVENT = 'hobong-world-region';
 export function regionOf(id: unknown) {
   return REGIONS.find((r) => r.id === id);
 }
 export function nearestRegion(lat: number, lon: number) {
-  if (!Number.isFinite(lat) || !Number.isFinite(lon) || lat < 33 || lat > 39 || lon < 124 || lon > 132)
+  if (
+    !Number.isFinite(lat) ||
+    !Number.isFinite(lon) ||
+    lat < 33 ||
+    lat > 39 ||
+    lon < 124 ||
+    lon > 132
+  )
     return undefined;
   return REGIONS.reduce((a, b) => {
     const distance = (r: (typeof REGIONS)[number]) =>
-      (r.lat - lat) ** 2 + ((r.lon - lon) * Math.cos(lat * Math.PI / 180)) ** 2;
+      (r.lat - lat) ** 2 + ((r.lon - lon) * Math.cos((lat * Math.PI) / 180)) ** 2;
     return distance(a) <= distance(b) ? a : b;
   });
 }
@@ -38,9 +50,19 @@ export function parseRegion(raw: string | null): RegionPreference | null {
   if (!raw || raw.length > 256) return null;
   try {
     const p = JSON.parse(raw) as Record<string, unknown>;
-    if (p.version !== 1 || !regionOf(p.region) || !['manual', 'device'].includes(String(p.mode)) || typeof p.weather !== 'boolean')
+    if (
+      p.version !== 1 ||
+      !regionOf(p.region) ||
+      !['manual', 'device'].includes(String(p.mode)) ||
+      typeof p.weather !== 'boolean'
+    )
       return null;
-    return { version: 1, region: p.region as RegionId, mode: p.mode as RegionPreference['mode'], weather: p.weather };
+    return {
+      version: 1,
+      region: p.region as RegionId,
+      mode: p.mode as RegionPreference['mode'],
+      weather: p.weather,
+    };
   } catch {
     return null;
   }

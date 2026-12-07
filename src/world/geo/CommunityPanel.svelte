@@ -17,21 +17,44 @@
     consent = false;
   }
 </script>
+
 <details class="well stack">
   <summary>전국 호봉이 공동 업적</summary>
-  <p class="cap muted">정기 업데이트에 포함된 공개 게임 업적이에요. 개인 이름·GPS·직급·급여·연가 없이 지역별 참여 수만 공개하며, 3명 미만은 표시하지 않아요.</p>
+  <p class="cap muted">
+    정기 업데이트에 포함된 공개 게임 업적이에요. 개인 이름·GPS·직급·급여·연가 없이 지역별 참여 수만
+    공개하며, 3명 미만은 표시하지 않아요.
+  </p>
   {#if entries.length}
     {#each entries as entry (entry.region + entry.achievement)}
-      <div class="row"><span>{regionOf(entry.region)?.name} · {ACHIEVEMENTS.find(a => a.id === entry.achievement)?.name}</span><strong>{entry.count}명</strong></div>
+      <div class="row">
+        <span>
+          {regionOf(entry.region)?.name} · {ACHIEVEMENTS.find((a) => a.id === entry.achievement)
+            ?.name}
+        </span><strong>{entry.count}명</strong>
+      </div>
     {/each}
   {:else}
     <p class="cap">아직 공개된 공동 업적이 없어요.</p>
   {/if}
-  <p class="cap">제출용 파일은 내가 선택한 플레이 지역과 게임 업적만 담아요. 운영자에게 직접 제출해야 하며 자동 전송이나 자동 인증은 아직 지원하지 않아요.</p>
+  <p class="cap">
+    제출용 파일은 내가 선택한 플레이 지역과 게임 업적만 담아요. 운영자에게 직접 제출해야 하며 자동
+    전송이나 자동 인증은 아직 지원하지 않아요.
+  </p>
   {#if submission}
-    <p class="cap">제출 예정: {regionOf(submission.region)?.name} · {submission.achievements.length}개 업적</p>
-    <label class="row"><input type="checkbox" bind:checked={consent} />공개 집계 참여용 파일 생성에 동의</label>
-    <button type="button" class="btn" disabled={!consent || !submission.achievements.length} onclick={exportShare}>게임 업적 제출용 파일 받기</button>
+    <p class="cap">
+      제출 예정: {regionOf(submission.region)?.name} · {submission.achievements.length}개 업적
+    </p>
+    <label class="row">
+      <input type="checkbox" bind:checked={consent} />공개 집계 참여용 파일 생성에 동의
+    </label>
+    <button
+      type="button"
+      class="btn"
+      disabled={!consent || !submission.achievements.length}
+      onclick={exportShare}
+    >
+      게임 업적 제출용 파일 받기
+    </button>
   {:else}
     <p class="cap">먼저 플레이 지역을 설정해 주세요.</p>
   {/if}

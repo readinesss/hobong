@@ -18,17 +18,29 @@ export interface SunBasis {
 }
 export function sunBasis(direction?: V3): SunBasis {
   if (!direction || !direction.every(Number.isFinite)) {
-    return { key: 'manual', right: [0.624695,0.780869,0], up: [0.666,-0.533,0.512], sun: [-0.403,0.323,0.857] };
+    return {
+      key: 'manual',
+      right: [0.624695, 0.780869, 0],
+      up: [0.666, -0.533, 0.512],
+      sun: [-0.403, 0.323, 0.857],
+    };
   }
   const step = Math.PI / 36;
-  const az = Math.round(Math.atan2(direction[1],direction[0])/step);
-  const el = Math.max(1, Math.min(18, Math.round(Math.atan2(direction[2],Math.hypot(direction[0],direction[1]))/step)));
-  const a = az*step, h = el*step;
+  const az = Math.round(Math.atan2(direction[1], direction[0]) / step);
+  const el = Math.max(
+    1,
+    Math.min(
+      18,
+      Math.round(Math.atan2(direction[2], Math.hypot(direction[0], direction[1])) / step),
+    ),
+  );
+  const a = az * step,
+    h = el * step;
   return {
     key: az + ':' + el,
-    right: [Math.sin(a),-Math.cos(a),0],
-    up: [-Math.cos(a)*Math.sin(h),-Math.sin(a)*Math.sin(h),Math.cos(h)],
-    sun: [Math.cos(a)*Math.cos(h),Math.sin(a)*Math.cos(h),Math.sin(h)],
+    right: [Math.sin(a), -Math.cos(a), 0],
+    up: [-Math.cos(a) * Math.sin(h), -Math.sin(a) * Math.sin(h), Math.cos(h)],
+    sun: [Math.cos(a) * Math.cos(h), Math.sin(a) * Math.cos(h), Math.sin(h)],
   };
 }
 const SIZE = 1024;
@@ -49,7 +61,11 @@ void main() {
 
 interface StaticShadowMap {
   texture: WebGLTexture;
-  render(batches: readonly [WebGLBuffer, number][], mainAttributes: readonly number[], basis: SunBasis): void;
+  render(
+    batches: readonly [WebGLBuffer, number][],
+    mainAttributes: readonly number[],
+    basis: SunBasis,
+  ): void;
   dispose(): void;
 }
 

@@ -66,7 +66,9 @@ export function voxelInput(
   for (const part of parts) {
     if (part.animated || part.sprite === shadow) continue;
     const raw =
-      part.sprite === medal?.name ? medal : src.getSprite(fittedSpriteName(look.form.id, part.sprite));
+      part.sprite === medal?.name
+        ? medal
+        : src.getSprite(fittedSpriteName(look.form.id, part.sprite));
     if (!raw) continue;
     const sprite = skinSprite(raw, look.paint.body);
     const st = stamp(sprite, base, part.remap);

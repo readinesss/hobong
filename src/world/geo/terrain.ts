@@ -6,8 +6,19 @@ export interface TerrainPatch {
   heights: number[];
 }
 export function heightAt(patch: TerrainPatch, size: number, x: number, y: number): number | null {
-  if (!Number.isSafeInteger(size) || size < 2 || size > 256 || patch.heights.length !== size * size ||
-      !Number.isFinite(x) || !Number.isFinite(y) || x < 0 || y < 0 || x > size - 1 || y > size - 1) return null;
+  if (
+    !Number.isSafeInteger(size) ||
+    size < 2 ||
+    size > 256 ||
+    patch.heights.length !== size * size ||
+    !Number.isFinite(x) ||
+    !Number.isFinite(y) ||
+    x < 0 ||
+    y < 0 ||
+    x > size - 1 ||
+    y > size - 1
+  )
+    return null;
   const ix = Math.min(size - 2, Math.floor(x));
   const iy = Math.min(size - 2, Math.floor(y));
   const tx = x - ix;

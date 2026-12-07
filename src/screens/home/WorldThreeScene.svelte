@@ -391,9 +391,10 @@
       const lift = (targetHeight - height) * t;
       height += lift;
       // The simulation target may be on another tile while the visible bird is still moving.
-      const visualGround = support && Math.hypot(x-support.x,y-support.y) < 0.4
-        ? support.top
-        : surfaceHeight(WORLD_MAP[Math.round(y)]?.[Math.round(x)], inRoom);
+      const visualGround =
+        support && Math.hypot(x - support.x, y - support.y) < 0.4
+          ? support.top
+          : surfaceHeight(WORLD_MAP[Math.round(y)]?.[Math.round(x)], inRoom);
       const clearance = height - visualGround;
       const forward = inFlight && !reduced ? forwardFlightWeight(travel, lift, dt) : 0;
       forwardFlight += (forward - forwardFlight) * t;

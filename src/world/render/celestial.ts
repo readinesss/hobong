@@ -56,7 +56,10 @@ export function realSky(utc: number, latitude = 37.6, longitude = 127): Celestia
   const elong = mm + wm + node - ms - ws;
   const f = mm + wm;
   const moonLon =
-    deg(Math.atan2(my, mx)) - 1.274 * sin(mm - 2 * elong) + 0.658 * sin(2 * elong) - 0.186 * sin(ms);
+    deg(Math.atan2(my, mx)) -
+    1.274 * sin(mm - 2 * elong) +
+    0.658 * sin(2 * elong) -
+    0.186 * sin(ms);
   const moonLat = deg(Math.asin(mz)) - 0.173 * sin(f - 2 * elong);
   const moonGeo = horizontal(moonLon, moonLat, obliquity, lst, site);
   // Approximate topocentric parallax using mean lunar distance.
@@ -78,5 +81,7 @@ export function seasonAt(utc: number, longitude = 127, latitude = 37.6) {
   const month = new Date(utc + longitude * 240000).getUTCMonth();
   const northern =
     month >= 2 && month <= 4 ? 0 : month <= 7 && month >= 5 ? 1 : month >= 8 && month <= 10 ? 2 : 3;
-  return (['spring', 'summer', 'autumn', 'winter'] as const)[(northern + (latitude < 0 ? 2 : 0)) % 4]!;
+  return (['spring', 'summer', 'autumn', 'winter'] as const)[
+    (northern + (latitude < 0 ? 2 : 0)) % 4
+  ]!;
 }
