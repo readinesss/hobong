@@ -209,6 +209,29 @@ describe('호봉월드 3D 리깅', () => {
     }
   });
 
+  it('blends phoenix feather roots and tips without extra joints or rigid shafts', () => {
+    const rig = createBirdRig(look(forms[4]!), characterRules.palette);
+    const tail = JOINTS.indexOf('tail');
+    const plume = JOINTS.indexOf('tail2');
+    const verts = rig.vertices.filter((v) => v.a === plume);
+    expect(verts).toHaveLength(14);
+    expect(verts[0]!.b).toBe(tail);
+    expect(verts[0]!.weight).toBe(1);
+    expect(verts[13]!.weight).toBe(0);
+    expect(verts[1]!.weight).toBeGreaterThan(verts[5]!.weight);
+    expect(verts[5]!.weight).toBeGreaterThan(verts[9]!.weight);
+    const pose = { clip: 'fly' as const, time: 1.2, bank: 0.3 };
+    skinBird(rig, pose);
+    const flex = Array.from(rig.skinned);
+    for (const v of verts) v.weight = 0;
+    skinBird(rig, pose);
+    const root = rig.vertices.indexOf(verts[0]!) * 6;
+    const tip = rig.vertices.indexOf(verts[13]!) * 6;
+    expect(flex.slice(root, root + 3)).not.toEqual(Array.from(rig.skinned.slice(root, root + 3)));
+    expect(flex.slice(tip, tip + 3)).toEqual(Array.from(rig.skinned.slice(tip, tip + 3)));
+    expect(rig.bones).toHaveLength(31);
+  });
+
   it('damps tail flutter in glide and fans feathers during landing', () => {
     const flap = tailMotion(0, 'fly', 1);
     const glide = tailMotion(0, 'fly', 0.12);

@@ -46,3 +46,12 @@ it('supports vertical flight and shrinks puffs before expiry', () => {
   expect(trails.mesh(4200).clouds.length).toBe(0);
   expect(trails.visible).toBe(false);
 });
+
+it('does not alias a caller-owned position when sampling a moving flight trail', () => {
+  const trails = new WorldTrails();
+  const position: [number, number, number] = [1, 2, 3];
+  trails.fly(position, 0, 0);
+  position[2] += 0.3;
+  trails.fly(position, 0, 100);
+  expect(trails.mesh(100).clouds.length).toBe(2 * 36 * 6);
+});
