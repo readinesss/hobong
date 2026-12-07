@@ -1,4 +1,4 @@
-name: Continuous flight and idle motion comparison
+name: Phoenix flexible feathers and build size experiment
 on:
   push:
     branches: [chatgpt/diag-feather-closeup-20261207]
@@ -12,17 +12,40 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: e94ab6b0250a858f60f4605efeb21cad287b55c3
+          ref: c10e30ef10d7cd53d61d867c332d32ae3ea807d1
           path: baseline
           persist-credentials: false
       - uses: actions/checkout@v7
         with:
-          ref: 2cfe6c655ad824542094471f38b797d80f80b4fc
+          ref: efbc3223658c154240f6840dbb065cca750fb77a
           path: candidate
           persist-credentials: false
       - uses: actions/setup-node@v7
         with:
           node-version-file: baseline/.nvmrc
+      - name: Compare unmodified builds and alternative minification
+        run: |
+          set -euo pipefail
+          mkdir -p results
+          cd candidate
+          npm ci
+          npm run build
+          cp dist/hobong.html ../results/standard.html
+          cp dist/hobong-world.html ../results/standard-world.html
+          wc -c dist/hobong.html dist/hobong-world.html | tee ../results/standard-size.txt
+          npm install --no-save --package-lock=false --ignore-scripts terser@5.44.1
+          node -p "require('terser/package.json').version"
+          npx vite build --minify terser
+          node scripts/postbuild.mjs
+          npx vite build --config vite.world.config.ts --minify terser
+          node scripts/postbuild.mjs --world
+          node scripts/online-weather.mjs
+          cp dist/hobong.html ../results/terser.html
+          cp dist/hobong-world.html ../results/terser-world.html
+          wc -c dist/hobong.html dist/hobong-world.html | tee ../results/terser-size.txt
+          npx playwright install --with-deps chromium
+          E2E_BROWSERS=chromium npx playwright test tests/e2e/offline.spec.ts tests/e2e/startup-home.spec.ts --project=desktop --workers=1
+        continue-on-error: true
       - name: Build with identical diagnostic camera and poses
         run: |
           set -euo pipefail
@@ -47,9 +70,9 @@ jobs:
                       const model = createBirdRig(base, C.palette);
                       stages[form.id] = model.indices.length / 3;
                       for (const mode of ['flight', 'idle'] as const) {
-                        const frames = mode === 'flight' ? 72 : 36;
+                        const frames = mode === 'flight' ? 24 : 12;
                         for (let i = 0; i < frames; i++) {
-                          const time = (mode === 'idle' ? 1.5 : 0) + i / 12;
+                          const time = (mode === 'idle' ? 1.5 : 0) + i / 4;
                           const clip = mode === 'flight' ? 'fly' : 'idle';
                           const curiosityPhase = Math.max(0, Math.min(1, (time - 2) / 1.8));
                           const gazePitch = mode === 'idle' ? -0.1 * Math.sin(curiosityPhase * Math.PI) ** 2 : 0;
@@ -71,14 +94,14 @@ jobs:
                     finish({ status: 'portrait', captures, stages });
                   } else requestAnimationFrame(frame);
                 } catch {'''
-              block=block.replace(', GAZE', ', gazePitch' if version=='candidate' else '')
+              block=block.replace(', GAZE', ', gazePitch')
               p.write_text(s.replace(needle,block))
           PY
           for version in baseline candidate; do
             (cd "$version" && npm ci && npm run build)
           done
           (cd baseline && npx playwright install --with-deps chromium)
-      - name: Capture 216 consecutive actual WebGL frames
+      - name: Capture 72 actual WebGL frames
         run: |
           set -euo pipefail
           cat > baseline/stage-compare.mjs <<'JS'
@@ -98,7 +121,7 @@ jobs:
               const result=page.locator('#world-bench-result');
               await result.filter({hasText:/"status"/}).waitFor({timeout:240000});
               const data=JSON.parse(await result.textContent());
-              if(data.status!=='portrait'||Object.keys(data.captures).length!==108) throw Error(JSON.stringify({status:data.status,stages:data.stages}));
+              if(data.status!=='portrait'||Object.keys(data.captures).length!==36) throw Error(JSON.stringify({status:data.status,stages:data.stages}));
               for(const [label,img] of Object.entries(data.captures)){
                 const bytes=Buffer.from(img.split(',')[1],'base64');
                 if(bytes.length<1000) throw Error('empty capture '+label);
@@ -118,7 +141,7 @@ jobs:
           from pathlib import Path
           from PIL import Image, ImageDraw
           root=Path('results')
-          for mode,count in [('flight',72),('idle',36)]:
+          for mode,count in [('flight',24),('idle',12)]:
               frames=[]
               for i in range(count):
                   left=Image.open(root/f'baseline-{mode}-{i:03}.png').convert('RGB')
@@ -126,10 +149,10 @@ jobs:
                   frame=Image.new('RGB',(1280,386),(24,28,36))
                   frame.paste(left,(0,26)); frame.paste(right,(640,26))
                   d=ImageDraw.Draw(frame)
-                  d.text((12,7),f'BASELINE | {i/12:.3f}s',fill='white')
+                  d.text((12,7),f'BASELINE | {i/4:.3f}s',fill='white')
                   d.text((652,7),f'CANDIDATE | {i/12:.3f}s',fill='white')
                   frames.append(frame)
-              frames[0].save(root/f'{mode}-comparison.gif',save_all=True,append_images=frames[1:],duration=83,loop=0,optimize=False)
+              frames[0].save(root/f'{mode}-comparison.gif',save_all=True,append_images=frames[1:],duration=250,loop=0,optimize=False)
           PY
       - name: Focused actual mobile interaction test
         run: |
@@ -138,5 +161,5 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: continuous-flight-idle-comparison
+          name: flexible-phoenix-render-and-size
           path: results/
