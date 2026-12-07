@@ -12,7 +12,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: f0223fe259b06304c2a35cd856bdd07193ccf2e3
+          ref: c8b4a47f8d366184fe1bb642902b3f0d67454009
           fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@v7
@@ -20,8 +20,16 @@ jobs:
           node-version-file: .nvmrc
       - run: npm ci
       - run: npx playwright install --with-deps chromium
-      - name: Prepare baseline renderer
-        run: git show 349c823d29a0798184815b64f0f890f889740fa4:src/lib/game/world-webgl.ts > src/lib/game/world-webgl-baseline.ts
+      - name: Verify formatter and focused unit tests
+        run: |
+          npm run format > /tmp/format.log
+          git diff --no-color --no-ext-diff
+          npx vitest run tests/unit/world-occlusion.test.ts
+      - name: Prepare baseline and previous renderers
+        run: |
+          git show 349c823d29a0798184815b64f0f890f889740fa4:src/lib/game/world-webgl.ts > src/lib/game/world-webgl-baseline.ts
+          git show f0223fe259b06304c2a35cd856bdd07193ccf2e3:src/lib/game/world-webgl.ts | sed "s@../../world/render/occlusion.ts@../../world/render/occlusion-previous.ts@" > src/lib/game/world-webgl-previous.ts
+          git show f0223fe259b06304c2a35cd856bdd07193ccf2e3:src/world/render/occlusion.ts > src/world/render/occlusion-previous.ts
       - name: Compare real scene with synchronized pixel readback
         run: |
           npm run dev -- --host 127.0.0.1 >/tmp/vite.log 2>&1 &
@@ -37,6 +45,7 @@ jobs:
             const result=await page.evaluate(async()=>{
               const {createWorldRenderer:base}=await import('/src/lib/game/world-webgl-baseline.ts');
               const {createWorldRenderer:next}=await import('/src/lib/game/world-webgl.ts');
+              const {createWorldRenderer:previous}=await import('/src/lib/game/world-webgl-previous.ts');
               const {worldSceneTerrain}=await import('/src/lib/game/world-terrain.ts');
               const {natureLod}=await import('/src/lib/game/world-nature-lod.ts');
               const {emptyWorldLife}=await import('/src/lib/game/world-life.ts');
@@ -49,7 +58,7 @@ jobs:
               const mesh=skinBird(rig,{clip:'idle',time:0});
               const actor={x:4.5,y:3.5,z:0.02,heading:0};
               const contexts={};
-              for(const [id,create] of [['baseline',base],['candidate',next]]){
+              for(const [id,create] of [['baseline',base],['previous',previous],['candidate',next]]){
                 const canvas=document.createElement('canvas');
                 canvas.width=960;canvas.height=540;
                 const gl=canvas.getContext('webgl',{alpha:true,antialias:true,depth:true});
@@ -87,10 +96,11 @@ jobs:
                 return rec;
               }
               for(const quality of [1,2]){
-                for(let i=0;i<8;i++){frame('baseline',i,quality,false);frame('candidate',i,quality,true);}
+                for(let i=0;i<8;i++){frame('baseline',i,quality,false);frame('previous',i,quality,true);frame('candidate',i,quality,true);}
                 for(let i=0;i<24;i++){
-                  const order=i%2?['candidate','baseline']:['baseline','candidate'];
-                  for(const id of order)records.push(frame(id,i,quality,id==='candidate',i<8));
+                  const order=['baseline','previous','candidate'];
+                  for(let j=0;j<i%3;j++)order.push(order.shift());
+                  for(const id of order)records.push(frame(id,i,quality,id!=='baseline',i<8));
                 }
               }
               for(const c of Object.values(contexts))c.engine.dispose();
@@ -105,8 +115,13 @@ jobs:
               for(let i=0;i<24;i++){
                 const a=rows.find(r=>r.id==='baseline'&&r.i===i);
                 const b=rows.find(r=>r.id==='candidate'&&r.i===i);
-                if(a.error||b.error||a.calls!==b.calls||a.nature!==b.nature||a.triangles!==b.triangles)throw Error('geometry or draw count mismatch');
-                paired.push([a.ms,b.ms]);
+                const c=rows.find(r=>r.id==='previous'&&r.i===i);
+                if([a,b,c].some(x=>x.error||x.calls!==a.calls||x.nature!==a.nature||x.triangles!==a.triangles))throw Error('geometry or draw count mismatch');
+                paired.push([a.ms,c.ms,b.ms]);
+                if(i<8){
+                  const {readFileSync}=await import('node:fs');
+                  if(!readFileSync('/tmp/scene-evidence/previous-'+i+'-'+quality+'.png').equals(readFileSync('/tmp/scene-evidence/candidate-'+i+'-'+quality+'.png')))throw Error('optimized fade pixels differ');
+                }
               }
               console.log(JSON.stringify({quality,paired}));
             }
@@ -115,5 +130,5 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: full-world-fade-performance
+          name: full-world-fade-optimized-performance
           path: /tmp/scene-evidence/
