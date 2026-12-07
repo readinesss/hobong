@@ -167,7 +167,11 @@ describe('영역 판정(새 몸통)', () => {
 
 describe('기본 모습은 꾸미기를 들이기 전과 픽셀 단위로 같다', () => {
   /** 꾸미기 전(커밋 6a9abf1)의 poseOf: 원본 몸통 + 눈 + 부품을 그대로 합성 */
-  function legacyPose(l: ReturnType<typeof resolveLook>, tick: number, body = sprite(l.form.body)) {
+  function legacyPose(
+    l: ReturnType<typeof resolveLook>,
+    tick: number,
+    body = sprite(l.form.body),
+  ) {
     const bob = tick % 4 >= 2 ? 1 : 0;
     const blink = l.canBlink && tick % 20 === 19;
     const layers: Layer[] = [{ sprite: body }];
@@ -184,7 +188,8 @@ describe('기본 모습은 꾸미기를 들이기 전과 픽셀 단위로 같다
 
   it('keeps the historical fingerprint and tests the redesigned hatchling composition', () => {
     const h = createHash('sha256');
-    const historical = readFileSync(join(process.cwd(), 'tests/fixtures/legacy-body-egg.txt'), 'utf8');
+    const historicalPath = join(process.cwd(), 'tests/fixtures/legacy-body-egg.txt');
+    const historical = readFileSync(historicalPath, 'utf8');
     const oldEgg = parseSprites(historical)[0]!;
     for (const form of C.forms) {
       for (let step = 0; step <= 32; step += 1) {
