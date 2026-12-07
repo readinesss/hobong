@@ -389,9 +389,21 @@ export function createBirdRig(look: Look, palette: readonly string[]): BirdRig {
   for (const side of [-1, 1]) {
     const eye = side < 0 ? 'eyeL' : 'eyeR';
     const e = bones[index(eye)]!.bind;
-    ellipsoid(e, [0.054, 0.029, 0.07], color(0), eye);
-    ellipsoid(add(e, [-0.012, 0.026, 0.024]), [0.014, 0.008, 0.017], color(12), eye);
-    ellipsoid(add(e, [0.018, 0.025, -0.018]), [0.007, 0.006, 0.008], color(12), eye);
+    // Younger birds have slightly larger, rounder eyes; keep the mature form unchanged.
+    const eyeSize = [1.12, 1.07, 1.03, 1, 0.98][stage]!;
+    ellipsoid(e, [0.054 * eyeSize, 0.029, 0.07 * eyeSize], color(0), eye);
+    ellipsoid(
+      add(e, [-0.012 * eyeSize, 0.026, 0.024 * eyeSize]),
+      [0.014 * eyeSize, 0.008, 0.017 * eyeSize],
+      color(12),
+      eye,
+    );
+    ellipsoid(
+      add(e, [0.018 * eyeSize, 0.025, -0.018 * eyeSize]),
+      [0.007 * eyeSize, 0.006, 0.008 * eyeSize],
+      color(12),
+      eye,
+    );
     ellipsoid(
       [side * 0.18 * size, 0.208 * size, headZ - 0.064],
       [0.045, 0.018, 0.029],
@@ -415,6 +427,8 @@ export function createBirdRig(look: Look, palette: readonly string[]): BirdRig {
         [0.055, 0.054, 0.09 + i * 0.008],
         stage === 1 ? body : crest,
         'crest',
+        undefined,
+        stage >= 2 ? { axis: 1, sign: -1 } : undefined,
       );
     }
   }
@@ -554,10 +568,58 @@ export function createBirdRig(look: Look, palette: readonly string[]): BirdRig {
       );
     }
   }
+  /** Front envelope of the torso, including the older forms' chest plumage. */
+  function chestSurface(x: number, z: number) {
+    const p = profile(z);
+    const shell = p.cy + p.ry * Math.sqrt(Math.max(0, 1 - (x / (p.rx || 1)) ** 2));
+    if (stage < 3) return shell;
+    const chest = 1 - (x / (0.18 * size)) ** 2 - ((z - bodyZ + 0.045) / (0.19 * size)) ** 2;
+    const plume = 0.205 * size + 0.075 * Math.sqrt(Math.max(0, chest));
+    return chest > 0 ? Math.max(shell, plume) : shell;
+  }
+  // Project thin neck/chest accessories onto the actual body envelope. The front
+  // and back follow the same curve, and neck vertices use the torso's skin weights.
+  function fittedWearable(prop: ReturnType<typeof rigProps>[number]) {
+    const neck = prop.anchor === 'neck';
+    const scale = [0.58, 0.66, 0.78, 0.87, 0.92][stage]!;
+    const zTop = Math.max(...prop.blocks.map((b) => b.z + b.h));
+    const zBottom = Math.min(...prop.blocks.map((b) => b.z));
+    const xMin = Math.min(...prop.blocks.map((b) => b.x));
+    const xMax = Math.max(...prop.blocks.map((b) => b.x + b.w));
+    const xMid = (xMin + xMax) / 2;
+    const width = (xMax - xMin) * scale;
+    const height = (zTop - zBottom) * scale;
+    const centerX = neck ? 0 : 0.17 * size;
+    const centerZ = bodyZ + (neck ? 0.015 : 0.035) * size;
+    const fit = Math.min(1, ((neck ? 0.22 : 0.1) * size) / (width || 1));
+    const fitZ = Math.min(1, (0.28 * size) / (height || 1));
+    const mesh = meshBlocks(prop.blocks);
+    for (let i = 0; i < mesh.length; i += 6) {
+      const x = centerX + (mesh[i]! - xMid) * scale * fit;
+      const z = centerZ + (mesh[i + 2]! - (zTop + zBottom) / 2) * scale * fitZ;
+      const y = chestSurface(x, z) + 0.012 + mesh[i + 1]! * 0.28;
+      const nx = chestSurface(x - 0.002, z) - chestSurface(x + 0.002, z);
+      const nz = chestSurface(x, z - 0.002) - chestSurface(x, z + 0.002);
+      const rgb: V = [mesh[i + 3]!, mesh[i + 4]!, mesh[i + 5]!];
+      indices.push(vertices.length);
+      vertices.push({
+        p: [x, y, z],
+        n: unit([nx, 0.004, nz]),
+        c: rgb,
+        a: index('body'),
+        b: index('head'),
+        weight: profile(z).h,
+      });
+    }
+  }
   // The cap already has a native curved mesh; never extrude its pixel sprite too.
   const props = rigProps(look, palette).filter((p) => p.sprite !== 'egg-shell-cap');
   for (const prop of props) {
     const anchor = prop.anchor;
+    if (anchor === 'neck' || anchor === 'chest') {
+      fittedWearable(prop);
+      continue;
+    }
     const bone: Joint =
       anchor === 'handL'
         ? 'wristL'
@@ -567,14 +629,10 @@ export function createBirdRig(look: Look, palette: readonly string[]): BirdRig {
             ? 'head'
             : 'body';
     const base = bones[index(bone)]!.bind;
-    const offset: V =
-      anchor === 'crown' || anchor === 'head'
-        ? [base[0], base[1], headZ + 0.24 * size]
-        : anchor === 'eyes'
-          ? [0, 0.27 * size, headZ + 0.035]
-          : bone === 'body'
-            ? [anchor === 'chest' ? 0.12 : 0, 0.26 * size, bodyZ + 0.11]
-            : add(base, [0, 0.08, 0]);
+    let offset: V = add(base, [0, 0.08, 0]);
+    if (anchor === 'crown' || anchor === 'head') offset = [base[0], base[1], headZ + 0.24 * size];
+    else if (anchor === 'eyes') offset = [0, 0.27 * size, headZ + 0.035];
+    else if (bone === 'body') offset = [0, 0.26 * size, bodyZ + 0.11];
     // Native rounded glasses frames; catalog relief meshes remain the fallback for other items.
     if (prop.sprite === 'item-glasses' || prop.sprite === 'item-sunglasses') {
       const frame = color(0);

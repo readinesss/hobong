@@ -336,6 +336,43 @@ describe('접지·깃털·메시 토폴로지', () => {
 });
 
 describe('3D 소품 카탈로그', () => {
+  it('never turns the shared ground shadow into a chest accessory', () => {
+    for (const form of forms) {
+      const base = resolveLook(characterRules, form.id, 1, 'work');
+      const shadow = form.shadow ?? characterRules.shadow;
+      expect(base.parts.some((part) => part.sprite === shadow)).toBe(true);
+      const props = rigProps(base, characterRules.palette);
+      expect(props.some((part) => part.anchor === 'ground')).toBe(false);
+      expect(props.some((part) => part.sprite === shadow)).toBe(false);
+    }
+  });
+
+  it('fits neckwear and badges to each torso without covering feet or changing topology', () => {
+    for (const form of forms) {
+      const base = look(form);
+      const plain = createBirdRig(base, characterRules.palette);
+      for (const sprite of ['item-lanyard', 'item-tie', 'deco-badge-heart']) {
+        const dressed = createBirdRig({ ...base, parts: [{ sprite }] }, characterRules.palette);
+        const gear = dressed.vertices.slice(plain.vertices.length);
+        expect(gear.length).toBeGreaterThan(0);
+        expect(gear.every((v) => v.a === JOINTS.indexOf('body'))).toBe(true);
+        const xs = gear.map((v) => v.p[0]);
+        const zs = gear.map((v) => v.p[2]);
+        const ys = gear.map((v) => v.p[1]);
+        const bodyZ = plain.bones[JOINTS.indexOf('body')]!.bind[2];
+        expect(Math.max(...xs) - Math.min(...xs)).toBeLessThanOrEqual(0.26);
+        expect(Math.min(...zs)).toBeGreaterThan(bodyZ * 0.65);
+        expect(Math.max(...zs)).toBeLessThan(bodyZ * 1.4);
+        expect(Math.max(...ys) - Math.min(...ys)).toBeGreaterThan(0.01);
+        expect(gear.every((v) => v.n.every(Number.isFinite))).toBe(true);
+        expect(dressed.torsoIndexCount).toBe(plain.torsoIndexCount);
+        for (const clip of ['idle', 'walk', 'fly', 'land'] as Clip[]) {
+          expect(skinBird(dressed, { clip, time: 0.7 }).every(Number.isFinite)).toBe(true);
+        }
+      }
+    }
+  });
+
   it('안경 프레임은 작은 구체를 반복하지 않고 연결된 곡면으로 유지한다', () => {
     const base = look(forms[3]!);
     const plain = createBirdRig(base, characterRules.palette);
