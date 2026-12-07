@@ -28,7 +28,7 @@ export function flowerSites(x: number, y: number, season: Season): Pair[] {
     season === 'winter' ||
     WORLD_MAP[y]?.[x] !== '.' ||
     PLACES.some((p) => p.x === x && p.y === y) ||
-    (x * 11 + y * 7 + x * y * 3) % 17 !== 2
+    (x * 11 + y * 7 + x * y * 3) % (x >= 40 || y >= 24 ? 31 : 17) !== 2
   )
     return [];
   return [
@@ -48,6 +48,7 @@ export function natureChunkMesh(
   distant = false,
 ): Mesh {
   const out: number[] = [];
+  let detailLimit = 7;
   function triangle(a: V, b: V, c: V, rgb: V) {
     const u = b.map((v, i) => v - a[i]!) as V;
     const v = c.map((v, i) => v - a[i]!) as V;
@@ -68,7 +69,7 @@ export function natureChunkMesh(
     crown = false,
   ) {
     const rgb = colorOf(hex);
-    if (distant) sides = Math.min(sides, 4);
+    sides = Math.min(sides, distant ? 4 : detailLimit);
     function at(row: number, col: number): V {
       const [rx, ry, h] = profile[row]!;
       const a = (col / sides) * Math.PI * 2 + row * 0.16;
@@ -100,6 +101,7 @@ export function natureChunkMesh(
   }[season];
   for (let y = bounds.y; y < Math.min(WORLD_HEIGHT, bounds.y + bounds.height); y += 1) {
     for (let x = bounds.x; x < Math.min(WORLD_WIDTH, bounds.x + bounds.width); x += 1) {
+      detailLimit = x >= 40 || y >= 24 ? 5 : 7;
       const tile = WORLD_MAP[y]?.[x];
       const seed = (x * 19 + y * 31 + x * y * 7) % 13;
       if (!distant && tile === '.' && seed % 3 === 0 && season !== 'winter') {

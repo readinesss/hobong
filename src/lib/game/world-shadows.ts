@@ -4,8 +4,8 @@ uniform vec3 uLightRight;
 uniform vec3 uLightUp;
 uniform vec3 uLightSun;
 vec3 lightClip(vec3 world) {
-  vec3 p = world - vec3(20.0,12.0,0.0);
-  return vec3(dot(uLightRight,p)/28.0,dot(uLightUp,p)/24.0,-dot(uLightSun,p)/32.0);
+  vec3 p = world - vec3(32.0,20.0,0.0);
+  return vec3(dot(uLightRight,p)/47.0,dot(uLightUp,p)/39.0,-dot(uLightSun,p)/52.0);
 }
 `;
 
