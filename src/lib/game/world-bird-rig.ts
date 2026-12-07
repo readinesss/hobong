@@ -705,25 +705,28 @@ export function boneTransforms(rig: BirdRig, pose: RigPose): Transform[] {
     return Math.sin(pose.time * 2.5) * 0.007;
   };
   const blend = Math.max(0, Math.min(1, pose.blend ?? 1));
-  for (const [i, bone] of rig.bones.entries()) {
-    const name = JOINTS[i]!;
-    const a = angles(name, pose.clip, pose.time, rhythm, pose.stridePhase);
-    const delight = Math.max(0, Math.min(1, pose.delight ?? 0));
+  // Apply expression and flight modifiers to both clip endpoints so starting a
+  // transition does not instantly discard the old pose's bank or expression.
+  const delight = Math.max(0, Math.min(1, pose.delight ?? 0));
+  const posedAngles = (name: Joint, clip: Clip) => {
+    const a = angles(name, clip, pose.time, rhythm, pose.stridePhase);
     if (name === 'head') a[0] -= delight * 0.12;
     if (name.startsWith('shoulder') && delight > 0) {
       const side = name.endsWith('L') ? -1 : 1;
       a[1] = a[1] * (1 - delight) + side * Math.sin(pose.time * 15) * 0.45 * delight;
     }
-    if (JOINTS[i] === 'body' && pose.clip === 'fly')
-      a[1] += Math.max(-0.45, Math.min(0.45, pose.bank ?? 0));
-    if (JOINTS[i] === 'head' && pose.mood === 'tired') a[0] += 0.12;
-    if (JOINTS[i] === 'head' && (pose.mood === 'celebrate' || pose.mood === 'vacation')) {
+    if (name === 'body' && clip === 'fly') a[1] += Math.max(-0.45, Math.min(0.45, pose.bank ?? 0));
+    if (name === 'head' && pose.mood === 'tired') a[0] += 0.12;
+    if (name === 'head' && (pose.mood === 'celebrate' || pose.mood === 'vacation')) {
       a[0] -= 0.07;
       a[2] += 0.08 * Math.sin(pose.time * 3);
     }
-    const previous = pose.previous
-      ? angles(name, pose.previous, pose.time, rhythm, pose.stridePhase)
-      : a;
+    return a;
+  };
+  for (const [i, bone] of rig.bones.entries()) {
+    const name = JOINTS[i]!;
+    const a = posedAngles(name, pose.clip);
+    const previous = pose.previous ? posedAngles(name, pose.previous) : a;
     const r = pose.bind ? I : rotation(...(pose.previous ? mix(previous, a, blend) : a));
     if (bone.parent < 0) {
       const target = rootHeight(pose.clip);
