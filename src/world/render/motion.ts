@@ -56,3 +56,12 @@ export function idleAttention(time: number, heading: number, dx: number, dy: num
   const side = Math.floor(time / 8) % 2 === 0 ? 1 : -1;
   return phase > 0.2 && phase < 0.55 ? side * 0.14 * pulse * pulse : 0;
 }
+
+/** An occasional head tilt at rest; no movement, save mutation or timer of its own. */
+export function idleCuriosity(time: number, distance: number) {
+  if (!Number.isFinite(time) || !Number.isFinite(distance) || distance < 0) return 0;
+  const phase = ((time % 11) + 11) % 11;
+  if (phase < 2 || phase > 3.8) return 0;
+  const pulse = Math.sin(((phase - 2) / 1.8) * Math.PI);
+  return (distance < 2 ? -0.1 : 0.075) * pulse * pulse;
+}
