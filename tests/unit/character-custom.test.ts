@@ -173,9 +173,9 @@ describe('기본 모습은 꾸미기를 들이기 전과 픽셀 단위로 같다
     const blink = l.canBlink && tick % 20 === 19;
     const layers: Layer[] = [{ sprite: body }];
     layers.push({ sprite: sprite(blink ? C.eyes.blink : l.eyes) });
+    const fitted = body === sprite(l.form.body);
     for (const part of l.parts) {
-      const name =
-        body === sprite(l.form.body) ? fittedSpriteName(l.form.id, part.sprite) : part.sprite;
+      const name = fitted ? fittedSpriteName(l.form.id, part.sprite) : part.sprite;
       layers.push({
         sprite: sprite(name),
         remap: part.remap,
