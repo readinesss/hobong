@@ -98,7 +98,7 @@
   $effect(() => {
     if (living && standaloneLife) document.title = '호봉이와 나의 생활 · 호봉';
     else if (step === 'form') document.title = '내 정보 넣기 · 호봉';
-    else if (step === 'intro') document.title = '호봉 — 공무원 상태창';
+    else if (step === 'intro') document.title = '호봉이 키우기';
     else if (step === 'hatch') document.title = `${TALK.hatch.title} · 호봉`;
   });
 
@@ -493,58 +493,47 @@
                   <Icon name="icon-heart" /> 나의 생활 기록 이어하기
                 </button>
               {/if}
-              <div class="entry-paths">
-                <section class="entry-path" aria-labelledby="civil-path">
-                  <h2 id="civil-path">공무원 인사 기록</h2>
-                  <p class="cap muted">
-                    임용 기록으로 호봉·월급·연가를 확인해요. 봉급표는 {rules.meta.sectionYear
-                      .salary}년 기준이에요.
-                  </p>
-                  <div class="choices">
+              <section class="entry-options" aria-labelledby="entry-title">
+                <h2 id="entry-title">어떤 유형으로 시작할까요?</h2>
+                <p class="cap muted">나에게 맞는 유형을 선택해 주세요.</p>
+                <div class="entry-paths">
+                  <button type="button" class="btn entry-path" bind:this={startBtn} onclick={start}>
+                    <strong>공무원</strong>
+                    <span class="cap">호봉 · 봉급 · 연가</span>
+                    <span class="entry-start">새로 시작</span>
+                  </button>
+                  {#if !life.value.current}
                     <button
                       type="button"
-                      class="btn"
-                      class:primary={!hasLifeRecord}
-                      bind:this={startBtn}
-                      onclick={start}
+                      class="btn entry-path"
+                      id="life-worker"
+                      onclick={() => openLife('worker')}
                     >
-                      <Icon name="icon-egg" /> 새로 시작
+                      <strong>공무직</strong>
+                      <span class="cap">계약 급여 · 근속 · 휴가</span>
+                      <span class="entry-start">공무직으로 시작</span>
                     </button>
-                    <button type="button" class="btn" onclick={() => (importing = true)}>
-                      <Icon name="icon-package" /> 패키지로 이어하기
+                    <button
+                      type="button"
+                      class="btn entry-path"
+                      id="life-intern"
+                      onclick={() => openLife('intern')}
+                    >
+                      <strong>인턴</strong>
+                      <span class="cap">계약 기간 · 급여 · 휴가</span>
+                      <span class="entry-start">인턴으로 시작</span>
                     </button>
-                  </div>
-                  <p class="cap muted">{TALK.package.welcome}</p>
-                </section>
-                <section class="entry-path" aria-labelledby="life-path">
-                  <h2 id="life-path">일터와 생활 기록</h2>
-                  <p class="cap muted">
-                    임용정보 없이 계약 급여와 휴가를 기록하고 호봉이와 교감해요.
-                  </p>
-                  {#if !life.value.current}
-                    <div class="choices">
-                      <button
-                        type="button"
-                        class="btn"
-                        id="life-worker"
-                        onclick={() => openLife('worker')}
-                      >
-                        공무직으로 시작
-                      </button>
-                      <button
-                        type="button"
-                        class="btn"
-                        id="life-intern"
-                        onclick={() => openLife('intern')}
-                      >
-                        인턴으로 시작
-                      </button>
-                    </div>
                   {/if}
-                  <button type="button" class="btn ghost other-role" onclick={() => openLife()}>
-                    공통 생활 모드 열기
-                  </button>
-                </section>
+                </div>
+              </section>
+              <div class="entry-secondary">
+                <button type="button" class="btn" onclick={() => (importing = true)}>
+                  <Icon name="icon-package" /> 패키지로 이어하기
+                </button>
+                <p class="cap muted">{TALK.package.welcome}</p>
+                <button type="button" class="btn ghost other-role" onclick={() => openLife()}>
+                  공통 생활 모드 열기
+                </button>
               </div>
               <p class="cap muted fine-only">
                 임용정보 패키지 파일을 이 화면에 끌어다 놓아도 돼요.
@@ -755,29 +744,54 @@
     line-height: 1.2;
     color: var(--ink);
   }
-  .entry-paths,
-  .entry-path {
+  .entry-options,
+  .entry-secondary {
     display: grid;
-    gap: 12px;
-    min-width: 0;
+    gap: 10px;
   }
-  .entry-path {
-    padding: 12px;
-    background: var(--panel-2);
-    align-content: start;
+  .entry-options h2 {
+    font-size: 17px;
   }
-  .entry-path h2 {
-    font-size: 15px;
-  }
-  .choices {
+  .entry-paths {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 9px;
   }
-  .choices .btn {
-    padding-inline: 6px;
+  .entry-paths .entry-path {
+    display: grid;
+    grid-template-rows: auto 1fr auto;
+    gap: 8px;
     min-width: 0;
+    min-height: 124px;
+    padding: 12px 8px;
+    text-align: center;
+    white-space: normal;
     word-break: keep-all;
+    background: var(--panel-2);
+  }
+  .entry-path strong {
+    font-size: 19px;
+  }
+  .entry-start {
+    font-size: 12px;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  @media (max-width: 479px) {
+    .entry-paths {
+      grid-template-columns: 1fr;
+    }
+    .entry-paths .entry-path {
+      grid-template-rows: auto auto;
+      grid-template-columns: minmax(64px, auto) 1fr;
+      min-height: 66px;
+      text-align: left;
+      align-items: center;
+      padding: 10px 12px;
+    }
+    .entry-path strong {
+      grid-row: span 2;
+    }
   }
   .other-role {
     justify-self: start;
@@ -792,9 +806,6 @@
     justify-content: flex-end;
   }
   @media (min-width: 640px) {
-    .entry-paths {
-      grid-template-columns: 1fr 1fr;
-    }
     .egg-room {
       height: 150px;
     }
