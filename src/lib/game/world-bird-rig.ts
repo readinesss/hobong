@@ -445,12 +445,8 @@ export function createBirdRig(look: Look, palette: readonly string[]): BirdRig {
       axis: 2,
       sign: -1,
     });
-    ellipsoid(
-      bones[index(foot)]!.bind,
-      [0.078 * footScale, 0.115 * footScale, 0.054],
-      beak,
-      foot,
-    );
+    const footRadius: V = [0.078 * footScale, 0.115 * footScale, 0.054];
+    ellipsoid(bones[index(foot)]!.bind, footRadius, beak, foot);
     for (const toe of [-1, 0, 1])
       ellipsoid(
         add(bones[index(foot)]!.bind, [toe * 0.038 * footScale, 0.077 * footScale, -0.008]),
@@ -484,7 +480,7 @@ export function createBirdRig(look: Look, palette: readonly string[]): BirdRig {
         const t = row / rings;
         const theta = t * Math.PI / 2;
         for (let i = 0; i < slices; i += 1) {
-          const angle = i * Math.PI * 2 / slices;
+          const angle = (i * Math.PI * 2) / slices;
           const x = Math.cos(angle);
           const y = Math.sin(angle);
           const rim = (i % 2 === 0 ? 0.012 : -0.016) * t ** 4;
