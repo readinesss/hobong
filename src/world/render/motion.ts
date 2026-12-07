@@ -51,6 +51,6 @@ export function idleAttention(time: number, heading: number, dx: number, dy: num
   }
   const phase = (((time % 8) + 8) % 8) / 8;
   // A short, smoothly eased glance, separated by quiet time.
-  const pulse = Math.max(0, Math.sin((phase - 0.2) * Math.PI / 0.35));
+  const pulse = Math.max(0, Math.sin(((phase - 0.2) * Math.PI) / 0.35));
   return phase > 0.2 && phase < 0.55 ? 0.14 * pulse * pulse : 0;
 }

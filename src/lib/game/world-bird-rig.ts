@@ -873,7 +873,9 @@ export function boneTransforms(rig: BirdRig, pose: RigPose): Transform[] {
 }
 /** Linear blend skinning using inverse bind translations and hierarchical joint matrices. */
 /** Mood, affection and blink combine continuously rather than forcing all happy eyes shut. */
-export function eyeOpenness(pose: Pick<RigPose, 'mood' | 'delight' | 'blinkWeight' | 'blink' | 'bind'>) {
+export function eyeOpenness(
+  pose: Pick<RigPose, 'mood' | 'delight' | 'blinkWeight' | 'blink' | 'bind'>,
+) {
   if (pose.bind) return 1;
   if (pose.blink || pose.mood === 'sleep') return 0.12;
   const base =
@@ -888,8 +890,9 @@ export function eyeOpenness(pose: Pick<RigPose, 'mood' | 'delight' | 'blinkWeigh
             : pose.mood === 'lunch'
               ? 0.8
               : 1;
-  const clamp = (value: number | undefined) =>
-    Number.isFinite(value) ? Math.max(0, Math.min(1, value!)) : 0;
+  function clamp(value: number | undefined) {
+    return Number.isFinite(value) ? Math.max(0, Math.min(1, value!)) : 0;
+  }
   const delighted = base - Math.max(0, base - 0.36) * clamp(pose.delight);
   return delighted + (0.12 - delighted) * clamp(pose.blinkWeight);
 }
