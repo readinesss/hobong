@@ -1,0 +1,42 @@
+name: Touch and pinch focused verification
+on:
+  push:
+    branches: [chatgpt/diag-touch-format-20261207]
+    paths: [.github/workflows/touch-focus.yml]
+permissions:
+  contents: read
+jobs:
+  focus:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ec7a535db359b57a634c7c948b82dd4018921282
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      - run: npm ci
+      - name: Exact formatter
+        run: |
+          npx prettier --write src/lib/game/world-touch.ts tests/e2e/world-mobile.spec.ts
+          git diff -- src/lib/game/world-touch.ts tests/e2e/world-mobile.spec.ts
+          node --input-type=module <<'JS'
+          import { readFileSync } from 'node:fs';
+          for(const file of ['src/lib/game/world-touch.ts','tests/e2e/world-mobile.spec.ts']){
+            const content=readFileSync(file,'utf8');
+            for(let i=0;i<content.length;i+=1500) console.log('FMT '+JSON.stringify([file,i,content.slice(i,i+1500)]));
+          }
+          JS
+      - run: npm run verify
+      - run: npx playwright install --with-deps chromium webkit
+      - name: Focused physical pointer regression
+        run: E2E_BROWSERS=chromium,webkit npm run test:e2e -- world-mobile.spec.ts --project=mobile --project=mobile-safari --grep "모바일 지면 탭" --retries=0
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: touch-focus-report
+          path: |
+            playwright-report/
+            test-results/
