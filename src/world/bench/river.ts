@@ -5,7 +5,14 @@ import { emptyWorldLife } from '../../lib/game/world-life.ts';
 import { natureLod } from '../../lib/game/world-nature-lod.ts';
 import { worldSceneTerrain } from '../../lib/game/world-terrain.ts';
 import { createWorldRenderer } from '../../lib/game/world-webgl.ts';
-import { benchPreset, cpuStats, frameStats, meshCounts, riverCamera } from './stats.ts';
+import {
+  benchAltitude,
+  benchPreset,
+  cpuStats,
+  frameStats,
+  meshCounts,
+  riverCamera,
+} from './stats.ts';
 import { createAdaptiveQuality, renderSize, type QualityTier } from '../render/quality.ts';
 
 /** Explicit opt-in benchmark. No personal data, saves, network or active-game state. */
@@ -14,7 +21,8 @@ export function runRiverBench(target: HTMLElement) {
   const preset = benchPreset(location.search);
   const params = new URLSearchParams(location.search);
   const requested = params.get('quality');
-  const flight = params.get('scene') === 'flight';
+  const altitude = benchAltitude(location.search);
+  const flight = altitude > 0;
   const synchronized = params.get('sync') === '1';
   const qualityMode =
     requested === 'auto' || requested === 'low' || requested === 'balanced' || requested === 'high'
@@ -50,7 +58,7 @@ export function runRiverBench(target: HTMLElement) {
     const resident = createBirdRig(resolveLook(C, 'fledgling', 1, 'work'), C.palette);
     engine.terrain(terrain);
     engine.nature(nature);
-    const actor = { x: 7.5, y: 3.5, z: flight ? 40 : 0.02, heading: 0 };
+    const actor = { x: 7.5, y: 3.5, z: flight ? altitude : 0.02, heading: 0 };
     const npc = { x: 5.5, y: 2.5, z: 0.02, heading: 0 };
     const context = canvas.getContext('webgl');
     const gpu = context ? String(context.getParameter(context.RENDERER)) : null;
@@ -60,6 +68,7 @@ export function runRiverBench(target: HTMLElement) {
     const submitSamples: number[] = [];
     const completionSamples: number[] = [];
     const submittedNature: number[] = [];
+    const submittedClouds: number[] = [];
     let submittedFrames = 0;
     const stillBird = skinBird(rig, { clip: 'idle', time: 0 });
     const stillNeighbor = skinBird(resident, { clip: 'idle', time: 0 });
@@ -139,13 +148,18 @@ export function runRiverBench(target: HTMLElement) {
         previousCpu = [uploadStart - skinStart, submitStart - uploadStart, submitEnd - submitStart];
         const natureTriangles = Number(canvas.dataset.natureTriangles ?? nature.fullCount / 3);
         counts = meshCounts([terrain.length, nature.fullCount * 6, bird.length, neighbor.length]);
-        if (measuring) submittedNature.push(natureTriangles);
+        if (measuring) {
+          submittedNature.push(natureTriangles);
+          const cloudTriangles = Number(canvas.dataset.cloudTriangles ?? NaN);
+          if (Number.isFinite(cloudTriangles)) submittedClouds.push(cloudTriangles);
+        }
         if (elapsed < warmup + duration) requestAnimationFrame(frame);
         else {
           engine!.dispose();
           finish({
             status: 'ok',
-            scene: flight ? 'flight-40m-v1' : 'river-v1',
+            scene: flight ? `flight-${altitude}m-v1` : 'river-v1',
+            cloudTriangles: cpuStats(submittedClouds),
             submittedFrames,
             natureTriangles: cpuStats(submittedNature),
             fullNatureTriangles: nature.fullCount / 3,
