@@ -1,0 +1,76 @@
+name: Perch and hybrid light candidate validation
+on:
+  push:
+    branches: [chatgpt/diag-perch-ray-20261207]
+    paths: [.github/workflows/perch-ray-verify.yml]
+permissions:
+  contents: read
+jobs:
+  verify:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: perch
+            ref: 187a3a722a5f98baf50fdda75383ce5679f87dc0
+          - name: light-base
+            ref: 4b326a10ca7ee24c9dfb07d6cee13fcfeab903bb
+          - name: light-ray
+            ref: b64c9f22acf398ea916a0680210a2a9847ef4032
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ matrix.ref }}
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      - run: npm ci
+      - name: Exact formatter patch
+        run: |
+          npm run format > /tmp/format.log
+          echo FORMAT_PATCH_BEGIN
+          git diff --no-color --no-ext-diff
+          echo FORMAT_PATCH_END
+      - name: Static checks and unit build
+        run: npm run verify
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Render actual high-quality scene
+        run: |
+          npm run world:bench -- --smoke
+          node --input-type=module <<'JS'
+          import {chromium} from '@playwright/test';
+          import {mkdirSync,writeFileSync} from 'node:fs';
+          import {pathToFileURL} from 'node:url';
+          import {resolve} from 'node:path';
+          const browser=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+          mkdirSync('/tmp/render-evidence',{recursive:true});
+          try {
+            const page=await browser.newPage({viewport:{width:960,height:540},deviceScaleFactor:1});
+            const errors=[];
+            page.on('pageerror',e=>errors.push(String(e)));
+            const url=new URL(pathToFileURL(resolve('dist/hobong-world.html')).href);
+            url.searchParams.set('bench','river');
+            url.searchParams.set('quality','high');
+            url.searchParams.set('resolution','full');
+            url.searchParams.set('pose','dynamic');
+            await page.goto(url.href);
+            const result=page.locator('#world-bench-result');
+            await result.filter({hasText:/"status"/}).waitFor({timeout:45000});
+            const data=JSON.parse(await result.textContent());
+            const canvas=page.locator('canvas').first();
+            const evidence={data,errors,ray:await canvas.getAttribute('data-ray-lighting'),shadowRefreshes:await canvas.getAttribute('data-shadow-refreshes')};
+            await page.screenshot({path:'/tmp/render-evidence/high.png'});
+            writeFileSync('/tmp/render-evidence/high.json',JSON.stringify(evidence,null,2));
+            console.log(JSON.stringify(evidence));
+            if(data.status!=='ok'||errors.length) throw new Error('render failure');
+          } finally {await browser.close();}
+          JS
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: render-${{ matrix.name }}
+          path: /tmp/render-evidence/
