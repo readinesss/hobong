@@ -181,7 +181,8 @@
           .length}개 · 물고기 {pending.incoming.life.fish.length}종
       </p>
       <p class="cap muted">
-        정원·집 장식·주민 인사도 함께 바뀌어요. v1 파일은 기존 가방을 보존해요. v2 파일은 가방도 바꿔요. 다음 월드 기록 전까지 되돌릴 수 있어요.
+        정원·집 장식·주민 인사도 함께 바뀌어요. v1 파일은 기존 가방을 보존해요. v2 파일은 가방도
+        바꿔요. 다음 월드 기록 전까지 되돌릴 수 있어요.
       </p>
       <div class="btn-row wrap">
         <button
