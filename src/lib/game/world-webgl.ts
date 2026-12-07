@@ -1,5 +1,5 @@
 import type { Mesh } from './world-mesh.ts';
-import { OCCLUSION_GLSL, occlusionBounds, occlusionRay } from '../../world/render/occlusion.ts';
+import { OCCLUSION_GLSL, occlusionRay } from '../../world/render/occlusion.ts';
 import { cloudVolumeLayers, visibleCloudRange } from '../../world/render/atmosphere.ts';
 import { LIGHT_CLIP, createStaticShadowMap } from './world-shadows.ts';
 import { submitNatureRanges, type NatureLod } from './world-nature-lod.ts';
@@ -442,7 +442,6 @@ export function createWorldRenderer(canvas: HTMLCanvasElement): WorldRenderer | 
   const actorPosition = uniform('uActorPosition');
   const cameraPosition = uniform('uCameraPosition');
   const occlusionMode = uniform('uOcclusionRay');
-  const occlusionRect = uniform('uOcclusionBounds');
   const residentPosition = uniform('uResidentPosition');
   const hasResident = uniform('uHasResident');
   const sky = uniform('uSky');
@@ -574,10 +573,6 @@ export function createWorldRenderer(canvas: HTMLCanvasElement): WorldRenderer | 
       gl.uniform3f(cameraPosition, ...eye);
       const fade = occlusionRay(eye, [actor.x, actor.y, actor.z], !!camera.occlusionFade);
       gl.uniform4fv(occlusionMode, fade);
-      gl.uniform4fv(
-        occlusionRect,
-        occlusionBounds(fade, camera.yaw, camera.pitch, canvas.width, canvas.height),
-      );
       const fadeMode = fade[3] ? 'depth-fade' : 'off';
       if (canvas.dataset.cameraOcclusion !== fadeMode) canvas.dataset.cameraOcclusion = fadeMode;
       const cameraRange = camera.distance.toFixed(3);
