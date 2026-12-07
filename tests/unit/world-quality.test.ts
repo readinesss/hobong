@@ -6,6 +6,8 @@ describe('world render quality', () => {
     expect(renderSize(960, 540, 1, 'balanced')).toEqual({ width: 960, height: 540 });
     expect(renderSize(960, 540, 1, 'low')).toEqual({ width: 576, height: 324 });
     expect(renderSize(2000, 1000, 3, 'high')).toEqual({ width: 1600, height: 800 });
+    expect(renderSize(1280, 900, 1, 'balanced')).toEqual({ width: 960, height: 675 });
+    expect(renderSize(390, 844, 3, 'balanced')).toEqual({ width: 333, height: 720 });
   });
 
   it('uses a finite safe buffer for invalid resize and device-pixel inputs', () => {

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, untrack } from 'svelte';
   import type { CelestialSky } from '../../world/render/celestial.ts';
   import type { LocalWeather } from '../../world/render/weather.ts';
   import type { LandingSite } from '../../world/core/landing-sites.ts';
@@ -352,7 +352,7 @@
         blending;
       // Altitude changes arrive at simulation cadence. Coalesce redraws even in
       // reduced-motion mode; the final state is still drawn on the next frame.
-      const frameInterval = reduced ? 80 : active ? 32 : 80;
+      const frameInterval = reduced ? (inFlight ? 200 : 80) : active ? 32 : 80;
       if (inView && lastRender > 0 && now - lastRender < frameInterval) {
         frame = requestAnimationFrame(draw);
         return;
@@ -631,7 +631,10 @@
       )
         frame = requestAnimationFrame(draw);
     }
-    draw(performance.now());
+    // Do not subscribe the render effect to state read indirectly by frame callbacks.
+    // Continuous motion is presented on the browser's frame boundary, not in physics updates.
+    if (reduced && !inFlight) untrack(() => draw(performance.now()));
+    else frame = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(frame);
   });
 </script>
