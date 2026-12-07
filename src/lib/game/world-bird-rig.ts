@@ -1015,35 +1015,30 @@ function plantedRotation(r: M, contact: number): M {
   const largest = components.indexOf(Math.max(...components));
   const d = Math.sqrt(Math.max(0, components[largest]!)) / 2;
   const divisor = 4 * d;
-  let w: number, x: number, y: number, z: number;
+  let w: number;
+  let x: number;
+  let y: number;
+  let z: number;
   if (largest === 0) {
-    [w, x, y, z] = [
-      d,
-      (r[7] - r[5]) / divisor,
-      (r[2] - r[6]) / divisor,
-      (r[3] - r[1]) / divisor,
-    ];
+    w = d;
+    x = (r[7] - r[5]) / divisor;
+    y = (r[2] - r[6]) / divisor;
+    z = (r[3] - r[1]) / divisor;
   } else if (largest === 1) {
-    [w, x, y, z] = [
-      (r[7] - r[5]) / divisor,
-      d,
-      (r[1] + r[3]) / divisor,
-      (r[2] + r[6]) / divisor,
-    ];
+    w = (r[7] - r[5]) / divisor;
+    x = d;
+    y = (r[1] + r[3]) / divisor;
+    z = (r[2] + r[6]) / divisor;
   } else if (largest === 2) {
-    [w, x, y, z] = [
-      (r[2] - r[6]) / divisor,
-      (r[1] + r[3]) / divisor,
-      d,
-      (r[5] + r[7]) / divisor,
-    ];
+    w = (r[2] - r[6]) / divisor;
+    x = (r[1] + r[3]) / divisor;
+    y = d;
+    z = (r[5] + r[7]) / divisor;
   } else {
-    [w, x, y, z] = [
-      (r[3] - r[1]) / divisor,
-      (r[2] + r[6]) / divisor,
-      (r[5] + r[7]) / divisor,
-      d,
-    ];
+    w = (r[3] - r[1]) / divisor;
+    x = (r[2] + r[6]) / divisor;
+    y = (r[5] + r[7]) / divisor;
+    z = d;
   }
   // The identity quaternion is the positive-w endpoint of the shortest arc.
   const remaining = (1 - contact) * (w < 0 ? -1 : 1);
