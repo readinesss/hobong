@@ -1,0 +1,121 @@
+name: VAO same-runner A-B and pixel parity
+on:
+  push:
+    branches: [chatgpt/diag-vao-ab-20261207]
+    paths: [.github/workflows/vao-ab-20261207.yml]
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: 40c6dbc9abe3a1eef182fab587ac2b9d0e70a677
+          path: baseline
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        with:
+          ref: c8cf0a9fa582dc65576148f8bf602bf722dea570
+          path: candidate
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: baseline/.nvmrc
+      - name: Build pinned trees with identical diagnostic capture
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          for name in ['baseline','candidate']:
+              p=Path(name)/'src/world/bench/river.ts'
+              s=p.read_text()
+              needle='          engine!.dispose();\n          finish({\n            status: \'ok\','
+              assert s.count(needle)==1
+              s=s.replace(needle,'''          canvas.dataset.benchImage = canvas.toDataURL();
+                    canvas.dataset.benchGlError = String(context?.getError() ?? -1);
+                    engine!.dispose();
+                    finish({
+                      status: 'ok',''')
+              p.write_text(s)
+          PY
+          for version in baseline candidate; do
+            (cd "$version" && npm ci && npm run build)
+          done
+          (cd baseline && npx playwright install --with-deps chromium)
+      - name: Same runner repeated high-quality ground and flight parity
+        run: |
+          set -euo pipefail
+          mkdir -p results
+          cat > baseline/vao-compare.mjs <<'JS'
+          import { chromium } from '@playwright/test';
+          import { writeFileSync } from 'node:fs';
+          import { resolve } from 'node:path';
+          import { pathToFileURL } from 'node:url';
+          const browser = await chromium.launch({
+            args: ['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader'],
+          });
+          const results = [];
+          try {
+            for (const [trial, scene] of [[1,'ground'],[2,'ground'],[3,'ground'],[4,'flight']]) {
+              const order = trial % 2 === 1 ? ['baseline','candidate'] : ['candidate','baseline'];
+              const pair = {};
+              for (const version of order) {
+                const page = await browser.newPage({ viewport: {width:960,height:540}, deviceScaleFactor:1 });
+                try {
+                  const url = pathToFileURL(resolve(version,'dist/hobong-world.html'));
+                  url.searchParams.set('bench','river');
+                  url.searchParams.set('quality','high');
+                  if (scene === 'flight') url.searchParams.set('scene','flight');
+                  await page.goto(url.href);
+                  const node = page.locator('#world-bench-result');
+                  await node.filter({hasText:/"status"/}).waitFor({timeout:60000});
+                  const data = JSON.parse(await node.textContent());
+                  const capture = await page.locator('canvas').evaluate(c => ({
+                    image: c.dataset.benchImage, error: c.dataset.benchGlError,
+                    layout: c.dataset.vertexLayout ?? 'legacy',
+                  }));
+                  if (data.status !== 'ok' || !data.timing || data.submittedFrames < 1 || capture.error !== '0' || !capture.image) throw Error(JSON.stringify({data,error:capture.error}));
+                  if (version === 'candidate' && capture.layout !== 'vao') throw Error('VAO path not used');
+                  const file = 'results/'+scene+'-'+trial+'-'+version;
+                  writeFileSync(file+'.png',Buffer.from(capture.image.split(',')[1],'base64'));
+                  writeFileSync(file+'.json',JSON.stringify({...data,layout:capture.layout},null,2));
+                  pair[version] = {data,capture};
+                } finally { await page.close(); }
+              }
+              const page = await browser.newPage();
+              const pixels = await page.evaluate(async ([a,b]) => {
+                async function decode(src) {
+                  const img = new Image(); img.src=src; await img.decode();
+                  const canvas=document.createElement('canvas'); canvas.width=img.width; canvas.height=img.height;
+                  const ctx=canvas.getContext('2d'); ctx.drawImage(img,0,0);
+                  return ctx.getImageData(0,0,img.width,img.height).data;
+                }
+                const x=await decode(a), y=await decode(b);
+                if(x.length!==y.length) throw Error('dimensions');
+                let changed=0, nonblank=0, total=0;
+                for(let i=0;i<x.length;i+=4){
+                  let max=0;
+                  for(let c=0;c<4;c++) max=Math.max(max,Math.abs(x[i+c]-y[i+c]));
+                  if(max>2) changed++;
+                  if(x[i+3]>0 && (x[i]||x[i+1]||x[i+2])) nonblank++;
+                  total+=max;
+                }
+                return {changedRatio:changed/(x.length/4),nonblank,meanMaxDelta:total/(x.length/4)};
+              },[pair.baseline.capture.image,pair.candidate.capture.image]);
+              await page.close();
+              if(pixels.nonblank<1000) throw Error('empty capture');
+              results.push({trial,scene,baseline:pair.baseline.data.timing,candidate:pair.candidate.data.timing,pixels});
+              console.log(JSON.stringify(results.at(-1)));
+            }
+            writeFileSync('results/summary.json',JSON.stringify(results,null,2));
+            if(results.some(r=>r.pixels.changedRatio>0.01)) throw Error('visual mismatch > 1% pixels');
+          } finally { await browser.close(); }
+          JS
+          node baseline/vao-compare.mjs
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: vao-ab-results
+          path: results/
