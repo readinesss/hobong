@@ -50,7 +50,14 @@ export function landmarkMesh(season: Season): Mesh {
     const rgb = colorOf(hex).map((value) => value * shade);
     for (const p of [a, b, c]) out.push(...p, ...rgb);
   }
-  function pavilion(x: number, y: number, roof: string, trim: string, floor: string, height: number) {
+  function pavilion(
+    x: number,
+    y: number,
+    roof: string,
+    trim: string,
+    floor: string,
+    height: number,
+  ) {
     box(x + 0.08, y + 0.08, 0, 0.84, 0.84, 0.035, floor);
     for (const dx of [0.13, 0.79]) {
       for (const dy of [0.13, 0.79]) {
