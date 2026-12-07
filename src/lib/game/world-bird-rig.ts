@@ -829,6 +829,8 @@ export interface RigPose {
   bind?: boolean;
   feet?: [V, V];
   bank?: number;
+  /** Actual horizontal travel relative to climb/descent; 0 hover, 1 cruise. */
+  forwardFlight?: number;
   mood?: string;
   delight?: number;
   /** Travel-distance-driven cycle; omitted for idle and existing callers. */
@@ -1032,8 +1034,11 @@ export function boneTransforms(rig: BirdRig, pose: RigPose): Transform[] {
     // Mature birds lean into forward travel, most strongly while gliding.
     // Counter-pitch the head to keep the eyes looking ahead, not at the ground.
     if (clip === 'fly' && rig.motion.flightRate <= 1) {
-      if (name === 'body') a[0] -= 0.2 + rhythm.glide * 0.2;
-      if (name === 'head') a[0] += 0.1 + rhythm.glide * 0.06;
+      const forward = Number.isFinite(pose.forwardFlight)
+        ? Math.max(0, Math.min(1, pose.forwardFlight!))
+        : 1;
+      if (name === 'body') a[0] -= forward * (0.38 + rhythm.glide * 0.38);
+      if (name === 'head') a[0] += forward * (0.2 + rhythm.glide * 0.25);
     }
     if (name === 'head') {
       a[0] -= delight * 0.12;

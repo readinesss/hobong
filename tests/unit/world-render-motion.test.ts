@@ -5,6 +5,7 @@ import {
   delightActive,
   delightAt,
   idleCuriosity,
+  forwardFlightWeight,
   smoothing,
   surfaceHeight,
   travelWeight,
@@ -69,4 +70,14 @@ it('curiosity is bounded, quiet outside its interval and distinct near a residen
   expect(idleCuriosity(13.9, 1)).toBeCloseTo(-0.1);
   expect(idleCuriosity(NaN, 1)).toBe(0);
   expect(idleCuriosity(2.9, -1)).toBe(0);
+});
+
+it('distinguishes cruise, hovering, vertical and diagonal flight at different frame rates', () => {
+  expect(forwardFlightWeight(0, 0.1, 0.05)).toBe(0);
+  expect(forwardFlightWeight(0, 0, 0.05)).toBe(0);
+  expect(forwardFlightWeight(0.1, 0, 0.05)).toBe(1);
+  expect(forwardFlightWeight(0.1, 0.1, 0.05)).toBeCloseTo(0.5);
+  expect(forwardFlightWeight(0.1, -0.1, 0.05)).toBeCloseTo(0.5);
+  expect(forwardFlightWeight(0.05, 0.05, 0.025)).toBeCloseTo(0.5);
+  expect(forwardFlightWeight(0.1, 0, 0)).toBe(0);
 });
