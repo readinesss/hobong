@@ -950,7 +950,12 @@
             style:top={((point.y + 0.5) / WORLD_HEIGHT) * 100 + '%'}
             aria-hidden="true"
           >
-            <Sprite look={adventureLook} scale={1} animate={false} pose={{ smile: resting || flight !== null }} />
+            <Sprite
+              look={adventureLook}
+              scale={1}
+              animate={false}
+              pose={{ smile: resting || flight !== null }}
+            />
           </span>
         </span>
       {/if}
@@ -1000,7 +1005,13 @@
       <button type="button" class="game-chip" aria-expanded={menuOpen} onclick={toggleMenu}>
         {menuOpen ? '닫기 메뉴' : '메뉴 ☰'}
       </button>
-      <button type="button" class="game-chip" onclick={() => { if (!menuOpen) toggleMenu(); }}>
+      <button
+        type="button"
+        class="game-chip"
+        onclick={() => {
+          if (!menuOpen) toggleMenu();
+        }}
+      >
         🎒 가방 {inventory.owned.length}
       </button>
     </div>
