@@ -302,7 +302,9 @@
         {/if}
       </div>
       {#if seniorEligible && seniorNotice}
-        <p class="cap" role="status">대우공무원 · 근무기간 요건 충족. 실제 선발 여부는 인사기록을 확인해 주세요.</p>
+        <p class="cap" role="status">
+          대우공무원 · 근무기간 요건 충족. 실제 선발 여부는 인사기록을 확인해 주세요.
+        </p>
       {/if}
     </div>
 

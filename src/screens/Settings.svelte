@@ -809,22 +809,28 @@
                   class="btn small"
                   aria-label="{tab.label} 앞쪽으로"
                   disabled={i === 0}
-                  onclick={() => moveTab(i, -1)}>↑</button
+                  onclick={() => moveTab(i, -1)}
                 >
+                  ↑
+                </button>
                 <button
                   type="button"
                   class="btn small"
                   aria-label="{tab.label} 뒤쪽으로"
                   disabled={i === tabOrder.length - 1}
-                  onclick={() => moveTab(i, 1)}>↓</button
+                  onclick={() => moveTab(i, 1)}
                 >
+                  ↓
+                </button>
               </div>
             {/each}
             <button
               type="button"
               class="btn small"
               onclick={() => prefs.set({ tabOrder: undefined })}
-            >탭 순서 기본값으로 되돌리기</button>
+            >
+              탭 순서 기본값으로 되돌리기
+            </button>
           </fieldset>
           {#if prefs.saveState !== 'saved'}
             <p class="note warn">설정을 저장하지 못했어요. 현재 탭에는 남아 있어요.</p>
