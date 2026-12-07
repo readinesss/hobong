@@ -199,6 +199,7 @@ describe('모습 정하기', () => {
     expect(resolveLook(C, formFor(C, '9').id, 1, 'tired').parts.map((p) => p.sprite)).toEqual([
       'shadow',
       'item-lanyard',
+      'egg-shell-cap',
       'fx-sweat',
     ]);
     expect(resolveLook(C, formFor(C, '9').id, 1, 'tired').eyes).toBe('eyes-tired');
@@ -209,6 +210,15 @@ describe('모습 정하기', () => {
     const party = resolveLook(C, formFor(C, '6').id, 22, 'celebrate');
     expect(party.parts.map((p) => p.sprite)).toContain('item-partyhat');
     expect(party.parts.map((p) => p.sprite)).not.toContain('item-crest-gold');
+  });
+  it('keeps the birth cap separate from saved equipment and mood hats', () => {
+    const hasCap = (form: string, step: number, mood: 'work' | 'sleep' | 'celebrate') =>
+      resolveLook(C, form, step, mood).parts.some((part) => part.sprite === 'egg-shell-cap');
+    expect(hasCap('egg', 1, 'work')).toBe(true);
+    expect(hasCap('egg', 1, 'sleep')).toBe(false);
+    expect(hasCap('egg', 1, 'celebrate')).toBe(false);
+    expect(hasCap('egg', 20, 'work')).toBe(false);
+    expect(hasCap('chick', 1, 'work')).toBe(false);
   });
   it('떠 있는 봉황은 자기 그림자를 쓴다', () => {
     expect(resolveLook(C, formFor(C, '5').id, 20, 'work').parts[0]?.sprite).toBe('shadow-float');
