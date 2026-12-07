@@ -1,7 +1,9 @@
 import { expect, test } from '@playwright/test';
 import { fixture, openApp, storedData } from './helpers.ts';
 
-test('world inventory equipment follows the companion home and survives reload', async ({ page }) => {
+test('world inventory equipment follows the companion home and survives reload', async ({
+  page,
+}) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await openApp(page, { seed: fixture('backup-v7.json'), hash: 'home' });
   const saved = (await storedData(page))?.character.look;
@@ -31,7 +33,9 @@ test('world inventory equipment follows the companion home and survives reload',
   expect((await storedData(page))?.character.look).toEqual(saved);
 });
 
-test('a three-step spirit hunt gives one reward and permits retry without loss', async ({ page }) => {
+test('a three-step spirit hunt gives one reward and permits retry without loss', async ({
+  page,
+}) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await openApp(page, { seed: fixture('backup-v7.json'), hash: 'world' });
   await page.getByRole('button', { name: /가방 0/ }).click();
