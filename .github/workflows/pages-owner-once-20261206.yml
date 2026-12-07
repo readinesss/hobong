@@ -18,7 +18,7 @@ jobs:
   build:
     if: >-
       github.ref_name == github.event.repository.default_branch &&
-      github.event.head_commit.message == 'deploy: one-time Pages build for 6b9876a'
+      github.event.head_commit.message == 'deploy: one-time Pages build for 611d659'
     name: 운영 HTML 빌드
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -27,7 +27,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: 6b9876ad8eadcfbc0e82efbc675b404725017e1b
+          ref: 611d659a8aec13b1172059d60f5eaa330934b84d
           persist-credentials: false
       - uses: actions/setup-node@v7
         with:
