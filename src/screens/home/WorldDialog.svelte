@@ -148,6 +148,7 @@
   let affection = $state(0);
   let affectionTimer: ReturnType<typeof setTimeout> | undefined;
   let region = $state(readRegion());
+  const skyRegionName = $derived(regionOf(region?.region)?.name ?? '서울');
   let nowUtc = $state(Date.now());
   let previewNight = $state<boolean | null>(null);
   let manualSeason = $state(false);
@@ -1554,9 +1555,7 @@
         {/if}
       {:else}
         <small>
-          {previewNight === null
-            ? '실제 시간 · ' + (regionOf(region?.region)?.name ?? '서울') + ' 기준'
-            : '풍경 미리보기'} · {night
+          {previewNight === null ? `실제 시간 · ${skyRegionName} 기준` : '풍경 미리보기'} · {night
             ? '밤'
             : '낮'}
         </small>
