@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { PLACES, SPAWN, walkable } from '../../src/lib/game/world.ts';
 import {
+  nearestUnvisitedPlace,
   RESIDENT_STOPS,
   residentGreeting,
   residentStep,
@@ -116,6 +117,18 @@ describe('호봉월드 생활과 활공', () => {
     const allPostcards = PLACES.map((p) => p.id);
     expect(residentGreeting(true, '봄', fish, allPostcards, SPAWN)).toContain('봄 풍경');
     expect(residentGreeting(true, '봄', [], collected, SPAWN)).toContain('물고기');
+  });
+
+  it('주민은 강을 우회하는 실제 도보 거리로 미발견 엽서를 추천한다', () => {
+    const remaining = ['home', 'hill'];
+    const collected = PLACES.filter((p) => !remaining.includes(p.id)).map((p) => p.id);
+    const player = { x: 9, y: 1 };
+    expect(nearestUnvisitedPlace(player, collected)?.id).toBe('hill');
+    expect(residentGreeting(true, '봄', ['silver', 'gold', 'blue'], collected, player)).toContain(
+      '햇살 언덕',
+    );
+    expect(nearestUnvisitedPlace({ x: 0, y: 0 }, collected)).toBeUndefined();
+    expect(nearestUnvisitedPlace(player, PLACES.map((p) => p.id))).toBeUndefined();
   });
 
   it('서식지를 탐험하면서 물고기를 수집하고 이전 관찰은 보존한다', () => {
