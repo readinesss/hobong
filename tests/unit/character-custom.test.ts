@@ -186,7 +186,7 @@ describe('기본 모습은 꾸미기를 들이기 전과 픽셀 단위로 같다
     return compose(layers, { w: 48, h: 48, body, bodyDy: bob });
   }
 
-  it('keeps the historical fingerprint and tests the redesigned hatchling composition', () => {
+  it('preserves the historical fingerprint and checks the new egg', () => {
     const h = createHash('sha256');
     const historicalPath = join(process.cwd(), 'tests/fixtures/legacy-body-egg.txt');
     const historical = readFileSync(historicalPath, 'utf8');
@@ -201,8 +201,10 @@ describe('기본 모습은 꾸미기를 들이기 전과 픽셀 단위로 같다
             h.update(`${form.id}|${step}|${mood}|${tick}:`);
             expect(pose.pixels).toEqual(legacyPose(l, tick).pixels);
             // Only the deliberately redesigned form uses the historical fixture for the old hash.
-            const oldLook = { ...l, parts: l.parts.filter((p) => p.sprite !== 'egg-shell-cap') };
-            h.update(form.id === 'egg' ? legacyPose(oldLook, tick, oldEgg).pixels : pose.pixels);
+            const parts = l.parts.filter((p) => p.sprite !== 'egg-shell-cap');
+            const oldLook = { ...l, parts };
+            const historical = form.id === 'egg' ? legacyPose(oldLook, tick, oldEgg) : pose;
+            h.update(historical.pixels);
           }
         }
       }
