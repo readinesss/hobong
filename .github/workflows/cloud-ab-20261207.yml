@@ -1,4 +1,4 @@
-name: Cloud layer same-runner A-B
+name: Cloud layer same-runner 15m A-B
 on:
   push:
     branches: [chatgpt/diag-cloud-ab-20261207]
@@ -27,10 +27,13 @@ jobs:
         run: |
           set -euo pipefail
           for version in baseline candidate; do
+            # Identical diagnostic-only altitude change in both pinned trees.
+            sed -i "s/z: flight ? 40 : 0.02/z: flight ? 15 : 0.02/g; s/flight-40m-v1/flight-15m-v1/g" "$version/src/world/bench/river.ts"
+            sed -i 's/flight-40m-v1/flight-15m-v1/g' "$version/scripts/world-bench.mjs"
             (cd "$version" && npm ci && npm run build)
           done
           (cd baseline && npx playwright install --with-deps chromium)
-      - name: Alternate same-runner 40m flight trials
+      - name: Alternate same-runner 15m flight trials
         run: |
           set -euo pipefail
           mkdir -p results
@@ -46,7 +49,7 @@ jobs:
           const summary = {};
           for (const version of ['baseline', 'candidate']) {
             const runs = [1,2,3].map(i => JSON.parse(readFileSync('results/'+version+'-'+i+'.json','utf8')).runs[0]);
-            if (runs.some(r => r.scene !== 'flight-40m-v1' || r.submittedFrames < 1)) throw Error('invalid flight result');
+            if (runs.some(r => r.scene !== 'flight-15m-v1' || r.submittedFrames < 1)) throw Error('invalid flight result');
             summary[version] = {fps: runs.map(r => r.timing.fps), p95: runs.map(r => r.timing.p95), submittedFrames: runs.map(r => r.submittedFrames)};
           }
           console.log(JSON.stringify(summary,null,2));
@@ -55,5 +58,5 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: cloud-ab-results
+          name: cloud-ab-15m-results
           path: results/
