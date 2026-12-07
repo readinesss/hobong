@@ -1554,7 +1554,9 @@
         {/if}
       {:else}
         <small>
-          {previewNight === null ? '실제 시간 · 서울 기준' : '풍경 미리보기'} · {night
+          {previewNight === null
+            ? '실제 시간 · ' + (regionOf(region?.region)?.name ?? '서울') + ' 기준'
+            : '풍경 미리보기'} · {night
             ? '밤'
             : '낮'}
         </small>
