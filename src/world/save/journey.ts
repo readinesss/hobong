@@ -214,7 +214,8 @@ export function loadJourney(store: KeyValueStore): WorldSnapshot {
         ((value.version !== 1 && value.version !== 2) ||
           (value.version === 1 && 'inventory' in value) ||
           Object.keys(value).some(
-            (k) => !['version', 'postcards', 'scenery', 'life', 'undo', 'legacy', 'inventory'].includes(k),
+            (k) =>
+              !['version', 'postcards', 'scenery', 'life', 'undo', 'legacy', 'inventory'].includes(k),
           )))
     ) {
       return {
@@ -230,11 +231,17 @@ export function loadJourney(store: KeyValueStore): WorldSnapshot {
         return { data: complete(value), undo: null, writable: false, notice: unknown };
       baseline = storedBaseline;
     }
-    const inventory = object(value) && 'inventory' in value ? readInventory(value.inventory) : undefined;
-    const undoInventory = object(value) && object(value.undo) && 'inventory' in value.undo
-      ? readInventory(value.undo.inventory)
-      : undefined;
-    if (inventory === null || undoInventory === null) {
+    const inventory =
+      object(value) && 'inventory' in value ? readInventory(value.inventory) : undefined;
+    const undoInventory =
+      object(value) && object(value.undo) && 'inventory' in value.undo
+        ? readInventory(value.undo.inventory)
+        : undefined;
+    if (
+      inventory === null ||
+      undoInventory === null ||
+      (object(value) && value.version === 2 && !inventory && !undoInventory)
+    ) {
       return { data: null, undo: null, writable: false, notice: unknown };
     }
     const parts = object(value) ? sections(value) : null;
