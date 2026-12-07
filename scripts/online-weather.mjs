@@ -12,29 +12,22 @@ function hostedWeatherBridge() {
   document.documentElement.dataset.liveWeather = 'true';
   let active = false;
   let enabled = false;
+  let selected = null;
   let pending = null;
   let interval;
   let generation = 0;
   const emit = (detail) => window.dispatchEvent(new CustomEvent('hobong-weather-data', { detail }));
   const refresh = async () => {
-    if (!active || !enabled || pending || document.hidden) return;
+    if (!active || !enabled || !selected || pending || document.hidden) return;
     const token = generation;
     const abort = new AbortController();
     pending = abort;
     const deadline = setTimeout(() => abort.abort(), 22000);
     try {
-      const position = await new Promise((resolve, reject) =>
-        navigator.geolocation.getCurrentPosition(resolve, reject, {
-          enableHighAccuracy: false,
-          timeout: 10000,
-          maximumAge: 300000,
-        }),
-      );
-      if (!active || token !== generation) return;
       const url = new URL('https://api.open-meteo.com/v1/forecast');
       url.search = new URLSearchParams({
-        latitude: position.coords.latitude.toFixed(1),
-        longitude: position.coords.longitude.toFixed(1),
+        latitude: selected.latitude.toFixed(2),
+        longitude: selected.longitude.toFixed(2),
         current: 'temperature_2m,weather_code,cloud_cover,is_day,wind_speed_10m,wind_direction_10m',
       }).toString();
       const response = await fetch(url, {
@@ -80,8 +73,12 @@ function hostedWeatherBridge() {
       interval = setInterval(refresh, 900000);
     }
   });
-  window.addEventListener('hobong-weather-request', () => {
+  window.addEventListener('hobong-weather-request', (event) => {
     if (!active) return;
+    const { latitude, longitude } = event.detail ?? {};
+    if (!Number.isFinite(latitude) || !Number.isFinite(longitude) || latitude < 33 || latitude > 39 || longitude < 124 || longitude > 132) return;
+    cancel();
+    selected = { latitude, longitude };
     enabled = true;
     void refresh();
     clearInterval(interval);
@@ -89,6 +86,7 @@ function hostedWeatherBridge() {
   });
   window.addEventListener('hobong-weather-disable', () => {
     enabled = false;
+    selected = null;
     cancel();
   });
 }

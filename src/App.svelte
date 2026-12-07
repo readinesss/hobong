@@ -1,5 +1,6 @@
 <script lang="ts">
   import './app.css';
+  import RegionPanel from './world/geo/RegionPanel.svelte';
   import { onMount, tick, untrack } from 'svelte';
   import { freshAchievements } from './lib/achievements.ts';
   import { anim } from './lib/app/anim.svelte.ts';
@@ -494,6 +495,7 @@
 
     <main id="main" bind:this={mainEl} tabindex="-1">
       <Notices />
+      {#if nav.tab === 'home'}<RegionPanel firstOnly />{/if}
       {#if prefs.value.tutorial === 'pending'}
         <div class="note stack">
           <p>처음 만났어요! 호봉이의 주요 기능을 함께 알아볼까요?</p>

@@ -1,6 +1,9 @@
 <script lang="ts">
   import { onMount, type Snippet } from 'svelte';
   import { MOUNTAIN_SITES, siteNear, type LandingSite } from '../../world/core/landing-sites.ts';
+  import RegionPanel from '../../world/geo/RegionPanel.svelte';
+  import CommunityPanel from '../../world/geo/CommunityPanel.svelte';
+  import { readRegion, regionOf, saveRegion, REGION_EVENT, REGION_KEY } from '../../world/geo/region.ts';
   import {
     readLocalWeather,
     weatherKind,
@@ -146,6 +149,7 @@
   );
   const night = $derived(previewNight ?? (celestial?.daylight ?? 1) < 0.3);
   let liveWeather = $state(false);
+  let region = $state(readRegion());
   let weather = $state<LocalWeather | null>(null);
   let weatherLoading = $state(false);
   let weatherEnabled = $state(false);
@@ -154,18 +158,28 @@
 
   function requestWeather() {
     if (!liveWeather || weatherLoading) return;
+    const chosen = regionOf(region?.region);
+    if (!chosen || !region?.weather) {
+      if (!menuOpen) toggleMenu();
+      message = '플레이 지역과 날씨 연동을 설정해 주세요.';
+      return;
+    }
     weatherEnabled = true;
     weatherLoading = true;
     weatherError = false;
-    window.dispatchEvent(new CustomEvent('hobong-weather-request'));
+    window.dispatchEvent(new CustomEvent('hobong-weather-request', { detail: { latitude: chosen.lat, longitude: chosen.lon } }));
   }
 
-  function disableWeather() {
+  function stopWeather() {
     weatherEnabled = false;
     weather = null;
     weatherLoading = false;
     weatherError = false;
     window.dispatchEvent(new CustomEvent('hobong-weather-disable'));
+  }
+  function disableWeather() {
+    if (region) saveRegion({ ...region, weather: false });
+    stopWeather();
   }
   const fullView = true;
   let menuOpen = $state(false);
@@ -491,6 +505,17 @@
     }
     window.addEventListener('hobong-weather-data', weatherResult);
     window.dispatchEvent(new CustomEvent('hobong-weather-active', { detail: true }));
+    function regionChanged() {
+      stopWeather();
+      region = readRegion();
+      if (region?.weather) requestWeather();
+    }
+    function regionStorage(event: StorageEvent) {
+      if (event.key === REGION_KEY || event.key === null) regionChanged();
+    }
+    window.addEventListener(REGION_EVENT, regionChanged);
+    window.addEventListener('storage', regionStorage);
+    regionChanged();
     arriving = arrival;
     const arrivalTimer = window.setTimeout(() => (arriving = false), 1300);
     document.addEventListener('fullscreenchange', fullscreenChanged);
@@ -623,6 +648,8 @@
     return () => {
       window.dispatchEvent(new CustomEvent('hobong-weather-active', { detail: false }));
       window.removeEventListener('hobong-weather-data', weatherResult);
+      window.removeEventListener(REGION_EVENT, regionChanged);
+      window.removeEventListener('storage', regionStorage);
       window.removeEventListener('storage', sync);
       window.removeEventListener('focus', refreshVisible);
       window.removeEventListener('pageshow', refreshVisible);
@@ -1454,6 +1481,7 @@
       </button>
     </div>
     <div class="weather-panel" aria-label="현지 날씨">
+      {#if region}<small>{regionOf(region.region)?.name} · 플레이 지역</small>{/if}
       {#if weather}
         <button type="button" class="game-chip" onclick={requestWeather}>
           {weatherNames[weatherType]} · {Math.round(weather.temperature)}°C
@@ -1470,7 +1498,7 @@
           {weatherLoading ? '날씨 확인 중…' : weatherError ? '날씨 다시 연결' : '현지 날씨 연결'}
         </button>
         <small>
-          {weatherError ? '위치 권한 또는 연결을 확인해 주세요.' : '동의 시 대략적인 위치로 조회'}
+          {weatherError ? '위치 권한 또는 연결을 확인해 주세요.' : '선택한 지역의 대표 좌표로 조회'}
         </small>
         {#if weatherEnabled}
           <button type="button" class="game-chip" onclick={disableWeather}>연동 끄기</button>
@@ -1554,6 +1582,8 @@
           게임 계속
         </button>
       </div>
+      <RegionPanel />
+      <CommunityPanel region={region?.region} journey={snapshot.data} />
       <div class="row wrap">
         <button type="button" class="btn" bind:this={fullButton} onclick={toggleFullscreen}>
           {nativeFull ? '브라우저 전체 화면 종료' : '브라우저 전체 화면'}

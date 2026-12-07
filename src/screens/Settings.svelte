@@ -1,4 +1,5 @@
 <script lang="ts">
+  import RegionPanel from '../world/geo/RegionPanel.svelte';
   import { emitCue } from '../lib/fx/cues.ts';
   import { prefs } from '../lib/app/prefs.svelte.ts';
   import { cite } from '../lib/app/cite.ts';
@@ -774,6 +775,7 @@
       </Win>
 
       <Win title="화면" icon="icon-sun" id="set-display">
+        <RegionPanel />
         <button type="button" class="btn" onclick={() => (tutorialOpen = true)}>
           사용 안내 다시 보기
         </button>
