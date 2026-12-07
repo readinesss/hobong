@@ -88,8 +88,10 @@ jobs:
           gh run download "$RUN_ID" --repo "$GITHUB_REPOSITORY" --name hobong-html --dir site
           test -s site/hobong.html
           test -s site/hobong-world.html
-          cp site/hobong.html site/index.html
-          cp site/hobong-world.html site/world.html
+          test -s site/index-online.html
+          test -s site/world-online.html
+          cp site/index-online.html site/index.html
+          cp site/world-online.html site/world.html
           ls -l site
 
       - uses: actions/upload-pages-artifact@v5
