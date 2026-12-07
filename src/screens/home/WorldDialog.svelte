@@ -1,5 +1,11 @@
 <script lang="ts">
   import { onMount, type Snippet } from 'svelte';
+  import {
+    readLocalWeather,
+    weatherKind,
+    weatherNames,
+    type LocalWeather,
+  } from '../../world/render/weather.ts';
   import { createFixedLoop, TICK_SECONDS } from '../../world/core/loop.ts';
   import { stepGround, stepAir } from '../../world/core/actions.ts';
   import { createClimbInput, createDirectionInput } from '../../world/core/input.ts';
@@ -9,6 +15,8 @@
   import type { Look } from '../../lib/character/look.ts';
   import Sprite from '../../lib/ui/Sprite.svelte';
   import Modal from '../../lib/ui/Modal.svelte';
+  import { groundAtScreen, pinchZoom } from '../../lib/game/world-touch.ts';
+  import type { Camera3D } from '../../lib/game/world-webgl.ts';
   import { cameraAngle, relativeHeldStep, WALK_REPEAT_MS } from '../../lib/game/world-controls.ts';
   import { residentGreeting, residentStep } from '../../lib/game/world-resident.ts';
   import { WorldAmbience } from '../../lib/game/world-ambience.ts';
@@ -116,6 +124,25 @@
   let affection = $state(0);
   let affectionTimer: ReturnType<typeof setTimeout> | undefined;
   let night = $state(false);
+  let liveWeather = $state(false);
+  let weather = $state<LocalWeather | null>(null);
+  let weatherLoading = $state(false);
+  let weatherError = $state(false);
+  const weatherType = $derived(weather ? weatherKind(weather.code) : 'clear');
+
+  function requestWeather() {
+    if (!liveWeather || weatherLoading) return;
+    weatherLoading = true;
+    weatherError = false;
+    window.dispatchEvent(new CustomEvent('hobong-weather-request'));
+  }
+
+  function disableWeather() {
+    weather = null;
+    weatherLoading = false;
+    weatherError = false;
+    window.dispatchEvent(new CustomEvent('hobong-weather-disable'));
+  }
   const fullView = true;
   let menuOpen = $state(false);
   let nativeFull = $state(false);
@@ -312,6 +339,11 @@
   let quality = $state<QualityMode>('auto');
   let yaw = $state(0);
   let renderedAngle = cameraAngle(0);
+  let renderedCamera: { camera: Camera3D; aspect: number } | null = null;
+  function reportCameraFrame(camera: Camera3D, aspect: number) {
+    renderedCamera = { camera, aspect };
+    mapButton?.setAttribute('data-camera-distance', String(camera.distance));
+  }
   function reportCameraAngle(angle: number) {
     renderedAngle = angle;
     mapButton?.setAttribute('data-camera-angle', String(angle));
@@ -336,6 +368,12 @@
   }
   let drag: { x: number; y: number; yaw: number; pitch: number; pointer: number } | null = null;
   let skipClick = false;
+  const sceneTouches = new SvelteMap<number, Point>();
+  let pinch: { span: number; zoom: number } | null = null;
+  function touchSpan() {
+    const [a, b] = [...sceneTouches.values()];
+    return a && b ? Math.hypot(a.x - b.x, a.y - b.y) : 0;
+  }
   let automatic = $state(false);
   let destination = 0;
   const seasonNames = { spring: '봄', summer: '여름', autumn: '가을', winter: '겨울' };
@@ -371,6 +409,16 @@
   ] as const;
 
   onMount(() => {
+    liveWeather = document.documentElement.dataset.liveWeather === 'true';
+    function weatherResult(event: Event) {
+      const next = readLocalWeather((event as CustomEvent<unknown>).detail);
+      weatherLoading = false;
+      weatherError = !next;
+      weather = next;
+      if (next) night = !next.isDay;
+    }
+    window.addEventListener('hobong-weather-data', weatherResult);
+    window.dispatchEvent(new CustomEvent('hobong-weather-active', { detail: true }));
     arriving = arrival;
     const arrivalTimer = window.setTimeout(() => (arriving = false), 1300);
     document.addEventListener('fullscreenchange', fullscreenChanged);
@@ -420,7 +468,8 @@
     movementLoop.reset(performance.now());
     const flightTimer = window.setInterval(() => {
       // Read layout only while a movement source is held, not on idle ticks.
-      if ((stickId !== null || held.length || air) && orientationChanged()) return;
+      if ((stickId !== null || held.length || air || sceneTouches.size) && orientationChanged())
+        return;
       movementLoop.advance(performance.now(), document.hidden, (now) => {
         if (stickId !== null && !indoors && !flight) {
           const next = stepGround(groundPosition ?? point, stick, inputAngle());
@@ -460,7 +509,7 @@
       residentActivity = next.activity;
     }, 2200);
     const timer = window.setInterval(() => {
-      if ((!automatic && !target) || document.hidden || flight) return;
+      if ((!automatic && !target) || document.hidden || flight || indoors) return;
       if (automatic && env.reduced) return;
       if (document.activeElement?.matches('input, select, textarea')) return;
       const goal = target ?? PLACES[destination % PLACES.length]!;
@@ -483,6 +532,8 @@
       resting = false;
     }, 420);
     return () => {
+      window.dispatchEvent(new CustomEvent('hobong-weather-active', { detail: false }));
+      window.removeEventListener('hobong-weather-data', weatherResult);
       window.removeEventListener('storage', sync);
       window.removeEventListener('focus', refreshVisible);
       window.removeEventListener('pageshow', refreshVisible);
@@ -516,8 +567,10 @@
     directionInput.clear();
     held = [];
     stopStick();
-    if (drag) skipClick = true;
+    if (drag || sceneTouches.size) skipClick = true;
     drag = null;
+    sceneTouches.clear();
+    pinch = null;
     releaseCaptures();
     nextWalkAt = 0;
     movementLoop.reset(performance.now());
@@ -728,7 +781,19 @@
   }
 
   function beginOrbit(event: PointerEvent) {
-    if (!voxel || indoors || menuOpen || event.button !== 0 || drag) return;
+    if (!voxel || indoors || menuOpen || event.button !== 0) return;
+    if (event.pointerType === 'touch') {
+      sceneTouches.set(event.pointerId, { x: event.clientX, y: event.clientY });
+      capture(event);
+      if (sceneTouches.size >= 2) {
+        drag = null;
+        skipClick = true;
+        const span = touchSpan();
+        pinch = span > 0 ? { span, zoom } : null;
+        return;
+      }
+    }
+    if (drag) return;
     skipClick = false;
     drag = {
       x: event.clientX,
@@ -737,9 +802,18 @@
       pitch: pitchOffset,
       pointer: event.pointerId,
     };
-    capture(event);
+    if (event.pointerType !== 'touch') capture(event);
   }
   function orbit(event: PointerEvent) {
+    if (sceneTouches.has(event.pointerId)) {
+      sceneTouches.set(event.pointerId, { x: event.clientX, y: event.clientY });
+      if (sceneTouches.size >= 2) {
+        const span = touchSpan();
+        if (!pinch && span > 0) pinch = { span, zoom };
+        if (pinch) zoom = pinchZoom(pinch.zoom, pinch.span, span);
+        return;
+      }
+    }
     if (!drag || event.pointerId !== drag.pointer) return;
     const delta = event.clientX - drag.x;
     const dy = event.clientY - drag.y;
@@ -751,7 +825,44 @@
   }
   function endOrbit(event: PointerEvent) {
     forgetCapture(event);
-    if (drag?.pointer === event.pointerId) drag = null;
+    const touched = sceneTouches.delete(event.pointerId);
+    if (touched && pinch) {
+      const span = touchSpan();
+      pinch = span > 0 ? { span, zoom } : null;
+    }
+    if (drag?.pointer !== event.pointerId) return;
+    const tap =
+      touched &&
+      event.type === 'pointerup' &&
+      !skipClick &&
+      Math.hypot(event.clientX - drag.x, event.clientY - drag.y) <= 5;
+    drag = null;
+    if (touched) skipClick = true;
+    if (tap) touchDestination(event);
+  }
+
+  function touchDestination(event: PointerEvent) {
+    if (flight || indoors || menuOpen || stickId !== null || held.length || !renderedCamera) return;
+    const surface = mapButton?.querySelector<HTMLCanvasElement>('canvas[data-renderer="webgl"]');
+    if (!surface) return;
+    const rect = surface.getBoundingClientRect();
+    const { camera, aspect } = renderedCamera;
+    const width = Math.min(rect.width, rect.height * aspect);
+    const height = width / aspect;
+    if (width <= 0 || height <= 0) return;
+    const u = (event.clientX - rect.left - (rect.width - width) / 2) / width;
+    const v = (event.clientY - rect.top - (rect.height - height) / 2) / height;
+    const goal = groundAtScreen(camera, u, v, aspect);
+    if (!goal) return;
+    if (goal.x === point.x && goal.y === point.y) return;
+    if (walkToward(point, goal) === point) {
+      message = '그곳까지 걸어갈 길이 없어요.';
+      return;
+    }
+    automatic = false;
+    resting = false;
+    target = goal;
+    message = '선택한 곳으로 걸어가요!';
   }
   function mapClick(event: MouseEvent) {
     if (skipClick) {
@@ -885,9 +996,10 @@
       data-season={season}
       data-voxel={voxel}
       data-indoors={indoors}
+      data-camera-zoom={zoom}
       data-ground-x={groundPosition?.x ?? point.x}
       data-ground-y={groundPosition?.y ?? point.y}
-      aria-label="탐험 지도. 위치 {point.x}, {point.y}. 방향키로 이동, Enter로 상호작용"
+      aria-label="탐험 지도. 위치 {point.x}, {point.y}. 터치로 이동, 두 손가락으로 확대, 방향키로 이동, Enter로 상호작용"
       onkeydown={keys}
       onkeyup={keyup}
       onblur={() => {
@@ -923,6 +1035,7 @@
           {pitchOffset}
           {quality}
           onCameraAngle={reportCameraAngle}
+          onCameraFrame={reportCameraFrame}
           {zoom}
         />
       {:else}
@@ -976,6 +1089,14 @@
             />
           </span>
         </span>
+      {/if}
+      {#if weather && !indoors}
+        <span
+          class="weather-veil"
+          data-weather={weatherType}
+          style:--cloud={weather.cloud / 100}
+          aria-hidden="true"
+        ></span>
       {/if}
       <span class="scene-hud" aria-hidden="true">
         <span class="scene-location">
@@ -1032,6 +1153,29 @@
       >
         🎒 가방 {inventory.owned.length}
       </button>
+    </div>
+    <div class="weather-panel" aria-label="현지 날씨">
+      {#if weather}
+        <button type="button" class="game-chip" onclick={requestWeather}>
+          {weatherNames[weatherType]} · {Math.round(weather.temperature)}°C
+        </button>
+        <small>
+          Open-Meteo · {new Date(weather.updated).toLocaleTimeString([], {
+            hour: '2-digit',
+            minute: '2-digit',
+          })}
+        </small>
+        <button type="button" class="game-chip" onclick={disableWeather}>연동 끄기</button>
+      {:else if liveWeather}
+        <button type="button" class="game-chip" disabled={weatherLoading} onclick={requestWeather}>
+          {weatherLoading ? '날씨 확인 중…' : weatherError ? '날씨 다시 연결' : '현지 날씨 연결'}
+        </button>
+        <small>
+          {weatherError ? '위치 권한 또는 연결을 확인해 주세요.' : '동의 시 대략적인 위치로 조회'}
+        </small>
+      {:else}
+        <small>월드 날씨 · {night ? '밤' : '맑음'} (오프라인)</small>
+      {/if}
     </div>
     <button
       type="button"
@@ -1210,6 +1354,7 @@
             arriving = false;
             clearInput();
             renderedAngle = cameraAngle(0);
+            renderedCamera = null;
             voxel = !voxel;
           }}
         >
@@ -1435,6 +1580,61 @@
     top: calc(66px + env(safe-area-inset-top));
     right: calc(12px + env(safe-area-inset-right));
     width: clamp(85px, 16vw, 150px);
+  }
+  .weather-panel {
+    position: absolute;
+    z-index: 4;
+    top: calc(66px + env(safe-area-inset-top));
+    left: calc(12px + env(safe-area-inset-left));
+    display: grid;
+    justify-items: start;
+    gap: 4px;
+    max-width: 42%;
+    color: white;
+    text-shadow: 0 1px 4px #203528;
+  }
+  .weather-panel small {
+    font-size: 10px;
+    background: #203e38c9;
+    border-radius: 8px;
+    padding: 3px 6px;
+  }
+  .weather-veil {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: rgb(90 100 120 / calc(var(--cloud) * 0.22));
+  }
+  .weather-veil[data-weather='fog'] {
+    background: #d6dce67a;
+  }
+  .weather-veil[data-weather='rain'],
+  .weather-veil[data-weather='storm'] {
+    background:
+      repeating-linear-gradient(
+        110deg,
+        transparent 0 28px,
+        #d7ebff63 29px 30px,
+        transparent 31px 52px
+      ),
+      #53657a40;
+    background-size: 100px 120px;
+    animation: weather-fall 0.65s linear infinite;
+  }
+  .weather-veil[data-weather='snow'] {
+    background: radial-gradient(circle, #fff9 1.5px, transparent 2.5px), #d4e4f12b;
+    background-size: 27px 37px;
+    animation: weather-fall 3s linear infinite;
+  }
+  @keyframes weather-fall {
+    to {
+      background-position: 27px 120px;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .weather-veil {
+      animation: none !important;
+    }
   }
   .game-top {
     position: absolute;

@@ -72,3 +72,32 @@ test('새 실행에서 구버전 업적 주소보다 시작 설정을 우선한�
   await page.reload();
   await expect(current(page)).toHaveAttribute('href', '#home');
 });
+
+test('하단 탭 순서는 기본값과 사용자 순서를 기억한다', async ({ page }) => {
+  await openApp(page, { seed: fixture('backup-v7.json') });
+  const tabs = page.locator('nav.tabs a');
+  const order = ['#home', '#leave', '#world', '#badges', '#card', '#settings'];
+  await expect(tabs).toHaveCount(6);
+  expect(await tabs.evaluateAll((links) => links.map((a) => a.getAttribute('href')))).toEqual(order);
+  await page.locator('nav.tabs a[href="#settings"]').click();
+  await page.getByRole('button', { name: '호봉월드 앞쪽으로' }).click();
+  const changed = ['#home', '#world', '#leave', '#badges', '#card', '#settings'];
+  expect(await tabs.evaluateAll((links) => links.map((a) => a.getAttribute('href')))).toEqual(changed);
+  await page.reload();
+  expect(await tabs.evaluateAll((links) => links.map((a) => a.getAttribute('href')))).toEqual(changed);
+  await page.locator('nav.tabs a[href="#settings"]').click();
+  await page.getByRole('button', { name: '탭 순서 기본값으로 되돌리기' }).click();
+  expect(await tabs.evaluateAll((links) => links.map((a) => a.getAttribute('href')))).toEqual(order);
+});
+
+test('대우공무원 요건을 충족하면 별도 설정 없이 배지가 표시된다', async ({ page }) => {
+  const seed = JSON.parse(fixture('backup-v7.json'));
+  seed.data.profile.hireDate = '2015-03-10';
+  seed.data.profile.rankDate = '2016-09-01';
+  await openApp(page, { seed: JSON.stringify(seed) });
+  const badge = page.getByRole('button', { name: '대우공무원', exact: true });
+  await expect(badge).toBeVisible();
+  await badge.click();
+  await expect(page.getByRole('status').filter({ hasText: '근무기간 요건 충족' })).toBeVisible();
+  await expect(page.getByRole('button', { name: '대우공무원 호봉이 미리 보기' })).toHaveCount(0);
+});

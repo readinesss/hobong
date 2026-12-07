@@ -474,3 +474,16 @@ test('꾸미기 견본 그림과 이름이 좁은 화면에서도 같은 칸에 
   await dialog.getByRole('radio', { name: '근무 중', exact: true }).click();
   await expect(dialog.locator('[role="img"]').first()).toHaveAttribute('aria-label', /꽃핀/);
 });
+
+test('안경을 벗고 다시 쓸 수 있으며 재실행 후에도 유지된다', async ({ page }) => {
+  await openApp(page, { seed: SEED, hash: 'home' });
+  const status = page.locator('#status');
+  await status.getByRole('button', { name: '안경 벗기', exact: true }).click();
+  await expect(status.getByRole('button', { name: '안경 다시 쓰기' })).toBeVisible();
+  expect((await storedData(page))?.character.look.glassesOff).toBe(true);
+  await page.reload();
+  await expect(status.getByRole('button', { name: '안경 다시 쓰기' })).toBeVisible();
+  await status.getByRole('button', { name: '안경 다시 쓰기' }).click();
+  await expect(status.getByRole('button', { name: '안경 벗기', exact: true })).toBeVisible();
+  expect((await storedData(page))?.character.look.glassesOff).toBeUndefined();
+});

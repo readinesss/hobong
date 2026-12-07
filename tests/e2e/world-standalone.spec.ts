@@ -210,3 +210,42 @@ test('같은 웹 출처의 앱과 독립 월드에서 여정을 공유하고 인
     await new Promise<void>((resolve) => server.close(() => resolve()));
   }
 });
+
+test('독립 월드 외형 파일 안경 착용과 해제를 실제 3D 장비로 반영한다', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto(URL);
+  await page.getByRole('button', { name: '메뉴 ☰', exact: true }).click();
+  await page.getByText('호봉이 외형 가져오기', { exact: true }).click();
+  const canvas = page.locator('canvas[data-renderer="webgl"]');
+  test.skip((await canvas.count()) === 0, 'WebGL unavailable');
+  const base = {
+    form: 'bird',
+    body: 'sunny',
+    crest: 'red',
+    plume: 'blue',
+    pin: 'none',
+    chest: 'none',
+    cheek: false,
+    prop: 'none',
+  };
+  async function importLook(worn: boolean) {
+    await page.getByLabel('외형 파일 선택').setInputFiles({
+      name: 'hobong-egg-v1.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from(
+        JSON.stringify({
+          format: 'hobong-appearance',
+          version: worn ? 2 : 1,
+          appearance: { ...base, ...(worn ? { glasses: true } : {}) },
+        }),
+      ),
+    });
+    await expect(page.getByText('이 여행의 호봉이 외형을 바꿨어요.')).toBeVisible();
+  }
+  await importLook(false);
+  await expect(canvas).toHaveAttribute('data-rig-accessories', '0');
+  await importLook(true);
+  await expect(canvas).toHaveAttribute('data-rig-accessories', '1');
+  await importLook(false);
+  await expect(canvas).toHaveAttribute('data-rig-accessories', '0');
+});

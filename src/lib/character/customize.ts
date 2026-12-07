@@ -139,6 +139,7 @@ export function sameLook(a: CharacterLook, b: CharacterLook): boolean {
     a.crest === b.crest &&
     a.plume === b.plume &&
     a.prop === b.prop &&
+    a.glassesOff === b.glassesOff &&
     a.deco.pin === b.deco.pin &&
     a.deco.chest === b.deco.chest &&
     a.deco.cheek === b.deco.cheek
@@ -226,9 +227,10 @@ export function randomLook(
         cheek: hasCheek ? pick([false, true]) : false,
       },
       prop: current.prop,
+      ...(current.glassesOff ? { glassesOff: true as const } : {}),
     };
     if (!sameLook(next, current)) return next;
   }
   // 고를 것이 하나뿐인 규칙(시험용)에서 끝없이 돌지 않게
-  return { ...defaultLook(), prop: current.prop };
+  return { ...defaultLook(), prop: current.prop, glassesOff: current.glassesOff };
 }

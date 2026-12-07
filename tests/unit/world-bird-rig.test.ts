@@ -325,6 +325,22 @@ describe('접지·깃털·메시 토폴로지', () => {
     expect(a[JOINTS.indexOf('featherL2')]?.r).not.toEqual(b[JOINTS.indexOf('featherL2')]?.r);
   });
 
+  it('adds bounded, articulated contour feather geometry for every form', () => {
+    let previous = 0;
+    for (const form of forms) {
+      const rig = createBirdRig(look(form), characterRules.palette);
+      expect(rig.plumageTriangleCount).toBeGreaterThanOrEqual(previous);
+      expect(rig.plumageTriangleCount).toBeGreaterThan(0);
+      expect(rig.plumageTriangleCount).toBeLessThanOrEqual(1000);
+      expect(rig.plumageTriangleCount % 24).toBe(0);
+      expect(rig.bones.length).toBe(31);
+      previous = rig.plumageTriangleCount;
+      for (const clip of ['idle', 'walk', 'fly', 'land'] as const) {
+        expect(skinBird(rig, { clip, time: 0.7 }).every(Number.isFinite)).toBe(true);
+      }
+    }
+  });
+
   it('깃털 끝은 뿌리보다 가늘고 맞춤 색 및 정점 조명은 유한하다', () => {
     const rig = createBirdRig(look(forms[4]!), characterRules.palette);
     for (const side of ['L', 'R'] as const) {
