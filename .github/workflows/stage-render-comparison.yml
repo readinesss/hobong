@@ -1,0 +1,142 @@
+name: Live bridge landing and edge comparison
+on:
+  push:
+    branches: [chatgpt/diag-bridge-landing-20261207]
+    paths: [.github/workflows/stage-render-comparison.yml]
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: 55ae680a943a3043ce8ae018a643878e874e0cf9
+          path: baseline
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        with:
+          ref: 324b59ef7f466e08fbc39068ff0291da6b31b9b7
+          path: candidate
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: baseline/.nvmrc
+      - name: Build unmodified production candidates
+        run: |
+          set -euo pipefail
+          mkdir -p results
+          for version in baseline candidate; do
+            (cd "$version" && npm ci && npm run build)
+            wc -c "$version/dist/hobong.html" "$version/dist/hobong-world.html" | tee "results/$version-size.txt"
+          done
+          (cd baseline && npx playwright install --with-deps chromium)
+      - name: Drive actual world UI across both bridge edges
+        run: |
+          set -euo pipefail
+          status=0
+          for version in baseline candidate; do
+            cat > "$version/tests/e2e/live-bridge-diagnostic.spec.ts" <<'TS'
+          import { expect, test } from '@playwright/test';
+          import { writeFileSync } from 'node:fs';
+          import { fixture, openApp, tick } from './helpers.ts';
+          
+          test('actual phoenix bridge and edge landing', async ({ page }, info) => {
+            test.setTimeout(240000);
+            const version = process.env.RENDER_VERSION!;
+            const rows: Record<string, unknown>[] = [];
+            await page.emulateMedia({ reducedMotion: 'no-preference' });
+            await page.setViewportSize({ width: 844, height: 390 });
+            const seed = JSON.parse(fixture('backup-v7.json'));
+            seed.data.settings.reduceMotion = false;
+            seed.data.profile.rank = '5';
+            seed.data.character.lastRank = '5';
+            seed.data.character.seenForms = ['egg','chick','fledgling','bird','phoenix'];
+            seed.data.character.lastForm = 'phoenix';
+            await openApp(page, { seed: JSON.stringify(seed), hash: 'world' });
+            const map = page.getByRole('button', { name: /^탐험 지도/ });
+            const canvas = map.locator('canvas');
+            await expect(canvas).toHaveAttribute('data-renderer', 'webgl');
+            await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1500));
+            const menu = page.getByRole('button', { name: '메뉴 ☰', exact: true });
+            const file = '../results/' + version + '-' + info.project.name;
+            const capture = async (label: string) => {
+              rows.push({ label, ...(await canvas.evaluate(el => ({
+                clip: el.getAttribute('data-rig-clip'),
+                contact: el.getAttribute('data-foot-contact'),
+                error: el.getAttribute('data-foot-error'),
+                clearance: el.getAttribute('data-render-clearance'),
+                natureTriangles: el.getAttribute('data-nature-triangles'),
+                cloudTriangles: el.getAttribute('data-cloud-triangles'),
+                quality: el.getAttribute('data-quality'),
+              }))), altitude: await map.getAttribute('data-altitude'),
+                x: await map.getAttribute('data-world-x'), y: await map.getAttribute('data-world-y'),
+                flight: await map.getAttribute('data-flight') });
+              await page.screenshot({path: file + '-' + label + '.png'});
+              writeFileSync(file + '.json', JSON.stringify(rows,null,2));
+            };
+            try {
+              await menu.click({force:true});
+              await page.getByLabel('목적지 길 안내').selectOption('place.bridge');
+              await page.getByRole('button', {name:'게임 계속', exact:true}).click({force:true});
+              for(let i=0;i<30;i++){
+                if(await map.getAttribute('data-world-x')==='7' && await map.getAttribute('data-world-y')==='3') break;
+                await tick(page,420);
+              }
+              await expect(map).toHaveAttribute('data-world-x','7');
+              await expect(map).toHaveAttribute('data-world-y','3');
+              await tick(page,1000);
+              await menu.click({force:true});
+              await page.getByRole('button',{name:'호봉이 가까이 보기',exact:true}).click({force:true});
+              await page.getByRole('button',{name:'게임 계속',exact:true}).click({force:true});
+              await tick(page,500);
+              await map.focus();
+              await capture('bridge-ground');
+              for(const [label, keys, destination] of [
+                ['bridge-to-bank',['ArrowRight','ArrowDown'],'8'],
+                ['bank-to-bridge',['ArrowLeft','ArrowUp'],'7'],
+              ] as const) {
+                await map.press('f');
+                await tick(page,350);
+                await capture(label+'-hover');
+                for(const key of keys) await page.keyboard.down(key);
+                for(let i=0;i<18;i++){
+                  if(await map.getAttribute('data-world-x')===destination) break;
+                  await tick(page,40);
+                }
+                for(const key of keys) await page.keyboard.up(key);
+                await expect(map).toHaveAttribute('data-world-x',destination);
+                await expect(map).toHaveAttribute('data-world-y','3');
+                await capture(label+'-cruise');
+                await map.press('f');
+                await expect(map).toHaveAttribute('data-flight','false');
+                for(let i=0;i<20;i++){
+                  await tick(page,32);
+                  await capture(label+'-'+String(i).padStart(2,'0'));
+                }
+                await tick(page,1000);
+                await capture(label+'-settled');
+                const final=rows.at(-1)!;
+                expect(final.contact).toBe('1.000');
+                expect(String(final.error)).toMatch(/^\d+\.\d{3}$/);
+                expect(Number(final.error)).toBeLessThan(0.04);
+                if(version==='candidate'){
+                  expect(String(final.clearance)).toMatch(/^-?\d+\.\d{3}$/);
+                  expect(Number(final.clearance)).toBeLessThanOrEqual(0.15);
+                  expect(rows.some(r=>String(r.label).startsWith(label) && Number(r.contact)>0 && Number(r.contact)<1)).toBe(true);
+                }
+              }
+            } finally {
+              writeFileSync(file+'.json',JSON.stringify(rows,null,2));
+            }
+          });
+          TS
+            (cd "$version" && RENDER_VERSION="$version" E2E_BROWSERS=chromium npx playwright test tests/e2e/live-bridge-diagnostic.spec.ts --workers=1) || status=1
+          done
+          exit "$status"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: live-bridge-landing
+          path: results/
