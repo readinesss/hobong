@@ -1,4 +1,4 @@
-name: Rear flight, landscape and shader size comparison
+name: Cruise hover landing and sprite build comparison
 on:
   push:
     branches: [chatgpt/diag-feather-closeup-20261207]
@@ -12,12 +12,12 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: c10e30ef10d7cd53d61d867c332d32ae3ea807d1
+          ref: 5ec4746b49ec9fd8978308a5dec93cda16cf92c4
           path: baseline
           persist-credentials: false
       - uses: actions/checkout@v7
         with:
-          ref: 5ec4746b49ec9fd8978308a5dec93cda16cf92c4
+          ref: 88f0fe3fb6810e9eb05b96cac06df107dff105f2
           path: candidate
           persist-credentials: false
       - uses: actions/setup-node@v7
@@ -55,20 +55,20 @@ jobs:
                       const base = resolveLook(C, form.id, 1, 'work');
                       const model = createBirdRig(base, C.palette);
                       stages[form.id] = model.indices.length / 3;
-                      for (const mode of ['flight', 'idle'] as const) {
+                      for (const mode of ['flight', 'hover', 'land', 'idle'] as const) {
                         const frames = mode === 'flight' ? 24 : 12;
                         for (let i = 0; i < frames; i++) {
                           const time = (mode === 'idle' ? 1.5 : 0) + i / 4;
-                          const clip = mode === 'flight' ? 'fly' : 'idle';
+                          const clip = mode === 'land' ? 'land' : mode === 'idle' ? 'idle' : 'fly';
                           const curiosityPhase = Math.max(0, Math.min(1, (time - 2) / 1.8));
                           const gazePitch = mode === 'idle' ? -0.1 * Math.sin(curiosityPhase * Math.PI) ** 2 : 0;
-                          engine.companion(skinBird(model, { clip, time, mood: 'work', bank: 0, blinkWeight: 0, GAZE }));
+                          engine.companion(skinBird(model, { clip, time, mood: 'work', bank: 0, blinkWeight: 0, GAZE, FLIGHT }));
                           const camera = riverCamera(0);
-                          actor.z = mode === 'flight' ? 1.4 : 0.02;
+                          actor.z = mode === 'land' ? Math.max(0.02, 1.4 - i * 0.13) : mode === 'idle' ? 0.02 : 1.4;
                           camera.x = actor.x;
                           camera.y = actor.y;
                           camera.z = actor.z + 0.55;
-                          camera.yaw = 2.18;
+                          camera.yaw = 1.57;
                           camera.pitch = 0.25;
                           camera.distance = 3.2;
                           if (!engine.draw(camera, actor, false, 0, npc, 1)) throw Error('draw failed');
@@ -80,14 +80,14 @@ jobs:
                     finish({ status: 'portrait', captures, stages });
                   } else requestAnimationFrame(frame);
                 } catch {'''
-              block=block.replace(', GAZE', ', gazePitch')
+              block=block.replace(', GAZE', ', gazePitch').replace(', FLIGHT', ', forwardFlight: mode === "hover" ? 0 : 1, previous: mode === "land" ? "fly" : undefined, blend: mode === "land" ? Math.min(1,i/6) : 1' if version=='candidate' else ', previous: mode === "land" ? "fly" : undefined, blend: mode === "land" ? Math.min(1,i/6) : 1')
               p.write_text(s.replace(needle,block))
           PY
           for version in baseline candidate; do
             (cd "$version" && npm ci && npm run build)
           done
           (cd baseline && npx playwright install --with-deps chromium)
-      - name: Capture 72 actual WebGL frames
+      - name: Capture 120 actual WebGL frames
         run: |
           set -euo pipefail
           cat > baseline/stage-compare.mjs <<'JS'
@@ -107,7 +107,7 @@ jobs:
               const result=page.locator('#world-bench-result');
               await result.filter({hasText:/"status"/}).waitFor({timeout:240000});
               const data=JSON.parse(await result.textContent());
-              if(data.status!=='portrait'||Object.keys(data.captures).length!==36) throw Error(JSON.stringify({status:data.status,stages:data.stages}));
+              if(data.status!=='portrait'||Object.keys(data.captures).length!==60) throw Error(JSON.stringify({status:data.status,stages:data.stages}));
               for(const [label,img] of Object.entries(data.captures)){
                 const bytes=Buffer.from(img.split(',')[1],'base64');
                 if(bytes.length<1000) throw Error('empty capture '+label);
@@ -127,7 +127,7 @@ jobs:
           from pathlib import Path
           from PIL import Image, ImageDraw
           root=Path('results')
-          for mode,count in [('flight',24),('idle',12)]:
+          for mode,count in [('flight',24),('hover',12),('land',12),('idle',12)]:
               frames=[]
               for i in range(count):
                   left=Image.open(root/f'baseline-{mode}-{i:03}.png').convert('RGB')
@@ -144,8 +144,14 @@ jobs:
         run: |
           cd candidate
           E2E_BROWSERS=chromium npx playwright test tests/e2e/world-mobile.spec.ts --grep '모바일 지면 탭|실제 발자국과 수직 비행운' --workers=1
+      - name: Firefox package regression isolation
+        run: |
+          cd candidate
+          npx playwright install --with-deps firefox
+          E2E_BROWSERS=firefox npx playwright test tests/e2e/package.spec.ts --grep '암호를 걸어 받을 수 있다' --repeat-each=3 --workers=1
+        continue-on-error: true
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: rear-flight-nature-size
+          name: cruise-hover-landing-size
           path: results/
