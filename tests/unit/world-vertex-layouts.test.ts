@@ -4,11 +4,10 @@ import { createVertexLayouts } from '../../src/world/render/vertex-layouts.ts';
 function fixture(fail = false) {
   const first = {} as WebGLVertexArrayObjectOES;
   const second = {} as WebGLVertexArrayObjectOES;
+  const create = vi.fn();
+  create.mockReturnValueOnce(first).mockReturnValueOnce(fail ? null : second);
   const ext = {
-    createVertexArrayOES: vi
-      .fn()
-      .mockReturnValueOnce(first)
-      .mockReturnValueOnce(fail ? null : second),
+    createVertexArrayOES: create,
     bindVertexArrayOES: vi.fn(),
     deleteVertexArrayOES: vi.fn(),
   };
