@@ -3,7 +3,8 @@ import type { CelestialSky } from '../../world/render/celestial.ts';
 import { weatherKind, type LocalWeather } from '../../world/render/weather.ts';
 import { precipitationMesh } from '../../world/render/precipitation.ts';
 import { cloudVolumeLayers, visibleCloudRange } from '../../world/render/atmosphere.ts';
-import { LIGHT_CLIP, createStaticShadowMap } from './world-shadows.ts';
+import { LIGHT_CLIP, createStaticShadowMap, sunBasis } from './world-shadows.ts';
+import { RAY_GLSL } from '../../world/render/ray-lighting.ts';
 import { submitNatureRanges, type NatureLod } from './world-nature-lod.ts';
 
 export interface Camera3D {
@@ -89,6 +90,7 @@ varying vec3 vColor;
 varying float vDepth;
 varying mediump vec3 vWorld;
 varying mediump vec3 vLight;
+${RAY_GLSL}
 float shadowTap(vec2 offset) {
   vec2 encodedDepth = texture2D(uShadowMap, vLight.xy + offset / 1024.0).rg;
   float depth = encodedDepth.x + encodedDepth.y / 255.0;
@@ -130,6 +132,15 @@ void main() {
       fresnel *= fresnel;
       float sheen = smoothstep(0.1,0.95,ripple) * (1.0-smoothstep(9.0,24.0,vDepth));
       vec3 reflection = mix(vec3(0.72,0.88,0.95),vec3(0.25,0.36,0.58),uNight);
+      // One bounce: trace the perturbed reflection direction against actor proxies.
+      if (vDepth < 18.0 && uOutdoor > 0.5) {
+        vec3 normal = normalize(vec3(0.035*cos(vWorld.x*6.8+vWorld.y*4.6+uTime*2.1),
+          0.04*cos(vWorld.y*11.5-vWorld.x*2.4-uTime*1.4),1.0));
+        vec3 reflected = reflect(-normalize(eye), normal);
+        float hit = birdRay(vWorld+normal*0.02, reflected, uActorPosition);
+        if (hit > 0.0 && hit < 15.0)
+          reflection = mix(reflection, vec3(0.75,0.49,0.22)*light, 0.65*(1.0-hit/20.0));
+      }
       float glimmer = pow(max(0.0,ripple*0.5+wave*0.25),4.0) * (1.0-uNight);
       warm = mix(warm, reflection, 0.08 + fresnel*0.35 + sheen*0.12);
       warm += vec3(0.15,0.13,0.08)*glimmer*(1.0-smoothstep(10.0,30.0,vDepth));
@@ -164,6 +175,16 @@ void main() {
     float neighborShadow = (1.0-smoothstep(0.09,0.34,length(vWorld.xy-uResidentPosition.xy))) *
       (1.0-smoothstep(0.16,0.48,vWorld.z)) * 0.22;
     shadow = max(shadow, neighborShadow);
+  }
+  // True bounded ray intersection for dynamic characters; lower tiers retain the cheap blob.
+  if (uQuality > 1.5 && uOutdoor > 0.5 && uActor < 0.5 && uSun.z > 0.05 &&
+      vDepth < 24.0 && uNight < 0.75) {
+    vec3 origin = vWorld+vec3(0.0,0.0,0.035);
+    float hit = birdRay(origin, uSun, uActorPosition);
+    float neighborHit = uHasResident > 0.5 ? birdRay(origin,uSun,uResidentPosition) : -1.0;
+    float occluded = max(step(0.001,hit)*(1.0-smoothstep(12.0,18.0,hit)),
+      step(0.001,neighborHit)*(1.0-smoothstep(12.0,18.0,neighborHit)));
+    shadow = occluded*0.43*(1.0-uNight)*(1.0-smoothstep(19.0,24.0,vDepth));
   }
   // Near-ground static sunlight is independent of the translucent cloud pass.
   if (uShadowEnabled > 0.5 && vDepth < 30.0 &&
@@ -489,6 +510,11 @@ export function createWorldRenderer(canvas: HTMLCanvasElement): WorldRenderer | 
   const outdoorMode = uniform('uOutdoor');
   const shadowEnabled = uniform('uShadowEnabled');
   const shadowSampler = uniform('uShadowMap');
+  const lightRight = uniform('uLightRight');
+  const lightUp = uniform('uLightUp');
+  const lightSun = uniform('uLightSun');
+  let lastShadowKey = '';
+  let shadowRefreshes = 0;
   let staticShadow: ReturnType<typeof createStaticShadowMap>;
   let shadowAttempted = false;
   let shadowDirty = true;
@@ -579,8 +605,9 @@ export function createWorldRenderer(canvas: HTMLCanvasElement): WorldRenderer | 
       const kind = weather && outdoors ? weatherKind(weather.code) : 'clear';
       const wet = kind === 'rain' || kind === 'storm' ? 1 : 0;
       const fog = kind === 'fog' ? 1 : wet ? 0.28 : 0;
-      // Legacy atlas has a fixed sun vector. Do not cast false-direction shadows in real-time mode.
-      const wantsShadow = quality > 1.5 && !night && outdoors && actor.z < 16 && !skyData;
+      const basis = sunBasis(skyData ? sun : undefined);
+      const wantsShadow = quality > 1.5 && nightMix < 0.75 && sun[2] > 0.08 && outdoors && actor.z < 16;
+      if (lastShadowKey !== basis.key) shadowDirty = true;
       if (wantsShadow && !shadowAttempted) {
         shadowAttempted = true;
         staticShadow = createStaticShadowMap(gl);
@@ -592,13 +619,23 @@ export function createWorldRenderer(canvas: HTMLCanvasElement): WorldRenderer | 
             [natureBuffer, natureCount],
           ],
           [position, color],
+          basis,
         );
+        lastShadowKey = basis.key;
+        shadowRefreshes += 1;
         shadowDirty = false;
       }
       gl.useProgram(program);
       gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_2D, staticShadow?.texture ?? null);
       gl.uniform1i(shadowSampler, 0);
+      gl.uniform3fv(lightRight, basis.right);
+      gl.uniform3fv(lightUp, basis.up);
+      gl.uniform3fv(lightSun, basis.sun);
+      const rayState = quality > 1.5 && outdoors ? 'analytic' : 'off';
+      if (canvas.dataset.rayLighting !== rayState) canvas.dataset.rayLighting = rayState;
+      const refreshCount = String(shadowRefreshes);
+      if (canvas.dataset.shadowRefreshes !== refreshCount) canvas.dataset.shadowRefreshes = refreshCount;
       const castsShadow = wantsShadow && !!staticShadow && !shadowDirty;
       gl.uniform1f(shadowEnabled, castsShadow ? 1 : 0);
       gl.uniform1f(trailAlpha, 1);
