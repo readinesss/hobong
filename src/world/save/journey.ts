@@ -2,6 +2,7 @@ import { readPostcards, type PlaceId } from '../../lib/game/world.ts';
 import { readScenery, type SceneryId } from '../../lib/game/world-scenery.ts';
 import { emptyWorldLife, readWorldLife, type WorldLife } from '../../lib/game/world-life.ts';
 import type { KeyValueStore } from '../../lib/store/storage.ts';
+import { readInventory, type Inventory } from '../core/inventory.ts';
 
 export const WORLD_SAVE = 'hobong.world.v1';
 export const WORLD_CORRUPT = 'hobong.world.corrupt';
@@ -17,8 +18,9 @@ export interface Journey {
   postcards: PlaceId[];
   scenery: SceneryId[];
   life: WorldLife;
+  inventory?: Inventory;
 }
-type LegacyRecords = Record<keyof Journey, string | null>;
+type LegacyRecords = Record<'postcards' | 'scenery' | 'life', string | null>;
 interface LegacyConflict {
   token: string;
   incoming: Journey | null;
@@ -45,12 +47,14 @@ function sections(value: Record<string, unknown>) {
 }
 function complete(value: Record<string, unknown>): Journey | null {
   const { postcards, scenery, life } = sections(value);
-  return postcards && scenery && life ? { postcards, scenery, life } : null;
+  const inventory = 'inventory' in value ? readInventory(value.inventory) : undefined;
+  if (!postcards || !scenery || !life || inventory === null) return null;
+  return { postcards, scenery, life, ...(inventory ? { inventory } : {}) };
 }
 export function journeyText(data: Journey): string {
   return JSON.stringify({
     format: 'hobong-journey',
-    version: 1,
+    version: data.inventory ? 2 : 1,
     postcards: data.postcards,
     scenery: data.scenery,
     life: {
@@ -59,6 +63,7 @@ export function journeyText(data: Journey): string {
       fish: data.life.fish,
       greeted: data.life.greeted,
     },
+    ...(data.inventory ? { inventory: data.inventory } : {}),
   });
 }
 /** JSON.parse accepts duplicate keys. Check decoded keys before interpreting values. */
@@ -95,8 +100,12 @@ export function parseJourney(raw: string): Journey | null {
       !object(value) ||
       !uniqueKeys(raw) ||
       value.format !== 'hobong-journey' ||
-      value.version !== 1 ||
-      Object.keys(value).sort().join(',') !== 'format,life,postcards,scenery,version'
+      !(
+        (value.version === 1 &&
+          Object.keys(value).sort().join(',') === 'format,life,postcards,scenery,version') ||
+        (value.version === 2 &&
+          Object.keys(value).sort().join(',') === 'format,inventory,life,postcards,scenery,version')
+      )
     )
       return null;
     return complete(value);
@@ -137,7 +146,8 @@ function legacyBaseline(value: unknown): LegacyRecords | null {
   return { postcards, scenery, life };
 }
 function write(store: KeyValueStore, data: Journey, undo: Journey | null, legacy: LegacyRecords) {
-  const raw = JSON.stringify({ version: 1, ...data, ...(undo ? { undo } : {}), legacy });
+  const version = data.inventory || undo?.inventory ? 2 : 1;
+  const raw = JSON.stringify({ version, ...data, ...(undo ? { undo } : {}), legacy });
   if (new Blob([raw]).size > MAX_JOURNEY_BYTES)
     throw new Error('이전 기록이 너무 커요. 원본을 그대로 두었어요.');
   store.setItem(WORLD_SAVE, raw);
@@ -164,7 +174,7 @@ function conflict(
       : current.life;
   return {
     token: JSON.stringify(legacy),
-    incoming: postcards && scenery && life ? { postcards, scenery, life } : null,
+    incoming: postcards && scenery && life ? { ...current, postcards, scenery, life } : null,
   };
 }
 
@@ -201,9 +211,10 @@ export function loadJourney(store: KeyValueStore): WorldSnapshot {
     if (
       new Blob([raw]).size > MAX_JOURNEY_BYTES ||
       (object(value) &&
-        (value.version !== 1 ||
+        ((value.version !== 1 && value.version !== 2) ||
+          (value.version === 1 && 'inventory' in value) ||
           Object.keys(value).some(
-            (k) => !['version', 'postcards', 'scenery', 'life', 'undo', 'legacy'].includes(k),
+            (k) => !['version', 'postcards', 'scenery', 'life', 'undo', 'legacy', 'inventory'].includes(k),
           )))
     ) {
       return {
@@ -219,11 +230,19 @@ export function loadJourney(store: KeyValueStore): WorldSnapshot {
         return { data: complete(value), undo: null, writable: false, notice: unknown };
       baseline = storedBaseline;
     }
+    const inventory = object(value) && 'inventory' in value ? readInventory(value.inventory) : undefined;
+    const undoInventory = object(value) && object(value.undo) && 'inventory' in value.undo
+      ? readInventory(value.undo.inventory)
+      : undefined;
+    if (inventory === null || undoInventory === null) {
+      return { data: null, undo: null, writable: false, notice: unknown };
+    }
     const parts = object(value) ? sections(value) : null;
     data = {
       postcards: parts?.postcards ?? [],
       scenery: parts?.scenery ?? [],
       life: parts?.life ?? emptyWorldLife(),
+      ...(inventory ? { inventory } : {}),
     };
     const hasUndo = object(value) && 'undo' in value;
     if (object(value) && object(value.undo)) undo = complete(value.undo);
@@ -283,7 +302,15 @@ export function updateJourney(store: KeyValueStore, change: JourneyChange): Worl
     throw new Error('그사이 월드 기록이 바뀌었어요. 최신 기록을 확인한 뒤 다시 선택해 주세요.');
   let next: Journey;
   if (change.kind === 'edit') next = change.apply(current);
-  else if (change.kind === 'import') next = change.incoming;
+  else if (change.kind === 'import') {
+    // Old files did not contain a bag. Import their journey without deleting new discoveries.
+    next = {
+      ...change.incoming,
+      ...(change.incoming.inventory === undefined && current.inventory
+        ? { inventory: current.inventory }
+        : {}),
+    };
+  }
   else {
     if (!snapshot.undo || journeyText(snapshot.undo) !== journeyText(change.previous))
       throw new Error('되돌릴 기록이 바뀌었어요.');
@@ -299,6 +326,18 @@ export function updateJourney(store: KeyValueStore, change: JourneyChange): Worl
     throw new Error('이전 기록이 다시 바뀌었어요. 최신 기록을 확인해 주세요.');
   write(store, next, undo, baseline);
   return loadJourney(store);
+}
+
+/** Read only the validated cosmetic inventory; never migrate or write from the main app. */
+export function inventoryFromStored(raw: string | null): Inventory | null {
+  if (!raw || raw.length > MAX_JOURNEY_BYTES) return null;
+  try {
+    const value: unknown = JSON.parse(raw);
+    if (!object(value) || value.version !== 2 || !uniqueKeys(raw)) return null;
+    return readInventory(value.inventory);
+  } catch {
+    return null;
+  }
 }
 
 export function unavailableJourney(): WorldSnapshot {
