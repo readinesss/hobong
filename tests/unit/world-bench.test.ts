@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  benchAltitude,
   benchPreset,
   cpuStats,
   frameStats,
@@ -32,6 +33,13 @@ describe('월드 성능 하네스 통계', () => {
 });
 
 describe('controlled benchmark variants', () => {
+  it('keeps the original scene and accepts only the fixed 15m flight variant', () => {
+    expect(benchAltitude('')).toBe(0);
+    expect(benchAltitude('?altitude=15')).toBe(0);
+    expect(benchAltitude('?scene=flight')).toBe(40);
+    expect(benchAltitude('?scene=flight&altitude=15')).toBe(15);
+    expect(benchAltitude('?scene=flight&altitude=NaN')).toBe(40);
+  });
   it('defaults to full dynamic and recognizes only known modes', () => {
     expect(benchPreset('?resolution=bad&pose=bad')).toEqual({
       width: 960,
