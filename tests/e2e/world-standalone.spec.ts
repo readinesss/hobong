@@ -169,6 +169,16 @@ test('같은 웹 출처의 앱과 독립 월드에서 여정을 공유하고 인
     await expect(welcome).toBeVisible();
     await welcome.getByRole('button', { name: '확인', exact: true }).click();
     await expect(welcome).toBeHidden();
+    await independent.goto(origin + '/world.html');
+    const rig = independent.locator('canvas');
+    await expect(rig).toHaveAttribute('data-renderer', /^(webgl|canvas)$/);
+    const webgl = (await rig.getAttribute('data-renderer')) === 'webgl';
+    const glasses = page.getByRole('button', { name: '안경 벗기', exact: true });
+    if (webgl) await expect(rig).toHaveAttribute('data-rig-glasses', 'true');
+    await glasses.click();
+    if (webgl) await expect(rig).toHaveAttribute('data-rig-glasses', 'false');
+    await page.getByRole('button', { name: '안경 다시 쓰기', exact: true }).click();
+    if (webgl) await expect(rig).toHaveAttribute('data-rig-glasses', 'true');
     await page.getByRole('button', { name: '호봉월드 입장' }).click();
     await page.getByRole('button', { name: '메뉴 ☰', exact: true }).click();
     await expect(page.getByLabel('집 꾸미기')).toBeEnabled();
@@ -242,12 +252,16 @@ test('독립 월드 외형 파일 안경 착용과 해제를 실제 3D 장비로
     });
     await expect(page.getByText('이 여행의 호봉이 외형을 바꿨어요.')).toBeVisible();
   }
+  // The independent bird also wears its default lanyard. Check glasses separately.
   await importLook(false);
-  await expect(canvas).toHaveAttribute('data-rig-accessories', '0');
-  await importLook(true);
+  await expect(canvas).toHaveAttribute('data-rig-glasses', 'false');
   await expect(canvas).toHaveAttribute('data-rig-accessories', '1');
+  await importLook(true);
+  await expect(canvas).toHaveAttribute('data-rig-glasses', 'true');
+  await expect(canvas).toHaveAttribute('data-rig-accessories', '2');
   await importLook(false);
-  await expect(canvas).toHaveAttribute('data-rig-accessories', '0');
+  await expect(canvas).toHaveAttribute('data-rig-glasses', 'false');
+  await expect(canvas).toHaveAttribute('data-rig-accessories', '1');
 });
 
 test('온라인 날씨는 명시적 요청 뒤에만 지역 좌표를 보내고 끌 수 있다', async ({

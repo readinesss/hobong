@@ -90,6 +90,7 @@ export interface BirdRig {
   egg: boolean;
   motion: Readonly<StageMotion>;
   accessoryCount: number;
+  glassesMesh: boolean;
   torsoIndexCount: number;
   plumageTriangleCount: number;
 }
@@ -707,6 +708,7 @@ export function createBirdRig(look: Look, palette: readonly string[]): BirdRig {
   }
   // The cap already has a native curved mesh; never extrude its pixel sprite too.
   const props = rigProps(look, palette).filter((p) => p.sprite !== 'egg-shell-cap');
+  let glassesMesh = false;
   for (const prop of props) {
     const anchor = prop.anchor;
     if (anchor === 'neck' || anchor === 'chest') {
@@ -728,6 +730,7 @@ export function createBirdRig(look: Look, palette: readonly string[]): BirdRig {
     else if (bone === 'body') offset = [0, 0.26 * size, bodyZ + 0.11];
     // Native rounded glasses frames; catalog relief meshes remain the fallback for other items.
     if (prop.sprite === 'item-glasses' || prop.sprite === 'item-sunglasses') {
+      glassesMesh = true;
       const frame = color(0);
       const lens = color(8);
       for (const side of [-1, 1]) {
@@ -759,6 +762,7 @@ export function createBirdRig(look: Look, palette: readonly string[]): BirdRig {
     egg,
     motion: STAGE_MOTION[stage]!,
     accessoryCount: props.length,
+    glassesMesh,
     torsoIndexCount,
     plumageTriangleCount,
   };
