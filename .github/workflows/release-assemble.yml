@@ -1,0 +1,66 @@
+name: Assemble exact release integration candidates
+on:
+  push:
+    branches: [chatgpt/diag-release-all-20261207]
+    paths: [.github/workflows/release-assemble.yml]
+permissions:
+  contents: read
+jobs:
+  assemble:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: 349c823d29a0798184815b64f0f890f889740fa4
+          fetch-depth: 0
+      - name: Merge only fixed candidate refs on staging
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name 'hobong integration'
+          git config user.email 'actions@users.noreply.github.com'
+          git config core.hooksPath /dev/null
+          git switch -c chatgpt/release-all-20261207
+          mkdir -p /tmp/release-report
+          cat >/tmp/release-report/candidates.txt <<'EOF'
+          188 2ed44e61d2893a1f64fcbaa810d188c201689019
+          191 4b326a10ca7ee24c9dfb07d6cee13fcfeab903bb
+          198 b64c9f22acf398ea916a0680210a2a9847ef4032
+          197 187a3a722a5f98baf50fdda75383ce5679f87dc0
+          194 b910e6dadd3078507d33ecad9e46f17daa298ace
+          195 377f4ddcdc56cd0c7677e8b32d11cfc5f00e951a
+          196 3fa61a6ab421b37bd2722bb7176a312089d7286f
+          193 3f38cb9c886563a338caf38849806f354bb2431e
+          199 a1e4d7ae0bf199a4e48b2a8dcf786a6ad46f5718
+          190 042c618979a56ba5291c8ca3dd482c7654ebbf14
+          186 135060778082f578831829e302a22bbe0f176dde
+          154 cc33e210875c40f1e0cfb7edb89cd8ec496aaae2
+          153 41a067948c9dd0c639eeb7d278522ed6cd727384
+          179 e3b845dbb6629718204e08fc6db7756b22c18d5c
+          167 4af219d5c961cd0e90a129c167ebb263a2777681
+          146 38b37b0218f34ae79a946982ce74d51991e13901
+          EOF
+          while read -r number commit; do
+            git cat-file -e "$commit^{commit}"
+            echo "PR $number $commit"
+            if git merge-base --is-ancestor "$commit" HEAD; then
+              echo "$number already-included" | tee -a /tmp/release-report/status.txt
+            elif git merge --no-ff --no-edit "$commit"; then
+              echo "$number merged $(git rev-parse HEAD)" | tee -a /tmp/release-report/status.txt
+            else
+              git diff --name-only --diff-filter=U | tee "/tmp/release-report/conflict-$number.txt"
+              git merge --abort
+              echo "$number conflict" | tee -a /tmp/release-report/status.txt
+            fi
+          done </tmp/release-report/candidates.txt
+          git diff --stat 349c823d29a0798184815b64f0f890f889740fa4 HEAD
+          git rev-parse HEAD | tee /tmp/release-report/head.txt
+          git push origin HEAD:refs/heads/chatgpt/release-all-20261207
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: release-assembly-report
+          path: /tmp/release-report/
