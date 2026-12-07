@@ -45,11 +45,7 @@
     "kind": "hunt",
     "slot": "pin",
     "deco": "star",
-    "trail": [
-      1,
-      5,
-      7
-    ],
+    "trail": [1, 5, 7],
     "desc": "별빛 정령을 세 번 따라가 얻은 머리핀이에요."
   },
   {
@@ -60,11 +56,7 @@
     "kind": "hunt",
     "slot": "chest",
     "deco": "star",
-    "trail": [
-      3,
-      0,
-      8
-    ],
+    "trail": [3, 0, 8],
     "desc": "햇살 정령이 남긴 반짝이는 배지예요."
   },
   {
@@ -75,11 +67,7 @@
     "kind": "hunt",
     "slot": "chest",
     "deco": "heart",
-    "trail": [
-      4,
-      2,
-      6
-    ],
+    "trail": [4, 2, 6],
     "desc": "달빛 정령과 나눈 추억의 배지예요."
   },
   {
@@ -90,11 +78,7 @@
     "kind": "hunt",
     "slot": "chest",
     "deco": "leaf",
-    "trail": [
-      6,
-      4,
-      1
-    ],
+    "trail": [6, 4, 1],
     "desc": "숲의 빛 정령을 따라가 만난 잎 배지예요."
   }
 ]
