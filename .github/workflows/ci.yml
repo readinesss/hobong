@@ -1,127 +1,116 @@
-# 푸시와 PR마다: 린트 → 타입 → 단위 테스트 → 단일 HTML 빌드 → 브라우저 검증.
-# 빌드 산출물(hobong.html 한 파일)은 실행 결과의 Artifacts에서 내려받을 수 있다.
-name: CI
-
+name: Verify published release d3395211
 on:
   push:
-    branches: ['**']
-  pull_request:
-  workflow_dispatch:
-
+    branches: ['chatgpt/verify-release-d3395211']
 permissions:
   contents: read
-
-concurrency:
-  group: ci-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
-
+  actions: read
 jobs:
-  verify:
-    name: 린트 · 타입 · 단위 테스트 · 빌드
+  published:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@v7
-
+        with:
+          ref: 'd33952114fd8ec82231ffc00ba7617404dd63953'
+          persist-credentials: false
       - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
-          cache: npm
-
-      - name: 의존성 설치
-        run: npm ci
-
-      - name: 린트
-        run: npm run lint
-
-      - name: 포맷 검사
-        run: npm run format:check
-
-      - name: 타입 검사
-        run: npm run check
-
-      - name: 단위 테스트 (계산 · 규정 데이터 · 저장 · 캐릭터)
-        run: npm test
-
-      - name: 규정 데이터 점검
-        run: node scripts/rules-check.mjs --summary
-
-      - name: 단일 HTML 빌드 (외부 참조 검사 + CSP 주입)
-        run: npm run build
-
-      # 통과 조건은 측정 완료뿐이며 FPS나 p95를 CI 성능 합격선으로 쓰지 않는다.
-      - name: 월드 성능 측정 smoke
-        run: |
-          npx playwright install --with-deps chromium
-          npm run world:bench -- --smoke
-
-      - name: 산출물 요약
-        run: |
-          {
-            echo "### 단일 HTML"
-            echo ""
-            echo "| 파일 | 크기 | SHA-256 |"
-            echo "| --- | --- | --- |"
-            echo "| \`hobong.html\` | $(du -h dist/hobong.html | cut -f1) | \`$(sha256sum dist/hobong.html | cut -d' ' -f1)\` |"
-          } >> "$GITHUB_STEP_SUMMARY"
-
-      - name: 단일 HTML 올리기
-        uses: actions/upload-artifact@v7
-        with:
-          name: hobong-html
-          path: |
-            dist/hobong.html
-            dist/hobong-world.html
-            dist/index-online.html
-            dist/world-online.html
-          if-no-files-found: error
-
-  e2e:
-    name: 브라우저 검증 (${{ matrix.browser }} ${{ matrix.shard }})
-    needs: verify
-    runs-on: ubuntu-latest
-    # Mobile WebKit can exceed 20 minutes before its final world scenarios finish.
-    timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      # 모든 테스트를 두 샤드로 분리하고 Firefox의 동시 브라우저 메모리 부담을 줄인다.
-      matrix:
-        include:
-          - { browser: chromium, shard: 1/2, workers: 2 }
-          - { browser: chromium, shard: 2/2, workers: 2 }
-          - { browser: firefox, shard: 1/2, workers: 1 }
-          - { browser: firefox, shard: 2/2, workers: 1 }
-          - { browser: webkit, shard: 1/2, workers: 2 }
-          - { browser: webkit, shard: 2/2, workers: 2 }
-    steps:
-      - uses: actions/checkout@v7
-
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: .nvmrc
-          cache: npm
-
-      - name: 의존성 설치
-        run: npm ci
-
-      - name: 브라우저 설치 (${{ matrix.browser }})
-        run: npx playwright install --with-deps ${{ matrix.browser }}
-
-      - name: 빌드
-        run: npm run build
-
-      # 빌드한 dist/index.html 을 file:// 로 열어 확인한다(서버 없음, 외부 요청 0건).
-      - name: 종단 테스트
-        run: npx playwright test --shard=${{ matrix.shard }} --workers=${{ matrix.workers }}
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium webkit
+      - name: Verify exact successful production CI and download its artifact
         env:
-          E2E_BROWSERS: ${{ matrix.browser }}
-
-      - name: 실패 보고서 올리기
-        if: ${{ failure() }}
-        uses: actions/upload-artifact@v7
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          for i in $(seq 1 120); do
+            state=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/47830774679" --jq '[.head_sha,.status,.conclusion // "pending"] | @tsv')
+            read -r sha status result <<< "$state"
+            test "$sha" = 'd33952114fd8ec82231ffc00ba7617404dd63953'
+            if [ "$status" = completed ]; then
+              test "$result" = success
+              break
+            fi
+            sleep 15
+          done
+          test "$status" = completed
+          test "$result" = success
+          gh run download 47830774679 --repo "$GITHUB_REPOSITORY" --name hobong-html --dir expected
+          for f in index-online.html world-online.html hobong.html hobong-world.html; do test -s "expected/$f"; done
+      - name: Verify all four published HTML files match the tested artifact
+        run: |
+          set -euo pipefail
+          mkdir -p live
+          for i in $(seq 1 40); do
+            ok=true
+            for pair in 'index-online.html:index.html' 'world-online.html:world.html' 'hobong.html:hobong.html' 'hobong-world.html:hobong-world.html'; do
+              source="${pair%:*}"
+              dest="${pair#*:}"
+              if ! curl -fLsS --max-time 15 -H 'Cache-Control: no-cache' "https://readinesss.github.io/hobong/$dest?verify=d3395211-$i" -o "live/$dest" || ! cmp -s "expected/$source" "live/$dest"; then ok=false; fi
+            done
+            if [ "$ok" = true ]; then break; fi
+            sleep 15
+          done
+          test "$ok" = true
+          sha256sum expected/*.html live/*.html
+      - name: Actual HTTPS browser interaction on desktop and mobile
+        run: |
+          node --input-type=module <<'JS'
+          import { chromium, webkit, devices, expect } from '@playwright/test';
+          import { readFileSync } from 'node:fs';
+          const root='https://readinesss.github.io/hobong/';
+          const seed=readFileSync('tests/fixtures/backup-v7.json','utf8');
+          for (const [engine, type, options] of [
+            ['desktop',chromium,{viewport:{width:1280,height:800}}],
+            ['mobile',webkit,{...devices['iPhone 13']}],
+          ]) {
+            const browser=await type.launch();
+            try {
+              const context=await browser.newContext({...options,reducedMotion:'reduce'});
+              const page=await context.newPage();
+              const errors=[];
+              page.on('pageerror',e=>errors.push(String(e)));
+              await page.goto(root,{waitUntil:'domcontentloaded'});
+              await page.evaluate(s=>localStorage.setItem('hobong.data',s),seed);
+              await page.reload();
+              await page.goto(root+'#home');
+              const enter=page.getByRole('button',{name:'호봉월드 입장'});
+              await expect(enter).toBeVisible({timeout:20000});
+              await page.screenshot({path:engine+'-home.png'});
+              await enter.click();
+              const map=page.getByRole('button',{name:/^탐험 지도/});
+              await expect(map).toBeVisible({timeout:30000});
+              await expect(map.locator('canvas')).toHaveAttribute('data-renderer',/^(webgl|canvas)$/,{timeout:20000});
+              await expect(map).toHaveAttribute('data-flight','false');
+              if(engine==='mobile'){
+                await expect(page.locator('[data-world-fullscreen]')).toHaveAttribute('data-world-fullscreen','true');
+                const size=page.viewportSize(), rect=await map.boundingBox();
+                expect(rect.width).toBeGreaterThanOrEqual(size.width-2);
+                expect(rect.height).toBeGreaterThanOrEqual(size.height-2);
+                await page.setViewportSize({width:size.height,height:size.width});
+                await expect.poll(async()=>{const r=await map.boundingBox();return !!r&&r.width>r.height;}).toBe(true);
+              }
+              await page.getByRole('button',{name:'비행 (F)',exact:true}).click();
+              await expect(map).toHaveAttribute('data-flight','true',{timeout:15000});
+              await page.getByRole('button',{name:'착지 (F)',exact:true}).click();
+              await expect(map).toHaveAttribute('data-flight','false',{timeout:30000});
+              await page.screenshot({path:engine+'-world.png'});
+              await page.goto(root+'world.html');
+              await expect(page.getByRole('button',{name:/^탐험 지도/})).toBeVisible({timeout:30000});
+              expect(errors).toEqual([]);
+              console.log(engine+' HTTPS home, world, takeoff, landing, standalone: PASS');
+              await context.close();
+            } finally { await browser.close(); }
+          }
+          JS
+      - uses: actions/upload-artifact@v7
+        if: always()
         with:
-          name: playwright-report-${{ matrix.browser }}-${{ strategy.job-index }}
+          name: live-release-verification-d3395211
           path: |
-            playwright-report/
-            test-results/
-          retention-days: 14
+            live/*.html
+            *-home.png
+            *-world.png
+          if-no-files-found: warn
+          retention-days: 7
