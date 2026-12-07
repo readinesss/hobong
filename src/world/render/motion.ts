@@ -47,10 +47,12 @@ export function idleAttention(time: number, heading: number, dx: number, dy: num
     const relative = Math.atan2(Math.sin(target), Math.cos(target));
     // The body remains under player control; no impossible head rotation behind the back.
     const near = Math.max(0, Math.min(1, (3 - distance) / 1.5));
-    return -Math.max(-0.32, Math.min(0.32, relative)) * near;
+    const visible = Math.max(0, Math.cos(relative));
+    return -Math.max(-0.32, Math.min(0.32, relative)) * near * visible;
   }
   const phase = (((time % 8) + 8) % 8) / 8;
   // A short, smoothly eased glance, separated by quiet time.
   const pulse = Math.max(0, Math.sin(((phase - 0.2) * Math.PI) / 0.35));
-  return phase > 0.2 && phase < 0.55 ? 0.14 * pulse * pulse : 0;
+  const side = Math.floor(time / 8) % 2 === 0 ? 1 : -1;
+  return phase > 0.2 && phase < 0.55 ? side * 0.14 * pulse * pulse : 0;
 }
