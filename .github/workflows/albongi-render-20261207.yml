@@ -1,4 +1,4 @@
-name: Albongi before-after actual rendering
+name: Albongi clear-ground model comparison
 on:
   push:
     branches: [chatgpt/diag-albongi-render-20261207]
@@ -17,7 +17,7 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@v7
         with:
-          ref: 41c1f128f45c4b5e7e41cf92da27c4ab04315f3c
+          ref: 0977ee4de4ff48f26f1cb13900712332bf9f1eff
           path: candidate
           persist-credentials: false
       - uses: actions/setup-node@v7
@@ -61,6 +61,10 @@ jobs:
               assert s.count(needle)==1
               s=s.replace(needle,'''    if (params.get('portrait') === '1') {
                     const captures: Record<string, string> = {};
+                    actor.x = 3.5;
+                    actor.y = 10.5;
+                    npc.x = 20.5;
+                    npc.y = 10.5;
                     for (const [label, clip, yaw, time, blink] of [
                       ['front', 'idle', 0, 0, 0],
                       ['side', 'idle', Math.PI / 2, 0, 0],
@@ -75,10 +79,11 @@ jobs:
                       const camera = riverCamera(0);
                       camera.x = actor.x;
                       camera.y = actor.y;
-                      camera.z = 0.48;
+                      actor.z = clip === 'fly' ? 1.4 : clip === 'land' ? 0.18 : 0.02;
+                      camera.z = actor.z + 0.46;
                       camera.yaw = yaw;
-                      camera.pitch = 0.15;
-                      camera.distance = 1.8;
+                      camera.pitch = 0.25;
+                      camera.distance = 2.3;
                       if (!engine.draw(camera, actor, false, 0, npc, 1)) throw Error('draw failed');
                       captures[label] = canvas.toDataURL();
                     }
@@ -123,18 +128,8 @@ jobs:
           } finally { await browser.close(); }
           JS
           node baseline/albongi-compare.mjs
-      - name: Compare performance on same runner
-        run: |
-          set -euo pipefail
-          for trial in 1 2 3; do
-            order="baseline candidate"
-            if [ "$trial" = 2 ]; then order="candidate baseline"; fi
-            for version in $order; do
-              (cd "$version" && node scripts/world-bench.mjs --smoke) > "results/$version-$trial.json"
-            done
-          done
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: albongi-comparison
+          name: albongi-clear-ground-comparison
           path: results/
