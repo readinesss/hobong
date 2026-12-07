@@ -12,6 +12,18 @@
     landing: boolean;
     onaltitude: (value: number) => void;
   } = $props();
+  function altitudeKey(event: KeyboardEvent) {
+    if (landing) return;
+    const current = target ?? altitude;
+    let next: number;
+    if (event.key === 'Home') next = 0;
+    else if (event.key === 'End') next = MAX_ALTITUDE;
+    else if (event.key === 'ArrowUp' || event.key === 'ArrowRight') next = current + 0.5;
+    else if (event.key === 'ArrowDown' || event.key === 'ArrowLeft') next = current - 0.5;
+    else return;
+    event.preventDefault();
+    onaltitude(Math.max(0, Math.min(MAX_ALTITUDE, next)));
+  }
 </script>
 
 <div class="altitude-row">
@@ -27,6 +39,7 @@
       disabled={landing}
       value={target ?? altitude}
       oninput={(event) => onaltitude(Number(event.currentTarget.value))}
+      onkeydown={altitudeKey}
     />
     <span>▲ 상승 · ▼ 착륙</span>
   </div>
