@@ -1,3 +1,4 @@
+import { seniorMedalSprite } from './senior-medal.ts';
 /**
  * 캐릭터를 캔버스에 그린다(브라우저 전용).
  * 합성은 compose()가 하고, 여기서는 48×48 결과를 정수 배율로만 확대해 옮긴다.
@@ -103,6 +104,8 @@ export function poseOf(look: Look, options: PoseOptions = {}) {
       ...(isShadow && hop ? { dy: hop } : {}),
     });
   }
+  const medal = seniorMedalSprite(look.seniorMedal);
+  if (medal) layers.push({ sprite: medal });
   const comp = compose(layers, { w: W, h: H, body, bodyDy: bob - hop });
   if (options.heart !== null && options.heart !== undefined && options.silhouette === undefined) {
     const head = body.anchors.head ?? [24, 20];

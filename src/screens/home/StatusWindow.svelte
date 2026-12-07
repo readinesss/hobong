@@ -24,6 +24,7 @@
   import { worldLaunch } from '../../lib/app/world-launch.svelte.ts';
   import { app } from '../../lib/app/state.svelte.ts';
   import { lookName } from '../../lib/character/customize.ts';
+  import { withSeniorMedal } from '../../lib/character/senior-medal.ts';
   import { itemsAt, resolveLook } from '../../lib/character/look.ts';
   import { characterRules } from '../../lib/character/rules.ts';
   import { view } from '../../lib/app/view.svelte.ts';
@@ -213,20 +214,24 @@
   const pending = $derived(app.celebration && !app.celebrationRevealed ? app.celebration : null);
   const look = $derived(
     pending
-      ? resolveLook(
-          characterRules,
-          pending.fromForm,
-          pending.fromStep,
-          view.look.mood,
-          view.characterLook,
-          view.propOwner,
+      ? withSeniorMedal(
+          resolveLook(
+            characterRules,
+            pending.fromForm,
+            pending.fromStep,
+            view.look.mood,
+            view.characterLook,
+            view.propOwner,
+          ),
+          view.seniorMedal,
         )
       : view.look,
   );
   const shownStep = $derived(pending ? pending.fromStep : view.step);
-  const hasGlasses = $derived(
-    itemsAt(characterRules, shownStep).some((item) => item.id === 'glasses'),
+  const glasses = $derived(
+    itemsAt(characterRules, shownStep).find((item) => item.id === 'glasses'),
   );
+  const hasGlasses = $derived(!!glasses);
   function toggleGlasses() {
     const next = { ...view.characterLook };
     if (next.glassesOff) delete next.glassesOff;
@@ -293,26 +298,22 @@
             label="호봉이. {lookName(characterRules, look)}, {look.moodLabel}"
           />
         </button>
-        {#if seniorEligible}
-          <button
-            type="button"
-            class="senior-medal"
-            aria-label="대우공무원"
-            aria-expanded={seniorNotice}
-            onclick={() => (seniorNotice = !seniorNotice)}
-          >
-            <svg viewBox="0 0 16 16" shape-rendering="crispEdges" width="32" height="32">
-              <path fill="#365b85" d="M4 0h3v5H4zM9 0h3v5H9zM5 5h6v3H5z" />
-              <path fill="#8c571f" d="M5 6h6v2h2v6h-2v2H5v-2H3V8h2z" />
-              <path fill="#f3ce67" d="M6 7h4v2h2v4h-2v2H6v-2H4V9h2z" />
-              <path fill="#fff2ac" d="M7 9h2v4H7zM6 10h4v2H6z" />
-            </svg>
-          </button>
-        {/if}
       </div>
+      {#if seniorEligible}
+        <button
+          type="button"
+          class="btn small"
+          aria-label="대우공무원"
+          aria-expanded={seniorNotice}
+          onclick={() => (seniorNotice = !seniorNotice)}
+        >
+          {view.seniorMedal ? `${view.seniorMedal}급 대우 메달` : '대우공무원 안내'}
+        </button>
+      {/if}
       {#if seniorEligible && seniorNotice}
         <p class="cap" role="status">
-          대우공무원 · 근무기간 요건 충족. 실제 선발 여부는 인사기록을 확인해 주세요.
+          {view.seniorMedal ? `${view.seniorMedal}급 대우공무원` : '대우공무원'} · 근무기간 요건 충족. 실제
+          선발 여부는 인사기록을 확인해 주세요.
         </p>
       {/if}
     </div>
@@ -361,6 +362,9 @@
         </p>
         <p class="cap muted">{look.form.blurb}</p>
         {#if hasGlasses}
+          <p class="cap muted">
+            {glasses?.minStep}호봉 성장 선물 · {glasses?.blurb} 마음에 드는 모습으로 언제든 바꿀 수 있어요.
+          </p>
           <button type="button" class="btn small" onclick={toggleGlasses}>
             {view.characterLook.glassesOff ? '안경 다시 쓰기' : '안경 벗기'}
           </button>
@@ -461,18 +465,6 @@
 <style>
   .pet-wrap {
     position: relative;
-  }
-  .senior-medal {
-    position: absolute;
-    bottom: 22%;
-    right: 17%;
-    min-width: 44px;
-    min-height: 44px;
-    padding: 4px;
-    background: transparent;
-    border: 0;
-    cursor: pointer;
-    touch-action: manipulation;
   }
   .status-tools {
     gap: 6px;

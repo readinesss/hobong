@@ -1,3 +1,4 @@
+import { seniorMedalSprite } from '../senior-medal.ts';
 /**
  * Look(look.ts resolveLook 결과) → 복셀 생성기 입력. 저장소의 캐릭터 모듈(compose·regions·sprites·rules)에 기대는 것은 이 파일뿐이다.
  * 생성기(generate.ts 이하)는 여기서 만든 값(input.ts)만 본다.
@@ -60,9 +61,12 @@ export function voxelInput(
   if (eyesSprite) layers.push({ sprite: eyesSprite });
   const items: VoxelItem[] = [];
   const halos: [Uint8Array, number, number][] = [];
-  for (const part of look.parts) {
+  const medal = seniorMedalSprite(look.seniorMedal);
+  const parts: Look['parts'] = [...look.parts, ...(medal ? [{ sprite: medal.name }] : [])];
+  for (const part of parts) {
     if (part.animated || part.sprite === shadow) continue;
-    const raw = src.getSprite(fittedSpriteName(look.form.id, part.sprite));
+    const raw =
+      part.sprite === medal?.name ? medal : src.getSprite(fittedSpriteName(look.form.id, part.sprite));
     if (!raw) continue;
     const sprite = skinSprite(raw, look.paint.body);
     const st = stamp(sprite, base, part.remap);
@@ -154,5 +158,6 @@ export function voxelKey(look: Look, opts: { eyes?: string } = {}, src: VoxelSou
     pt.cheek,
     pt.chest,
     parts,
+    look.seniorMedal ?? '',
   ].join('|');
 }
