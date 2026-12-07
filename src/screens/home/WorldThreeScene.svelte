@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import { WorldTrails } from '../../world/render/trails.ts';
   import {
     angleStep,
     approachDistance,
@@ -148,6 +149,7 @@
   let previousClip: Clip = 'idle';
   let clipStarted = 0;
   let lastRender = 0;
+  const trails = new WorldTrails();
   let gait: Gait | null = null;
   let plantRig: BirdRig | null = null;
   let bank = 0;
@@ -246,6 +248,7 @@
     const inRoom = indoors;
     const goal = inRoom ? ROOM_POINT : { x: point.x, y: point.y };
     if (inRoom !== lastIndoors) {
+      trails.clear();
       displayed = goal;
       gait = null;
       lastIndoors = inRoom;
@@ -347,6 +350,7 @@
       const length = Math.hypot(dx, dy);
       const { weight, relocated } = travelWeight(length, dt, inFlight, reduced);
       if (relocated) {
+        trails.clear();
         gait = null;
         stridePhase = 0;
         bank = 0;
@@ -427,7 +431,10 @@
           const dy = v[1] - cy;
           return [dx * cos - dy * sin, dx * sin + dy * cos, v[2] - height];
         };
-        const [left, right] = stepGait(gait, desired, dt);
+        const [left, right] = stepGait(gait, desired, dt, (position) => {
+          if (moving && walkable({ x: Math.floor(position[0]), y: Math.floor(position[1]) }))
+            trails.foot(position, heading, now);
+        });
         feet = [local(left), local(right)];
       }
       engine.companion(
@@ -495,6 +502,12 @@
           heading: residentHeading,
         };
       }
+      if (reduced || inRoom) trails.clear();
+      else if (inFlight && (moved || moving))
+        trails.fly([x + 0.5, y + 0.5, height + 0.32], heading, now);
+      else if (!inFlight) trails.stopFlight();
+      const marks = trails.mesh(now);
+      engine.trails?.(marks.feet, marks.clouds);
       engine.draw(
         { ...focus, distance: cameraDistance },
         {
