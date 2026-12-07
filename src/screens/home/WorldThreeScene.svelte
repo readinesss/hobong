@@ -371,6 +371,9 @@
       displayed = { x, y };
       const lift = (targetHeight - height) * t;
       height += lift;
+      // The simulation target may be on another tile while the visible bird is still moving.
+      const visualGround = surfaceHeight(WORLD_MAP[Math.round(y)]?.[Math.round(x)], inRoom);
+      const clearance = height - visualGround;
       const forward = inFlight && !reduced ? forwardFlightWeight(travel, lift, dt) : 0;
       forwardFlight += (forward - forwardFlight) * t;
       cameraYaw = angleStep(cameraYaw, wanted, t);
@@ -394,7 +397,7 @@
         ? height < targetHeight - 0.35
           ? 'takeoff'
           : 'fly'
-        : height > ground + 0.15
+        : clearance > 0.15
           ? 'land'
           : isResting
             ? 'rest'
@@ -408,7 +411,7 @@
       }
       const time = reduced ? 0 : now / 1000;
       const delight = pleased ? delightAt(now - pleasedStart) : 0;
-      const grounded = !inFlight && height <= ground + 0.15;
+      const grounded = !inFlight && clearance <= 0.15;
       const glance =
         !reduced && !inRoom && grounded && !overview && mood !== 'sleep'
           ? idleAttention(time, heading, npcGoal.x - x, npcGoal.y - y)
@@ -420,7 +423,7 @@
           : 0;
       gazePitch += (inspect - gazePitch) * t;
       let feet: [Vec, Vec] | undefined;
-      const contact = inRoom || inFlight || reduced ? 0 : landingContact(height - ground);
+      const contact = inRoom || inFlight || reduced ? 0 : landingContact(clearance);
       if (contact === 0) {
         gait = null;
       } else {
@@ -478,14 +481,19 @@
         }),
       );
       if (canvas) {
-        canvas.dataset.rigClip = clip;
-        canvas.dataset.footContact = contact.toFixed(3);
-        canvas.dataset.footError = feet
+        const footContact = contact.toFixed(3);
+        const footError = feet
           ? Math.max(
               Math.abs(rig.footHeights[0] - feet[0][2]),
               Math.abs(rig.footHeights[1] - feet[1][2]),
             ).toFixed(3)
           : '';
+        const renderClearance = clearance.toFixed(3);
+        if (canvas.dataset.rigClip !== clip) canvas.dataset.rigClip = clip;
+        if (canvas.dataset.footContact !== footContact) canvas.dataset.footContact = footContact;
+        if (canvas.dataset.footError !== footError) canvas.dataset.footError = footError;
+        if (canvas.dataset.renderClearance !== renderClearance)
+          canvas.dataset.renderClearance = renderClearance;
       }
       let npc;
       let residentUnsettled = false;
