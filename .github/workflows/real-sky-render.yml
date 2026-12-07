@@ -1,0 +1,38 @@
+name: Real sky and precipitation render comparison
+on:
+  push:
+    branches: [chatgpt/diag-real-sky-20261207]
+    paths: [.github/workflows/real-sky-render.yml]
+permissions:
+  contents: read
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      - run: npm ci
+      - name: Exact format patch
+        run: |
+          npm run format > /tmp/format.log
+          git diff --no-color --no-ext-diff > format.patch
+          cat format.patch
+      - name: Verify and build
+        run: npm run verify
+      - name: Actual sky and weather screenshots
+        run: |
+          npx playwright install --with-deps chromium
+          E2E_BROWSERS=chromium npx playwright test tests/e2e/real-sky-diagnostic.spec.ts --project=desktop --workers=1 --retries=0
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: real-sky-render
+          path: |
+            format.patch
+            test-results/
+            sky-results/
