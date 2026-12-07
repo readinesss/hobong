@@ -544,7 +544,7 @@
 {/if}
 {#if worldLaunch.request}
   {@const request = worldLaunch.request}
-  {@render worldWindow(app.data ? view.baseLook : request.look, request.arrival, false, () => worldLaunch.close())}
+  {@render worldWindow(request.look, request.arrival, false, () => worldLaunch.close())}
 {/if}
 {#if contactOpen}
   <DeveloperContact
