@@ -40,7 +40,12 @@ import {
   seriesNameOf,
   themeOfSeries,
 } from '../../src/lib/character/series.ts';
-import { fittedSpriteName, parseSprites, TRANSPARENT, type Sprite } from '../../src/lib/character/sprite-format.ts';
+import {
+  fittedSpriteName,
+  parseSprites,
+  TRANSPARENT,
+  type Sprite,
+} from '../../src/lib/character/sprite-format.ts';
 import { getSprite } from '../../src/lib/character/sprites.ts';
 import { rulesFor } from '../../src/lib/rules/index.ts';
 import { TRACK_IDS, type TrackId } from '../../src/lib/rules/types.ts';
