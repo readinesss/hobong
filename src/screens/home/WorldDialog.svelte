@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount, type Snippet } from 'svelte';
   import RegionPanel from '../../world/geo/RegionPanel.svelte';
+  import CommunityPanel from '../../world/geo/CommunityPanel.svelte';
   import { readRegion, regionOf, saveRegion, REGION_EVENT, REGION_KEY } from '../../world/geo/region.ts';
   import {
     readLocalWeather,
@@ -1272,6 +1273,7 @@
         </button>
       </div>
       <RegionPanel />
+      <CommunityPanel region={region?.region} journey={snapshot.data} />
       <div class="row wrap">
         <button type="button" class="btn" bind:this={fullButton} onclick={toggleFullscreen}>
           {nativeFull ? '브라우저 전체 화면 종료' : '브라우저 전체 화면'}
