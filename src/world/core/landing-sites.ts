@@ -32,7 +32,7 @@ export const BRANCH_SITES: readonly LandingSite[] = [
 ];
 function mountainSite(id: string, name: string, x: number, y: number): LandingSite {
   // Far mesh uses 4-unit grid. The rock covers the surrounding sloping triangles.
-  const top = Math.max(...[-4, 0, 4].flatMap(dx => [-4, 0, 4].map(dy => landscapeHeight(x + dx, y + dy)))) + 0.25;
+  const top = Math.max(...[-8, -4, 0, 4, 8].flatMap(dx => [-4, 0, 4].map(dy => landscapeHeight(x + dx, y + dy)))) + 0.25;
   return { id, name, kind: 'mountain', x: x - 0.5, y: y - 0.5, top };
 }
 export const MOUNTAIN_SITES = [
@@ -50,11 +50,11 @@ export function outsideVillage(p: Point) {
 const elevationCache = new Map<number, number>();
 export function expeditionFloor(p: Point): number {
   const x = p.x + 0.5, y = p.y + 0.5;
-  const ix = Math.floor(x / 4) * 4, iy = Math.floor(y / 4) * 4;
+  const ix = Math.floor(x / 8) * 8, iy = Math.floor(y / 8) * 8;
   const key = (ix + 48) * 256 + iy + 48;
   let peak = elevationCache.get(key);
   if (peak === undefined) {
-    peak = Math.max(...[ix, ix + 2, ix + 4].flatMap(a => [iy, iy + 2, iy + 4].map(b => landscapeHeight(a,b))));
+    peak = Math.max(...[ix, ix + 2, ix + 4, ix + 6, ix + 8].flatMap(a => [iy, iy + 2, iy + 4, iy + 6, iy + 8].map(b => landscapeHeight(a,b))));
     if (elevationCache.size < 2048) elevationCache.set(key, peak);
   }
   const edge = Math.max(0, -x, -y, x - WORLD_WIDTH, y - WORLD_HEIGHT);

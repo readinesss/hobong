@@ -145,7 +145,7 @@
   let previewNight = $state<boolean | null>(null);
   let manualSeason = $state(false);
   const celestial = $derived(
-    previewNight === null ? realSky(nowUtc, weather?.latitude, weather?.longitude) : null,
+    previewNight === null ? realSky(nowUtc, regionOf(region?.region)?.lat, regionOf(region?.region)?.lon) : null,
   );
   const night = $derived(previewNight ?? (celestial?.daylight ?? 1) < 0.3);
   let liveWeather = $state(false);
@@ -491,7 +491,7 @@
     const clock = window.setInterval(() => {
       if (document.hidden) return;
       nowUtc = Date.now();
-      if (!manualSeason) season = seasonAt(nowUtc, weather?.longitude, weather?.latitude);
+      if (!manualSeason) season = seasonAt(nowUtc, regionOf(region?.region)?.lon, regionOf(region?.region)?.lat);
     }, 30000);
     function weatherResult(event: Event) {
       const next = readLocalWeather((event as CustomEvent<unknown>).detail);
@@ -1637,7 +1637,7 @@
               previewNight = null;
               manualSeason = false;
               nowUtc = Date.now();
-              season = seasonAt(nowUtc, weather?.longitude, weather?.latitude);
+              season = seasonAt(nowUtc, regionOf(region?.region)?.lon, regionOf(region?.region)?.lat);
             }}
           >
             실제 시간·계절 연동

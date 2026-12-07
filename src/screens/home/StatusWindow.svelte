@@ -307,12 +307,12 @@
           aria-expanded={seniorNotice}
           onclick={() => (seniorNotice = !seniorNotice)}
         >
-          {view.seniorMedal ? `${view.seniorMedal}급 대우 메달` : '대우공무원 안내'}
+          {view.seniorMedal ? `${view.seniorMedal + '급'} 대우 메달` : '대우공무원 안내'}
         </button>
       {/if}
       {#if seniorEligible && seniorNotice}
         <p class="cap" role="status">
-          {view.seniorMedal ? `${view.seniorMedal}급 대우공무원` : '대우공무원'} · 근무기간 요건 충족. 실제
+          {view.seniorMedal ? `${view.seniorMedal + '급'} 대우공무원` : '대우공무원'} · 근무기간 요건 충족. 실제
           선발 여부는 인사기록을 확인해 주세요.
         </p>
       {/if}

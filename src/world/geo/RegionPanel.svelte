@@ -75,8 +75,8 @@
 {#if !firstOnly || !current}
   <section class="well stack" aria-label="플레이 지역 및 위치정보 설정">
     <strong>호봉월드 · 플레이 지역</strong>
-    <p class="cap">날씨와 해·달의 위치, 지역별 탐험을 위해 플레이 지역을 설정해요. 위치정보 사용은 선택 사항입니다.</p>
-    <p class="cap muted">위치 허용을 누르면 기기 위치를 한 번 확인해 가까운 대표 지역을 추천해요. 정확한 좌표는 저장하거나 외부에 보내지 않고 지역만 이 기기에 기억합니다. 직접 선택해도 동일하게 플레이할 수 있어요.</p>
+    <p class="cap">날씨와 해·달의 위치, 지역별 탐험을 위해 플레이 지역을 설정해요. 위치정보 사용은 선택 사항이에요.</p>
+    <p class="cap muted">위치 허용을 누르면 기기 위치를 한 번 확인해 가까운 대표 지역을 추천해요. 정확한 좌표는 저장하거나 외부에 보내지 않고 지역만 이 기기에 기억해요. 직접 선택해도 동일하게 플레이할 수 있어요.</p>
     {#if current}<p class="cap">현재: {regionOf(current.region)?.name} · {current.mode === 'device' ? '위치 추천' : '직접 선택'}</p>{/if}
     <label class="stack">
       플레이 지역
@@ -91,7 +91,7 @@
         <input type="checkbox" bind:checked={weather} />
         실시간 날씨 연동 (선택)
       </label>
-      <p class="cap muted">선택한 지역의 공개 대표 좌표를 Open-Meteo에 보내 날씨를 조회합니다. 연결 시 IP는 서비스에 전달될 수 있어요. 원하지 않으면 끌 수 있어요.</p>
+      <p class="cap muted">선택한 지역의 공개 대표 좌표를 Open-Meteo에 보내 날씨를 조회해요. 연결 시 IP는 서비스에 전달될 수 있어요. 원하지 않으면 끌 수 있어요.</p>
     {:else}
       <p class="cap muted">오프라인판은 외부 날씨 조회를 하지 않아요.</p>
     {/if}
