@@ -1,4 +1,4 @@
-name: Phoenix silhouette and integrated interaction diagnostics
+name: Flight stroke and autonomous curiosity comparison
 on:
   push:
     branches: [chatgpt/diag-feather-closeup-20261207]
@@ -12,12 +12,12 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: bb52cd66f958abf5ef06dff43dc182f2e647aea4
+          ref: e784cee600b72edfc69442ba68d7f6bc7e4bbf86
           path: baseline
           persist-credentials: false
       - uses: actions/checkout@v7
         with:
-          ref: e784cee600b72edfc69442ba68d7f6bc7e4bbf86
+          ref: 9ca004301ba6615a5b69f4d1656c66928829cdc6
           path: candidate
           persist-credentials: false
       - uses: actions/setup-node@v7
@@ -81,7 +81,7 @@ jobs:
       - name: Exact product formatter
         run: |
           cd candidate
-          npx prettier --write src/lib/game/world-bird-rig.ts src/world/render/trails.ts src/screens/home/WorldThreeScene.svelte src/lib/game/world-webgl.ts tests/unit/world-bird-rig.test.ts tests/unit/world-trails.test.ts
+          npx prettier --write src/lib/game/world-bird-rig.ts src/world/render/motion.ts src/screens/home/WorldThreeScene.svelte tests/unit/world-bird-rig.test.ts tests/unit/world-render-motion.test.ts
           node --input-type=module <<'JS'
           import { execFileSync } from 'node:child_process';
           import { readFileSync } from 'node:fs';
@@ -125,9 +125,15 @@ jobs:
           } finally { await browser.close(); }
           JS
           node baseline/stage-compare.mjs
-      - name: Focused actual interaction tests on corrected deployment candidate
+      - uses: actions/checkout@v7
+        with:
+          ref: 06dba07ada77b0393f0c9acda7f26380160107e0
+          path: deployment
+          persist-credentials: false
+      - name: Focused actual interaction tests on latest deployment candidate
         run: |
-          cd baseline
+          cd deployment
+          npm ci && npm run build
           E2E_BROWSERS=chromium npx playwright test tests/e2e/customize.spec.ts tests/e2e/world-standalone.spec.ts tests/e2e/world-mobile.spec.ts tests/e2e/startup-home.spec.ts --grep '안경|온라인 날씨|모바일 지면 탭|하단 탭 순서|대우공무원 요건|같은 웹 출처' --workers=2
       - name: Actual renderer footprints and vertical flight trail
         if: always()
@@ -139,13 +145,13 @@ jobs:
         with:
           name: focused-interaction-reports
           path: |
-            baseline/test-results/
+            deployment/test-results/
             candidate/test-results/
-            baseline/playwright-report/
+            deployment/playwright-report/
             candidate/playwright-report/
           if-no-files-found: ignore
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: phoenix-silhouette-rsi
+          name: wing-stroke-rsi
           path: results/
