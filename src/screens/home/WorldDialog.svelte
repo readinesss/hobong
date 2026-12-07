@@ -14,6 +14,10 @@
   import { WorldAmbience } from '../../lib/game/world-ambience.ts';
   import WorldThreeScene from './WorldThreeScene.svelte';
   import WorldFishing from './WorldFishing.svelte';
+  import WorldAdventure from './WorldAdventure.svelte';
+  import { discover, emptyInventory, equip, type GearSlot } from '../../world/core/inventory.ts';
+  import { withAdventureEquipment } from '../../world/appearance/adventure-look.ts';
+  import { characterRules } from '../../lib/character/rules.ts';
   import AltitudeControls from '../../world/ui/AltitudeControls.svelte';
   import { SCENERY_IDS, type SceneryId } from '../../lib/game/world-scenery.ts';
   import { accessJourney } from '../../world/save/access.ts';
@@ -85,6 +89,8 @@
   let snapshot = $state.raw<WorldSnapshot>({ data: null, undo: null, writable: false, notice: '' });
   const postcards = $derived(snapshot.data?.postcards ?? null);
   const scenery = $derived(snapshot.data?.scenery ?? null);
+  const inventory = $derived(snapshot.data?.inventory ?? emptyInventory());
+  const adventureLook = $derived(withAdventureEquipment(look, inventory, characterRules));
   let saveError = $state('');
   async function refreshJourney() {
     try {
@@ -611,6 +617,35 @@
     )
       message = line;
   }
+  async function collectAdventure(id: string, trace: number[]) {
+    if (flight || indoors || !place) return false;
+    const location = place.id;
+    let found = false;
+    const saved = await commit({
+      kind: 'edit',
+      apply: (current) => {
+        if (flight || indoors || place?.id !== location) return current;
+        const bag = current.inventory ?? emptyInventory();
+        const next = discover(bag, id, location, trace);
+        found = next !== bag;
+        return found ? { ...current, inventory: next } : current;
+      },
+    });
+    return saved && found;
+  }
+  async function equipAdventure(slot: GearSlot, id: string | null) {
+    let accepted = false;
+    const saved = await commit({
+      kind: 'edit',
+      apply: (current) => {
+        const bag = current.inventory ?? emptyInventory();
+        const next = equip(bag, slot, id);
+        accepted = next.equipped[slot] === id;
+        return next === bag ? current : { ...current, inventory: next };
+      },
+    });
+    return saved && accepted;
+  }
   async function catchFish(location: string): Promise<string> {
     if (flight || indoors || place?.id !== location) return '다시 물가에서 낚시해 주세요.';
     automatic = false;
@@ -852,7 +887,7 @@
     >
       {#if voxel}
         <WorldThreeScene
-          {look}
+          look={adventureLook}
           point={air ?? groundPosition ?? point}
           altitude={air?.altitude ?? 1.7}
           {residentPoint}
@@ -915,7 +950,7 @@
             style:top={((point.y + 0.5) / WORLD_HEIGHT) * 100 + '%'}
             aria-hidden="true"
           >
-            <Sprite {look} scale={1} animate={false} pose={{ smile: resting || flight !== null }} />
+            <Sprite look={adventureLook} scale={1} animate={false} pose={{ smile: resting || flight !== null }} />
           </span>
         </span>
       {/if}
@@ -964,6 +999,9 @@
       </div>
       <button type="button" class="game-chip" aria-expanded={menuOpen} onclick={toggleMenu}>
         {menuOpen ? '닫기 메뉴' : '메뉴 ☰'}
+      </button>
+      <button type="button" class="game-chip" onclick={() => { if (!menuOpen) toggleMenu(); }}>
+        🎒 가방 {inventory.owned.length}
       </button>
     </div>
     <button
@@ -1069,6 +1107,13 @@
         {/if}
       </div>
       <p class="note" role="status">{message}</p>
+      <WorldAdventure
+        {inventory}
+        place={flight || indoors ? null : (place?.id ?? null)}
+        writable={snapshot.writable}
+        ondiscover={collectAdventure}
+        onequip={equipAdventure}
+      />
       {#if snapshot.notice || saveError}<p class="note warn" role="status">
           {saveError || snapshot.notice}
         </p>{/if}
