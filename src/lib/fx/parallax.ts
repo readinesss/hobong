@@ -14,7 +14,7 @@
  * - 무대가 화면 밖이면(IntersectionObserver) 계산하지 않는다.
  * - 층은 aria-hidden, pointer-events: none. 무대에 isolation 을 줘 z-index:-1 이 무대 밖으로 새지 않게 한다.
  */
-import { env, startFx, wake } from './core.ts';
+import { env, sleep, startFx, wake } from './core.ts';
 
 interface Layer {
   /** 화면에 놓이는 겹(그림은 배경 그림으로 — 무대 안의 <canvas> 는 호봉이 하나뿐이게) */
@@ -141,7 +141,18 @@ export function attachParallax(stage: HTMLElement, getScale: () => number): Para
   });
   io.observe(stage);
 
-  const redraw = () => drawLayers(stage, layers, getScale(), 27);
+  // ResizeObserver also delivers an initial notification, and several layout
+  // changes can report the same raster dimensions. Avoid rebuilding identical
+  // canvases and serializing three identical data URLs.
+  let rasterKey = '';
+  const redraw = () => {
+    const scale = getScale();
+    const theme = document.documentElement.getAttribute('data-theme') === 'dark';
+    const key = `${stage.clientWidth}:${stage.clientHeight}:${scale}:${theme}`;
+    if (key === rasterKey) return;
+    drawLayers(stage, layers, scale, 27);
+    rasterKey = key;
+  };
   redraw();
   const ro = new ResizeObserver(() => {
     invalidate();
@@ -210,6 +221,7 @@ export function attachParallax(stage: HTMLElement, getScale: () => number): Para
   return {
     detach() {
       detached = true;
+      sleep(job);
       ctl.abort();
       io.disconnect();
       ro.disconnect();
