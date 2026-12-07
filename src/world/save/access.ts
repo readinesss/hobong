@@ -52,7 +52,10 @@ export function accessJourney(change?: JourneyChange): Promise<WorldSnapshot> {
   const result = tail.then(() => withDatabaseLock(run));
   tail = result.catch(() => undefined);
   if (change) {
-    void result.then(() => window.dispatchEvent(new Event('hobong:world-change')), () => undefined);
+    void result.then(
+      () => window.dispatchEvent(new Event('hobong:world-change')),
+      () => undefined,
+    );
   }
   return result;
 }
