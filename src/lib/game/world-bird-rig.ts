@@ -445,8 +445,7 @@ export function createBirdRig(look: Look, palette: readonly string[]): BirdRig {
       axis: 2,
       sign: -1,
     });
-    const footRadius: V = [0.078 * footScale, 0.115 * footScale, 0.054];
-    ellipsoid(bones[index(foot)]!.bind, footRadius, beak, foot);
+    ellipsoid(bones[index(foot)]!.bind, [0.078 * footScale, 0.115 * footScale, 0.054], beak, foot);
     for (const toe of [-1, 0, 1])
       ellipsoid(
         add(bones[index(foot)]!.bind, [toe * 0.038 * footScale, 0.077 * footScale, -0.008]),
@@ -478,21 +477,24 @@ export function createBirdRig(look: Look, palette: readonly string[]): BirdRig {
       });
       for (let row = 1; row <= rings; row += 1) {
         const t = row / rings;
-        const theta = t * Math.PI / 2;
+        const theta = (t * Math.PI) / 2;
         for (let i = 0; i < slices; i += 1) {
           const angle = (i * Math.PI * 2) / slices;
           const x = Math.cos(angle);
           const y = Math.sin(angle);
           const rim = (i % 2 === 0 ? 0.012 : -0.016) * t ** 4;
           const radius = inside ? 0.12 : 0.128;
-          const radial = sign * Math.sin(theta);
           vertices.push({
             p: [
               0.016 + radius * Math.sin(theta) * x,
               0.015 + radius * 0.88 * Math.sin(theta) * y,
               capZ - 0.072 * (1 - Math.cos(theta)) + rim - (inside ? 0.008 : 0),
             ],
-            n: unit([radial * x, radial * y, sign * Math.cos(theta)]),
+            n: unit([
+              sign * Math.sin(theta) * x,
+              sign * Math.sin(theta) * y,
+              sign * Math.cos(theta),
+            ]),
             c: inside ? inner : outer,
             a: head,
             b: head,
@@ -517,7 +519,7 @@ export function createBirdRig(look: Look, palette: readonly string[]): BirdRig {
     const offset = 1 + rings * slices;
     for (let i = 0; i < slices; i += 1) {
       const a = rim + i;
-      const b = rim + (i + 1) % slices;
+      const b = rim + ((i + 1) % slices);
       indices.push(a, a + offset, b, b, a + offset, b + offset);
     }
   }
