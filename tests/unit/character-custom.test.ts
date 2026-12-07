@@ -167,11 +167,8 @@ describe('영역 판정(새 몸통)', () => {
 
 describe('기본 모습은 꾸미기를 들이기 전과 픽셀 단위로 같다', () => {
   /** 꾸미기 전(커밋 6a9abf1)의 poseOf: 원본 몸통 + 눈 + 부품을 그대로 합성 */
-  function legacyPose(
-    l: ReturnType<typeof resolveLook>,
-    tick: number,
-    body = sprite(l.form.body),
-  ) {
+  type ResolvedLook = ReturnType<typeof resolveLook>;
+  function legacyPose(l: ResolvedLook, tick: number, body = sprite(l.form.body)) {
     const bob = tick % 4 >= 2 ? 1 : 0;
     const blink = l.canBlink && tick % 20 === 19;
     const layers: Layer[] = [{ sprite: body }];
