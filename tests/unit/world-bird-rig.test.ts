@@ -109,6 +109,7 @@ describe('호봉월드 3D 리깅', () => {
     const phoenix = rigs[4]!;
     const reach = (joint: 'tail0' | 'tail2' | 'tail4') =>
       Math.min(...phoenix.vertices.filter((v) => v.a === JOINTS.indexOf(joint)).map((v) => v.p[1]));
+    expect(reach('tail2')).toBeLessThan(-1.05);
     expect(reach('tail2')).toBeLessThan(reach('tail0'));
     expect(reach('tail0')).toBeCloseTo(reach('tail4'));
     const outer = phoenix.bones[JOINTS.indexOf('tail4')]!.bind;
@@ -331,7 +332,7 @@ describe('접지·깃털·메시 토폴로지', () => {
       const rig = createBirdRig(look(form), characterRules.palette);
       expect(rig.plumageTriangleCount).toBeGreaterThanOrEqual(previous);
       expect(rig.plumageTriangleCount).toBeGreaterThan(0);
-      expect(rig.plumageTriangleCount).toBeLessThanOrEqual(1000);
+      expect(rig.plumageTriangleCount).toBeLessThanOrEqual(1200);
       expect(rig.plumageTriangleCount % 24).toBe(0);
       expect(rig.bones.length).toBe(31);
       previous = rig.plumageTriangleCount;

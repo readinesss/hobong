@@ -472,7 +472,19 @@ export function createBirdRig(look: Look, palette: readonly string[]): BirdRig {
     const face = 0.025 + 0.235 * size * Math.sqrt(1 - (x / 0.255) ** 2 - (0.15 / 0.24) ** 2);
     ellipsoid([x * size, face, headZ + 0.15 * size], [0.023, 0.024, 0.052], shade, 'head');
   }
-  if (stage > 0) {
+  if (stage === 4) {
+    // A swept crown of separate long feathers, not another round comb.
+    for (const side of [-1, 0, 1]) {
+      detailFeather(
+        [side * 0.045, 0.01, headZ + 0.21 * size],
+        [side * 0.13, -0.15 - (1 - Math.abs(side)) * 0.09, headZ + 0.39 * size],
+        [0, 1, 0],
+        0.035,
+        side === 0 ? crest : mix(crest, feather, 0.36),
+        'crest',
+      );
+    }
+  } else if (stage > 0) {
     const count = stage === 1 ? 1 : stage === 2 ? 2 : 3;
     for (let i = 0; i < count; i += 1) {
       ellipsoid(
@@ -634,16 +646,28 @@ export function createBirdRig(look: Look, palette: readonly string[]): BirdRig {
       const offset = i - (count - 1) / 2;
       const ink = stage === 4 ? [2, 4, 7, 10, 9][i]! : 9;
       const phoenix = stage === 4;
-      const length = phoenix ? 0.42 - Math.abs(offset) * 0.065 : 0.23;
-      const lift = phoenix ? Math.abs(offset) * 0.035 : 0;
-      ellipsoid(
-        [offset * 0.085 * shape.tailSpread, -0.3 - (phoenix ? 0.04 : 0), bodyZ + 0.02 + lift],
-        [phoenix ? 0.09 : 0.105, length, 0.04],
-        color(look.paint.plume[ink] ?? ink),
-        ('tail' + (stage === 4 ? i : i + 1)) as Joint,
-        undefined,
-        { axis: 1, sign: -1 },
-      );
+      const joint = ('tail' + (phoenix ? i : i + 1)) as Joint;
+      const rgb = color(look.paint.plume[ink] ?? ink);
+      if (phoenix) {
+        // Long fan: central plume sweeps back, outer plumes lift and flare.
+        detailFeather(
+          [offset * 0.07, -0.19, bodyZ + 0.03],
+          [offset * 0.2, -1.12 + Math.abs(offset) * 0.14, bodyZ + 0.08 + Math.abs(offset) * 0.13],
+          [0, 0, 1],
+          0.082,
+          rgb,
+          joint,
+        );
+      } else {
+        ellipsoid(
+          [offset * 0.085 * shape.tailSpread, -0.3, bodyZ + 0.02],
+          [0.105, 0.23, 0.04],
+          rgb,
+          joint,
+          undefined,
+          { axis: 1, sign: -1 },
+        );
+      }
     }
   }
   // Staggered back feathers conform to the torso; never cover the face or neckwear.

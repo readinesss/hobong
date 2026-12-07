@@ -503,7 +503,7 @@
         };
       }
       if (reduced || inRoom) trails.clear();
-      else if (inFlight && (moved || moving))
+      else if (inFlight && !relocated)
         trails.fly([x + 0.5, y + 0.5, height + 0.32], heading, now);
       else if (!inFlight) trails.stopFlight();
       const marks = trails.mesh(now);
@@ -538,6 +538,7 @@
           !overview ||
           emotional ||
           residentUnsettled ||
+          trails.visible ||
           (previousClip !== clip && now - clipStarted < 220))
       )
         frame = requestAnimationFrame(draw);
