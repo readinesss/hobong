@@ -23,6 +23,22 @@ describe('입체 건축물', () => {
     }
   });
 
+  it('keeps hill and lake landmarks distinct by silhouette in every season', () => {
+    for (const season of ['spring', 'summer', 'autumn', 'winter'] as const) {
+      const mesh = landmarkMesh(season);
+      const peak = (x: number, y: number) => {
+        let height = 0;
+        for (let i = 0; i < mesh.length; i += 6) {
+          if (Math.abs(mesh[i]! - x - 0.5) > 0.1) continue;
+          if (Math.abs(mesh[i + 1]! - y - 0.5) > 0.1) continue;
+          height = Math.max(height, mesh[i + 2]!);
+        }
+        return height;
+      };
+      expect(peak(13, 8) - peak(20, 12)).toBeGreaterThan(0.5);
+    }
+  });
+
   it('경사 지붕과 박공은 실제 삼각형이며 겨울 색상이 달라진다', () => {
     const summer = cabinMesh('summer');
     const winter = cabinMesh('winter');
