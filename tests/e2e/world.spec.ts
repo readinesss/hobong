@@ -605,6 +605,11 @@ test('두 탭의 월드 기록이 함께 남고 미리보기 뒤 바뀐 여정�
     await holdClock(tab);
     await menu(tab);
     await expect(tab.getByLabel('집 꾸미기')).toBeEnabled();
+    await tab.getByLabel('계절').selectOption('spring');
+    await expect(tab.getByRole('button', { name: /^탐험 지도/ })).toHaveAttribute(
+      'data-season',
+      'spring',
+    );
   }
   await page.getByText('여정 파일 옮기기', { exact: true }).click();
   await page.getByLabel('여정 파일 불러오기').setInputFiles({
