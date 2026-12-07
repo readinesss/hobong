@@ -926,16 +926,7 @@ function angles(
     ];
   if (name.startsWith('elbow')) {
     const flying = clip === 'fly' || clip === 'takeoff';
-    return [
-      0,
-      side *
-        (flying
-          ? stroke.elbow
-          : clip === 'land'
-            ? 0.1
-            : 0.25),
-      side * 0.12,
-    ];
+    return [0, side * (flying ? stroke.elbow : clip === 'land' ? 0.1 : 0.25), side * 0.12];
   }
   if (name.startsWith('wrist')) {
     const flying = clip === 'fly' || clip === 'takeoff';
