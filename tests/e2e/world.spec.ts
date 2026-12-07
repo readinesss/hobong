@@ -276,6 +276,7 @@ test('높은 그래픽 품질의 WebGL 장면은 회전과 낮밤 전환을 유�
   await menu(page);
   await page.getByLabel('그래픽 품질').selectOption('high');
   await expect(canvas).toHaveAttribute('data-quality', 'high');
+  await expect(canvas).toHaveAttribute('data-vertex-layout', /^(vao|legacy)$/);
   if (await page.getByRole('button', { name: '밤 풍경 보기' }).isVisible())
     await page.getByRole('button', { name: '밤 풍경 보기' }).click();
   await page.getByRole('button', { name: '낮 풍경 보기' }).click();

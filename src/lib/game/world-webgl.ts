@@ -4,6 +4,7 @@ import { weatherKind, type LocalWeather } from '../../world/render/weather.ts';
 import { precipitationMesh } from '../../world/render/precipitation.ts';
 import { OCCLUSION_GLSL, occlusionRay } from '../../world/render/occlusion.ts';
 import { cloudVolumeLayers, visibleCloudRange } from '../../world/render/atmosphere.ts';
+import { createVertexLayouts } from '../../world/render/vertex-layouts.ts';
 import { LIGHT_CLIP, createStaticShadowMap, sunBasis } from './world-shadows.ts';
 import { RAY_GLSL } from '../../world/render/ray-lighting.ts';
 import { submitNatureRanges, type NatureLod } from './world-nature-lod.ts';
@@ -535,6 +536,37 @@ export function createWorldRenderer(canvas: HTMLCanvasElement): WorldRenderer | 
   let trailCount = 0;
   const trailAlpha = uniform('uTrailAlpha');
   let disposed = false;
+  const mainAttributes: [number, number][] = [
+    [position, 0],
+    [color, 12],
+  ];
+  const layouts = createVertexLayouts(gl, [
+    ...[terrainBuffer, natureBuffer, actorBuffer, residentBuffer, footBuffer, trailBuffer, rainBuffer].map((buffer) => ({
+      buffer,
+      stride: 24,
+      attributes: mainAttributes,
+    })),
+    { buffer: skyBuffer, stride: 24, attributes: [[skyPosition, 0]] },
+    {
+      buffer: cloudBuffer,
+      stride: 48,
+      attributes: [
+        [cloudPosition, 0],
+        [cloudColor, 12],
+        [cloudCenter, 24],
+        [cloudRadii, 36],
+      ],
+    },
+  ]);
+  canvas.dataset.vertexLayout = layouts ? 'vao' : 'legacy';
+  function bindMain(buffer: WebGLBuffer) {
+    if (layouts) layouts.bind(buffer);
+    else {
+      gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+      gl.vertexAttribPointer(position, 3, gl.FLOAT, false, 24, 0);
+      gl.vertexAttribPointer(color, 3, gl.FLOAT, false, 24, 12);
+    }
+  }
   function upload(buffer: WebGLBuffer, mesh: Mesh, dynamic = false) {
     gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
     gl.bufferData(gl.ARRAY_BUFFER, mesh, dynamic ? gl.DYNAMIC_DRAW : gl.STATIC_DRAW);
@@ -542,16 +574,16 @@ export function createWorldRenderer(canvas: HTMLCanvasElement): WorldRenderer | 
   }
   function batch(buffer: WebGLBuffer, count: number) {
     if (!count) return;
-    gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
-    gl.vertexAttribPointer(position, 3, gl.FLOAT, false, 24, 0);
-    gl.vertexAttribPointer(color, 3, gl.FLOAT, false, 24, 12);
+    bindMain(buffer);
     gl.drawArrays(gl.TRIANGLES, 0, count);
   }
   gl.enable(gl.DEPTH_TEST);
   gl.depthFunc(gl.LEQUAL);
   gl.useProgram(program);
-  gl.enableVertexAttribArray(position);
-  gl.enableVertexAttribArray(color);
+  if (!layouts) {
+    gl.enableVertexAttribArray(position);
+    gl.enableVertexAttribArray(color);
+  }
   const { mesh: volume, layers: cloudLayers } = cloudVolumeLayers();
   gl.bindBuffer(gl.ARRAY_BUFFER, cloudBuffer);
   gl.bufferData(gl.ARRAY_BUFFER, volume, gl.STATIC_DRAW);
@@ -620,12 +652,13 @@ export function createWorldRenderer(canvas: HTMLCanvasElement): WorldRenderer | 
         staticShadow = createStaticShadowMap(gl);
       }
       if (wantsShadow && staticShadow && shadowDirty) {
+        layouts?.unbind();
         staticShadow.render(
           [
             [terrainBuffer, terrainCount],
             [natureBuffer, natureCount],
           ],
-          [position, color],
+          layouts ? [] : [position, color],
           basis,
         );
         lastShadowKey = basis.key;
@@ -696,9 +729,7 @@ export function createWorldRenderer(canvas: HTMLCanvasElement): WorldRenderer | 
       let drawnNature: number;
       let natureCalls: number;
       if (natureRanges.length) {
-        gl.bindBuffer(gl.ARRAY_BUFFER, natureBuffer);
-        gl.vertexAttribPointer(position, 3, gl.FLOAT, false, 24, 0);
-        gl.vertexAttribPointer(color, 3, gl.FLOAT, false, 24, 12);
+        bindMain(natureBuffer);
         const submitted = submitNatureRanges(
           natureRanges,
           nearChunks,
@@ -733,8 +764,10 @@ export function createWorldRenderer(canvas: HTMLCanvasElement): WorldRenderer | 
         batch(residentBuffer, residentCount);
       }
       // Attribute enable state belongs to the context, not to individual programs.
-      gl.disableVertexAttribArray(position);
-      gl.disableVertexAttribArray(color);
+      if (!layouts) {
+        gl.disableVertexAttribArray(position);
+        gl.disableVertexAttribArray(color);
+      }
       if (outdoors) {
         gl.useProgram(skyProgram);
         gl.uniform2f(skyPass.angle, Math.cos(camera.yaw), Math.sin(camera.yaw));
@@ -748,11 +781,14 @@ export function createWorldRenderer(canvas: HTMLCanvasElement): WorldRenderer | 
         gl.uniform1f(skyPass.moonLit, skyData?.moonLit ?? (night ? 1 : 0));
         gl.uniform1f(skyPass.cloud, (weather?.cloud ?? 0) / 100);
         gl.depthMask(false);
-        gl.bindBuffer(gl.ARRAY_BUFFER, skyBuffer);
-        gl.enableVertexAttribArray(skyPosition);
-        gl.vertexAttribPointer(skyPosition, 3, gl.FLOAT, false, 24, 0);
+        if (layouts) layouts.bind(skyBuffer);
+        else {
+          gl.bindBuffer(gl.ARRAY_BUFFER, skyBuffer);
+          gl.enableVertexAttribArray(skyPosition);
+          gl.vertexAttribPointer(skyPosition, 3, gl.FLOAT, false, 24, 0);
+        }
         gl.drawArrays(gl.TRIANGLES, 0, skyCount);
-        gl.disableVertexAttribArray(skyPosition);
+        if (!layouts) gl.disableVertexAttribArray(skyPosition);
         gl.depthMask(true);
       }
       const skyState = outdoors ? 'world' : 'off';
@@ -787,20 +823,25 @@ export function createWorldRenderer(canvas: HTMLCanvasElement): WorldRenderer | 
         gl.cullFace(gl.BACK);
         // The world camera's XY/Z projection reverses conventional face winding.
         gl.frontFace(gl.CW);
-        gl.bindBuffer(gl.ARRAY_BUFFER, cloudBuffer);
-        gl.vertexAttribPointer(cloudPosition, 3, gl.FLOAT, false, 48, 0);
-        gl.vertexAttribPointer(cloudColor, 3, gl.FLOAT, false, 48, 12);
-        gl.enableVertexAttribArray(cloudPosition);
-        gl.enableVertexAttribArray(cloudColor);
-        gl.vertexAttribPointer(cloudCenter, 3, gl.FLOAT, false, 48, 24);
-        gl.vertexAttribPointer(cloudRadii, 3, gl.FLOAT, false, 48, 36);
-        gl.enableVertexAttribArray(cloudCenter);
-        gl.enableVertexAttribArray(cloudRadii);
+        if (layouts) layouts.bind(cloudBuffer);
+        else {
+          gl.bindBuffer(gl.ARRAY_BUFFER, cloudBuffer);
+          gl.vertexAttribPointer(cloudPosition, 3, gl.FLOAT, false, 48, 0);
+          gl.vertexAttribPointer(cloudColor, 3, gl.FLOAT, false, 48, 12);
+          gl.enableVertexAttribArray(cloudPosition);
+          gl.enableVertexAttribArray(cloudColor);
+          gl.vertexAttribPointer(cloudCenter, 3, gl.FLOAT, false, 48, 24);
+          gl.vertexAttribPointer(cloudRadii, 3, gl.FLOAT, false, 48, 36);
+          gl.enableVertexAttribArray(cloudCenter);
+          gl.enableVertexAttribArray(cloudRadii);
+        }
         gl.drawArrays(gl.TRIANGLES, cloudRange.first, cloudRange.count);
-        gl.disableVertexAttribArray(cloudCenter);
-        gl.disableVertexAttribArray(cloudRadii);
-        gl.disableVertexAttribArray(cloudPosition);
-        gl.disableVertexAttribArray(cloudColor);
+        if (!layouts) {
+          gl.disableVertexAttribArray(cloudCenter);
+          gl.disableVertexAttribArray(cloudRadii);
+          gl.disableVertexAttribArray(cloudPosition);
+          gl.disableVertexAttribArray(cloudColor);
+        }
         gl.frontFace(gl.CCW);
         gl.disable(gl.CULL_FACE);
         gl.depthMask(true);
@@ -815,9 +856,12 @@ export function createWorldRenderer(canvas: HTMLCanvasElement): WorldRenderer | 
       if (canvas.dataset.cloudDraw !== cloudDraw) canvas.dataset.cloudDraw = cloudDraw;
       const atmosphere = outdoors ? 'clouds' : 'off';
       if (canvas.dataset.atmosphere !== atmosphere) canvas.dataset.atmosphere = atmosphere;
+      layouts?.unbind();
       gl.useProgram(program);
-      gl.enableVertexAttribArray(position);
-      gl.enableVertexAttribArray(color);
+      if (!layouts) {
+        gl.enableVertexAttribArray(position);
+        gl.enableVertexAttribArray(color);
+      }
       if (outdoors && (footCount || trailCount)) {
         gl.uniform1f(actorMode, 0);
         gl.uniform1f(natureMode, 0);
@@ -857,6 +901,7 @@ export function createWorldRenderer(canvas: HTMLCanvasElement): WorldRenderer | 
     dispose() {
       if (disposed) return;
       disposed = true;
+      layouts?.dispose();
       gl.deleteBuffer(terrainBuffer);
       gl.deleteBuffer(actorBuffer);
       gl.deleteBuffer(natureBuffer);
