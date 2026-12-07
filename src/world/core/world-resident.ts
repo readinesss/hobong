@@ -1,4 +1,4 @@
-import { PLACES, walkable, type Point } from './world.ts';
+import { PLACES, walkable, worldMove, type Direction, type Point } from './world.ts';
 import { fishAt, walkToward, type Fish } from './world-life.ts';
 
 export const RESIDENT_STOPS = [
@@ -29,6 +29,29 @@ export function residentStep(point: Point, index: number, player: Point, pauseTi
   return { point: next, index: at, activity: '산책 중', pauseTicks: 0 };
 }
 
+/** One breadth-first search, only when talking: rank undiscovered postcards by safe walking distance. */
+export function nearestUnvisitedPlace(player: Point, postcards: readonly string[]) {
+  if (!walkable(player)) return undefined;
+  const directions: Direction[] = ['right', 'down', 'left', 'up'];
+  const key = (p: Point) => p.x + ':' + p.y;
+  const distances = new Map([[key(player), 0]]);
+  const queue = [player];
+  for (let i = 0; i < queue.length; i += 1) {
+    const point = queue[i]!;
+    const distance = distances.get(key(point))!;
+    for (const direction of directions) {
+      const next = worldMove(point, direction);
+      const id = key(next);
+      if (distances.has(id)) continue;
+      distances.set(id, distance + 1);
+      queue.push(next);
+    }
+  }
+  return PLACES.filter((p) => !postcards.includes(p.id) && distances.has(key(p))).sort(
+    (a, b) => distances.get(key(a))! - distances.get(key(b))!,
+  )[0];
+}
+
 /** Guide exploration from actual discoveries, not a new quest or invented progress. */
 export function residentGreeting(
   greeted: boolean,
@@ -41,13 +64,7 @@ export function residentGreeting(
   const destination = fish && PLACES.find((p) => p.water && fishAt(p.id, fish).length > 0);
   if (destination) return '솔잎: ' + destination.name + '에 아직 만나지 못한 물고기가 있어요!';
   if (postcards && player) {
-    const next = PLACES.filter((p) => !postcards.includes(p.id)).sort(
-      (a, b) =>
-        Math.abs(a.x - player.x) +
-        Math.abs(a.y - player.y) -
-        Math.abs(b.x - player.x) -
-        Math.abs(b.y - player.y),
-    )[0];
+    const next = nearestUnvisitedPlace(player, postcards);
     if (next) return '솔잎: ' + next.name + '의 여행 엽서는 아직 없네요. 함께 찾아봐요!';
   }
   return '솔잎: 또 만났네요! 오늘은 ' + season + ' 풍경을 같이 구경해요.';
