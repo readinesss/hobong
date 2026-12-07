@@ -34,12 +34,10 @@ class Nav {
     const internal = state?.hobongTab === hash;
     const incoming = state?.hobongIncoming === hash;
     const route = TABS.find((t) => hash === '#' + t.id || hash === '#/' + t.id)?.id;
-    // The per-tab marker is a fallback for file:// and engines without navigation timing.
-    // It stores no personnel data, is never exported, and survives only this tab's session.
-    let seen = false;
+    // Remove the obsolete navigation-only marker from the previous release.
+    // Ordinary startup hashes now prefer the saved start screen without a storage write.
     try {
-      seen = sessionStorage.getItem('hobong.nav.started') === location.pathname;
-      sessionStorage.setItem('hobong.nav.started', location.pathname);
+      sessionStorage.removeItem('hobong.nav.started');
     } catch {
       // Startup must also work when storage is restricted.
     }
@@ -49,8 +47,7 @@ class Nav {
         return type === 'reload' || type === 'back_forward';
       }) ||
       performance.navigation?.type === 1 ||
-      performance.navigation?.type === 2 ||
-      (seen && state === null && !hash.startsWith('#/'));
+      performance.navigation?.type === 2;
     // Reloading an active world keeps its scene entry, as before. A new root
     // visit or any other internal tab starts at the configured screen.
     if (route === 'world' && internal) this.tab = 'world';

@@ -58,13 +58,14 @@ test('시작 화면 설정은 이전 탭보다 우선하며 기본값으로 복�
 test('새 실행에서 구버전 업적 주소보다 시작 설정을 우선한다', async ({ page }) => {
   await openApp(page, { seed: fixture('backup-v7.json') });
   await page.evaluate(() => {
-    sessionStorage.removeItem('hobong.nav.started');
+    sessionStorage.setItem('hobong.nav.started', location.pathname);
     const prefs = JSON.parse(localStorage.getItem('hobong.prefs') ?? '{}');
     localStorage.setItem('hobong.prefs', JSON.stringify({ ...prefs, startTab: 'home' }));
   });
   await page.goto('about:blank');
   await page.goto(APP_URL + '#badges');
   await expect(current(page)).toHaveAttribute('href', '#home');
+  expect(await page.evaluate(() => sessionStorage.getItem('hobong.nav.started'))).toBeNull();
   await page.goto('about:blank');
   await page.goto(APP_URL + '#/badges');
   await expect(current(page)).toHaveAttribute('href', '#badges');

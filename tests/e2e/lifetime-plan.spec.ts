@@ -845,7 +845,11 @@ test.describe('정한 달은 이 창 밖으로 나가지 않는다', () => {
     expect(homeOthers).not.toMatch(leak);
     expect((await screen()).title).not.toMatch(leak);
     for (const hash of ['leave', 'badges', 'card', 'settings']) {
-      await page.goto(`${page.url().split('#')[0]}#${hash}`);
+      await page.locator(`nav.tabs a[href="#${hash}"]`).click();
+      await expect(page.locator('nav.tabs a[aria-current="page"]')).toHaveAttribute(
+        'href',
+        `#${hash}`,
+      );
       await tick(page, 1500);
       const s = await screen();
       expect(s.text, hash).not.toMatch(leak);
@@ -853,7 +857,7 @@ test.describe('정한 달은 이 창 밖으로 나가지 않는다', () => {
       expect(s.title, hash).not.toMatch(leak);
     }
     // 올해 결산 카드에도 없다
-    await page.goto(`${page.url().split('#')[0]}#card`);
+    await page.locator('nav.tabs a[href="#card"]').click();
     await tick(page, 1500);
     await page.getByRole('radio', { name: '올해 결산' }).click();
     await tick(page, 1500);
@@ -862,7 +866,7 @@ test.describe('정한 달은 이 창 밖으로 나가지 않는다', () => {
     expect(recap.attrs).not.toMatch(leak);
     await page.getByRole('radio', { name: '캐릭터 카드' }).click();
     // 카드에 넣을 수 있는 것을 모두 켜도(정년·봉급·재직) 정한 달은 들어가지 않는다
-    await page.goto(`${page.url().split('#')[0]}#card`);
+    await expect(page.getByRole('radio', { name: '캐릭터 카드' })).toBeChecked();
     await tick(page, 1500);
     await page.getByLabel(/정년 D-day/).check();
     await page.getByLabel(/월 봉급/).check();
