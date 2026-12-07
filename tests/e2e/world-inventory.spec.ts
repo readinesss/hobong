@@ -53,3 +53,42 @@ test('a three-step spirit hunt gives one reward and permits retry without loss',
   await expect(bag.getByRole('button', { name: '장착하기 · 별빛 별핀' })).toBeVisible();
   await expect(bag.getByRole('button', { name: /사냥 · 별빛 별핀/ })).toHaveCount(0);
 });
+
+const lifeRoles = ['공무직', '인턴'] as const;
+for (const role of lifeRoles) {
+  test(role + ' can collect and wear adventure gear without a civil profile', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await openApp(page);
+    await page.getByRole('button', { name: role + '으로 시작', exact: true }).click();
+    const home = page.getByRole('main', { name: '호봉이와 나의 생활' });
+    for (let i = 0; i < 2; i += 1) {
+      await home.getByRole('button', { name: '다음·건너뛰기' }).click();
+    }
+    await home.getByRole('button', { name: '기록 확인 및 적용' }).click();
+    const pet = home.locator('.pet-pose canvas').first();
+    await expect(pet).toBeVisible();
+    const original = await pet.getAttribute('data-deco-pin');
+    const before = await page.evaluate(() => localStorage.getItem('hobong.life.v1'));
+    await home.getByRole('button', { name: '호봉월드 입장' }).click();
+    const world = page.getByRole('dialog', { name: '호봉월드 · 첫 번째 강변' });
+    await world.getByRole('button', { name: /가방 0/ }).click();
+    await world.getByRole('button', { name: '2D 지도 보기' }).click();
+    await world.getByRole('button', { name: '둥지로 돌아가기' }).click();
+    const bag = world.getByRole('region', { name: '탐험과 인벤토리' });
+    await bag.getByRole('button', { name: /채집 · 둥지 리본핀/ }).click();
+    await bag.getByRole('button', { name: '장착하기 · 둥지 리본핀' }).click();
+    await world.getByRole('button', { name: '닫기', exact: true }).click();
+    await expect(pet).toHaveAttribute('data-deco-pin', 'ribbon');
+    await page.reload();
+    const resume = page.getByRole('button', { name: '나의 생활 기록 이어하기' });
+    if (await resume.isVisible()) await resume.click();
+    await expect(pet).toHaveAttribute('data-deco-pin', 'ribbon');
+    await home.getByRole('button', { name: '호봉월드 입장' }).click();
+    await world.getByRole('button', { name: /가방 1/ }).click();
+    await bag.getByRole('button', { name: '장착 해제 · 둥지 리본핀' }).click();
+    await world.getByRole('button', { name: '닫기', exact: true }).click();
+    await expect(pet).toHaveAttribute('data-deco-pin', original!);
+    expect(await storedData(page)).toBeNull();
+    expect(await page.evaluate(() => localStorage.getItem('hobong.life.v1'))).toBe(before);
+  });
+}
