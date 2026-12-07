@@ -77,7 +77,7 @@
   <button type="button" class="btn" disabled={busy} onclick={() => void refresh()}>
     최신 여정 확인
   </button>
-  <p class="cap muted">엽서·계절 풍경·정원·물고기·집 장식·주민 인사를 한 파일에 담아요.</p>
+  <p class="cap muted">엽서·풍경·생활·가방과 장착 상태를 여정 파일에 담아요.</p>
   <div class="btn-row wrap">
     <button
       type="button"
@@ -85,7 +85,10 @@
       disabled={!snapshot.data || (!snapshot.writable && !snapshot.legacyConflict)}
       onclick={() => {
         if (snapshot.data)
-          feedback = downloadText(journeyText(snapshot.data), JOURNEY_FILE)
+          feedback = downloadText(
+            journeyText(snapshot.data),
+            snapshot.data.inventory ? 'hobong-journey-v2.json' : JOURNEY_FILE,
+          )
             ? '여정 파일을 내려받았어요.'
             : '파일을 내려받지 못했어요.';
       }}
@@ -178,7 +181,7 @@
           .length}개 · 물고기 {pending.incoming.life.fish.length}종
       </p>
       <p class="cap muted">
-        정원·집 장식·주민 인사도 함께 바뀌어요. 다음 월드 기록을 남기기 전까지 되돌릴 수 있어요.
+        정원·집 장식·주민 인사도 함께 바뀌어요. v1 파일은 기존 가방을 보존해요. v2 파일은 가방도 바꿔요. 다음 월드 기록 전까지 되돌릴 수 있어요.
       </p>
       <div class="btn-row wrap">
         <button
