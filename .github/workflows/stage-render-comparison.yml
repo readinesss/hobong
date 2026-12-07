@@ -1,0 +1,132 @@
+name: Five stage silhouette and flight comparison
+on:
+  push:
+    branches: [chatgpt/diag-growth-silhouette-20261207]
+    paths: [.github/workflows/stage-render-comparison.yml]
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: 6bb43234cc6f421535a59f62d572c66d0fc2c6b7
+          path: baseline
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        with:
+          ref: bf219c7f3db7153138478276521c943b0702a7a9
+          path: candidate
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: baseline/.nvmrc
+      - name: Build with identical diagnostic camera and poses
+        run: |
+          set -euo pipefail
+          mkdir -p results
+          python3 - <<'PY'
+          from pathlib import Path
+          for version in ['baseline','candidate']:
+              p=Path(version)/'src/world/bench/river.ts'
+              s=p.read_text()
+              needle='    requestAnimationFrame(frame);\n  } catch {'
+              assert s.count(needle)==1
+              block='''    if (params.get('portrait') === '1') {
+                    const captures: Record<string, string> = {};
+                    const stages: Record<string, number> = {};
+                    actor.x = 3.5;
+                    actor.y = 10.5;
+                    npc.x = 20.5;
+                    npc.y = 10.5;
+                    engine.resident(stillNeighbor);
+                    for (const form of C.forms) {
+                      const base = resolveLook(C, form.id, 1, 'work');
+                      const model = createBirdRig(base, C.palette);
+                      stages[form.id] = model.indices.length / 3;
+                      for (const [label, clip, yaw, time, mood, delight, blink] of [
+                        ['idle', 'idle', 0, 0.7, 'off', 0, 0],
+                        ['side', 'idle', Math.PI / 2, 0.7, 'off', 0, 0],
+                        ['back', 'idle', Math.PI, 0.7, 'off', 0, 0],
+                        ['flight', 'fly', 0.65, 1.1, 'work', 0, 0],
+                        ['bank', 'fly', 0.65, 1.1, 'work', 0, 0],
+                        ['glide', 'fly', 0.65, 3.2, 'work', 0, 0],
+                      ] as const) {
+                        engine.companion(skinBird(model, { clip, time, mood, delight, blinkWeight: blink, bank: label === 'bank' ? 0.4 : 0, GAZE }));
+                        const camera = riverCamera(0);
+                        actor.z = clip === 'fly' ? 1.4 : clip === 'land' ? 0.18 : 0.02;
+                        camera.x = actor.x;
+                        camera.y = actor.y;
+                        camera.z = actor.z + 0.55;
+                        camera.yaw = yaw;
+                        camera.pitch = 0.25;
+                        camera.distance = 2.6;
+                        if (!engine.draw(camera, actor, false, 0, npc, 1)) throw Error('draw failed');
+                        captures[form.id + '-' + label] = canvas.toDataURL();
+                      }
+                    }
+                    engine.dispose();
+                    finish({ status: 'portrait', captures, stages });
+                  } else requestAnimationFrame(frame);
+                } catch {'''
+              block=block.replace(', GAZE', ", gazeYaw: label === 'curious' ? 0.28 : 0" if version=='candidate' else '')
+              p.write_text(s.replace(needle,block))
+          PY
+          for version in baseline candidate; do
+            (cd "$version" && npm ci && npm run build)
+          done
+          (cd baseline && npx playwright install --with-deps chromium)
+      - name: Exact product formatter
+        run: |
+          cd candidate
+          npx prettier --write src/lib/game/world-bird-rig.ts src/world/render/motion.ts tests/unit/world-bird-rig.test.ts
+          node --input-type=module <<'JS'
+          import { execFileSync } from 'node:child_process';
+          import { readFileSync } from 'node:fs';
+          const files=execFileSync('git',['diff','--name-only','-z'],{encoding:'utf8'}).split('\0').filter(f=>f!=='src/world/bench/river.ts' && f);
+          for(const file of files) {
+            const content=readFileSync(file,'utf8');
+            for(let i=0;i<content.length;i+=1800) console.log('FMT '+JSON.stringify([file,i,content.slice(i,i+1800)]));
+          }
+          console.log('FMT_END '+files.length);
+          JS
+      - name: Capture 60 actual growth and flight frames
+        run: |
+          set -euo pipefail
+          cat > baseline/stage-compare.mjs <<'JS'
+          import { chromium } from '@playwright/test';
+          import { writeFileSync } from 'node:fs';
+          import { resolve } from 'node:path';
+          import { pathToFileURL } from 'node:url';
+          const browser = await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+          try {
+            for(const version of ['baseline','candidate']){
+              const page=await browser.newPage({viewport:{width:960,height:540},deviceScaleFactor:1});
+              const url=pathToFileURL(resolve(version,'dist/hobong-world.html'));
+              url.searchParams.set('bench','river');
+              url.searchParams.set('portrait','1');
+              url.searchParams.set('quality','balanced');
+              await page.goto(url.href);
+              const result=page.locator('#world-bench-result');
+              await result.filter({hasText:/"status"/}).waitFor({timeout:90000});
+              const data=JSON.parse(await result.textContent());
+              if(data.status!=='portrait'||Object.keys(data.captures).length!==30) throw Error(JSON.stringify({status:data.status,stages:data.stages}));
+              for(const [label,img] of Object.entries(data.captures)){
+                const bytes=Buffer.from(img.split(',')[1],'base64');
+                if(bytes.length<1000) throw Error('empty capture '+label);
+                writeFileSync('results/'+version+'-'+label+'.png',bytes);
+              }
+              writeFileSync('results/'+version+'-manifest.json',JSON.stringify({stages:data.stages,views:Object.keys(data.captures)},null,2));
+              console.log(JSON.stringify({version,stages:data.stages,captures:Object.keys(data.captures).length}));
+              await page.close();
+            }
+          } finally { await browser.close(); }
+          JS
+          node baseline/stage-compare.mjs
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: five-stage-silhouette-flight
+          path: results/
