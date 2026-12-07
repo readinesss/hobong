@@ -304,10 +304,21 @@ export function createBirdRig(look: Look, palette: readonly string[]): BirdRig {
     const axis = unit(chord);
     const start = vertices.length;
     const joint = index(bone);
-    const vertex = (p: V, n: V, tint: number) => {
-      vertices.push({ p, n, c: rgb.map((v) => v * tint) as V, a: joint, b: joint, weight: 0 });
+    // Long phoenix plumes blend the tail base into the individual feather joint.
+    // Existing two-bone skinning gives a flexible shaft without adding joints or triangles.
+    const flexible = stage === 4 && bone.startsWith('tail');
+    const parent = flexible ? index('tail') : joint;
+    const vertex = (p: V, n: V, tint: number, t: number) => {
+      vertices.push({
+        p,
+        n,
+        c: rgb.map((v) => v * tint) as V,
+        a: joint,
+        b: parent,
+        weight: flexible ? 1 - smooth(t) : 0,
+      });
     };
-    vertex(root, axis.map((v) => -v) as V, 0.85);
+    vertex(root, axis.map((v) => -v) as V, 0.85, 0);
     for (const [t, w] of [
       [0.2, 0.75],
       [0.48, 1],
@@ -326,11 +337,11 @@ export function createBirdRig(look: Look, palette: readonly string[]): BirdRig {
         [across.map((v) => -v) as V, 1, 0.87],
       ] as const) {
         const offset = direction.map((v) => v * width * w * thickness) as V;
-        vertex(add(center, offset), direction, tint);
+        vertex(add(center, offset), direction, tint, t);
       }
     }
     const end = vertices.length;
-    vertex(tip, axis, 0.88);
+    vertex(tip, axis, 0.88, 1);
     for (let i = 0; i < 4; i += 1) {
       const next = (i + 1) % 4;
       indices.push(start, start + 1 + next, start + 1 + i);
@@ -1009,9 +1020,20 @@ export function boneTransforms(rig: BirdRig, pose: RigPose): Transform[] {
     const time = airborne ? flightTime : pose.time;
     const a = angles(name, clip, time, rhythm, pose.stridePhase);
     if (name === 'body' && clip === 'walk') a[1] *= rig.motion.walkBounce;
+    if (rig.motion === STAGE_MOTION[4] && /^tail[0-4]$/.test(name)) {
+      // A stronger delayed tip response remains subdued during gliding.
+      a[0] *= airborne ? 2.2 : 1.4;
+      if (clip === 'fly') a[1] += (pose.bank ?? 0) * 0.12;
+    }
     if (name === 'head' && (clip === 'idle' || clip === 'walk')) {
       a[0] *= rig.motion.idleSway;
       a[2] *= rig.motion.idleSway;
+    }
+    // Mature birds lean into forward travel, most strongly while gliding.
+    // Counter-pitch the head to keep the eyes looking ahead, not at the ground.
+    if (clip === 'fly' && rig.motion.flightRate <= 1) {
+      if (name === 'body') a[0] -= 0.2 + rhythm.glide * 0.2;
+      if (name === 'head') a[0] += 0.1 + rhythm.glide * 0.06;
     }
     if (name === 'head') {
       a[0] -= delight * 0.12;
