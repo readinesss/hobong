@@ -64,6 +64,8 @@ it('curiosity is bounded, quiet outside its interval and distinct near a residen
   expect(idleCuriosity(0, 1)).toBe(0);
   expect(idleCuriosity(2.9, 1)).toBeCloseTo(-0.1);
   expect(idleCuriosity(2.9, 5)).toBeCloseTo(0.075);
+  expect(idleCuriosity(2.9, 2)).toBeCloseTo(-0.0125);
+  expect(Math.abs(idleCuriosity(2.9, 1.99) - idleCuriosity(2.9, 2.01))).toBeLessThan(0.006);
   expect(idleCuriosity(13.9, 1)).toBeCloseTo(-0.1);
   expect(idleCuriosity(NaN, 1)).toBe(0);
   expect(idleCuriosity(2.9, -1)).toBe(0);

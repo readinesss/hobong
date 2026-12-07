@@ -63,5 +63,7 @@ export function idleCuriosity(time: number, distance: number) {
   const phase = ((time % 11) + 11) % 11;
   if (phase < 2 || phase > 3.8) return 0;
   const pulse = Math.sin(((phase - 2) / 1.8) * Math.PI);
-  return (distance < 2 ? -0.1 : 0.075) * pulse * pulse;
+  const near = Math.max(0, Math.min(1, (2.5 - distance) / 1));
+  const blend = near * near * (3 - 2 * near);
+  return (0.075 - 0.175 * blend) * pulse * pulse;
 }
