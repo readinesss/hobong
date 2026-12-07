@@ -3,6 +3,7 @@ import { defineConfig } from 'vitest/config';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
 import { viteSingleFile } from 'vite-plugin-singlefile';
 import { compactShaders } from './scripts/shader-compact.ts';
+import { compactSprites } from './scripts/sprite-compact.ts';
 
 const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as {
   version: string;
@@ -18,6 +19,7 @@ export default defineConfig({
   base: './',
   plugins: [
     compactShaders(),
+    compactSprites(),
     svelte(),
     // JS·CSS·폰트를 모두 index.html 하나에 인라인한다(외부 요청 0건, 내부망 반입용).
     viteSingleFile({ removeViteModuleLoader: true }),

@@ -209,6 +209,17 @@ describe('호봉월드 3D 리깅', () => {
     }
   });
 
+  it('uses a stronger forward lean for cruise than for hovering', () => {
+    const rig = createBirdRig(look(forms[4]!), characterRules.palette);
+    const body = JOINTS.indexOf('body');
+    const pose = { clip: 'fly' as const, time: 3 / rig.motion.flightRate };
+    const hover = boneTransforms(rig, { ...pose, forwardFlight: 0 });
+    const cruise = boneTransforms(rig, { ...pose, forwardFlight: 1 });
+    expect(cruise[body]!.r[5]).toBeGreaterThan(0.65);
+    expect(hover[body]!.r[5]).toBeLessThan(0.25);
+    expect(skinBird(rig, { ...pose, forwardFlight: 1 }).every(Number.isFinite)).toBe(true);
+  });
+
   it('leans mature birds forward during flight while keeping their gaze level', () => {
     const body = JOINTS.indexOf('body');
     const head = JOINTS.indexOf('head');

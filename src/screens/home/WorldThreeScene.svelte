@@ -8,6 +8,7 @@
     delightAt,
     idleAttention,
     idleCuriosity,
+    forwardFlightWeight,
     smoothing,
     surfaceHeight,
     travelWeight,
@@ -161,6 +162,7 @@
   let gait: Gait | null = null;
   let plantRig: BirdRig | null = null;
   let bank = 0;
+  let forwardFlight = 0;
   let gazeYaw = 0;
   let gazePitch = 0;
   let stridePhase = 0;
@@ -356,6 +358,7 @@
         gait = null;
         stridePhase = 0;
         bank = 0;
+        forwardFlight = 0;
       }
       const x = displayed.x + dx * weight;
       const y = displayed.y + dy * weight;
@@ -363,8 +366,12 @@
         stridePhase =
           (stridePhase + Math.hypot(x - displayed.x, y - displayed.y) * 16) % (2 * Math.PI);
       }
+      const travel = Math.hypot(x - displayed.x, y - displayed.y);
       displayed = { x, y };
-      height += (targetHeight - height) * t;
+      const lift = (targetHeight - height) * t;
+      height += lift;
+      const forward = inFlight && !reduced ? forwardFlightWeight(travel, lift, dt) : 0;
+      forwardFlight += (forward - forwardFlight) * t;
       cameraYaw = angleStep(cameraYaw, wanted, t);
       cameraPitch += (pitch - cameraPitch) * t;
       const oldHeading = heading;
@@ -386,7 +393,7 @@
         ? height < targetHeight - 0.35
           ? 'takeoff'
           : 'fly'
-        : height > 0.28
+        : height > ground + 0.15
           ? 'land'
           : isResting
             ? 'rest'
@@ -453,6 +460,7 @@
           blinkWeight: look.canBlink && !reduced ? blinkWeight(time) : 0,
           feet,
           bank,
+          forwardFlight,
           mood,
           delight: reduced ? (pleased ? 1 : 0) : delight,
           stridePhase,

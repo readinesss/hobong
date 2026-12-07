@@ -67,3 +67,10 @@ export function idleCuriosity(time: number, distance: number) {
   const blend = near * near * (3 - 2 * near);
   return (0.075 - 0.175 * blend) * pulse * pulse;
 }
+
+/** Render-only cruise weight based on actual motion, not keys or animation time. */
+export function forwardFlightWeight(travel: number, lift: number, dt: number) {
+  if (![travel, lift, dt].every(Number.isFinite) || travel <= 0 || dt <= 0) return 0;
+  const speed = Math.max(0, Math.min(1, (travel / dt - 0.15) / 1.35));
+  return speed * speed * (3 - 2 * speed) * (travel / (travel + Math.abs(lift)));
+}
