@@ -50,7 +50,14 @@ export function landmarkMesh(season: Season): Mesh {
     const rgb = colorOf(hex).map((value) => value * shade);
     for (const p of [a, b, c]) out.push(...p, ...rgb);
   }
-  function pavilion(x: number, y: number, roof: string, trim: string, floor: string) {
+  function pavilion(
+    x: number,
+    y: number,
+    roof: string,
+    trim: string,
+    floor: string,
+    height: number,
+  ) {
     box(x + 0.08, y + 0.08, 0, 0.84, 0.84, 0.035, floor);
     for (const dx of [0.13, 0.79]) {
       for (const dy of [0.13, 0.79]) {
@@ -68,20 +75,21 @@ export function landmarkMesh(season: Season): Mesh {
       const a = points[i]!;
       const b = points[(i + 1) % 4]!;
       const middle: V = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, 1.47];
-      const peak: V = [x + 0.5, y + 0.5, 2.08];
+      const peak: V = [x + 0.5, y + 0.5, height];
       const shade = [0.85, 0.74, 1, 0.93][i]!;
       tri(a, middle, peak, roof, shade);
       tri(middle, b, peak, roof, shade);
       tri(a, [a[0], a[1], 1.45], middle, trim, shade);
       tri(middle, [b[0], b[1], 1.45], b, trim, shade);
     }
-    box(x + 0.46, y + 0.46, 2.06, 0.08, 0.08, 0.11, trim);
+    box(x + 0.46, y + 0.46, height - 0.02, 0.08, 0.08, 0.11, trim);
     // Hanging lanterns leave the center of the walkable tile clear.
     box(x + 0.14, y + 0.14, 1.3, 0.1, 0.1, 0.16, '#ffe2a0');
     box(x + 0.76, y + 0.76, 1.3, 0.1, 0.1, 0.16, '#ffe2a0');
   }
-  pavilion(20, 12, season === 'winter' ? '#dce8ec' : '#7682a3', '#595d78', '#b8b4d2');
-  pavilion(13, 8, season === 'winter' ? '#e1e9e8' : '#bc8b53', '#9d6742', '#c8b39b');
+  // Distinct roof silhouettes keep navigation cues readable even in winter.
+  pavilion(20, 12, season === 'winter' ? '#dce8ec' : '#7682a3', '#595d78', '#b8b4d2', 1.9);
+  pavilion(13, 8, season === 'winter' ? '#e1e9e8' : '#bc8b53', '#9d6742', '#c8b39b', 2.45);
   // A tall forest canopy, away from the center where the companion stands.
   box(4.08, 13.08, 0, 0.16, 0.16, 1.35, '#815c41');
   const foliage = season === 'winter' ? '#c4dcd6' : season === 'autumn' ? '#c18d50' : '#689a62';

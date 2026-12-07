@@ -9,6 +9,7 @@ import {
   flightRhythm,
   JOINTS,
   skinBird,
+  tailMotion,
   type Clip,
 } from '../../src/lib/game/world-bird-rig.ts';
 
@@ -74,6 +75,22 @@ describe('호봉월드 3D 리깅', () => {
     const rig = createBirdRig(look(forms[3]!), characterRules.palette);
     for (const time of [0, 0.6, 2.1, 3, 4.6]) {
       expect(skinBird(rig, { clip: 'fly', time }).every(Number.isFinite)).toBe(true);
+    }
+  });
+
+  it('damps tail flutter in glide and fans feathers during landing', () => {
+    const flap = tailMotion(0, 'fly', 1);
+    const glide = tailMotion(0, 'fly', 0.12);
+    const land = tailMotion(0, 'land', 1);
+    expect(flap.pitch).toBeCloseTo(0.15 + Math.sin(-0.65) * 0.12);
+    expect(glide.flutter).toBeLessThan(flap.flutter);
+    expect(glide.fan).toBeGreaterThan(flap.fan);
+    expect(land.fan).toBeGreaterThan(glide.fan);
+    expect(tailMotion(NaN, 'fly', NaN)).toEqual(flap);
+    const rig = createBirdRig(look(forms[3]!), characterRules.palette);
+    const pose = { clip: 'land' as const, previous: 'fly' as const, time: 3 };
+    for (const blend of [0, 0.25, 0.5, 0.75, 1]) {
+      expect(skinBird(rig, { ...pose, blend }).every(Number.isFinite)).toBe(true);
     }
   });
 
