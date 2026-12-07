@@ -13,8 +13,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { label: settings-only, sha: '237e25db6fcde36468aeaee624b8169fd1b5579d' }
-          - { label: candidate, sha: '4dfcc0ecb51986dca2aa6bb549813fa0a3708e8e' }
+          - { label: old-app-new-browser, sha: '236d989fd16bd8f0970e3f40096f3e1418e7ab28' }
+          - { label: new-app-old-browser, sha: '96098165f3c302c5d847788c48c856a3bdecc3ec' }
     steps:
       - uses: actions/checkout@v7
         with:
