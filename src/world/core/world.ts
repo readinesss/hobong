@@ -30,7 +30,16 @@ export const WORLD_MAP: readonly string[] = Array.from({ length: WORLD_HEIGHT },
     if (x === 39 && y < 24) return [3, 10, 19].includes(y) ? '=' : '#';
     if (y === 23 && x < 40) return [4, 28, 36].includes(x) ? '=' : '#';
     if (x >= 40 || y >= 24) {
-      if (x === 4 || x === 28 || x === 36 || x === 43 || y === 3 || y === 10 || y === 19 || y === 27)
+      if (
+        x === 4 ||
+        x === 28 ||
+        x === 36 ||
+        x === 43 ||
+        y === 3 ||
+        y === 10 ||
+        y === 19 ||
+        y === 27
+      )
         return '=';
       if (((x - 43) / 3) ** 2 + ((y - 24) / 2) ** 2 < 1) return '~';
       return (x * 13 + y * 17 + x * y * 3) % 31 < 3 ? '#' : '.';
