@@ -20,11 +20,9 @@ function fixture(fail = false) {
     vertexAttribPointer: vi.fn(),
   };
   const buffers = [{}, {}] as WebGLBuffer[];
-  const specs = buffers.map((buffer) => ({
-    buffer,
-    stride: 24,
-    attributes: [[0, 0], [1, 12]] as [number, number][],
-  }));
+  const attributes: [number, number][] = [];
+  attributes.push([0, 0], [1, 12]);
+  const specs = buffers.map((buffer) => ({ buffer, stride: 24, attributes }));
   const context = gl as unknown as WebGLRenderingContext;
   return { gl, context, ext, specs, buffers, first, second };
 }
