@@ -1,3 +1,4 @@
+import { expeditionFloor, outsideVillage, siteNear, villageFlightFloor, type LandingSite } from './landing-sites.ts';
 import {
   WORLD_MAP,
   WORLD_WIDTH,
@@ -10,7 +11,7 @@ import {
 import { groundClear, rotateStick, stickVector } from './world-analog.ts';
 import { screenVector } from './world-controls.ts';
 
-export type AirState = Point & { altitude: number; lastLand: Point; vx?: number; vy?: number };
+export type AirState = Point & { altitude: number; lastLand: Point; vx?: number; vy?: number; expedition?: boolean };
 export const AIR_SPEED = 3.6;
 export const MAX_ALTITUDE = 80;
 export const MIN_ALTITUDE = 1.2;
@@ -42,21 +43,18 @@ export function airAdvance(
   const { x: dx, y: dy } = screenVector(directions, angle);
   const length = Math.hypot(dx, dy) || 1;
   const scale = (seconds * AIR_SPEED) / length;
-  const tileBefore = airTile(state);
   const requested = nextAltitude(state, rise, seconds);
-  const altitude =
-    WORLD_MAP[tileBefore.y]?.[tileBefore.x] === '#'
-      ? Math.max(CANOPY_CLEARANCE, requested)
-      : requested;
+  const altitude = Math.max(flightFloor(state, !!state.expedition), requested);
   let x = state.x;
   let y = state.y;
-  if (airPassable({ x: x + dx * scale, y }, altitude)) x += dx * scale;
-  if (airPassable({ x, y: y + dy * scale }, altitude)) y += dy * scale;
+  if (airPassable({ x: x + dx * scale, y }, altitude, state.expedition)) x += dx * scale;
+  if (airPassable({ x, y: y + dy * scale }, altitude, state.expedition)) y += dy * scale;
   const tile = airTile({ x, y });
   return {
     x,
     y,
     altitude,
+    ...(state.expedition ? { expedition: true } : {}),
     // An immediate altitude-only action must not cancel the existing cruise velocity.
     ...(directions.length === 0 && (state.vx !== undefined || state.vy !== undefined)
       ? { vx: state.vx, vy: state.vy }
@@ -65,11 +63,17 @@ export function airAdvance(
   };
 }
 export const CANOPY_CLEARANCE = 2.8;
-export function airPassable(point: Point, altitude: number): boolean {
+export function flightFloor(point: Point, expedition = false) {
+  return expedition && outsideVillage(point) ? expeditionFloor(point) : villageFlightFloor(point);
+}
+export function airPassable(point: Point, altitude: number, expedition = false): boolean {
   const { x, y } = airTile(point);
+  if (![point.x, point.y, altitude].every(Number.isFinite)) return false;
+  if (expedition && outsideVillage(point)) {
+    return point.x >= -42 && point.y >= -42 && point.x < WORLD_WIDTH + 42 && point.y < WORLD_HEIGHT + 42 && altitude >= expeditionFloor(point);
+  }
   if (x <= 0 || y <= 0 || x >= WORLD_WIDTH - 1 || y >= WORLD_HEIGHT - 1) return false;
-  const cell = WORLD_MAP[y]?.[x];
-  return cell !== undefined && (cell !== '#' || altitude >= CANOPY_CLEARANCE);
+  return WORLD_MAP[y]?.[x] !== undefined && altitude >= villageFlightFloor(point);
 }
 export function airLand(state: AirState): Point {
   const tile = airTile(state);
@@ -102,16 +106,12 @@ function airCruiseVector(state: AirState, input: Point, dt: number, rise: number
   if (Math.abs(vx) < 0.035) vx = 0;
   if (Math.abs(vy) < 0.035) vy = 0;
   const requestedAltitude = nextAltitude(state, rise, seconds);
-  const current = airTile(state);
-  const altitude =
-    WORLD_MAP[current.y]?.[current.x] === '#'
-      ? Math.max(CANOPY_CLEARANCE, requestedAltitude)
-      : requestedAltitude;
+  const altitude = Math.max(flightFloor(state, !!state.expedition), requestedAltitude);
   let x = state.x;
   let y = state.y;
-  if (airPassable({ x: x + vx * seconds, y }, altitude)) x += vx * seconds;
+  if (airPassable({ x: x + vx * seconds, y }, altitude, state.expedition)) x += vx * seconds;
   else vx = 0;
-  if (airPassable({ x, y: y + vy * seconds }, altitude)) y += vy * seconds;
+  if (airPassable({ x, y: y + vy * seconds }, altitude, state.expedition)) y += vy * seconds;
   else vy = 0;
   const tile = airTile({ x, y });
   return {
@@ -120,6 +120,7 @@ function airCruiseVector(state: AirState, input: Point, dt: number, rise: number
     vx,
     vy,
     altitude,
+    ...(state.expedition ? { expedition: true } : {}),
     lastLand: walkable(tile) ? tile : state.lastLand,
   };
 }
@@ -129,6 +130,7 @@ export interface LandingPlan {
   target: Point;
   floor: number;
   seconds: number;
+  site?: LandingSite;
 }
 
 function landingFloor(p: Point) {
@@ -140,7 +142,7 @@ function landingFloor(p: Point) {
 export function planLanding(air: AirState, direction: Point): LandingPlan | null {
   if (![air.x, air.y, air.altitude, direction.x, direction.y].every(Number.isFinite)) return null;
   const speed = Math.hypot(air.vx ?? 0, air.vy ?? 0);
-  const course = speed > 0.2 ? Math.atan2(air.vy!, air.vx!) : Math.atan2(direction.y, direction.x);
+  const course = speed > 0.2 ? Math.atan2(air.vy ?? 0, air.vx ?? 0) : Math.atan2(direction.y, direction.x);
   const reach = Math.min(13, Math.max(2, air.altitude * 0.35 + speed * 0.45));
   const candidates: Point[] = [];
   for (const turn of [0, 0.4, -0.4, 0.8, -0.8, 1.57, -1.57, Math.PI]) {
@@ -163,12 +165,12 @@ export function planLanding(air: AirState, direction: Point): LandingPlan | null
       const t = i / steps;
       const p = { x: air.x + (target.x - air.x) * t, y: air.y + (target.y - air.y) * t };
       const z = air.altitude + (floor - air.altitude) * t;
-      if (!airPassable(p, z)) {
+      if (i < steps && z >= MIN_ALTITUDE && !airPassable(p, z, air.expedition)) {
         clear = false;
         break;
       }
       // The last part of the approach must stay above a walkable footprint.
-      if (z < 0.5 && !groundClear(p)) {
+      if (z < MIN_ALTITUDE && (!groundClear(p) || villageFlightFloor(p) > MIN_ALTITUDE)) {
         clear = false;
         break;
       }
@@ -183,6 +185,15 @@ export function planLanding(air: AirState, direction: Point): LandingPlan | null
     }
   }
   return null;
+}
+
+/** A separate elevated support approach only when directly above a clear landing site. */
+export function planElevatedLanding(air: AirState): LandingPlan | null {
+  const site = siteNear(air, air.altitude, !!air.expedition);
+  if (!site || air.altitude < flightFloor(air, !!air.expedition) - 0.001) return null;
+  if (Math.hypot(air.vx ?? 0, air.vy ?? 0) > 1.2) return null;
+  const target = { x: site.x, y: site.y };
+  return { start: { ...air }, target, floor: site.top + 0.02, seconds: Math.max(0.8, (air.altitude-site.top)*0.4), site };
 }
 
 /** Continuous descent and horizontal braking; zero velocity at touchdown. */

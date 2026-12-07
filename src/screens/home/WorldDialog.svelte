@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount, type Snippet } from 'svelte';
+  import { MOUNTAIN_SITES, siteNear, type LandingSite } from '../../world/core/landing-sites.ts';
   import {
     readLocalWeather,
     weatherKind,
@@ -50,6 +51,8 @@
     flightPitchRate,
     MIN_ALTITUDE,
     planLanding,
+    planElevatedLanding,
+    flightFloor,
     sampleLanding,
     stepJump,
     type AirState,
@@ -353,7 +356,7 @@
       });
   }
   function toggleRoom() {
-    if (!indoors && (flight || place?.id !== 'home' || !voxel)) return;
+    if (!indoors && (support || flight || place?.id !== 'home' || !voxel)) return;
     indoors = !indoors;
     target = null;
     automatic = false;
@@ -365,6 +368,9 @@
   let flight = $state<Flight | null>(null);
   let air = $state<AirState | null>(null);
   let approach = $state<LandingPlan | null>(null);
+  let support = $state<LandingSite | null>(null);
+  let expedition = $state(false);
+  const nearbySite = $derived(air ? siteNear(air, air.altitude, !!air.expedition) : undefined);
   let approachElapsed = 0;
   let altitudeGoal = $state<number | null>(null);
   let lastLandingTry = -Infinity;
@@ -437,7 +443,7 @@
       !placeAt(point),
   );
   let message = $state('바람의 둥지에 도착했어요. 함께 산책해요!');
-  const place = $derived(placeAt(point));
+  const place = $derived(support ? undefined : placeAt(point));
   const cameraX = $derived(cameraOffset(point.x, WORLD_WIDTH, zoom));
   const cameraY = $derived(cameraOffset(point.y, WORLD_HEIGHT, zoom));
   const actionLabel = $derived(
@@ -527,6 +533,7 @@
           jumpHeight = next.height;
           jumpVelocity = next.velocity;
         }
+        if (support && !air) return;
         if (approach) {
           approachElapsed += TICK_SECONDS;
           const sample = sampleLanding(approach, approachElapsed);
@@ -674,7 +681,8 @@
     return flightPitchRate(pitchOffset, moving);
   }
   function checkAutoLanding(climb: number, now: number) {
-    if (air && climb < 0 && air.altitude <= MIN_ALTITUDE + 0.01 && now - lastLandingTry > 500) {
+    if (air && climb < 0 && air.altitude <= flightFloor(air, !!air.expedition) + 0.01 && now - lastLandingTry > 500) {
+      if (!nearbySite && air.altitude > MIN_ALTITUDE + 0.01) return;
       lastLandingTry = now;
       finishFlight();
     }
@@ -701,6 +709,7 @@
     }
   }
   function continuousWalk(directions: readonly Direction[]) {
+    if (support) { message = '비행으로 다시 출발해요.'; return; }
     automatic = false;
     target = null;
     preciseTarget = null;
@@ -753,7 +762,7 @@
     applyGround(next);
   }
   function moveHeld(directions: readonly Direction[]) {
-    if (indoors) return;
+    if (indoors || support) return;
     if (voxel && !flight) {
       continuousWalk(directions);
       return;
@@ -817,19 +826,20 @@
   }
 
   function completeLanding(state: AirState) {
-    point = airTile(state);
+    support = approach?.site ?? null;
+    point = support?.kind === 'mountain' ? state.lastLand : airTile(state);
     groundPosition = { x: state.x, y: state.y };
     approach = null;
     air = null;
     flight = null;
     pitchOffset = Math.max(-0.46, pitchOffset);
     clearInput();
-    message = '안전한 땅에 내려왔어요.';
+    message = support ? support.name + '에 내려앉았어요.' : '안전한 땅에 내려왔어요.';
   }
   function finishFlight() {
     if (!flight || approach) return;
     if (air) {
-      const plan = planLanding(air, flightDirection);
+      const plan = planElevatedLanding(air) ?? planLanding(air, flightDirection);
       if (!plan) {
         altitudeGoal = null;
         message = '안전하게 내릴 곳을 찾지 못했어요. 열린 지면으로 이동해 주세요.';
@@ -850,6 +860,10 @@
   }
   function jump() {
     if (indoors || !voxel || flight || menuOpen || bagOpen) return;
+    if (support) {
+      toggleFlight(true);
+      return;
+    }
     const now = performance.now();
     if (now - lastJump <= 320) {
       lastJump = -Infinity;
@@ -864,6 +878,7 @@
   }
   function toggleFlight(free = false) {
     if (indoors) return;
+    if (support) free = true;
     automatic = false;
     target = null;
     resting = false;
@@ -876,7 +891,9 @@
       flight = takeOff(point, free);
       if (flight) {
         if (free) {
-          air = airStart(groundPosition ?? point);
+          const start = airStart(groundPosition ?? point);
+          air = { ...start, lastLand: point, altitude: support ? support.top + 1.7 : start.altitude, ...(expedition ? { expedition: true } : {}) };
+          support = null;
           flightDirection = screenVector(['up'], inputAngle());
         }
         message = free ? '자유 비행을 시작해요. 원할 때 착지해요.' : '이륙! 다섯 칸을 활공해요.';
@@ -886,7 +903,7 @@
   async function activity(action: WorldActivity, line: string) {
     automatic = false;
     target = null;
-    if (flight) return;
+    if (flight || support) return;
     if (
       await commit({
         kind: 'edit',
@@ -896,7 +913,7 @@
       message = line;
   }
   async function collectAdventure(id: string, trace: number[]) {
-    if (flight || indoors || !place) return false;
+    if (support || flight || indoors || !place) return false;
     const location = place.id;
     let found = false;
     const saved = await commit({
@@ -952,6 +969,7 @@
     }
     automatic = false;
     target = null;
+    if (support) { pet(); return; }
     if (flight) {
       finishFlight();
       return;
@@ -1206,6 +1224,8 @@
     target = null;
     groundPosition = null;
     point = { ...SPAWN };
+    support = null;
+    expedition = false;
     flight = null;
     air = null;
     approach = null;
@@ -1236,8 +1256,10 @@
       data-world-y={point.y}
       data-flight={flight !== null}
       data-landing={approach !== null}
+      data-support={support?.id ?? 'ground'}
+      data-expedition={expedition}
       data-jump-height={jumpHeight}
-      data-altitude={air?.altitude ?? 0}
+      data-altitude={air?.altitude ?? support?.top ?? 0}
       data-season={season}
       data-voxel={voxel}
       data-indoors={indoors}
@@ -1266,6 +1288,7 @@
           point={air ?? groundPosition ?? point}
           altitude={air?.altitude ?? 1.7}
           {jumpHeight}
+          {support}
           {residentPoint}
           residentResting={residentActivity === '강가에서 휴식'}
           residentEngaged={resident && flight === null}
@@ -1363,8 +1386,12 @@
           {indoors ? '우리 집 안' : (place?.name ?? '바람의 마을')}
         </span>
         <span class="scene-mode">
-          {flight ? '비행 중' : resting ? '휴식 중' : '탐험 중'}
-          {air ? ' · ' + air.altitude.toFixed(1) + 'm' : ''}
+          {support ? support.name + ' 휴식' : flight ? '비행 중' : resting ? '휴식 중' : '탐험 중'}
+          {air ? ' · ' + air.altitude.toFixed(1) + 'm' : support ? ' · ' + support.top.toFixed(1) + 'm' : ''}
+          {#if air && expedition}
+            {@const ridge = MOUNTAIN_SITES.reduce((a,b) => Math.hypot(a.x-air!.x,a.y-air!.y) <= Math.hypot(b.x-air!.x,b.y-air!.y) ? a : b)}
+            <small>{ridge.name} · {Math.round(Math.hypot(ridge.x-air.x,ridge.y-air.y))}m · x {ridge.x.toFixed(1)} / y {ridge.y.toFixed(1)}</small>
+          {/if}
         </span>
       </span>
       {#if !indoors}
@@ -1470,6 +1497,8 @@
       >
         {approach ? '착륙 중' : flight ? '착지 (F)' : '비행 (F)'}
       </button>
+      {#if nearbySite && !approach}<button type="button" class="game-chip" onclick={finishFlight}>{nearbySite.name}에 착지</button>{/if}
+      {#if air && !expedition && !approach}<button type="button" class="game-chip" onclick={() => { expedition = true; if (air) air = { ...air, expedition: true }; message = '동쪽과 서쪽 산마루까지 비행할 수 있어요.'; }}>산악 탐험</button>{/if}
       <button type="button" class="game-action action-main" onclick={interact}>
         {approach ? '활공 착륙 중' : flight ? '내려가기' : '교감 (E)'}
       </button>
@@ -1626,6 +1655,7 @@
             clearInput();
             renderedAngle = cameraAngle(0);
             renderedCamera = null;
+            if (support || expedition) home();
             voxel = !voxel;
             groundPosition = null;
             preciseTarget = null;
