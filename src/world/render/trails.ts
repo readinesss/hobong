@@ -31,14 +31,18 @@ export class WorldTrails {
 
   fly(position: Vec, heading: number, time: number) {
     if (this.lastCloud) {
-      const d = Math.hypot(...position.map((v, i) => v - this.lastCloud![i]!));
+      const d = Math.hypot(
+        position[0] - this.lastCloud[0],
+        position[1] - this.lastCloud[1],
+        position[2] - this.lastCloud[2],
+      );
       if (d < 0.22) return;
       if (d > 3) {
-        this.lastCloud = position;
+        this.lastCloud = [...position];
         return;
       }
     }
-    this.lastCloud = position;
+    this.lastCloud = [...position];
     this.clouds.push({ position: [...position], heading, time });
     if (this.clouds.length > 48) this.clouds.shift();
   }
