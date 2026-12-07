@@ -6,6 +6,7 @@
     weatherNames,
     type LocalWeather,
   } from '../../world/render/weather.ts';
+  import { realSky, seasonAt } from '../../world/render/celestial.ts';
   import { createFixedLoop, TICK_SECONDS } from '../../world/core/loop.ts';
   import { stepGround, stepAir } from '../../world/core/actions.ts';
   import { createClimbInput, createDirectionInput } from '../../world/core/input.ts';
@@ -134,7 +135,13 @@
   }
   let affection = $state(0);
   let affectionTimer: ReturnType<typeof setTimeout> | undefined;
-  let night = $state(false);
+  let nowUtc = $state(Date.now());
+  let previewNight = $state<boolean | null>(null);
+  let manualSeason = $state(false);
+  const celestial = $derived(
+    previewNight === null ? realSky(nowUtc, weather?.latitude, weather?.longitude) : null,
+  );
+  const night = $derived(previewNight ?? (celestial?.daylight ?? 1) < 0.3);
   let liveWeather = $state(false);
   let weather = $state<LocalWeather | null>(null);
   let weatherLoading = $state(false);
@@ -378,7 +385,7 @@
   const movementLoop = createFixedLoop();
   const climbInput = createClimbInput();
   const living = $derived(snapshot.data?.life ?? null);
-  let season = $state<Season>('spring');
+  let season = $state<Season>(seasonAt(Date.now()));
   let zoom = $state(1.5);
   let mapButton = $state<HTMLButtonElement>();
   let target = $state<Point | null>(null);
@@ -460,13 +467,21 @@
 
   onMount(() => {
     liveWeather = document.documentElement.dataset.liveWeather === 'true';
+    const clock = window.setInterval(() => {
+      if (document.hidden) return;
+      nowUtc = Date.now();
+      if (!manualSeason) season = seasonAt(nowUtc, weather?.longitude, weather?.latitude);
+    }, 30000);
     function weatherResult(event: Event) {
       const next = readLocalWeather((event as CustomEvent<unknown>).detail);
       weatherLoading = false;
       weatherError = !next;
       weather = next;
       weatherEnabled = true;
-      if (next) night = !next.isDay;
+      if (next) {
+        previewNight = null;
+        if (!manualSeason) season = seasonAt(nowUtc, next.longitude, next.latitude);
+      }
     }
     window.addEventListener('hobong-weather-data', weatherResult);
     window.dispatchEvent(new CustomEvent('hobong-weather-active', { detail: true }));
@@ -619,6 +634,7 @@
       if (document.fullscreenElement === worldElement)
         void document.exitFullscreen().catch(() => {});
       ambience.dispose();
+      window.clearInterval(clock);
       window.clearInterval(flightTimer);
       window.clearInterval(residentTimer);
       window.clearInterval(timer);
@@ -1275,6 +1291,8 @@
           {season}
           {living}
           {night}
+          {celestial}
+          {weather}
           flying={flight !== null}
           {resting}
           {yaw}
@@ -1350,7 +1368,7 @@
           </span>
         {/key}
       {/if}
-      {#if weather && !indoors}
+      {#if weather && !indoors && !voxel}
         <span
           class="weather-veil"
           data-weather={weatherType}
@@ -1431,7 +1449,9 @@
           <button type="button" class="game-chip" onclick={disableWeather}>연동 끄기</button>
         {/if}
       {:else}
-        <small>월드 날씨 · {night ? '밤' : '맑음'} (오프라인)</small>
+        <small>
+          {previewNight === null ? '실제 시간 · 서울 기준' : '풍경 미리보기'} · {night ? '밤' : '낮'}
+        </small>
       {/if}
     </div>
     <button
@@ -1541,10 +1561,22 @@
             type="button"
             class="btn"
             aria-pressed={night}
-            disabled={weather !== null}
-            onclick={() => (night = !night)}
+            onclick={() => (previewNight = !night)}
           >
             {night ? '낮 풍경 보기' : '밤 풍경 보기'}
+          </button>
+          <button
+            type="button"
+            class="btn"
+            aria-pressed={previewNight === null && !manualSeason}
+            onclick={() => {
+              previewNight = null;
+              manualSeason = false;
+              nowUtc = Date.now();
+              season = seasonAt(nowUtc, weather?.longitude, weather?.latitude);
+            }}
+          >
+            실제 시간·계절 연동
           </button>
         </div>
       </div>
@@ -1687,7 +1719,7 @@
         </button>
         <label class="row">
           계절
-          <select class="input" bind:value={season}>
+          <select class="input" bind:value={season} onchange={() => (manualSeason = true)}>
             {#each SEASONS as item (item)}
               <option value={item}>{seasonNames[item]}</option>
             {/each}
