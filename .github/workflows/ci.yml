@@ -13,7 +13,7 @@ jobs:
       matrix:
         include:
           - {label: before, sha: 'd33952114fd8ec82231ffc00ba7617404dd63953'}
-          - {label: after, sha: '60390c6a0ef207e0f4fc4514794d184d757db072'}
+          - {label: after, sha: '2e980dddb9899f0e9774c20545a3a983aa836b74'}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -73,6 +73,7 @@ jobs:
                 const canvas=page.locator('canvas');
                 await expect(canvas).toHaveAttribute('data-renderer','webgl',{timeout:30000});
                 await expect(canvas).toHaveAttribute('data-foot-contact','1.000',{timeout:30000});
+                await expect.poll(async()=>Math.abs(Number(await canvas.getAttribute('data-render-clearance'))-0.02),{timeout:45000}).toBeLessThan(0.035);
                 await expect(canvas).toHaveAttribute('data-foot-error',/^\d+\.\d{3}$/);
                 const result={site,form,variant:process.env.VARIANT,contact:await canvas.getAttribute('data-foot-contact'),footError:Number(await canvas.getAttribute('data-foot-error')),clearance:Number(await canvas.getAttribute('data-render-clearance')),errors};
                 await page.screenshot({path:'evidence/site-'+site+'-form-'+form+'.png'});
