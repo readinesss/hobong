@@ -6,7 +6,12 @@ import { compactSprites } from './scripts/sprite-compact.ts';
 
 export default defineConfig({
   base: './',
-  plugins: [compactShaders(), compactSprites(), svelte(), viteSingleFile({ removeViteModuleLoader: true })],
+  plugins: [
+    compactShaders(),
+    compactSprites(),
+    svelte(),
+    viteSingleFile({ removeViteModuleLoader: true }),
+  ],
   build: {
     outDir: 'dist-world',
     emptyOutDir: true,
