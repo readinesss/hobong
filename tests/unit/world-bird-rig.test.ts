@@ -209,6 +209,23 @@ describe('호봉월드 3D 리깅', () => {
     }
   });
 
+  it('leans mature birds forward during flight while keeping their gaze level', () => {
+    const body = JOINTS.indexOf('body');
+    const head = JOINTS.indexOf('head');
+    for (const form of forms.slice(3)) {
+      const rig = createBirdRig(look(form), characterRules.palette);
+      const flap = boneTransforms(rig, { clip: 'fly', time: 0.6 / rig.motion.flightRate });
+      const glide = boneTransforms(rig, { clip: 'fly', time: 3 / rig.motion.flightRate });
+      expect(flap[body]!.r[5]).toBeGreaterThan(0.3);
+      expect(glide[body]!.r[5]).toBeGreaterThan(flap[body]!.r[5]);
+      expect(glide[head]!.r[5]).toBeLessThan(glide[body]!.r[5]);
+      expect(boneTransforms(rig, { clip: 'idle', time: 0 })[body]!.r[5]).toBeCloseTo(0);
+    }
+    const chick = createBirdRig(look(forms[1]!), characterRules.palette);
+    const flap = boneTransforms(chick, { clip: 'fly', time: 0.6 / chick.motion.flightRate });
+    expect(flap[body]!.r[5]).toBeLessThan(0.3);
+  });
+
   it('blends phoenix feather roots and tips without extra joints or rigid shafts', () => {
     const rig = createBirdRig(look(forms[4]!), characterRules.palette);
     const tail = JOINTS.indexOf('tail');

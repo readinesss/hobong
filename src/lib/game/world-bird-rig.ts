@@ -1029,6 +1029,12 @@ export function boneTransforms(rig: BirdRig, pose: RigPose): Transform[] {
       a[0] *= rig.motion.idleSway;
       a[2] *= rig.motion.idleSway;
     }
+    // Mature birds lean into forward travel, most strongly while gliding.
+    // Counter-pitch the head to keep the eyes looking ahead, not at the ground.
+    if (clip === 'fly' && rig.motion.flightRate <= 1) {
+      if (name === 'body') a[0] -= 0.2 + rhythm.glide * 0.2;
+      if (name === 'head') a[0] += 0.1 + rhythm.glide * 0.06;
+    }
     if (name === 'head') {
       a[0] -= delight * 0.12;
       if (clip === 'idle' && pose.mood !== 'sleep') {
