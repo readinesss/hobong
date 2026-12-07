@@ -127,9 +127,9 @@ void main() {
   }
   // World-space fine vegetation and soil shading, not screen-space noise.
   if (uQuality > 0.5 && vDepth < 16.0 && uActor < 0.5 && vWorld.z > -0.045 && vWorld.z < 0.025 && vColor.g > vColor.r * 1.06 && vColor.g > vColor.b * 1.1) {
-    float blades = sin(vWorld.x*49.0 + sin(vWorld.y*13.0)) * cos(vWorld.y*37.0);
-    float patch = sin(vWorld.x*2.3 + vWorld.y*1.7)*sin(vWorld.y*2.9);
-    float detail = (0.035*blades + 0.055*patch) * (1.0-smoothstep(6.0,16.0,vDepth));
+    float blades = sin(vWorld.x*31.0 + vWorld.y*17.0 + sin(vWorld.y*13.0)) * cos(vWorld.y*23.0-vWorld.x*11.0);
+    float patch = sin(vWorld.x*2.3 + vWorld.y*1.7)*sin(vWorld.y*2.9+vWorld.x*0.7);
+    float detail = (0.018*blades + 0.038*patch) * (1.0-smoothstep(6.0,16.0,vDepth));
     warm *= 1.0 + detail;
   }
   // Mountain mineral colors are baked into the continuous terrain vertices.
