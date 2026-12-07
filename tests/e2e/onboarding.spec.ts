@@ -87,21 +87,50 @@ test.describe('첫 화면과 입력 폼', () => {
     await expect(later).toHaveCount(0);
   });
 
-  test('"새로 시작"과 "패키지로 이어하기"가 나란히 있다', async ({ page }) => {
+  test('첫 화면의 세 유형은 동등한 선택지다', async ({ page }) => {
     await openApp(page);
-    const start = page.getByRole('button', { name: '새로 시작' });
+    const options = page.getByRole('region', { name: '어떤 유형으로 시작할까요?' });
+    const choices = options.getByRole('button');
+    await expect(choices).toHaveCount(3);
+    const names = ['공무원으로 새로 시작', '공무직으로 시작', '인턴으로 시작'];
+    const boxes = [];
+    for (const name of names) {
+      const choice = options.getByRole('button', { name, exact: true });
+      await expect(choice).toBeVisible();
+      await expect(choice).toBeEnabled();
+      await expect(choice).not.toHaveClass(/primary/);
+      await expect(choice).not.toHaveAttribute('aria-pressed', 'true');
+      const box = await choice.boundingBox();
+      expect(box).not.toBeNull();
+      boxes.push(box!);
+    }
+    for (const box of boxes) {
+      expect(Math.abs(box.width - boxes[0]!.width)).toBeLessThan(2);
+      expect(Math.abs(box.height - boxes[0]!.height)).toBeLessThan(2);
+    }
     const load = page.getByRole('button', { name: '패키지로 이어하기', exact: true });
-    // 예전 이름의 버튼은 없다
+    await expect(load).toBeVisible();
+    await expect(options.getByRole('button', { name: '패키지로 이어하기' })).toHaveCount(0);
     await expect(page.getByRole('button', { name: '데이터 불러오기' })).toHaveCount(0);
     await expect(page.getByText('받아 둔 임용정보 패키지가 있으면')).toBeVisible();
-    await expect(start).toBeVisible();
-    await expect(load).toBeVisible();
-    const a = await start.boundingBox();
-    const b = await load.boundingBox();
-    expect(a && b && Math.abs(a.y - b.y) < 4).toBe(true);
     await expect(page.getByText('외부로 나가는 통신이 없어요')).toBeVisible();
     await expect(page.getByText('실수령액과 달라요')).toBeVisible();
+    expect(await storedData(page)).toBeNull();
   });
+
+  const lifeRoles = [
+    ['공무직으로 시작', 'worker'],
+    ['인턴으로 시작', 'intern'],
+  ] as const;
+  for (const [name, role] of lifeRoles) {
+    test(name + '은 선택한 유형의 입력 단계로 연결된다', async ({ page }) => {
+      await openApp(page);
+      await page.getByRole('button', { name, exact: true }).click();
+      await expect(page.getByLabel('직업', { exact: true })).toHaveValue(role);
+      await expect(page.getByText('나의 일터 만들기 · 1/3')).toBeVisible();
+      expect(await storedData(page)).toBeNull();
+    });
+  }
 
   test('"새로 시작"은 말을 거는 방식으로 열리고, "한 번에 쓰기"는 늘 고를 수 있다', async ({
     page,
