@@ -497,31 +497,40 @@
                 <h2 id="entry-title">어떤 유형으로 시작할까요?</h2>
                 <p class="cap muted">나에게 맞는 유형을 선택해 주세요.</p>
                 <div class="entry-paths">
-                  <button type="button" class="btn entry-path" bind:this={startBtn} onclick={start}>
+                  <button
+                    type="button"
+                    class="btn entry-path"
+                    id="life-civil"
+                    aria-label="공무원으로 새로 시작"
+                    bind:this={startBtn}
+                    onclick={start}
+                  >
                     <strong>공무원</strong>
                     <span class="cap">호봉 · 봉급 · 연가</span>
-                    <span class="entry-start">새로 시작</span>
+                    <span class="entry-start">시작</span>
                   </button>
                   {#if !life.value.current}
                     <button
                       type="button"
                       class="btn entry-path"
                       id="life-worker"
+                      aria-label="공무직으로 시작"
                       onclick={() => openLife('worker')}
                     >
                       <strong>공무직</strong>
                       <span class="cap">계약 급여 · 근속 · 휴가</span>
-                      <span class="entry-start">공무직으로 시작</span>
+                      <span class="entry-start">시작</span>
                     </button>
                     <button
                       type="button"
                       class="btn entry-path"
                       id="life-intern"
+                      aria-label="인턴으로 시작"
                       onclick={() => openLife('intern')}
                     >
                       <strong>인턴</strong>
                       <span class="cap">계약 기간 · 급여 · 휴가</span>
-                      <span class="entry-start">인턴으로 시작</span>
+                      <span class="entry-start">시작</span>
                     </button>
                   {/if}
                 </div>
