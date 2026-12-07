@@ -138,9 +138,7 @@
   });
   const terrainMemo = createTerrainMemo();
   const terrain = $derived(
-    indoors
-      ? meshBlocks(roomBlocks(living?.decoration ?? 'plain'))
-      : terrainMemo(season, living),
+    indoors ? meshBlocks(roomBlocks(living?.decoration ?? 'plain')) : terrainMemo(season, living),
   );
   const nature = $derived(indoors ? new Float32Array(0) : natureLod(season));
   const companion = $derived(createBirdRig(look, characterRules.palette));
