@@ -7,47 +7,50 @@ permissions:
   contents: read
 jobs:
   compare:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - version: baseline
+            ref: 55ae680a943a3043ce8ae018a643878e874e0cf9
+          - version: candidate
+            ref: 324b59ef7f466e08fbc39068ff0291da6b31b9b7
+          - version: rotation
+            ref: b10d250f24ec40fdfc40857f3dd0c2a5763de3ab
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 8
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: 55ae680a943a3043ce8ae018a643878e874e0cf9
-          path: baseline
-          persist-credentials: false
-      - uses: actions/checkout@v7
-        with:
-          ref: 324b59ef7f466e08fbc39068ff0291da6b31b9b7
-          path: candidate
+          ref: ${{ matrix.ref }}
+          path: app
           persist-credentials: false
       - uses: actions/setup-node@v7
         with:
-          node-version-file: baseline/.nvmrc
-      - name: Build unmodified production candidates
+          node-version-file: app/.nvmrc
+      - name: Build unmodified candidate
         run: |
           set -euo pipefail
           mkdir -p results
-          for version in baseline candidate; do
-            (cd "$version" && npm ci && npm run build)
-            wc -c "$version/dist/hobong.html" "$version/dist/hobong-world.html" | tee "results/$version-size.txt"
-          done
-          (cd baseline && npx playwright install --with-deps chromium)
+          (cd app && npm ci && npm run build && npx playwright install --with-deps chromium)
+          wc -c app/dist/hobong.html app/dist/hobong-world.html | tee results/size.txt
       - name: Drive actual world UI across both bridge edges
+        env:
+          RENDER_VERSION: ${{ matrix.version }}
         run: |
           set -euo pipefail
-          status=0
-          for version in baseline candidate; do
-            cat > "$version/tests/e2e/live-bridge-diagnostic.spec.ts" <<'TS'
+          cat > app/tests/e2e/live-bridge-diagnostic.spec.ts <<'TS'
           import { expect, test } from '@playwright/test';
           import { writeFileSync } from 'node:fs';
           import { fixture, openApp, tick } from './helpers.ts';
-          
+
           test('actual phoenix bridge and edge landing', async ({ page }, info) => {
-            test.setTimeout(240000);
+            test.setTimeout(150000);
+            page.setDefaultTimeout(8000);
             const version = process.env.RENDER_VERSION!;
             const rows: Record<string, unknown>[] = [];
             await page.emulateMedia({ reducedMotion: 'no-preference' });
-            await page.setViewportSize({ width: 844, height: 390 });
+            await page.setViewportSize({ width: 1280, height: 900 });
             const seed = JSON.parse(fixture('backup-v7.json'));
             seed.data.settings.reduceMotion = false;
             seed.data.profile.rank = '5';
@@ -58,8 +61,8 @@ jobs:
             const map = page.getByRole('button', { name: /^탐험 지도/ });
             const canvas = map.locator('canvas');
             await expect(canvas).toHaveAttribute('data-renderer', 'webgl');
-            await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1500));
             const menu = page.getByRole('button', { name: '메뉴 ☰', exact: true });
+            const menuPanel = page.getByLabel('월드 메뉴');
             const file = '../results/' + version + '-' + info.project.name;
             const capture = async (label: string) => {
               rows.push({ label, ...(await canvas.evaluate(el => ({
@@ -77,9 +80,15 @@ jobs:
               writeFileSync(file + '.json', JSON.stringify(rows,null,2));
             };
             try {
-              await menu.click({force:true});
-              await page.getByLabel('목적지 길 안내').selectOption('place.bridge');
-              await page.getByRole('button', {name:'게임 계속', exact:true}).click({force:true});
+              await capture('initial');
+              await menu.click();
+              await expect(menuPanel).toBeVisible({timeout:5000});
+              await capture('menu-open');
+              const travel = page.getByLabel('목적지 길 안내');
+              await expect(travel).toBeVisible({timeout:5000});
+              await travel.selectOption('place.bridge', {timeout:5000});
+              await page.getByRole('button', {name:'게임 계속', exact:true}).click();
+              await expect(menuPanel).toBeHidden({timeout:5000});
               for(let i=0;i<30;i++){
                 if(await map.getAttribute('data-world-x')==='7' && await map.getAttribute('data-world-y')==='3') break;
                 await tick(page,420);
@@ -87,9 +96,12 @@ jobs:
               await expect(map).toHaveAttribute('data-world-x','7');
               await expect(map).toHaveAttribute('data-world-y','3');
               await tick(page,1000);
-              await menu.click({force:true});
-              await page.getByRole('button',{name:'호봉이 가까이 보기',exact:true}).click({force:true});
-              await page.getByRole('button',{name:'게임 계속',exact:true}).click({force:true});
+              await menu.click();
+              await expect(menuPanel).toBeVisible({timeout:5000});
+              await page.getByRole('button',{name:'호봉이 가까이 보기',exact:true}).click();
+              await page.getByRole('button',{name:'게임 계속',exact:true}).click();
+              await expect(menuPanel).toBeHidden({timeout:5000});
+              await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1500));
               await tick(page,500);
               await map.focus();
               await capture('bridge-ground');
@@ -121,22 +133,25 @@ jobs:
                 expect(final.contact).toBe('1.000');
                 expect(String(final.error)).toMatch(/^\d+\.\d{3}$/);
                 expect(Number(final.error)).toBeLessThan(0.04);
-                if(version==='candidate'){
+                if(version!=='baseline'){
                   expect(String(final.clearance)).toMatch(/^-?\d+\.\d{3}$/);
                   expect(Number(final.clearance)).toBeLessThanOrEqual(0.15);
                   expect(rows.some(r=>String(r.label).startsWith(label) && Number(r.contact)>0 && Number(r.contact)<1)).toBe(true);
                 }
               }
+            } catch(error) {
+              rows.push({label:'failure',error:String(error),url:page.url()});
+              await page.screenshot({path:file+'-failure.png',timeout:5000}).catch(()=>{});
+              throw error;
             } finally {
               writeFileSync(file+'.json',JSON.stringify(rows,null,2));
             }
           });
           TS
-            (cd "$version" && RENDER_VERSION="$version" E2E_BROWSERS=chromium npx playwright test tests/e2e/live-bridge-diagnostic.spec.ts --workers=1) || status=1
-          done
-          exit "$status"
+          cd app
+          E2E_BROWSERS=chromium npx playwright test tests/e2e/live-bridge-diagnostic.spec.ts --workers=1 --retries=0
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: live-bridge-landing
+          name: live-bridge-${{ matrix.version }}
           path: results/
