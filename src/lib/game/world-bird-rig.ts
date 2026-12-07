@@ -715,8 +715,7 @@ export function boneTransforms(rig: BirdRig, pose: RigPose): Transform[] {
       const side = name.endsWith('L') ? -1 : 1;
       a[1] = a[1] * (1 - delight) + side * Math.sin(pose.time * 15) * 0.45 * delight;
     }
-    if (name === 'body' && clip === 'fly')
-      a[1] += Math.max(-0.45, Math.min(0.45, pose.bank ?? 0));
+    if (name === 'body' && clip === 'fly') a[1] += Math.max(-0.45, Math.min(0.45, pose.bank ?? 0));
     if (name === 'head' && pose.mood === 'tired') a[0] += 0.12;
     if (name === 'head' && (pose.mood === 'celebrate' || pose.mood === 'vacation')) {
       a[0] -= 0.07;
