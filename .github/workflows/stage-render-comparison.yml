@@ -12,12 +12,12 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: 101df71e8aee510d41e947f1656aa0573fac63f1
+          ref: bb52cd66f958abf5ef06dff43dc182f2e647aea4
           path: baseline
           persist-credentials: false
       - uses: actions/checkout@v7
         with:
-          ref: a7107f34b395e61d76a7583c40639cf3e8ecdacf
+          ref: e784cee600b72edfc69442ba68d7f6bc7e4bbf86
           path: candidate
           persist-credentials: false
       - uses: actions/setup-node@v7
@@ -125,10 +125,25 @@ jobs:
           } finally { await browser.close(); }
           JS
           node baseline/stage-compare.mjs
-      - name: Focused actual interaction tests on deployment candidate
+      - name: Focused actual interaction tests on corrected deployment candidate
         run: |
           cd baseline
-          E2E_BROWSERS=chromium npx playwright test tests/e2e/customize.spec.ts tests/e2e/world-standalone.spec.ts tests/e2e/world-mobile.spec.ts tests/e2e/startup-home.spec.ts --grep '안경|온라인 날씨|모바일 지면 탭|하단 탭 순서|대우공무원 요건' --workers=2
+          E2E_BROWSERS=chromium npx playwright test tests/e2e/customize.spec.ts tests/e2e/world-standalone.spec.ts tests/e2e/world-mobile.spec.ts tests/e2e/startup-home.spec.ts --grep '안경|온라인 날씨|모바일 지면 탭|하단 탭 순서|대우공무원 요건|같은 웹 출처' --workers=2
+      - name: Actual renderer footprints and vertical flight trail
+        if: always()
+        run: |
+          cd candidate
+          E2E_BROWSERS=chromium npx playwright test tests/e2e/world-mobile.spec.ts --grep '실제 발자국과 수직 비행운' --workers=1
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: focused-interaction-reports
+          path: |
+            baseline/test-results/
+            candidate/test-results/
+            baseline/playwright-report/
+            candidate/playwright-report/
+          if-no-files-found: ignore
       - uses: actions/upload-artifact@v7
         if: always()
         with:
