@@ -317,6 +317,7 @@
   let renderedCamera: { camera: Camera3D; aspect: number } | null = null;
   function reportCameraFrame(camera: Camera3D, aspect: number) {
     renderedCamera = { camera, aspect };
+    mapButton?.setAttribute('data-camera-distance', String(camera.distance));
   }
   function reportCameraAngle(angle: number) {
     renderedAngle = angle;
@@ -432,7 +433,8 @@
     movementLoop.reset(performance.now());
     const flightTimer = window.setInterval(() => {
       // Read layout only while a movement source is held, not on idle ticks.
-      if ((stickId !== null || held.length || air) && orientationChanged()) return;
+      if ((stickId !== null || held.length || air || sceneTouches.size) && orientationChanged())
+        return;
       movementLoop.advance(performance.now(), document.hidden, (now) => {
         if (stickId !== null && !indoors && !flight) {
           const next = stepGround(groundPosition ?? point, stick, inputAngle());
@@ -472,7 +474,7 @@
       residentActivity = next.activity;
     }, 2200);
     const timer = window.setInterval(() => {
-      if ((!automatic && !target) || document.hidden || flight || indoors || menuOpen) return;
+      if ((!automatic && !target) || document.hidden || flight || indoors) return;
       if (automatic && env.reduced) return;
       if (document.activeElement?.matches('input, select, textarea')) return;
       const goal = target ?? PLACES[destination % PLACES.length]!;
@@ -957,6 +959,7 @@
       data-season={season}
       data-voxel={voxel}
       data-indoors={indoors}
+      data-camera-zoom={zoom}
       data-ground-x={groundPosition?.x ?? point.x}
       data-ground-y={groundPosition?.y ?? point.y}
       aria-label="탐험 지도. 위치 {point.x}, {point.y}. 터치로 이동, 두 손가락으로 확대, 방향키로 이동, Enter로 상호작용"

@@ -3,17 +3,9 @@ import type { Camera3D } from './world-webgl.ts';
 
 /** Invert the same perspective basis and 1.8 focal scale as world-webgl. */
 export function groundAtScreen(camera: Camera3D, u: number, v: number, aspect: number): Point | null {
-  if (
-    ![camera.x, camera.y, camera.z, camera.yaw, camera.pitch, camera.distance, u, v, aspect].every(
-      Number.isFinite,
-    ) ||
-    aspect <= 0 ||
-    u < 0 ||
-    u > 1 ||
-    v < 0 ||
-    v > 1
-  )
-    return null;
+  const values = [camera.x, camera.y, camera.z, camera.yaw, camera.pitch, camera.distance];
+  if (!values.every(Number.isFinite) || ![u, v, aspect].every(Number.isFinite)) return null;
+  if (aspect <= 0 || u < 0 || u > 1 || v < 0 || v > 1) return null;
   const cy = Math.cos(camera.yaw);
   const sy = Math.sin(camera.yaw);
   const cp = Math.cos(camera.pitch);
