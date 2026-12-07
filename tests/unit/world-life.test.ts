@@ -124,9 +124,8 @@ describe('호봉월드 생활과 활공', () => {
     const collected = PLACES.filter((p) => !remaining.includes(p.id)).map((p) => p.id);
     const player = { x: 9, y: 1 };
     expect(nearestUnvisitedPlace(player, collected)?.id).toBe('hill');
-    expect(
-      residentGreeting(true, '봄', ['silver', 'gold', 'blue'], collected, player),
-    ).toContain('햇살 언덕');
+    const greeting = residentGreeting(true, '봄', ['silver', 'gold', 'blue'], collected, player);
+    expect(greeting).toContain('햇살 언덕');
     expect(nearestUnvisitedPlace({ x: 0, y: 0 }, collected)).toBeUndefined();
     expect(nearestUnvisitedPlace(player, PLACES.map((p) => p.id))).toBeUndefined();
   });
