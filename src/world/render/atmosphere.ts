@@ -30,7 +30,41 @@ export function cloudVolumeMesh(): Mesh {
   return cloudGeometry(true);
 }
 
-function cloudGeometry(volume: boolean): Mesh {
+export interface CloudLayerRange {
+  first: number;
+  count: number;
+  minZ: number;
+  maxZ: number;
+}
+
+/** Keep the existing immutable proxy vertices, indexed by their actual height bounds. */
+export function cloudVolumeLayers(): { mesh: Mesh; layers: CloudLayerRange[] } {
+  const layers: CloudLayerRange[] = [];
+  return { mesh: cloudGeometry(true, layers), layers };
+}
+
+/** For a steep view, every ray is on one side of the horizontal plane through the eye.
+ * Keep intersecting layers and a small precision margin. The surviving interval is
+ * contiguous, so even when all layers are visible the renderer submits just one draw. */
+export function visibleCloudRange(
+  layers: readonly CloudLayerRange[],
+  cameraZ: number,
+  pitch: number,
+): { first: number; count: number } {
+  let first = 0;
+  let end = 0;
+  const valid =
+    Number.isFinite(cameraZ) && Number.isFinite(pitch) && Math.abs(pitch) <= Math.PI / 2;
+  for (const layer of layers) {
+    if (valid && pitch >= 0.51 && layer.minZ > cameraZ + 0.02) continue;
+    if (valid && pitch <= -0.51 && layer.maxZ < cameraZ - 0.02) continue;
+    if (end === 0) first = layer.first;
+    end = layer.first + layer.count;
+  }
+  return { first, count: end - first };
+}
+
+function cloudGeometry(volume: boolean, layers?: CloudLayerRange[]): Mesh {
   const out: number[] = [];
   type V = [number, number, number];
   function puff(cx: number, cy: number, z: number, rx: number, ry: number, rz: number) {
@@ -73,7 +107,9 @@ function cloudGeometry(volume: boolean): Mesh {
       }
     }
   }
+  const stride = volume ? 12 : 6;
   for (const [layer, height] of CLOUD_LEVELS.entries()) {
+    const first = out.length / stride;
     for (let i = 0; i < 7; i += 1) {
       const x = -5 + ((i * 17 + layer * 11) % 49);
       const y = -4 + ((i * 11 + layer * 7) % 31);
@@ -81,6 +117,15 @@ function cloudGeometry(volume: boolean): Mesh {
       puff(x, y, height, size * 1.55, size * 0.9, size * 0.58);
       puff(x - size * 0.95, y + 0.2, height - 0.22, size, size * 0.78, size * 0.4);
       puff(x + size * 0.85, y - 0.35, height + 0.4, size * 1.05, size * 0.82, size * 0.68);
+    }
+    if (layers) {
+      let minZ = Infinity;
+      let maxZ = -Infinity;
+      for (let i = first * stride + 2; i < out.length; i += stride) {
+        minZ = Math.min(minZ, out[i]!);
+        maxZ = Math.max(maxZ, out[i]!);
+      }
+      layers.push({ first, count: out.length / stride - first, minZ, maxZ });
     }
   }
   return Float32Array.from(out);

@@ -1,5 +1,5 @@
 import type { Mesh } from './world-mesh.ts';
-import { cloudVolumeMesh, maySeeClouds } from '../../world/render/atmosphere.ts';
+import { cloudVolumeLayers, visibleCloudRange } from '../../world/render/atmosphere.ts';
 import { LIGHT_CLIP, createStaticShadowMap } from './world-shadows.ts';
 import { nearNature, visibleNature, type NatureLod } from './world-nature-lod.ts';
 
@@ -464,10 +464,9 @@ export function createWorldRenderer(canvas: HTMLCanvasElement): WorldRenderer | 
   gl.useProgram(program);
   gl.enableVertexAttribArray(position);
   gl.enableVertexAttribArray(color);
-  const volume = cloudVolumeMesh();
+  const { mesh: volume, layers: cloudLayers } = cloudVolumeLayers();
   gl.bindBuffer(gl.ARRAY_BUFFER, cloudBuffer);
   gl.bufferData(gl.ARRAY_BUFFER, volume, gl.STATIC_DRAW);
-  const cloudCount = volume.length / 12;
   const skyCount = upload(
     skyBuffer,
     Float32Array.of(-1, -1, 0, 0, 0, 0, 3, -1, 0, 0, 0, 0, -1, 3, 0, 0, 0, 0),
@@ -606,7 +605,10 @@ export function createWorldRenderer(canvas: HTMLCanvasElement): WorldRenderer | 
       }
       const skyState = outdoors ? 'world' : 'off';
       if (canvas.dataset.skyMode !== skyState) canvas.dataset.skyMode = skyState;
-      const visibleClouds = outdoors && maySeeClouds(cameraZ, camera.pitch);
+      const cloudRange = outdoors
+        ? visibleCloudRange(cloudLayers, cameraZ, camera.pitch)
+        : { first: 0, count: 0 };
+      const visibleClouds = cloudRange.count > 0;
       if (visibleClouds) {
         // One immutable geometry batch; slow world-space drift, no per-frame uploads.
         gl.useProgram(cloudProgram);
@@ -640,7 +642,7 @@ export function createWorldRenderer(canvas: HTMLCanvasElement): WorldRenderer | 
         gl.vertexAttribPointer(cloudRadii, 3, gl.FLOAT, false, 48, 36);
         gl.enableVertexAttribArray(cloudCenter);
         gl.enableVertexAttribArray(cloudRadii);
-        gl.drawArrays(gl.TRIANGLES, 0, cloudCount);
+        gl.drawArrays(gl.TRIANGLES, cloudRange.first, cloudRange.count);
         gl.disableVertexAttribArray(cloudCenter);
         gl.disableVertexAttribArray(cloudRadii);
         gl.disableVertexAttribArray(cloudPosition);
@@ -650,6 +652,9 @@ export function createWorldRenderer(canvas: HTMLCanvasElement): WorldRenderer | 
         gl.depthMask(true);
         gl.disable(gl.BLEND);
       }
+      const cloudTriangles = String(cloudRange.count / 3);
+      if (canvas.dataset.cloudTriangles !== cloudTriangles)
+        canvas.dataset.cloudTriangles = cloudTriangles;
       const volumeMode = visibleClouds ? (quality > 0.5 ? 'analytic' : 'surface') : 'off';
       if (canvas.dataset.cloudVolume !== volumeMode) canvas.dataset.cloudVolume = volumeMode;
       const cloudDraw = visibleClouds ? 'active' : 'culled';

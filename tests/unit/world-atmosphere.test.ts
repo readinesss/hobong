@@ -8,11 +8,13 @@ import {
 import {
   cloudChord,
   cloudMesh,
+  cloudVolumeLayers,
   cloudVolumeMesh,
   CLOUD_LEVELS,
   flightView,
   maySeeClouds,
   skyBand,
+  visibleCloudRange,
 } from '../../src/world/render/atmosphere.ts';
 
 describe('world atmosphere', () => {
@@ -76,6 +78,36 @@ describe('world atmosphere', () => {
     expect(maySeeClouds(40, 1.36)).toBe(true);
     expect(maySeeClouds(NaN, 0.64)).toBe(true);
   });
+  it('culls whole cloud height ranges without changing vertices or visible boundary layers', () => {
+    const { mesh, layers } = cloudVolumeLayers();
+    expect(mesh).toEqual(cloudVolumeMesh());
+    expect(layers).toHaveLength(3);
+    let offset = 0;
+    for (const layer of layers) {
+      expect(layer.first).toBe(offset);
+      expect(layer.count % 3).toBe(0);
+      for (let i = layer.first; i < layer.first + layer.count; i += 1) {
+        const z = mesh[i * 12 + 2]!;
+        expect(z).toBeGreaterThanOrEqual(layer.minZ - 0.001);
+        expect(z).toBeLessThanOrEqual(layer.maxZ + 0.001);
+      }
+      offset += layer.count;
+    }
+    expect(offset).toBe(mesh.length / 12);
+    const low = layers[0]!;
+    const high = layers[2]!;
+    expect(visibleCloudRange(layers, 15, 0.64)).toEqual({ first: 0, count: low.count });
+    expect(visibleCloudRange(layers, 25, -0.64)).toEqual({
+      first: high.first,
+      count: high.count,
+    });
+    expect(visibleCloudRange(layers, low.minZ, 0.64).count).toBe(low.count);
+    expect(visibleCloudRange(layers, 5, 0.64).count).toBe(0);
+    expect(visibleCloudRange(layers, 15, 0.5).count).toBe(offset);
+    expect(visibleCloudRange(layers, 40, 1.36).count).toBe(offset);
+    expect(visibleCloudRange(layers, NaN, 0.64).count).toBe(offset);
+  });
+
   it('uses fewer triangles for scenic trees without changing the fallback landscape', () => {
     const fallback = landscapeBlocks('spring');
     const trees = fallback.filter((block) => block.color === '#816750').length;
