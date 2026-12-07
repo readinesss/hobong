@@ -336,6 +336,17 @@ describe('접지·깃털·메시 토폴로지', () => {
 });
 
 describe('3D 소품 카탈로그', () => {
+  it('never turns the shared ground shadow into a chest accessory', () => {
+    for (const form of forms) {
+      const base = resolveLook(characterRules, form.id, 1, 'work');
+      const shadow = form.shadow ?? characterRules.shadow;
+      expect(base.parts.some((part) => part.sprite === shadow)).toBe(true);
+      const props = rigProps(base, characterRules.palette);
+      expect(props.some((part) => part.anchor === 'ground')).toBe(false);
+      expect(props.some((part) => part.sprite === shadow)).toBe(false);
+    }
+  });
+
   it('fits neckwear and badges to each torso without covering feet or changing topology', () => {
     for (const form of forms) {
       const base = look(form);
@@ -349,7 +360,7 @@ describe('3D 소품 카탈로그', () => {
         const zs = gear.map((v) => v.p[2]);
         const ys = gear.map((v) => v.p[1]);
         const bodyZ = plain.bones[JOINTS.indexOf('body')]!.bind[2];
-        expect(Math.max(...xs) - Math.min(...xs)).toBeLessThanOrEqual(0.402);
+        expect(Math.max(...xs) - Math.min(...xs)).toBeLessThanOrEqual(0.26);
         expect(Math.min(...zs)).toBeGreaterThan(bodyZ * 0.65);
         expect(Math.max(...zs)).toBeLessThan(bodyZ * 1.4);
         expect(Math.max(...ys) - Math.min(...ys)).toBeGreaterThan(0.01);

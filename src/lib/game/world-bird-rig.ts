@@ -589,9 +589,9 @@ export function createBirdRig(look: Look, palette: readonly string[]): BirdRig {
     const xMid = (xMin + xMax) / 2;
     const width = (xMax - xMin) * scale;
     const height = (zTop - zBottom) * scale;
-    const centerX = neck ? 0 : 0.12 * size;
+    const centerX = neck ? 0 : 0.17 * size;
     const centerZ = bodyZ + (neck ? 0.015 : 0.035) * size;
-    const fit = Math.min(1, (neck ? 0.34 : 0.14) * size / (width || 1));
+    const fit = Math.min(1, (neck ? 0.22 : 0.1) * size / (width || 1));
     const fitZ = Math.min(1, 0.28 * size / (height || 1));
     const mesh = meshBlocks(prop.blocks);
     for (let i = 0; i < mesh.length; i += 6) {
