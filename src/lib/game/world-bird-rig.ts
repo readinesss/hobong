@@ -824,6 +824,8 @@ export interface RigPose {
   stridePhase?: number;
   /** Local head yaw, visual only; body and feet retain the player heading. */
   gazeYaw?: number;
+  /** Local idle inspection pitch, independent of navigation. */
+  gazePitch?: number;
 }
 /** Brief asymmetric close/open pulse; no discontinuity at the cycle boundary. */
 export function blinkWeight(time: number): number {
@@ -842,6 +844,19 @@ export function flightRhythm(time: number) {
     smooth(Math.max(0, Math.min(1, (cycle - 1.8) / 0.65))) *
     smooth(Math.max(0, Math.min(1, (4.55 - cycle) / 0.65)));
   return { glide, power: 1 - glide * 0.88 };
+}
+
+/** Broad downstroke and delayed distal recovery: do not fold the wing like an idle pose. */
+export function wingStroke(time: number, glide: number, power: number) {
+  const phase = (Number.isFinite(time) ? time : 0) * 8;
+  const g = Number.isFinite(glide) ? Math.max(0, Math.min(1, glide)) : 0;
+  const p = Number.isFinite(power) ? Math.max(0, Math.min(1, power)) : 1;
+  const wave = Math.sin(phase);
+  return {
+    shoulder: (0.65 * wave - 0.1 * Math.cos(2 * phase)) * p - 0.13 - g * 0.06,
+    elbow: 0.05 + Math.sin(phase - 0.48) * 0.22 * p - g * 0.09,
+    wrist: Math.sin(phase - 0.9) * 0.16 * p - g * 0.025,
+  };
 }
 
 /** Delayed secondary motion follows the wing beat without delaying player input. */
@@ -870,7 +885,7 @@ function angles(
   const wave = Math.sin(stridePhase ?? t * 9);
   const glide = clip === 'fly' ? rhythm.glide : 0;
   const power = clip === 'fly' ? rhythm.power : 1;
-  const flap = Math.sin(t * 8) * power;
+  const stroke = wingStroke(t, glide, power);
   if (name === 'body') {
     const pitch = { idle: 0, walk: 0, takeoff: -0.12, fly: -0.2, land: 0.17, rest: 0.12 };
     return [pitch[clip] + glide * 0.11, clip === 'walk' ? wave * 0.035 : 0, 0];
@@ -903,7 +918,7 @@ function angles(
       0,
       side *
         (clip === 'fly' || clip === 'takeoff'
-          ? flap * 0.85 - glide * 0.12
+          ? stroke.shoulder
           : clip === 'land'
             ? -0.38
             : 0.9 + (clip === 'walk' ? wave * 0.08 : 0.05)),
@@ -911,20 +926,11 @@ function angles(
     ];
   if (name.startsWith('elbow')) {
     const flying = clip === 'fly' || clip === 'takeoff';
-    return [
-      0,
-      side *
-        (flying
-          ? 0.16 + Math.sin(t * 8 - 0.48) * 0.35 * power - glide * 0.12
-          : clip === 'land'
-            ? 0.1
-            : 0.25),
-      side * 0.12,
-    ];
+    return [0, side * (flying ? stroke.elbow : clip === 'land' ? 0.1 : 0.25), side * 0.12];
   }
   if (name.startsWith('wrist')) {
     const flying = clip === 'fly' || clip === 'takeoff';
-    return [0, side * (flying ? Math.sin(t * 8 - 0.9) * 0.3 * power : 0.16), 0];
+    return [0, side * (flying ? stroke.wrist : 0.16), 0];
   }
   if (name.startsWith('hip')) {
     const pitch = {
@@ -1012,6 +1018,8 @@ export function boneTransforms(rig: BirdRig, pose: RigPose): Transform[] {
       if (clip === 'idle' && pose.mood !== 'sleep') {
         const yaw = Number.isFinite(pose.gazeYaw) ? pose.gazeYaw! : 0;
         a[2] += Math.max(-0.32, Math.min(0.32, yaw));
+        const pitch = Number.isFinite(pose.gazePitch) ? pose.gazePitch! : 0;
+        a[0] += Math.max(-0.12, Math.min(0.12, pitch));
       }
     }
     if (name.startsWith('shoulder') && delight > 0) {

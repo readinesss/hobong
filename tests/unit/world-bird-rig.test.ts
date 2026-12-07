@@ -12,6 +12,7 @@ import {
   JOINTS,
   skinBird,
   tailMotion,
+  wingStroke,
   type Clip,
 } from '../../src/lib/game/world-bird-rig.ts';
 
@@ -447,4 +448,23 @@ describe('3D 소품 카탈로그', () => {
     expect(result.length).toBe(sprites.size);
     expect(result.every((p) => p.blocks.length > 0 && p.blocks.every((b) => b.d > 0))).toBe(true);
   });
+});
+
+it('keeps wings extended during glide and limits recovery folding', () => {
+  for (let i = 0; i < 100; i += 1) {
+    const stroke = wingStroke(i / 100, 0, 1);
+    expect(stroke.shoulder).toBeGreaterThan(-0.9);
+    expect(stroke.shoulder + stroke.elbow + stroke.wrist).toBeLessThan(1);
+  }
+  const glide = wingStroke(3, 1, 0.12);
+  expect(Math.abs(glide.shoulder + glide.elbow + glide.wrist)).toBeLessThan(0.4);
+  for (const form of forms) {
+    const rig = createBirdRig(look(form), characterRules.palette);
+    const pose = { clip: 'idle' as const, time: 2.9 };
+    const plain = boneTransforms(rig, pose);
+    const curious = boneTransforms(rig, { ...pose, gazePitch: 0.1 });
+    expect(curious[JOINTS.indexOf('head')]!.r).not.toEqual(plain[JOINTS.indexOf('head')]!.r);
+    expect(curious[JOINTS.indexOf('body')]).toEqual(plain[JOINTS.indexOf('body')]);
+    expect(curious[JOINTS.indexOf('footL')]).toEqual(plain[JOINTS.indexOf('footL')]);
+  }
 });

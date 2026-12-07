@@ -4,6 +4,7 @@ import {
   approachDistance,
   delightActive,
   delightAt,
+  idleCuriosity,
   smoothing,
   surfaceHeight,
   travelWeight,
@@ -57,4 +58,15 @@ describe('render motion', () => {
     expect(surfaceHeight(undefined)).toBe(0);
     expect(surfaceHeight('+', true)).toBe(0.04);
   });
+});
+
+it('curiosity is bounded, quiet outside its interval and distinct near a resident', () => {
+  expect(idleCuriosity(0, 1)).toBe(0);
+  expect(idleCuriosity(2.9, 1)).toBeCloseTo(-0.1);
+  expect(idleCuriosity(2.9, 5)).toBeCloseTo(0.075);
+  expect(idleCuriosity(2.9, 2)).toBeCloseTo(-0.0125);
+  expect(Math.abs(idleCuriosity(2.9, 1.99) - idleCuriosity(2.9, 2.01))).toBeLessThan(0.006);
+  expect(idleCuriosity(13.9, 1)).toBeCloseTo(-0.1);
+  expect(idleCuriosity(NaN, 1)).toBe(0);
+  expect(idleCuriosity(2.9, -1)).toBe(0);
 });

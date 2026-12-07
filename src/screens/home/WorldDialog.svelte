@@ -813,8 +813,11 @@
       sceneTouches.set(event.pointerId, { x: event.clientX, y: event.clientY });
       if (sceneTouches.size >= 2) {
         const span = touchSpan();
-        if (!pinch && span > 0) pinch = { span, zoom };
-        if (pinch) zoom = pinchZoom(pinch.zoom, pinch.span, span);
+        if (span > 0) {
+          if (pinch) zoom = pinchZoom(pinch.zoom, pinch.span, span);
+          // Rebase at each sample, including at a clamp, so reversing immediately zooms.
+          pinch = { span, zoom };
+        }
         return;
       }
     }
