@@ -61,6 +61,41 @@ describe('호봉월드 3D 리깅', () => {
     }
   });
 
+  it('growth stages change gesture cadence without changing control phase or joint lengths', () => {
+    const rigs = forms.map((form) => createBirdRig(look(form), characterRules.palette));
+    for (let i = 1; i < rigs.length; i += 1) {
+      expect(rigs[i]!.motion.flightRate).toBeLessThan(rigs[i - 1]!.motion.flightRate);
+      expect(rigs[i]!.motion.walkBounce).toBeLessThan(rigs[i - 1]!.motion.walkBounce);
+      expect(rigs[i]!.motion.idleSway).toBeLessThan(rigs[i - 1]!.motion.idleSway);
+    }
+    const rootHeights = rigs.map((rig) => {
+      const walk = boneTransforms(rig, { clip: 'walk', time: 2, stridePhase: Math.PI / 2 });
+      const stopped = boneTransforms(rig, { clip: 'walk', time: 2, stridePhase: Math.PI });
+      expect(stopped[0]!.p[2]).toBeCloseTo(0, 8);
+      return walk[0]!.p[2];
+    });
+    expect(rootHeights[0]).toBeGreaterThan(rootHeights[4]!);
+    const pose = { time: 1.27, bank: 0.35, delight: 0.5, mood: 'celebrate' };
+    for (const rig of rigs) {
+      for (const [previous, clip] of [
+        ['idle', 'walk'],
+        ['walk', 'takeoff'],
+        ['takeoff', 'fly'],
+        ['fly', 'land'],
+        ['land', 'idle'],
+      ] as const) {
+        const from = boneTransforms(rig, { ...pose, clip: previous });
+        const to = boneTransforms(rig, { ...pose, clip });
+        expect(boneTransforms(rig, { ...pose, previous, clip, blend: 0 })).toEqual(from);
+        const end = boneTransforms(rig, { ...pose, previous, clip, blend: 1 });
+        for (const [i, joint] of end.entries()) {
+          joint.p.forEach((v, j) => expect(v).toBeCloseTo(to[i]!.p[j]!, 8));
+          joint.r.forEach((v, j) => expect(v).toBeCloseTo(to[i]!.r[j]!, 8));
+        }
+      }
+    }
+  });
+
   it('hatchling cap follows the head and both feet use ground IK', () => {
     const base = resolveLook(characterRules, 'egg', 1, 'work');
     const rig = createBirdRig(base, characterRules.palette);
