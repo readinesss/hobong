@@ -110,6 +110,12 @@ test('그래픽 프리셋은 조작 영역을 바꾸지 않고 렌더 해상도�
     await expect(canvas).toHaveAttribute('data-quality', 'high');
     await expect
       .poll(() => canvas.evaluate((element: HTMLCanvasElement) => element.width))
+      .toBeGreaterThanOrEqual(before);
+    expect(await map.boundingBox()).toEqual(rect);
+    await quality.selectOption('balanced');
+    await expect(canvas).toHaveAttribute('data-quality', 'balanced');
+    await expect
+      .poll(() => canvas.evaluate((element: HTMLCanvasElement) => element.width))
       .toBe(before);
   }
   await page.getByRole('button', { name: '게임 계속' }).click();

@@ -268,6 +268,8 @@ test('온라인 날씨는 명시적 요청 뒤에만 지역 좌표를 보내고 
   page,
   context,
 }) => {
+  // Two consent cycles, real WebGL initialization and routed weather requests.
+  test.setTimeout(60_000);
   const html = readFileSync(join(ROOT, 'dist', 'world-online.html'));
   const server = createServer((_request, response) => {
     response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
