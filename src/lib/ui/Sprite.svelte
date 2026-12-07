@@ -78,8 +78,8 @@
     <canvas
       bind:this={canvas}
       class="sprite"
-    data-deco-pin={look?.custom.pin?.id ?? 'none'}
-    data-deco-chest={look?.custom.chest?.id ?? 'none'}
+      data-deco-pin={look?.custom.pin?.id ?? 'none'}
+      data-deco-chest={look?.custom.chest?.id ?? 'none'}
       style="width:{cssW}px;height:{cssH}px"
       aria-hidden="true"
     ></canvas>
@@ -88,8 +88,8 @@
   <canvas
     bind:this={canvas}
     class="sprite"
-      data-deco-pin={look?.custom.pin?.id ?? 'none'}
-      data-deco-chest={look?.custom.chest?.id ?? 'none'}
+    data-deco-pin={look?.custom.pin?.id ?? 'none'}
+    data-deco-chest={look?.custom.chest?.id ?? 'none'}
     style="width:{cssW}px;height:{cssH}px"
     aria-hidden="true"
   ></canvas>
