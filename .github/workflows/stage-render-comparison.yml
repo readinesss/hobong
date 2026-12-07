@@ -78,6 +78,20 @@ jobs:
             (cd "$version" && npm ci && npm run build)
           done
           (cd baseline && npx playwright install --with-deps chromium)
+      - name: Exact product formatter
+        run: |
+          cd candidate
+          npx prettier --write src/lib/game/world-bird-rig.ts src/lib/game/world-rig-props.ts tests/unit/world-bird-rig.test.ts
+          node --input-type=module <<'JS'
+          import { execFileSync } from 'node:child_process';
+          import { readFileSync } from 'node:fs';
+          const files=execFileSync('git',['diff','--name-only','-z'],{encoding:'utf8'}).split('\0').filter(f=>f!=='src/world/bench/river.ts' && f);
+          for(const file of files) {
+            const content=readFileSync(file,'utf8');
+            for(let i=0;i<content.length;i+=1800) console.log('FMT '+JSON.stringify([file,i,content.slice(i,i+1800)]));
+          }
+          console.log('FMT_END '+files.length);
+          JS
       - name: Capture 40 actual equipped stage frames
         run: |
           set -euo pipefail
