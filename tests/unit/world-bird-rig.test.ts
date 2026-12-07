@@ -518,6 +518,53 @@ describe('접지·깃털·메시 토폴로지', () => {
 });
 
 describe('3D 소품 카탈로그', () => {
+  it('rotates held props rigidly around the wrist only in flight and blends at landing', () => {
+    const base = look(forms[4]!);
+    const rig = createBirdRig(
+      { ...base, parts: [{ sprite: 'item-folder' }] },
+      characterRules.palette,
+    );
+    expect(rig.heldHands).toEqual([JOINTS.indexOf('wristL')]);
+    const held = rig.vertices.flatMap((v, i) => (v.held ? [i] : []));
+    expect(held.length).toBeGreaterThan(10);
+    const rigid = createBirdRig(
+      { ...base, parts: [{ sprite: 'item-folder' }] },
+      characterRules.palette,
+    );
+    rigid.heldHands = [];
+    const snapshot = (target: typeof rig, pose: Parameters<typeof skinBird>[1]) => {
+      skinBird(target, pose);
+      return Array.from(target.skinned);
+    };
+    const pose = { clip: 'fly' as const, time: 3 / rig.motion.flightRate, forwardFlight: 1 };
+    const active = snapshot(rig, pose);
+    const plain = snapshot(rigid, pose);
+    expect(held.some((i) => active[i * 6 + 2] !== plain[i * 6 + 2])).toBe(true);
+    const point = (mesh: number[], i: number) => mesh.slice(i * 6, i * 6 + 3);
+    const distance = (a: number[], b: number[]) => Math.hypot(...a.map((v, k) => v - b[k]!));
+    const wrist = boneTransforms(rig, pose)[rig.heldHands[0]!]!.p;
+    for (const i of held) {
+      expect(distance(point(active, i), wrist)).toBeCloseTo(distance(point(plain, i), wrist), 5);
+      expect(distance(point(active, i), point(active, held[0]!))).toBeCloseTo(
+        distance(point(plain, i), point(plain, held[0]!)),
+        5,
+      );
+    }
+    expect(
+      rig.vertices.every(
+        (v, i) => v.held || point(active, i).every((n, k) => n === plain[i * 6 + k]),
+      ),
+    ).toBe(true);
+    const idle = { ...pose, clip: 'idle' as const };
+    expect(snapshot(rig, idle)).toEqual(snapshot(rigid, idle));
+    expect(snapshot(rig, { ...pose, bind: true })).toEqual(
+      snapshot(rigid, { ...pose, bind: true }),
+    );
+    const land = { ...pose, clip: 'land' as const, previous: 'fly' as const };
+    expect(snapshot(rig, { ...land, blend: 0 })).toEqual(active);
+    expect(snapshot(rig, { ...land, blend: 1 })).toEqual(snapshot(rigid, { ...land, blend: 1 }));
+  });
+
   it('never turns the shared ground shadow into a chest accessory', () => {
     for (const form of forms) {
       const base = resolveLook(characterRules, form.id, 1, 'work');
