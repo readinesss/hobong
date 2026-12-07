@@ -38,6 +38,13 @@ test('모바일은 입장 즉시 가로·세로 화면 전체를 게임으로 �
   await page.mouse.down();
   await tick(page, 120);
   await page.setViewportSize({ width: 844, height: 390 });
+  // Confirm the actual layout has rotated; the browser may deliver resize asynchronously.
+  await expect
+    .poll(async () => {
+      const rect = await map.boundingBox();
+      return !!rect && rect.width > rect.height;
+    })
+    .toBe(true);
   await tick(page, 150);
   const rotatedX = await map.getAttribute('data-ground-x');
   const rotatedY = await map.getAttribute('data-ground-y');
