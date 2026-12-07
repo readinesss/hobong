@@ -1293,12 +1293,7 @@
       <button type="button" class="game-chip" aria-expanded={menuOpen} onclick={toggleMenu}>
         {menuOpen ? '닫기 메뉴' : '메뉴 ☰'}
       </button>
-      <button
-        type="button"
-        class="game-chip"
-        aria-expanded={bagOpen}
-        onclick={toggleBag}
-      >
+      <button type="button" class="game-chip" aria-expanded={bagOpen} onclick={toggleBag}>
         🎒 가방 {inventory.owned.length}
       </button>
     </div>
