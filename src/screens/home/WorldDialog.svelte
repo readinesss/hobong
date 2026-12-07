@@ -392,20 +392,26 @@
     window.addEventListener('focus', refreshVisible);
     window.addEventListener('pageshow', refreshVisible);
     document.addEventListener('visibilitychange', refreshVisible);
-    let portrait = window.innerHeight >= window.innerWidth;
+    const orientation = window.matchMedia('(orientation: portrait)');
+    let portrait = orientation.matches;
     function orientationChanged() {
-      const next = window.innerHeight >= window.innerWidth;
-      if (portrait !== next) {
-        portrait = next;
-        clearInput();
-      }
+      const next = orientation.matches;
+      if (portrait === next) return false;
+      portrait = next;
+      clearInput();
+      return true;
     }
+    // Safari can deliver resize after an interval callback. Check the live media
+    // query before physics as well as listening for all viewport changes.
+    orientation.addEventListener('change', orientationChanged);
     window.addEventListener('resize', orientationChanged);
+    window.visualViewport?.addEventListener('resize', orientationChanged);
     window.addEventListener('blur', clearInput);
     document.addEventListener('visibilitychange', clearInput);
     document.addEventListener('visibilitychange', audioVisibility);
     movementLoop.reset(performance.now());
     const flightTimer = window.setInterval(() => {
+      if (orientationChanged()) return;
       movementLoop.advance(performance.now(), document.hidden, (now) => {
         if (stickId !== null && !indoors && !flight) {
           const next = stepGround(groundPosition ?? point, stick, inputAngle());
@@ -472,7 +478,9 @@
       window.removeEventListener('focus', refreshVisible);
       window.removeEventListener('pageshow', refreshVisible);
       document.removeEventListener('visibilitychange', refreshVisible);
+      orientation.removeEventListener('change', orientationChanged);
       window.removeEventListener('resize', orientationChanged);
+      window.visualViewport?.removeEventListener('resize', orientationChanged);
       window.removeEventListener('blur', clearInput);
       document.removeEventListener('visibilitychange', clearInput);
       document.removeEventListener('visibilitychange', audioVisibility);
