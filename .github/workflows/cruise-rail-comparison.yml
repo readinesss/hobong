@@ -1,0 +1,230 @@
+name: Cruise posture and bridge foot geometry comparison
+on:
+  push:
+    branches: [chatgpt/diag-cruise-rail-20261207]
+    paths: [.github/workflows/cruise-rail-comparison.yml]
+permissions:
+  contents: read
+jobs:
+  compare:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - version: baseline
+            ref: 401702e44398d9eaf77d1419b257d90577614cdb
+          - version: candidate
+            ref: fd60aa965740c89ff002ad9b0f4b9f1207f1cc1a
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ matrix.ref }}
+          path: app
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: app/.nvmrc
+      - name: Instrument diagnostic copy and build
+        run: |
+          set -euo pipefail
+          mkdir -p results
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('app/src/screens/home/WorldThreeScene.svelte')
+          s=p.read_text()
+          def replace(old,new):
+              global s
+              assert s.count(old)==1, old
+              s=s.replace(old,new)
+          replace('    blinkWeight,\n    createBirdRig,','    blinkWeight,\n    boneTransforms,\n    flightRhythm,\n    createBirdRig,')
+          replace('      engine.companion(\n        skinBird(rig, {','      const diagnosticPose = {')
+          replace('        }),\n      );\n      if (canvas) {', '''      };
+                engine.companion(skinBird(rig, diagnosticPose));
+                if (canvas) {
+                  const transforms = boneTransforms(rig, diagnosticPose);
+                  const rhythm = flightRhythm(time * rig.motion.flightRate, forwardFlight);
+                  const left = JOINTS.indexOf('footL');
+                  const right = JOINTS.indexOf('footR');
+                  let minClearance = Infinity;
+                  let railPoints = 0;
+                  let footPoints = 0;
+                  const c = Math.cos(heading);
+                  const sn = Math.sin(heading);
+                  for (const [i, vertex] of rig.vertices.entries()) {
+                    if (vertex.a !== vertex.b || (vertex.a !== left && vertex.a !== right)) continue;
+                    const vx = rig.skinned[i * 6]!;
+                    const vy = rig.skinned[i * 6 + 1]!;
+                    const wz = height + rig.skinned[i * 6 + 2]!;
+                    const wx = x + 0.5 + vx * c + vy * sn;
+                    const wy = y + 0.5 - vx * sn + vy * c;
+                    const tile = WORLD_MAP[Math.floor(wy)]?.[Math.floor(wx)];
+                    if (walkable({x:Math.floor(wx),y:Math.floor(wy)})) {
+                      minClearance = Math.min(minClearance, wz - surfaceHeight(tile));
+                    }
+                    const localY = wy - Math.floor(wy);
+                    if (tile === '+' && wz > 0.16 && wz < 0.4 &&
+                      ((localY > 0.03 && localY < 0.11) || (localY > 0.89 && localY < 0.97))) railPoints++;
+                    footPoints++;
+                  }
+                  canvas.dataset.diag = JSON.stringify({forwardFlight, glide:rhythm.glide, power:rhythm.power,
+                    headTilt:transforms[JOINTS.indexOf('head')]!.r[7],
+                    bodyTilt:transforms[JOINTS.indexOf('body')]!.r[7],
+                    wristL:transforms[JOINTS.indexOf('wristL')]!.p,
+                    wristR:transforms[JOINTS.indexOf('wristR')]!.p,
+                    footPoints,railPoints,minClearance:Number.isFinite(minClearance)?minClearance:null});
+          ''')
+          p.write_text(s)
+          PY
+          (cd app && npm ci && npm run build && npx playwright install --with-deps chromium)
+          wc -c app/dist/hobong.html app/dist/hobong-world.html | tee results/size.txt
+      - name: Drive actual world UI across both bridge edges
+        env:
+          RENDER_VERSION: ${{ matrix.version }}
+        run: |
+          set -euo pipefail
+          cat > app/tests/e2e/live-bridge-diagnostic.spec.ts <<'TS'
+          import { expect, test } from '@playwright/test';
+          import { writeFileSync } from 'node:fs';
+          import { fixture, openApp, tick } from './helpers.ts';
+
+          test('actual phoenix bridge and edge landing', async ({ page }, info) => {
+            test.setTimeout(360000);
+            page.setDefaultTimeout(8000);
+            const version = process.env.RENDER_VERSION!;
+            const rows: Record<string, unknown>[] = [];
+            await page.emulateMedia({ reducedMotion: 'no-preference' });
+            await page.setViewportSize({ width: 960, height: 540 });
+            const seed = JSON.parse(fixture('backup-v7.json'));
+            seed.data.settings.reduceMotion = false;
+            seed.data.profile.rank = '5';
+            seed.data.character.lastRank = '5';
+            seed.data.character.seenForms = ['egg','chick','fledgling','bird','phoenix'];
+            seed.data.character.lastForm = 'phoenix';
+            await openApp(page, { seed: JSON.stringify(seed), hash: 'world' });
+            const map = page.getByRole('button', { name: /^탐험 지도/ });
+            const canvas = map.locator('canvas');
+            await expect(canvas).toHaveAttribute('data-renderer', 'webgl');
+            const menu = page.getByRole('button', { name: '메뉴 ☰', exact: true });
+            const menuPanel = page.getByLabel('월드 메뉴');
+            const file = '../results/' + version + '-' + info.project.name;
+            const capture = async (label: string) => {
+              rows.push({ label, ...(await canvas.evaluate(el => ({
+                clip: el.getAttribute('data-rig-clip'),
+                contact: el.getAttribute('data-foot-contact'),
+                error: el.getAttribute('data-foot-error'),
+                clearance: el.getAttribute('data-render-clearance'),
+                natureTriangles: el.getAttribute('data-nature-triangles'),
+                cloudTriangles: el.getAttribute('data-cloud-triangles'),
+                quality: el.getAttribute('data-quality'),
+                diagnostic: JSON.parse(el.getAttribute('data-diag') || 'null'),
+              }))), altitude: await map.getAttribute('data-altitude'),
+                x: await map.getAttribute('data-world-x'), y: await map.getAttribute('data-world-y'),
+                flight: await map.getAttribute('data-flight') });
+              await page.screenshot({path: file + '-' + label + '.png'});
+              writeFileSync(file + '.json', JSON.stringify(rows,null,2));
+            };
+            try {
+              await capture('initial');
+              rows.push({label:'appearance',dto:await page.evaluate(()=>localStorage.getItem('hobong.appearance.v1'))});
+              await menu.click();
+              await expect(menuPanel).toBeVisible({timeout:5000});
+              await capture('menu-open');
+              const travel = page.getByLabel('목적지 길 안내');
+              await expect(travel).toBeVisible({timeout:5000});
+              await expect(travel.locator('option[value="bridge"]')).toHaveText('물결 다리');
+              await travel.selectOption('bridge', {timeout:5000});
+              await page.getByRole('button', {name:'게임 계속', exact:true}).click();
+              await expect(menuPanel).toBeHidden({timeout:5000});
+              for(let i=0;i<30;i++){
+                if(await map.getAttribute('data-world-x')==='7' && await map.getAttribute('data-world-y')==='3') break;
+                await tick(page,420);
+              }
+              await expect(map).toHaveAttribute('data-world-x','7');
+              await expect(map).toHaveAttribute('data-world-y','3');
+              await tick(page,1000);
+              await menu.click();
+              await expect(menuPanel).toBeVisible({timeout:5000});
+              await page.getByRole('button',{name:'호봉이 가까이 보기',exact:true}).click();
+              await page.getByRole('button',{name:'게임 계속',exact:true}).click();
+              await expect(menuPanel).toBeHidden({timeout:5000});
+              await page.clock.pauseAt(await page.evaluate(() => Date.now() + 5000));
+              await tick(page,500);
+              await map.focus();
+              await capture('bridge-ground');
+              for(const [label, keys, destination] of [
+                ['bridge-to-bank',['ArrowRight','ArrowDown'],'8'],
+                ['bank-to-bridge',['ArrowLeft','ArrowUp'],'7'],
+              ] as const) {
+                await map.press('f');
+                await tick(page,350);
+                await capture(label+'-hover');
+                for(const key of keys) await page.keyboard.down(key);
+                for(let i=0;i<18;i++){
+                  if(await map.getAttribute('data-world-x')===destination) break;
+                  await tick(page,40);
+                }
+                for(const key of keys) await page.keyboard.up(key);
+                await expect(map).toHaveAttribute('data-world-x',destination);
+                await expect(map).toHaveAttribute('data-world-y','3');
+                await capture(label+'-cruise');
+                await map.press('f');
+                await expect(map).toHaveAttribute('data-flight','false');
+                for(let i=0;i<20;i++){
+                  await tick(page,32);
+                  await capture(label+'-'+String(i).padStart(2,'0'));
+                }
+                await tick(page,1000);
+                await capture(label+'-settled');
+                const final=rows.at(-1)!;
+                expect(final.contact).toBe('1.000');
+                expect(String(final.error)).toMatch(/^\d+\.\d{3}$/);
+                expect(Number(final.error)).toBeLessThan(0.04);
+                if(version!=='baseline'){
+                  expect(String(final.clearance)).toMatch(/^-?\d+\.\d{3}$/);
+                  expect(Number(final.clearance)).toBeLessThanOrEqual(0.15);
+                  expect(rows.some(r=>String(r.label).startsWith(label) && Number(r.contact)>0 && Number(r.contact)<1)).toBe(true);
+                }
+              }
+              await map.press('f');
+              await tick(page, 1000);
+              for(let i=0;i<20;i++){
+                await tick(page,250);
+                await capture('hover-'+String(i).padStart(2,'0'));
+              }
+              await page.keyboard.down('r');
+              await tick(page,1000);
+              await page.keyboard.up('r');
+              await tick(page,500);
+              await page.keyboard.down('ArrowRight');
+              await page.keyboard.down('ArrowDown');
+              for(let i=0;i<16;i++){
+                await tick(page,250);
+                await capture('cruise-'+String(i).padStart(2,'0'));
+              }
+              await page.keyboard.up('ArrowRight');
+              await page.keyboard.up('ArrowDown');
+              expect(rows.filter(r=>String(r.label).startsWith('hover-')).length).toBe(20);
+              expect(rows.filter(r=>String(r.label).startsWith('cruise-')).length).toBe(16);
+              const hover = rows.filter(r=>String(r.label).startsWith('hover-'));
+              const cruise = rows.filter(r=>String(r.label).startsWith('cruise-'));
+              expect(hover.every(r=>(r.diagnostic as any)?.forwardFlight < 0.05)).toBe(true);
+              expect(cruise.some(r=>(r.diagnostic as any)?.forwardFlight > 0.8)).toBe(true);
+              if(version==='candidate') expect(hover.every(r=>(r.diagnostic as any)?.power > 0.99)).toBe(true);
+            } catch(error) {
+              rows.push({label:'failure',error:String(error),url:page.url()});
+              await page.screenshot({path:file+'-failure.png',timeout:5000}).catch(()=>{});
+              throw error;
+            } finally {
+              writeFileSync(file+'.json',JSON.stringify(rows,null,2));
+            }
+          });
+          TS
+          cd app
+          E2E_BROWSERS=chromium npx playwright test tests/e2e/live-bridge-diagnostic.spec.ts --workers=1 --retries=0
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: cruise-rail-${{ matrix.version }}
+          path: results/
