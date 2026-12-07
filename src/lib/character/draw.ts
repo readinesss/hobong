@@ -7,6 +7,7 @@ import type { Look } from './look.ts';
 import { recolorBody, skinSprite } from './regions.ts';
 import { characterRules } from './rules.ts';
 import { getSprite } from './sprites.ts';
+import { fittedSpriteName } from './sprite-format.ts';
 
 export interface PoseOptions {
   /** 애니메이션 박자(0부터 계속 증가). 정지 화면은 0 */
@@ -82,7 +83,7 @@ export function poseOf(look: Look, options: PoseOptions = {}) {
     );
   const shadow = look.form.shadow ?? characterRules.shadow;
   for (const part of look.parts) {
-    const raw = getSprite(part.sprite);
+    const raw = getSprite(fittedSpriteName(look.form.id, part.sprite));
     if (!raw) continue;
     // @skin 손 소품: 쥔 날개 끝이 몸 색을 따른다
     const sprite = skinSprite(raw, look.paint.body);

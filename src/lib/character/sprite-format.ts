@@ -185,3 +185,11 @@ export function buildSpriteIndex(groups: Sprite[][]): Map<string, Sprite> {
   }
   return index;
 }
+
+/** Fit neckwear to the short hatchling torso without changing item IDs or tint rules. */
+export function fittedSpriteName(form: string, name: string): string {
+  if (form !== 'egg') return name;
+  if (name === 'item-lanyard') return 'fit-egg-lanyard';
+  if (name === 'item-tie') return 'fit-egg-tie';
+  return name;
+}

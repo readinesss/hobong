@@ -12,6 +12,7 @@ import { DEFAULT_LOOK } from '../../src/lib/store/defaults.ts';
 import { LOOK_ID_RE, SERIES_KEY_RE } from '../../src/lib/store/schema.ts';
 import {
   buildSpriteIndex,
+  fittedSpriteName,
   parseSprites,
   TRANSPARENT,
   type Sprite,
@@ -133,6 +134,20 @@ describe('캐릭터 스프라이트', () => {
       const y = ay - cap.origin[1] + Math.floor(i / cap.w);
       expect(last[y * 48 + x]).toBe(ink);
     });
+  });
+
+  it('hatchling neckwear stays above both feet and keeps the original tint palette', () => {
+    const body = need('body-egg');
+    const neck = body.anchors.neck!;
+    for (const name of ['item-lanyard', 'item-tie']) {
+      const fitted = need(fittedSpriteName('egg', name));
+      expect(fitted.attach).toBe('neck');
+      expect(neck[1] - fitted.origin[1] + fitted.h - 1).toBeLessThan(42);
+      expect([...colorsOf(fitted)].sort()).toEqual([...colorsOf(need(name))].sort());
+      for (const form of C.forms.filter((f) => f.id !== 'egg')) {
+        expect(fittedSpriteName(form.id, name)).toBe(name);
+      }
+    }
   });
 
   it('색을 바꿔 쓰는 소품은 약속한 색만 쓴다', () => {

@@ -40,7 +40,7 @@ import {
   seriesNameOf,
   themeOfSeries,
 } from '../../src/lib/character/series.ts';
-import { parseSprites, TRANSPARENT, type Sprite } from '../../src/lib/character/sprite-format.ts';
+import { fittedSpriteName, parseSprites, TRANSPARENT, type Sprite } from '../../src/lib/character/sprite-format.ts';
 import { getSprite } from '../../src/lib/character/sprites.ts';
 import { rulesFor } from '../../src/lib/rules/index.ts';
 import { TRACK_IDS, type TrackId } from '../../src/lib/rules/types.ts';
@@ -174,8 +174,10 @@ describe('기본 모습은 꾸미기를 들이기 전과 픽셀 단위로 같다
     const layers: Layer[] = [{ sprite: body }];
     layers.push({ sprite: sprite(blink ? C.eyes.blink : l.eyes) });
     for (const part of l.parts) {
+      const name =
+        body === sprite(l.form.body) ? fittedSpriteName(l.form.id, part.sprite) : part.sprite;
       layers.push({
-        sprite: sprite(part.sprite),
+        sprite: sprite(name),
         remap: part.remap,
         frame: part.animated ? Math.floor(tick / 2) : 0,
       });

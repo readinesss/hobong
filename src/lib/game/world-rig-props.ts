@@ -1,7 +1,7 @@
 import type { Look } from '../character/look.ts';
 import { getSprite } from '../character/sprites.ts';
 import { skinSprite } from '../character/regions.ts';
-import { TRANSPARENT } from '../character/sprite-format.ts';
+import { fittedSpriteName, TRANSPARENT } from '../character/sprite-format.ts';
 import type { Block } from './world-voxel.ts';
 
 export interface PropGeometry {
@@ -18,7 +18,7 @@ export function rigProps(look: Look, palette: readonly string[]): PropGeometry[]
   for (const part of look.parts ?? []) {
     if (part.animated || part.sprite.startsWith('shadow-') || part.sprite === look.form.shadow)
       continue;
-    const original = getSprite(part.sprite);
+    const original = getSprite(fittedSpriteName(look.form.id, part.sprite));
     if (!original) continue;
     const sprite = skinSprite(original, look.paint.body);
     const pixels = sprite.frames[0]!;
