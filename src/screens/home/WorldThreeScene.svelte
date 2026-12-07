@@ -442,18 +442,18 @@
       const time = reduced ? 0 : now / 1000;
       const delight = pleased ? delightAt(now - pleasedStart) : 0;
       const grounded = !inFlight && clearance <= 0.15;
+      const scenicGlance = perched
+        ? idleAttention(time, heading, 0, 0) * 1.5
+        : idleAttention(time, heading, npcGoal.x - x, npcGoal.y - y);
       const glance =
-        !reduced && !inRoom && grounded && !overview && mood !== 'sleep'
-          ? perched
-            ? idleAttention(time, heading, 0, 0) * 1.5
-            : idleAttention(time, heading, npcGoal.x - x, npcGoal.y - y)
-          : 0;
+        !reduced && !inRoom && grounded && !overview && mood !== 'sleep' ? scenicGlance : 0;
       gazeYaw += (glance - gazeYaw) * t;
+      const scenicInspect = perched
+        ? idleCuriosity(time, 4) * 1.4
+        : idleCuriosity(time, Math.hypot(npcGoal.x - x, npcGoal.y - y));
       const inspect =
         !reduced && !inRoom && grounded && !overview && !moving && mood !== 'sleep'
-          ? perched
-            ? idleCuriosity(time, 4) * 1.4
-            : idleCuriosity(time, Math.hypot(npcGoal.x - x, npcGoal.y - y))
+          ? scenicInspect
           : 0;
       gazePitch += (inspect - gazePitch) * t;
       let feet: [Vec, Vec] | undefined;

@@ -31,8 +31,10 @@ describe('scenery refinement', () => {
         const cx = mesh[i + 12]!;
         const cy = mesh[i + 13]!;
         if (Math.hypot(ax - site.x - 0.5, ay - site.y - 0.5) > 1) continue;
-        if ([2, 8, 14].some((offset) => Math.abs(mesh[i + offset]! - site.top) > 0.001))
-          continue;
+        const onSummit = [2, 8, 14].every(
+          (offset) => Math.abs(mesh[i + offset]! - site.top) <= 0.001,
+        );
+        if (!onSummit) continue;
         area += Math.abs((bx - ax) * (cy - ay) - (by - ay) * (cx - ax)) / 2;
       }
       expect(area).toBeCloseTo(2 * Math.sqrt(2) * 0.9 ** 2, 3);
