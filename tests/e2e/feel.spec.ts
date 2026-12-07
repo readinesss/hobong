@@ -176,6 +176,31 @@ test.describe('손맛', () => {
     expect(shifted).toMatch(/^translate\(\d+px(, -?\d+px)?\)$/);
   });
 
+  test('홈 시차: 같은 테마 알림은 배경을 다시 인코딩하지 않는다', async ({ page }) => {
+    await openApp(page, { seed: lively({}, true), hash: 'home' });
+    await expect(page.locator('#status .fx-parallax > div')).toHaveCount(3);
+    await tick(page, 600);
+    const calls = await page.evaluate(async () => {
+      const root = document.documentElement;
+      const theme = root.getAttribute('data-theme');
+      if (theme === null) throw new Error('테마 없음');
+      const original = HTMLCanvasElement.prototype.toDataURL;
+      let count = 0;
+      HTMLCanvasElement.prototype.toDataURL = function (...args) {
+        count += 1;
+        return original.apply(this, args);
+      };
+      try {
+        root.setAttribute('data-theme', theme);
+        await Promise.resolve();
+        return count;
+      } finally {
+        HTMLCanvasElement.prototype.toDataURL = original;
+      }
+    });
+    expect(calls).toBe(0);
+  });
+
   test('눈 따라오기: 기본 눈이면 마우스 쪽을 보고, 올리면 웃는다(시계를 세우고 견준다)', async ({
     page,
   }) => {
