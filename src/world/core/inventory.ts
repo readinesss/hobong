@@ -65,9 +65,9 @@ export function discover(
     return inventory;
   return {
     ...inventory,
-    owned: ADVENTURE_ITEMS.filter((entry) => entry.id === id || inventory.owned.includes(entry.id)).map(
-      (entry) => entry.id,
-    ),
+    owned: ADVENTURE_ITEMS.filter(
+      (entry) => entry.id === id || inventory.owned.includes(entry.id),
+    ).map((entry) => entry.id),
   };
 }
 export function equip(inventory: Inventory, slot: GearSlot, id: string | null): Inventory {
