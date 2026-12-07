@@ -294,6 +294,8 @@
     const ground = surfaceHeight(WORLD_MAP[Math.round(goal.y)]?.[Math.round(goal.x)], inRoom);
     const landingSupport = support;
     const targetHeight = flying ? altitude : (landingSupport?.top ?? ground) + 0.02 + jumpHeight;
+    // A newly mounted or relocated actor on a support starts on its actual surface.
+    if (landingSupport && !flying && lastFrame === 0) height = targetHeight;
     const portrait = surfaceSize.height > surfaceSize.width;
     const aerial = flightView(targetHeight);
     const distance = inRoom
@@ -385,8 +387,11 @@
       }
       const travel = Math.hypot(x - displayed.x, y - displayed.y);
       displayed = { x, y };
-      const lift = (targetHeight - height) * t;
-      height += lift;
+      // Once physics confirms a stationary perch, never interpolate through solid support.
+      const supportedHeight =
+        landingSupport && !inFlight ? Math.max(height, landingSupport.top + 0.02) : height;
+      const lift = (targetHeight - supportedHeight) * t;
+      height = supportedHeight + lift;
       // The simulation target may be on another tile while the visible bird is still moving.
       const perched =
         landingSupport && Math.hypot(x - landingSupport.x, y - landingSupport.y) < 0.4
