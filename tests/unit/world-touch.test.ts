@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { groundAtScreen, pinchZoom, touchCameraDistance } from '../../src/lib/game/world-touch.ts';
+import { groundAtScreen, groundPointAtScreen, pinchZoom, touchCameraDistance } from '../../src/lib/game/world-touch.ts';
 
 describe('월드 터치 카메라', () => {
   it('inverts the center ray at any yaw and aspect', () => {
@@ -9,6 +9,14 @@ describe('월드 터치 카메라', () => {
         expect(groundAtScreen(camera, 0.5, 0.5, aspect)).toEqual({ x: 3, y: 3 });
       }
     }
+  });
+
+  it('keeps sub-tile ground coordinates when the footprint is clear', () => {
+    const camera = { x: 3.7, y: 3.6, z: 0, yaw: 0, pitch: 0.64, distance: 5 };
+    const point = groundPointAtScreen(camera, 0.5, 0.5, 1);
+    expect(point?.x).toBeCloseTo(3.2);
+    expect(point?.y).toBeCloseTo(3.1);
+    expect(groundAtScreen(camera, 0.5, 0.5, 1)).toEqual({ x: 3, y: 3 });
   });
 
   it('rejects blocked water, sky, and coordinates outside the canvas', () => {

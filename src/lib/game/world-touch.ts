@@ -1,8 +1,9 @@
 import { WORLD_MAP, walkable, type Point } from './world.ts';
 import type { Camera3D } from './world-webgl.ts';
+import { groundClear, groundTile } from '../../world/core/world-analog.ts';
 
 /** Invert the same perspective basis and 1.8 focal scale as world-webgl. */
-export function groundAtScreen(
+export function groundPointAtScreen(
   camera: Camera3D,
   u: number,
   v: number,
@@ -28,11 +29,23 @@ export function groundAtScreen(
   for (const height of [0.16, 0]) {
     const depth = (height - ez) / dz;
     if (depth < 0.1 || depth > 150) continue;
-    const point = { x: Math.floor(ex + depth * dx), y: Math.floor(ey + depth * dy) };
-    if (height > 0 && WORLD_MAP[point.y]?.[point.x] !== '+') continue;
-    return walkable(point) ? point : null;
+    const point = { x: ex + depth * dx - 0.5, y: ey + depth * dy - 0.5 };
+    const tile = groundTile(point);
+    if (height > 0 && WORLD_MAP[tile.y]?.[tile.x] !== '+') continue;
+    if (!walkable(tile)) return null;
+    return groundClear(point) ? point : tile;
   }
   return null;
+}
+
+export function groundAtScreen(
+  camera: Camera3D,
+  u: number,
+  v: number,
+  aspect: number,
+): Point | null {
+  const point = groundPointAtScreen(camera, u, v, aspect);
+  return point ? groundTile(point) : null;
 }
 
 export function pinchZoom(initialZoom: number, initialSpan: number, span: number) {

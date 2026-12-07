@@ -190,7 +190,12 @@ test('모바일 지면 탭은 경로를 따라 이동하고 핀치는 이동 없
   }, start);
   expect(tap).not.toBeNull();
   await page.touchscreen.tap(tap!.x, tap!.y);
+  const mark = map.locator('[data-destination-x]');
+  await expect(mark).toBeVisible();
+  expect(Number(await mark.getAttribute('data-destination-x'))).toBeCloseTo(tap!.goalX, 0);
+  expect(Number(await mark.getAttribute('data-destination-y'))).toBeCloseTo(tap!.goalY, 0);
   await tick(page, 1600);
+  await expect(mark).toHaveCount(0);
   await expect(map).toHaveAttribute('data-world-x', String(tap!.goalX));
   await expect(map).toHaveAttribute('data-world-y', String(tap!.goalY));
   // Chromium's touch protocol exercises a real simultaneous two-finger gesture.

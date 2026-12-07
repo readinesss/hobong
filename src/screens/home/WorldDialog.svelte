@@ -15,9 +15,15 @@
   import type { Look } from '../../lib/character/look.ts';
   import Sprite from '../../lib/ui/Sprite.svelte';
   import Modal from '../../lib/ui/Modal.svelte';
-  import { groundAtScreen, pinchZoom } from '../../lib/game/world-touch.ts';
+  import { groundPointAtScreen, pinchZoom } from '../../lib/game/world-touch.ts';
+  import { groundLineClear, groundTile, groundToward } from '../../world/core/world-analog.ts';
   import type { Camera3D } from '../../lib/game/world-webgl.ts';
-  import { cameraAngle, relativeHeldStep, WALK_REPEAT_MS } from '../../lib/game/world-controls.ts';
+  import {
+    cameraAngle,
+    relativeHeldStep,
+    screenVector,
+    WALK_REPEAT_MS,
+  } from '../../lib/game/world-controls.ts';
   import { residentGreeting, residentStep } from '../../lib/game/world-resident.ts';
   import { WorldAmbience } from '../../lib/game/world-ambience.ts';
   import WorldThreeScene from './WorldThreeScene.svelte';
@@ -148,6 +154,10 @@
   }
   const fullView = true;
   let menuOpen = $state(false);
+  let bagOpen = $state(false);
+  let tapMark = $state<{ x: number; y: number; id: number; goal: Point } | null>(null);
+  let tapId = 0;
+  let tapTimer: ReturnType<typeof setTimeout> | undefined;
   let nativeFull = $state(false);
   let groundPosition = $state<Point | null>(null);
   let stick = $state<Point>({ x: 0, y: 0 });
@@ -171,8 +181,17 @@
   function toggleMenu() {
     clearInput();
     menuOpen = !menuOpen;
+    if (menuOpen) bagOpen = false;
     if (menuOpen) void refreshJourney();
     else mapButton?.focus({ preventScroll: true });
+  }
+  function toggleBag() {
+    clearInput();
+    bagOpen = !bagOpen;
+    if (bagOpen) {
+      menuOpen = false;
+      void refreshJourney();
+    } else mapButton?.focus({ preventScroll: true });
   }
   function closeWorld() {
     clearInput();
@@ -188,12 +207,16 @@
     stick = { x: x / scale, y: y / scale };
   }
   function startStick(event: PointerEvent) {
-    if (event.button !== 0 || stickId !== null || indoors || menuOpen || (flight && !air)) return;
+    if (event.button !== 0 || stickId !== null || indoors || menuOpen || bagOpen || (flight && !air))
+      return;
     event.preventDefault();
     mapButton?.focus({ preventScroll: true });
     stickId = event.pointerId;
     capture(event);
     target = null;
+    preciseTarget = null;
+    routeWaypoint = null;
+    routeGoal = null;
     automatic = false;
     resting = false;
     updateStick(event);
@@ -249,7 +272,8 @@
     if (event.key === 'Escape') {
       event.preventDefault();
       event.stopImmediatePropagation();
-      if (menuOpen) toggleMenu();
+      if (bagOpen) toggleBag();
+      else if (menuOpen) toggleMenu();
       else if (nativeFull) leaveFullscreen();
       else if (independent) toggleMenu();
       else closeWorld();
@@ -338,6 +362,9 @@
   let zoom = $state(1.5);
   let mapButton = $state<HTMLButtonElement>();
   let target = $state<Point | null>(null);
+  let preciseTarget: Point | null = null;
+  let routeWaypoint: Point | null = null;
+  let routeGoal: Point | null = null;
   let voxel = $state(true);
   let quality = $state<QualityMode>('auto');
   let yaw = $state(0);
@@ -491,6 +518,11 @@
           return;
         }
         if (!air) {
+          if (voxel && !flight && !indoors) {
+            if (held.length) continuousWalk(held);
+            else if (stickId === null) followGroundRoute();
+            return;
+          }
           if (held.length && now >= nextWalkAt) {
             nextWalkAt = now + WALK_REPEAT_MS;
             moveHeld(held);
@@ -513,7 +545,7 @@
       residentActivity = next.activity;
     }, 2200);
     const timer = window.setInterval(() => {
-      if ((!automatic && !target) || document.hidden || flight || indoors) return;
+      if (voxel || (!automatic && !target) || document.hidden || flight || indoors) return;
       if (automatic && env.reduced) return;
       if (document.activeElement?.matches('input, select, textarea')) return;
       const goal = target ?? PLACES[destination % PLACES.length]!;
@@ -560,6 +592,7 @@
       window.clearInterval(residentTimer);
       window.clearInterval(timer);
       clearTimeout(affectionTimer);
+      clearTimeout(tapTimer);
     };
   });
 
@@ -595,8 +628,67 @@
     const tile = airTile(next);
     if (tile.x !== point.x || tile.y !== point.y) point = tile;
   }
+  function applyGround(next: Point) {
+    groundPosition = next;
+    const tile = groundTile(next);
+    if (tile.x !== point.x || tile.y !== point.y) {
+      point = tile;
+      message = placeAt(tile)?.line ?? '호봉이와 산책 중이에요.';
+    }
+  }
+  function continuousWalk(directions: readonly Direction[]) {
+    automatic = false;
+    target = null;
+    preciseTarget = null;
+    routeWaypoint = null;
+    routeGoal = null;
+    resting = false;
+    applyGround(stepGround(groundPosition ?? point, screenVector(directions), inputAngle()).position);
+  }
+  function followGroundRoute() {
+    if ((!target && !automatic) || bagOpen || (automatic && env.reduced)) return;
+    if (document.activeElement?.matches('input, select, textarea')) return;
+    const goal = target ?? PLACES[destination % PLACES.length]!;
+    const exact = target && preciseTarget ? preciseTarget : goal;
+    const from = groundPosition ?? point;
+    if (Math.hypot(from.x - exact.x, from.y - exact.y) < 0.000001) {
+      resting = true;
+      if (target) target = null;
+      else destination += 1;
+      preciseTarget = null;
+      routeWaypoint = null;
+      routeGoal = null;
+      message = (placeAt(goal)?.name ?? '목적지') + '에 도착했어요!';
+      return;
+    }
+    if (!routeGoal || routeGoal.x !== exact.x || routeGoal.y !== exact.y) {
+      routeGoal = exact;
+      routeWaypoint = null;
+    }
+    if (!routeWaypoint || Math.hypot(from.x - routeWaypoint.x, from.y - routeWaypoint.y) < 0.000001) {
+      if (groundLineClear(from, exact)) routeWaypoint = exact;
+      else if (Math.hypot(from.x - point.x, from.y - point.y) > 0.000001) routeWaypoint = point;
+      else routeWaypoint = walkToward(point, goal);
+    }
+    const next = groundToward(from, routeWaypoint, TICK_SECONDS);
+    if (next === from) {
+      target = null;
+      preciseTarget = null;
+      routeWaypoint = null;
+      routeGoal = null;
+      automatic = false;
+      message = '길을 찾지 못했어요. 직접 조작해 주세요.';
+      return;
+    }
+    resting = false;
+    applyGround(next);
+  }
   function moveHeld(directions: readonly Direction[]) {
     if (indoors) return;
+    if (voxel && !flight) {
+      continuousWalk(directions);
+      return;
+    }
     groundPosition = null;
     automatic = false;
     target = null;
@@ -839,17 +931,17 @@
     }
     if (drag?.pointer !== event.pointerId) return;
     const tap =
-      touched &&
       event.type === 'pointerup' &&
       !skipClick &&
       Math.hypot(event.clientX - drag.x, event.clientY - drag.y) <= 5;
     drag = null;
-    if (touched) skipClick = true;
+    if (touched || tap) skipClick = true;
     if (tap) touchDestination(event);
   }
 
   function touchDestination(event: PointerEvent) {
-    if (flight || indoors || menuOpen || stickId !== null || held.length || !renderedCamera) return;
+    if (flight || indoors || menuOpen || bagOpen || stickId !== null || held.length || !renderedCamera)
+      return;
     const surface = mapButton?.querySelector<HTMLCanvasElement>('canvas[data-renderer="webgl"]');
     if (!surface) return;
     const rect = surface.getBoundingClientRect();
@@ -859,16 +951,29 @@
     if (width <= 0 || height <= 0) return;
     const u = (event.clientX - rect.left - (rect.width - width) / 2) / width;
     const v = (event.clientY - rect.top - (rect.height - height) / 2) / height;
-    const goal = groundAtScreen(camera, u, v, aspect);
-    if (!goal) return;
-    if (goal.x === point.x && goal.y === point.y) return;
-    if (walkToward(point, goal) === point) {
+    const exact = groundPointAtScreen(camera, u, v, aspect);
+    if (!exact) return;
+    const goal = groundTile(exact);
+    const from = groundPosition ?? point;
+    if (!groundLineClear(from, exact) && walkToward(point, goal) === point) {
       message = '그곳까지 걸어갈 길이 없어요.';
       return;
     }
     automatic = false;
     resting = false;
     target = goal;
+    preciseTarget = exact;
+    routeWaypoint = null;
+    routeGoal = null;
+    const bounds = mapButton!.getBoundingClientRect();
+    tapMark = {
+      x: event.clientX - bounds.left,
+      y: event.clientY - bounds.top,
+      id: ++tapId,
+      goal: exact,
+    };
+    clearTimeout(tapTimer);
+    tapTimer = setTimeout(() => (tapMark = null), 1100);
     message = '선택한 곳으로 걸어가요!';
   }
   function mapClick(event: MouseEvent) {
@@ -928,6 +1033,9 @@
     const goal = PLACES.find((item) => item.id === value);
     if (!goal || flight || indoors) return;
     automatic = false;
+    preciseTarget = null;
+    routeWaypoint = null;
+    routeGoal = null;
     target = { x: goal.x, y: goal.y };
     message = goal.name + '까지 길을 따라 이동해요. 직접 조작하면 취소돼요.';
     mapButton?.focus({ preventScroll: true });
@@ -1097,6 +1205,18 @@
           </span>
         </span>
       {/if}
+      {#if tapMark}
+        {#key tapMark.id}
+          <span
+            class="destination-mark"
+            data-destination-x={tapMark.goal.x}
+            data-destination-y={tapMark.goal.y}
+            style:left={tapMark.x + 'px'}
+            style:top={tapMark.y + 'px'}
+            aria-hidden="true"
+          ><span></span><small>{tapMark.goal.x.toFixed(1)}, {tapMark.goal.y.toFixed(1)}</small></span>
+        {/key}
+      {/if}
       {#if weather && !indoors}
         <span
           class="weather-veil"
@@ -1154,9 +1274,8 @@
       <button
         type="button"
         class="game-chip"
-        onclick={() => {
-          if (!menuOpen) toggleMenu();
-        }}
+        aria-expanded={bagOpen}
+        onclick={toggleBag}
       >
         🎒 가방 {inventory.owned.length}
       </button>
@@ -1191,7 +1310,7 @@
       type="button"
       class="joystick"
       aria-label="이동 조이스틱"
-      disabled={indoors || menuOpen || (!!flight && !air)}
+      disabled={indoors || menuOpen || bagOpen || (!!flight && !air)}
       onpointerdown={startStick}
       onpointermove={updateStick}
       onpointerup={stopStick}
@@ -1237,6 +1356,22 @@
     </div>
     <div class="game-toast" aria-hidden="true">
       {saveError || (!snapshot.writable && snapshot.notice) || message}
+    </div>
+    <div class="game-menu" hidden={!bagOpen} aria-label="가방 패널">
+      <div class="menu-head">
+        <strong>🎒 가방 · 장착</strong>
+        <button type="button" class="btn" onclick={toggleBag}>가방 닫기</button>
+      </div>
+      <WorldAdventure
+        {inventory}
+        place={flight || indoors ? null : (place?.id ?? null)}
+        writable={snapshot.writable}
+        ondiscover={collectAdventure}
+        onequip={equipAdventure}
+      />
+      {#if snapshot.notice || saveError}<p class="note warn" role="status">
+          {saveError || snapshot.notice}
+        </p>{/if}
     </div>
     <div class="game-menu" hidden={!menuOpen} aria-label="월드 메뉴">
       <div class="menu-head">
@@ -1296,13 +1431,6 @@
         {/if}
       </div>
       <p class="note" role="status">{message}</p>
-      <WorldAdventure
-        {inventory}
-        place={flight || indoors ? null : (place?.id ?? null)}
-        writable={snapshot.writable}
-        ondiscover={collectAdventure}
-        onequip={equipAdventure}
-      />
       {#if snapshot.notice || saveError}<p class="note warn" role="status">
           {saveError || snapshot.notice}
         </p>{/if}
@@ -1372,6 +1500,10 @@
             renderedAngle = cameraAngle(0);
             renderedCamera = null;
             voxel = !voxel;
+            groundPosition = null;
+            preciseTarget = null;
+            routeWaypoint = null;
+            routeGoal = null;
           }}
         >
           {voxel ? '2D 지도 보기' : '입체 월드 보기'}
@@ -1753,6 +1885,37 @@
       0 1px 5px #19352f,
       0 1px 5px #19352f;
     pointer-events: none;
+  }
+  .destination-mark {
+    position: absolute;
+    z-index: 2;
+    pointer-events: none;
+    display: grid;
+    justify-items: center;
+    transform: translate(-50%, -50%);
+    color: white;
+    text-shadow: 0 1px 3px #162f29;
+  }
+  .destination-mark span {
+    width: 34px;
+    height: 34px;
+    border: 2px solid #fff2ad;
+    border-radius: 50%;
+    background: #d7f1c740;
+    box-shadow: 0 0 12px #d9ffb2;
+    animation: destination-pulse 1.1s ease-out both;
+  }
+  .destination-mark small {
+    font-size: 10px;
+    white-space: nowrap;
+  }
+  @keyframes destination-pulse {
+    0% { transform: scale(0.45); opacity: 1; }
+    45% { transform: scale(1.15); opacity: 1; }
+    100% { transform: scale(1.5); opacity: 0; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .destination-mark span { animation: none; }
   }
   .game-menu {
     position: absolute;

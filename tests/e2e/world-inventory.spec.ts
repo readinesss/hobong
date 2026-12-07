@@ -12,9 +12,12 @@ test('world inventory equipment follows the companion home and survives reload',
   const original = await pet.getAttribute('data-deco-pin');
   await page.getByRole('button', { name: '호봉월드 입장' }).click();
   const dialog = page.getByRole('dialog', { name: '호봉월드 · 첫 번째 강변' });
-  await dialog.getByRole('button', { name: /가방 0/ }).click();
+  await dialog.getByRole('button', { name: '메뉴 ☰', exact: true }).click();
   await dialog.getByRole('button', { name: '2D 지도 보기' }).click();
   await dialog.getByRole('button', { name: '둥지로 돌아가기' }).click();
+  await dialog.getByRole('button', { name: /가방 0/ }).click();
+  await expect(dialog.getByLabel('월드 메뉴')).toBeHidden();
+  await expect(dialog.getByLabel('가방 패널')).toBeVisible();
   const bag = dialog.getByRole('region', { name: '탐험과 인벤토리' });
   await bag.getByRole('button', { name: /채집 · 둥지 리본핀/ }).click();
   await bag.getByRole('button', { name: '장착하기 · 둥지 리본핀' }).click();
@@ -38,7 +41,7 @@ test('a three-step spirit hunt gives one reward and permits retry without loss',
 }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await openApp(page, { seed: fixture('backup-v7.json'), hash: 'world' });
-  await page.getByRole('button', { name: /가방 0/ }).click();
+  await page.getByRole('button', { name: '메뉴 ☰', exact: true }).click();
   await page.getByRole('button', { name: '2D 지도 보기' }).click();
   const map = page.getByRole('button', { name: /^탐험 지도/ });
   for (let i = 0; i < 2; i += 1) await map.press('ArrowDown');
@@ -46,6 +49,7 @@ test('a three-step spirit hunt gives one reward and permits retry without loss',
   for (let i = 0; i < 3; i += 1) await map.press('ArrowDown');
   await expect(map).toHaveAttribute('data-world-x', '10');
   await expect(map).toHaveAttribute('data-world-y', '6');
+  await page.getByRole('button', { name: /가방 0/ }).click();
   const bag = page.getByRole('region', { name: '탐험과 인벤토리' });
   await bag.getByRole('button', { name: /사냥 · 별빛 별핀/ }).click();
   await bag.getByRole('button', { name: '빈 1번 칸' }).click();
@@ -75,9 +79,10 @@ for (const role of lifeRoles) {
     const before = await page.evaluate(() => localStorage.getItem('hobong.life.v1'));
     await home.getByRole('button', { name: '호봉월드 입장' }).click();
     const world = page.getByRole('dialog', { name: '호봉월드 · 첫 번째 강변' });
-    await world.getByRole('button', { name: /가방 0/ }).click();
+    await world.getByRole('button', { name: '메뉴 ☰', exact: true }).click();
     await world.getByRole('button', { name: '2D 지도 보기' }).click();
     await world.getByRole('button', { name: '둥지로 돌아가기' }).click();
+    await world.getByRole('button', { name: /가방 0/ }).click();
     const bag = world.getByRole('region', { name: '탐험과 인벤토리' });
     await bag.getByRole('button', { name: /채집 · 둥지 리본핀/ }).click();
     await bag.getByRole('button', { name: '장착하기 · 둥지 리본핀' }).click();

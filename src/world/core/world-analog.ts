@@ -36,3 +36,28 @@ export function walkAnalog(p: Point, input: Point, angle: number, dt: number): P
   if (groundClear({ x: p.x, y })) return { x: p.x, y };
   return p;
 }
+
+/** A direct, bounded walking step; the collision footprint remains identical to joystick walking. */
+export function groundToward(p: Point, target: Point, dt: number): Point {
+  const distance = Math.hypot(target.x - p.x, target.y - p.y);
+  if (!Number.isFinite(distance) || distance < 0.000001) return p;
+  const step = Math.min(distance, Math.max(0, Math.min(0.05, Number.isFinite(dt) ? dt : 0)) * 3.1);
+  const next = {
+    x: p.x + ((target.x - p.x) * step) / distance,
+    y: p.y + ((target.y - p.y) * step) / distance,
+  };
+  return groundClear(next) ? next : p;
+}
+
+/** Test the swept footprint, not only the destination tile. */
+export function groundLineClear(p: Point, target: Point): boolean {
+  const distance = Math.hypot(target.x - p.x, target.y - p.y);
+  if (!Number.isFinite(distance) || distance > 150) return false;
+  const steps = Math.max(1, Math.ceil(distance / 0.12));
+  for (let i = 0; i <= steps; i += 1) {
+    const t = i / steps;
+    if (!groundClear({ x: p.x + (target.x - p.x) * t, y: p.y + (target.y - p.y) * t }))
+      return false;
+  }
+  return true;
+}
