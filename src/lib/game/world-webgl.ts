@@ -571,8 +571,8 @@ export function createWorldRenderer(canvas: HTMLCanvasElement): WorldRenderer | 
       gl.uniform1f(natureMode, 0);
       batch(terrainBuffer, terrainCount);
       gl.uniform1f(natureMode, 1);
-      let drawnNature = 0;
-      let natureCalls = 0;
+      let drawnNature: number;
+      let natureCalls: number;
       if (natureRanges.length) {
         gl.bindBuffer(gl.ARRAY_BUFFER, natureBuffer);
         gl.vertexAttribPointer(position, 3, gl.FLOAT, false, 24, 0);
