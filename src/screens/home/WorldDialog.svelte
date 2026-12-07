@@ -137,11 +137,11 @@
   let affectionTimer: ReturnType<typeof setTimeout> | undefined;
   let nowUtc = $state(Date.now());
   let previewNight = $state<boolean | null>(null);
-  let manualSeason = false;
+  let manualSeason = $state(false);
   const celestial = $derived(
     previewNight === null ? realSky(nowUtc, weather?.latitude, weather?.longitude) : null,
   );
-  const night = $derived(previewNight ?? ((celestial?.daylight ?? 1) < 0.3));
+  const night = $derived(previewNight ?? (celestial?.daylight ?? 1) < 0.3);
   let liveWeather = $state(false);
   let weather = $state<LocalWeather | null>(null);
   let weatherLoading = $state(false);

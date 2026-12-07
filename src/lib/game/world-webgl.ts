@@ -211,14 +211,20 @@ void main() {
   vec3 daySky = mix(horizon,blue,zenith);
   float sunward = max(0.0,dot(ray,uSun));
   daySky = mix(daySky,vec3(1.0,0.91,0.69),pow(sunward,16.0)*0.58);
-  daySky = mix(daySky,vec3(1.0,0.98,0.88),smoothstep(0.99991,0.99999,sunward)*step(-0.015,uSun.z));
+  daySky = mix(daySky,vec3(1.0,0.98,0.88),(1.0-smoothstep(0.0035,0.0055,length(ray-uSun)))*step(-0.015,uSun.z));
   daySky = mix(daySky,vec3(1.0,0.43,0.19),uTwilight*pow(sunward,3.0)*(1.0-zenith)*0.78);
   vec3 nightSky = mix(vec3(0.23,0.34,0.49),vec3(0.035,0.075,0.18),zenith);
   float moon = dot(ray,uMoon);
   float moonVisible = step(-0.01,uMoon.z)*uMoonLit;
   nightSky += vec3(0.22,0.25,0.30)*pow(max(0.0,moon),32.0)*moonVisible;
   vec3 color = mix(daySky,nightSky,uNight);
-  color = mix(color,vec3(0.93,0.94,0.84),smoothstep(0.99991,0.99999,moon)*moonVisible);
+  // Use angular distance, not nearly equal dot products (mediump WebGL1 precision).
+  vec3 disk = (ray-uMoon*moon)/0.009;
+  float radius = length(disk);
+  vec3 normal = disk-uMoon*sqrt(max(0.0,1.0-radius*radius));
+  float lit = smoothstep(-0.03,0.03,dot(normal,uSun));
+  float diskMask = (1.0-smoothstep(0.9,1.0,radius))*step(0.0,moon)*step(-0.01,uMoon.z);
+  color = mix(color,vec3(0.08,0.09,0.12)+vec3(0.85,0.85,0.72)*lit,diskMask);
   color = mix(color,vec3(0.48,0.53,0.58)*(1.0-uNight*0.68),uCloudCover*0.65);
   gl_FragColor = vec4(color,1.0);
 }
@@ -553,7 +559,17 @@ export function createWorldRenderer(canvas: HTMLCanvasElement): WorldRenderer | 
         if (clouds.length || trailCount) trailCount = upload(trailBuffer, clouds, true);
       }
     },
-    draw(camera, actor, night, time = 0, resident, quality = 1, outdoors = true, celestial, weather) {
+    draw(
+      camera,
+      actor,
+      night,
+      time = 0,
+      resident,
+      quality = 1,
+      outdoors = true,
+      celestial,
+      weather,
+    ) {
       if (disposed || gl.isContextLost()) return false;
       const skyData = outdoors ? celestial : null;
       const nightMix = skyData ? 1 - skyData.daylight : night ? 1 : 0;

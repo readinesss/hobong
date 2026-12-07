@@ -76,6 +76,7 @@ export function realSky(utc: number, latitude = 37.6, longitude = 127): Celestia
 
 export function seasonAt(utc: number, longitude = 127, latitude = 37.6) {
   const month = new Date(utc + longitude * 240000).getUTCMonth();
-  const northern = month >= 2 && month <= 4 ? 0 : month <= 7 && month >= 5 ? 1 : month >= 8 && month <= 10 ? 2 : 3;
+  const northern =
+    month >= 2 && month <= 4 ? 0 : month <= 7 && month >= 5 ? 1 : month >= 8 && month <= 10 ? 2 : 3;
   return (['spring', 'summer', 'autumn', 'winter'] as const)[(northern + (latitude < 0 ? 2 : 0)) % 4]!;
 }

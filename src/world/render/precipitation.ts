@@ -51,7 +51,8 @@ export function precipitationMesh(
       [x, y - radius, z],
       [x, y + radius, z],
       [x + wx * 0.02, y + wy * 0.02, z + length],
-    ]) out.push(...p, ...rgb);
+    ])
+      out.push(...p, ...rgb);
   }
   return Float32Array.from(out);
 }

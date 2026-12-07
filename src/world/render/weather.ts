@@ -44,10 +44,16 @@ export function readLocalWeather(value: unknown): LocalWeather | null {
     ...(typeof v.longitude === 'number' && Number.isFinite(v.longitude) && Math.abs(v.longitude) <= 180
       ? { longitude: Math.round(v.longitude * 10) / 10 }
       : {}),
-    ...(typeof v.windSpeed === 'number' && Number.isFinite(v.windSpeed) && v.windSpeed >= 0 && v.windSpeed <= 300
+    ...(typeof v.windSpeed === 'number' &&
+    Number.isFinite(v.windSpeed) &&
+    v.windSpeed >= 0 &&
+    v.windSpeed <= 300
       ? { windSpeed: v.windSpeed }
       : {}),
-    ...(typeof v.windDirection === 'number' && Number.isFinite(v.windDirection) && v.windDirection >= 0 && v.windDirection <= 360
+    ...(typeof v.windDirection === 'number' &&
+    Number.isFinite(v.windDirection) &&
+    v.windDirection >= 0 &&
+    v.windDirection <= 360
       ? { windDirection: v.windDirection }
       : {}),
   };
