@@ -1,0 +1,40 @@
+name: Inspect remaining release merge conflicts
+on:
+  push:
+    branches: [chatgpt/diag-release-all-20261207]
+    paths: [.github/workflows/release-conflicts.yml]
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: f3113fd9079037ef0de6c58248312efb594f2a40
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Capture conflicts and check historical equivalence
+        run: |
+          git config user.name 'integration'
+          git config user.email 'actions@users.noreply.github.com'
+          for entry in '197 187a3a722a5f98baf50fdda75383ce5679f87dc0' '196 3fa61a6ab421b37bd2722bb7176a312089d7286f' '194 b910e6dadd3078507d33ecad9e46f17daa298ace' '199 a1e4d7ae0bf199a4e48b2a8dcf786a6ad46f5718' '190 042c618979a56ba5291c8ca3dd482c7654ebbf14' '154 cc33e210875c40f1e0cfb7edb89cd8ec496aaae2' '153 41a067948c9dd0c639eeb7d278522ed6cd727384'; do
+            read -r n commit <<< "$entry"
+            echo "=== PR $n ==="
+            if git merge --no-commit --no-ff "$commit"; then
+              echo CLEAN
+            else
+              for file in $(git diff --name-only --diff-filter=U); do
+                echo "FILE $file"
+                awk '/^<<<<<<< /{show=1} show {print} /^>>>>>>> /{show=0}' "$file"
+              done
+            fi
+            git merge --abort
+          done
+          for entry in '131 1da0d5361d62be76fa192d9ed21a3d58bc44502b' '132 b3ad802aec3b371cf3d708ec3497a26424437ab0' '133 856caf2a4f97caf578b7a972e7522ab5a957f0de' '134 dc8dcd25cf3919e1d75ef0bf1bd9790b16bf776c' '192 a2b9b306aaaf37f6abcc4717d6db018070aac079' '189 94098001e08d0ea11ad4349820170d161f1619dd'; do
+            read -r n commit <<< "$entry"
+            echo "=== HISTORICAL $n ==="
+            git cherry HEAD "$commit"
+            git diff --stat "$(git merge-base HEAD "$commit")" "$commit"
+          done
