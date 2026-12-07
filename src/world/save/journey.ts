@@ -215,7 +215,9 @@ export function loadJourney(store: KeyValueStore): WorldSnapshot {
           (value.version === 1 && 'inventory' in value) ||
           Object.keys(value).some(
             (k) =>
-              !['version', 'postcards', 'scenery', 'life', 'undo', 'legacy', 'inventory'].includes(k),
+              !['version', 'postcards', 'scenery', 'life', 'undo', 'legacy', 'inventory'].includes(
+                k,
+              ),
           )))
     ) {
       return {
@@ -317,8 +319,7 @@ export function updateJourney(store: KeyValueStore, change: JourneyChange): Worl
         ? { inventory: current.inventory }
         : {}),
     };
-  }
-  else {
+  } else {
     if (!snapshot.undo || journeyText(snapshot.undo) !== journeyText(change.previous))
       throw new Error('되돌릴 기록이 바뀌었어요.');
     next = snapshot.undo;
