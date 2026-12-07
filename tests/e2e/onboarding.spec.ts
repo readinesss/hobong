@@ -87,9 +87,7 @@ test.describe('첫 화면과 입력 폼', () => {
     await expect(later).toHaveCount(0);
   });
 
-  test('첫 화면은 공무원·공무직·인턴을 동등하게 제시하고 이어하기를 분리한다', async ({
-    page,
-  }) => {
+  test('첫 화면의 세 유형은 동등한 선택지다', async ({ page }) => {
     await openApp(page);
     const options = page.getByRole('region', { name: '어떤 유형으로 시작할까요?' });
     const choices = options.getByRole('button');
@@ -120,10 +118,11 @@ test.describe('첫 화면과 입력 폼', () => {
     expect(await storedData(page)).toBeNull();
   });
 
-  for (const [name, role] of [
+  const lifeRoles = [
     ['공무직으로 시작', 'worker'],
     ['인턴으로 시작', 'intern'],
-  ] as const) {
+  ] as const;
+  for (const [name, role] of lifeRoles) {
     test(name + '은 선택한 유형의 입력 단계로 연결된다', async ({ page }) => {
       await openApp(page);
       await page.getByRole('button', { name, exact: true }).click();
