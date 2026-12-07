@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { resolveLook, type Look } from '../../src/lib/character/look.ts';
 import { characterRules } from '../../src/lib/character/rules.ts';
+import { idleAttention } from '../../src/world/render/motion.ts';
 import { rigProps } from '../../src/lib/game/world-rig-props.ts';
 import {
   blinkWeight,
   boneTransforms,
   createBirdRig,
+  eyeOpenness,
   flightRhythm,
   JOINTS,
   skinBird,
@@ -58,6 +60,40 @@ describe('호봉월드 3D 리깅', () => {
           expect(animated).toBeCloseTo(len, 6);
         }
       }
+    }
+  });
+
+  it('gives moods distinct eyes and combines affection, blink and sleep continuously', () => {
+    expect(eyeOpenness({ mood: 'off' })).toBe(1);
+    expect(eyeOpenness({ mood: 'vacation' })).toBe(0.72);
+    expect(eyeOpenness({ mood: 'celebrate' })).toBe(0.36);
+    expect(eyeOpenness({ mood: 'tired' })).toBe(0.55);
+    expect(eyeOpenness({ mood: 'sleep', delight: 1 })).toBe(0.12);
+    expect(eyeOpenness({ mood: 'off', delight: 1 })).toBeCloseTo(0.36);
+    expect(eyeOpenness({ mood: 'off', blinkWeight: 1 })).toBeCloseTo(0.12);
+    expect(eyeOpenness({ mood: 'sleep', bind: true })).toBe(1);
+    expect(eyeOpenness({ blinkWeight: NaN })).toBe(1);
+  });
+
+  it('limits autonomous gaze to idle head motion without changing the feet or body', () => {
+    expect(idleAttention(0, 0, 1, 1)).toBeLessThan(0);
+    expect(idleAttention(0, 0, -1, 1)).toBeGreaterThan(0);
+    expect(idleAttention(0, 0, 4, 0)).toBe(0);
+    expect(idleAttention(3, 0, 4, 0)).toBeGreaterThan(0);
+    expect(idleAttention(NaN, 0, 1, 1)).toBe(0);
+    for (const form of forms) {
+      const rig = createBirdRig(look(form), characterRules.palette);
+      const pose = { clip: 'idle' as const, time: 0.7 };
+      const plain = boneTransforms(rig, pose);
+      const gaze = boneTransforms(rig, { ...pose, gazeYaw: 0.32 });
+      expect(gaze[JOINTS.indexOf('head')]!.r).not.toEqual(plain[JOINTS.indexOf('head')]!.r);
+      for (const joint of ['root', 'body', 'footL', 'footR'] as const) {
+        expect(gaze[JOINTS.indexOf(joint)]).toEqual(plain[JOINTS.indexOf(joint)]);
+      }
+      const fly = { ...pose, clip: 'fly' as const };
+      expect(boneTransforms(rig, { ...fly, gazeYaw: 0.32 })).toEqual(boneTransforms(rig, fly));
+      const sleep = { ...pose, mood: 'sleep' };
+      expect(boneTransforms(rig, { ...sleep, gazeYaw: 0.32 })).toEqual(boneTransforms(rig, sleep));
     }
   });
 

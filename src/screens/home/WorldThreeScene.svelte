@@ -5,6 +5,7 @@
     approachDistance,
     delightActive,
     delightAt,
+    idleAttention,
     smoothing,
     surfaceHeight,
     travelWeight,
@@ -150,6 +151,7 @@
   let gait: Gait | null = null;
   let plantRig: BirdRig | null = null;
   let bank = 0;
+  let gazeYaw = 0;
   let stridePhase = 0;
   let lastIndoors = false;
   let residentDisplayed: Point | undefined;
@@ -392,6 +394,11 @@
       }
       const time = reduced ? 0 : now / 1000;
       const delight = pleased ? delightAt(now - pleasedStart) : 0;
+      const glance =
+        !reduced && !inRoom && !inFlight && !overview && mood !== 'sleep'
+          ? idleAttention(time, heading, npcGoal.x - x, npcGoal.y - y)
+          : 0;
+      gazeYaw += (glance - gazeYaw) * t;
       let feet: [Vec, Vec] | undefined;
       if (inRoom || inFlight || height > ground + 0.15 || reduced) {
         gait = null;
@@ -435,6 +442,7 @@
           mood,
           delight: reduced ? (pleased ? 1 : 0) : delight,
           stridePhase,
+          gazeYaw,
         }),
       );
       let npc;
