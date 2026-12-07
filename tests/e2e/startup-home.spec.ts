@@ -72,3 +72,20 @@ test('새 실행에서 구버전 업적 주소보다 시작 설정을 우선한�
   await page.reload();
   await expect(current(page)).toHaveAttribute('href', '#home');
 });
+
+test('하단 탭 순서는 기본값과 사용자 순서를 기억한다', async ({ page }) => {
+  await openApp(page, { seed: fixture('backup-v7.json') });
+  const tabs = page.locator('nav.tabs a');
+  const order = ['#home', '#leave', '#world', '#badges', '#card', '#settings'];
+  await expect(tabs).toHaveCount(6);
+  expect(await tabs.evaluateAll((links) => links.map((a) => a.getAttribute('href')))).toEqual(order);
+  await page.locator('nav.tabs a[href="#settings"]').click();
+  await page.getByRole('button', { name: '호봉월드 앞쪽으로' }).click();
+  const changed = ['#home', '#world', '#leave', '#badges', '#card', '#settings'];
+  expect(await tabs.evaluateAll((links) => links.map((a) => a.getAttribute('href')))).toEqual(changed);
+  await page.reload();
+  expect(await tabs.evaluateAll((links) => links.map((a) => a.getAttribute('href')))).toEqual(changed);
+  await page.locator('nav.tabs a[href="#settings"]').click();
+  await page.getByRole('button', { name: '탭 순서 기본값으로 되돌리기' }).click();
+  expect(await tabs.evaluateAll((links) => links.map((a) => a.getAttribute('href')))).toEqual(order);
+});

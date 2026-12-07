@@ -67,7 +67,13 @@
     );
   }
   onMount(() => () => cancelDeparture?.());
-  let seniorPreview = $state(false);
+  let seniorNotice = $state(false);
+  const seniorEligible = $derived(
+    view.senior.applicable &&
+      !view.retired &&
+      view.senior.qualifyDate !== null &&
+      view.senior.qualifyDate <= view.today,
+  );
   let nesting = $state(false);
   let idleAction = $state<IdleAction | null>(null);
   const style = $derived(
@@ -261,32 +267,43 @@
       <p class="bubble" aria-live="polite">{petLine ?? event?.line ?? moment?.line ?? view.line}</p>
       <!-- 쓰다듬기(#25): 누르면(탭·Enter·Space) 폴짝 뛰고 하트와 한마디. 마우스를 올리면 웃고 눈이 따라온다.
            press 신호는 내지 않고(data-fx-quiet) 자기 신호 'pet' 을 낸다 -->
-      <button
-        type="button"
-        class="pet"
-        data-idle={idleAction}
-        bind:this={petEl}
-        data-fx-quiet
-        data-tip="쓰다듬기"
-        aria-label="호봉이 쓰다듬기. {lookName(characterRules, look)}, {look.moodLabel}"
-      >
-        <Sprite
-          {look}
-          {scale}
-          pose={{ ...pet, smile: pet?.smile || (event?.smile ?? moment?.smile) }}
-          label="호봉이. {lookName(characterRules, look)}, {look.moodLabel}"
-        />
-        {#if seniorPreview && view.senior.applicable && !view.retired}
-          <span class="senior-medal" aria-hidden="true">
+      <div class="pet-wrap">
+        <button
+          type="button"
+          class="pet"
+          data-idle={idleAction}
+          bind:this={petEl}
+          data-fx-quiet
+          data-tip="쓰다듬기"
+          aria-label="호봉이 쓰다듬기. {lookName(characterRules, look)}, {look.moodLabel}"
+        >
+          <Sprite
+            {look}
+            {scale}
+            pose={{ ...pet, smile: pet?.smile || (event?.smile ?? moment?.smile) }}
+            label="호봉이. {lookName(characterRules, look)}, {look.moodLabel}"
+          />
+        </button>
+        {#if seniorEligible}
+          <button
+            type="button"
+            class="senior-medal"
+            aria-label="대우공무원"
+            aria-expanded={seniorNotice}
+            onclick={() => (seniorNotice = !seniorNotice)}
+          >
             <svg viewBox="0 0 16 16" shape-rendering="crispEdges" width="32" height="32">
               <path fill="#365b85" d="M4 0h3v5H4zM9 0h3v5H9zM5 5h6v3H5z" />
               <path fill="#8c571f" d="M5 6h6v2h2v6h-2v2H5v-2H3V8h2z" />
               <path fill="#f3ce67" d="M6 7h4v2h2v4h-2v2H6v-2H4V9h2z" />
               <path fill="#fff2ac" d="M7 9h2v4H7zM6 10h4v2H6z" />
             </svg>
-          </span>
+          </button>
         {/if}
-      </button>
+      </div>
+      {#if seniorEligible && seniorNotice}
+        <p class="cap" role="status">대우공무원 · 근무기간 요건 충족. 실제 선발 여부는 인사기록을 확인해 주세요.</p>
+      {/if}
     </div>
 
     {#if moment && !event}
@@ -324,21 +341,6 @@
             {departing ? '호봉이 출발 중…' : '호봉월드 입장'}
           </button>
         </div>
-        {#if view.senior.applicable && !view.retired}
-          <button
-            type="button"
-            class="btn"
-            aria-pressed={seniorPreview}
-            onclick={() => (seniorPreview = !seniorPreview)}
-          >
-            {seniorPreview ? '기본 호봉이 보기' : '대우공무원 호봉이 미리 보기'}
-          </button>
-          {#if seniorPreview}
-            <p class="cap muted">
-              대우공무원 외형 미리 보기예요. 실제 선발 여부나 봉급은 바꾸지 않아요.
-            </p>
-          {/if}
-        {/if}
         {#if view.showIdentityHome && view.seriesHomeText}
           <!-- 직렬은 소속을 짐작하게 할 수 있다. 설정 '홈에 직렬·계급 이름 보이기'를 켰을 때만 -->
           <p class="cap" id="status-series">{view.seriesHomeText}</p>
@@ -441,11 +443,20 @@
 {/if}
 
 <style>
+  .pet-wrap {
+    position: relative;
+  }
   .senior-medal {
     position: absolute;
     bottom: 22%;
     right: 17%;
-    pointer-events: none;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 4px;
+    background: transparent;
+    border: 0;
+    cursor: pointer;
+    touch-action: manipulation;
   }
   .status-tools {
     gap: 6px;

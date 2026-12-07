@@ -8,7 +8,7 @@
   import { life } from './lib/app/life.svelte.ts';
   import { bond } from './lib/character/life.ts';
   import { linkHaptics, setHapticsEnabled } from './lib/app/haptics.ts';
-  import { nav, TABS, type TabId } from './lib/app/nav.svelte.ts';
+  import { nav, orderedTabs, type TabId } from './lib/app/nav.svelte.ts';
   import { app } from './lib/app/state.svelte.ts';
   import { view } from './lib/app/view.svelte.ts';
   import { worldLaunch } from './lib/app/world-launch.svelte.ts';
@@ -118,7 +118,7 @@
     document.addEventListener('focusin', onFocusIn);
     document.addEventListener('focusout', onFocusOut);
 
-    // 키보드: 숫자 1~5로 화면 전환
+    // 키보드: 현재 탭 순서대로 숫자 1~6 화면 전환
     const onKey = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
       if (!app.data || document.documentElement.hasAttribute('data-modal')) return;
@@ -131,7 +131,7 @@
       )
         return;
       const index = Number(event.key) - 1;
-      const tab = TABS[index];
+      const tab = orderedTabs(prefs.value.tabOrder)[index];
       if (Number.isInteger(index) && tab) {
         event.preventDefault();
         nav.go(tab.id);
@@ -472,7 +472,7 @@
 
     <nav class="tabs no-print" aria-label="화면 이동">
       <ul>
-        {#each TABS as tab, i (tab.id)}
+        {#each orderedTabs(prefs.value.tabOrder) as tab, i (tab.id)}
           <li>
             <a
               href="#{tab.id}"

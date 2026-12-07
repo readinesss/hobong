@@ -18,7 +18,7 @@
   import { engine } from '../lib/sound/engine.ts';
   import { formatInstant } from '../lib/app/format.ts';
   import { PAY_TABLE_SHORT, paydayChipLabel, trackStatusText } from '../lib/app/track.ts';
-  import { nav, TABS, type TabId } from '../lib/app/nav.svelte.ts';
+  import { nav, TABS, orderedTabs, type TabId } from '../lib/app/nav.svelte.ts';
   import { session } from '../lib/app/session.svelte.ts';
   import { APP_VERSION, app } from '../lib/app/state.svelte.ts';
   import { view } from '../lib/app/view.svelte.ts';
@@ -54,6 +54,14 @@
 
   const caps = detectCapabilities();
   const settings = $derived(view.data.settings);
+  const tabOrder = $derived(orderedTabs(prefs.value.tabOrder));
+  function moveTab(index: number, delta: number) {
+    const order = tabOrder.map((tab) => tab.id);
+    const next = index + delta;
+    if (next < 0 || next >= order.length) return;
+    [order[index], order[next]] = [order[next]!, order[index]!];
+    prefs.set({ tabOrder: order });
+  }
   const meta = $derived(view.data.meta);
   const profile = $derived(view.profile);
   const trackStatus = $derived(trackStatusText(view.careerRules.track));
@@ -790,6 +798,34 @@
           <button type="button" class="btn small" onclick={() => prefs.set({ startTab: 'home' })}>
             시작 화면 기본값(홈)으로 되돌리기
           </button>
+          <fieldset class="stack">
+            <legend>하단 탭 순서</legend>
+            <p class="cap muted">이 기기에서 표시 순서와 숫자 단축키를 함께 바꿔요.</p>
+            {#each tabOrder as tab, i (tab.id)}
+              <div class="row">
+                <span>{i + 1}. {tab.label}</span>
+                <button
+                  type="button"
+                  class="btn small"
+                  aria-label="{tab.label} 앞쪽으로"
+                  disabled={i === 0}
+                  onclick={() => moveTab(i, -1)}>↑</button
+                >
+                <button
+                  type="button"
+                  class="btn small"
+                  aria-label="{tab.label} 뒤쪽으로"
+                  disabled={i === tabOrder.length - 1}
+                  onclick={() => moveTab(i, 1)}>↓</button
+                >
+              </div>
+            {/each}
+            <button
+              type="button"
+              class="btn small"
+              onclick={() => prefs.set({ tabOrder: undefined })}
+            >탭 순서 기본값으로 되돌리기</button>
+          </fieldset>
           {#if prefs.saveState !== 'saved'}
             <p class="note warn">설정을 저장하지 못했어요. 현재 탭에는 남아 있어요.</p>
             <button type="button" class="btn small" onclick={() => prefs.retrySave()}>

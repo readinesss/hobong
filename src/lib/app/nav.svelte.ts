@@ -4,13 +4,17 @@
 export const TABS = [
   { id: 'home', label: '홈', icon: 'icon-home' },
   { id: 'leave', label: '연가', icon: 'icon-palm' },
+  { id: 'world', label: '호봉월드', icon: 'icon-heart' },
   { id: 'badges', label: '업적', icon: 'icon-medal' },
   { id: 'card', label: '카드', icon: 'icon-camera' },
   { id: 'settings', label: '설정', icon: 'icon-gear' },
-  { id: 'world', label: '호봉월드', icon: 'icon-heart' },
 ] as const;
 
 export type TabId = (typeof TABS)[number]['id'];
+
+export function orderedTabs(order?: readonly TabId[]) {
+  return order?.map((id) => TABS.find((tab) => tab.id === id)!).filter(Boolean) ?? TABS;
+}
 
 export function fromHash(hash: string, fallback: TabId = 'home'): TabId {
   const id = hash.replace(/^#\/?/, '');
