@@ -26,7 +26,13 @@ jobs:
           git config user.email 'actions@users.noreply.github.com'
           git config core.hooksPath /dev/null
           git switch -c release-repair
-          git merge --no-edit --no-ff b910e6dadd3078507d33ecad9e46f17daa298ace
+          if ! git merge --no-commit --no-ff b910e6dadd3078507d33ecad9e46f17daa298ace; then
+            test "$(git diff --name-only --diff-filter=U)" = 'src/screens/home/WorldDialog.svelte'
+            # Latest region branch only reformats this file; preserve integrated region/flight/sky behaviour.
+            git checkout --ours src/screens/home/WorldDialog.svelte
+            git add src/screens/home/WorldDialog.svelte
+          fi
+          git commit --no-edit
           python3 - <<'PY'
           from pathlib import Path
           def edit(path, fn):
