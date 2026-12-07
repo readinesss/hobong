@@ -3,69 +3,73 @@
   import { skyBand } from '../render/atmosphere.ts';
   let {
     altitude,
-    onpress,
-    onrelease,
-    onstep,
+    target,
+    landing,
+    onaltitude,
   }: {
     altitude: number;
-    onpress: (event: PointerEvent, sign: number) => void;
-    onrelease: (event: PointerEvent) => void;
-    onstep: (sign: number) => void;
+    target: number | null;
+    landing: boolean;
+    onaltitude: (value: number) => void;
   } = $props();
-
-  const controls = [
-    { label: '상승 (R)', sign: 1 },
-    { label: '하강 (V)', sign: -1 },
-  ] as const;
 </script>
 
-<div class="row wrap altitude-row">
-  <strong>고도 {altitude.toFixed(1)} / {MAX_ALTITUDE}m</strong>
-  <span class="air-band">{skyBand(altitude)}</span>
-  <progress aria-label="비행 고도" value={altitude} max={MAX_ALTITUDE}></progress>
-  {#each controls as control (control.sign)}
-    <button
-      type="button"
-      class="btn"
-      onpointerdown={(event) => {
-        if (event.button !== 0) return;
-        event.preventDefault();
-        onpress(event, control.sign);
-      }}
-      onpointerup={onrelease}
-      onpointercancel={onrelease}
-      onlostpointercapture={onrelease}
-      onclick={(event) => {
-        if (event.detail === 0) onstep(control.sign);
-      }}
-    >
-      {control.label}
-    </button>
-  {/each}
+<div class="altitude-row">
+  <strong>{altitude.toFixed(1)} / {MAX_ALTITUDE}m</strong>
+  <span class="air-band">{landing ? '활공 착륙 중' : skyBand(altitude)}</span>
+  <div class="altitude-track">
+    <input
+      type="range"
+      aria-label="목표 고도"
+      min="0"
+      max={MAX_ALTITUDE}
+      step="0.5"
+      disabled={landing}
+      value={target ?? altitude}
+      oninput={(event) => onaltitude(Number(event.currentTarget.value))}
+    />
+    <span>▲ 상승 · ▼ 착륙</span>
+  </div>
 </div>
 
 <style>
   .altitude-row {
-    flex-direction: column;
-    align-items: flex-end;
+    display: grid;
+    justify-items: end;
+    gap: 3px;
     color: white;
     text-shadow: 0 1px 4px #19352f;
+    font-size: 12px;
   }
   .air-band {
-    font-size: 0.8rem;
+    font-size: 11px;
   }
-  progress {
-    width: 84px;
-    height: 5px;
+  .altitude-track {
+    display: grid;
+    justify-items: center;
+    gap: 3px;
+    padding: 6px;
+    border: 1px solid #ffffff65;
+    border-radius: 14px;
+    background: #203e38c9;
+  }
+  input {
+    writing-mode: vertical-lr;
+    direction: rtl;
+    width: 32px;
+    height: clamp(74px, 16vh, 140px);
     accent-color: #c6e9ff;
-  }
-  .altitude-row .btn {
-    min-height: 44px;
     touch-action: none;
   }
+  .altitude-track span {
+    font-size: 9px;
+  }
   @media (orientation: landscape) and (max-height: 600px) {
-    .altitude-row {
-      flex-direction: row;
+    input {
+      writing-mode: horizontal-tb;
+      direction: ltr;
+      width: 106px;
+      height: 30px;
     }
   }
 </style>
