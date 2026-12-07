@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { Look } from '../../src/lib/character/look.ts';
+import { resolveLook, type Look } from '../../src/lib/character/look.ts';
 import { characterRules } from '../../src/lib/character/rules.ts';
 import { rigProps } from '../../src/lib/game/world-rig-props.ts';
 import {
@@ -58,6 +58,35 @@ describe('호봉월드 3D 리깅', () => {
           expect(animated).toBeCloseTo(len, 6);
         }
       }
+    }
+  });
+
+  it('hatchling cap follows the head and both feet use ground IK', () => {
+    const base = resolveLook(characterRules, 'egg', 1, 'work');
+    const rig = createBirdRig(base, characterRules.palette);
+    const noCap = createBirdRig(
+      { ...base, parts: base.parts.filter((part) => part.sprite !== 'egg-shell-cap') },
+      characterRules.palette,
+    );
+    expect((rig.indices.length - noCap.indices.length) / 3).toBe(256);
+    const head = JOINTS.indexOf('head');
+    const cap = rig.vertices.filter((v) => v.a === head && v.p[2] > rig.bones[head]!.bind[2] + 0.2);
+    expect(cap.length).toBeGreaterThan(16);
+    const left = rig.bones[JOINTS.indexOf('footL')]!.bind;
+    const right = rig.bones[JOINTS.indexOf('footR')]!.bind;
+    for (const joint of ['footL', 'footR'] as const) {
+      expect(rig.vertices.some((v) => v.a === JOINTS.indexOf(joint))).toBe(true);
+    }
+    const feet: [typeof left, typeof right] = [
+      [left[0], left[1], 0.065],
+      [right[0], right[1], 0.065],
+    ];
+    const transforms = boneTransforms(rig, { clip: 'idle', time: 0, feet });
+    for (const joint of ['footL', 'footR'] as const) {
+      expect(transforms[JOINTS.indexOf(joint)]!.p[2]).toBeCloseTo(0.065, 5);
+    }
+    for (const clip of ['idle', 'walk', 'takeoff', 'fly', 'land', 'rest'] as Clip[]) {
+      expect(skinBird(rig, { clip, time: 1.2, blinkWeight: 1 }).every(Number.isFinite)).toBe(true);
     }
   });
 
