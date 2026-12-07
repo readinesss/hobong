@@ -1,0 +1,112 @@
+name: Repair integrated candidate and validate formatted tree
+on:
+  push:
+    branches: [chatgpt/diag-release-all-20261207]
+    paths: [.github/workflows/release-fix-verify.yml]
+permissions:
+  contents: read
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    permissions:
+      contents: write
+    outputs:
+      head: ${{ steps.prepare.outputs.head }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: db548b3667087ef27512ad14dea65f0698cfbafe
+          fetch-depth: 0
+      - name: Include latest privacy repair and correct integration defects
+        id: prepare
+        run: |
+          set -euo pipefail
+          git config user.name 'hobong integration'
+          git config user.email 'actions@users.noreply.github.com'
+          git config core.hooksPath /dev/null
+          git switch -c release-repair
+          git merge --no-edit --no-ff b910e6dadd3078507d33ecad9e46f17daa298ace
+          python3 - <<'PY'
+          from pathlib import Path
+          def edit(path, fn):
+              p=Path(path)
+              before=p.read_text()
+              after=fn(before)
+              p.write_text(after)
+          edit("scripts/online-weather.mjs",lambda s:s.replace("Number(position.coords.latitude.toFixed(1))","Number(selected.latitude.toFixed(2))").replace("Number(position.coords.longitude.toFixed(1))","Number(selected.longitude.toFixed(2))"))
+          def dialog(s):
+              assert s.count("  let region = $state(readRegion());")==1
+              s=s.replace("  let region = $state(readRegion());\n","")
+              s=s.replace("  let nowUtc = $state(Date.now());","  let region = $state(readRegion());\n  let nowUtc = $state(Date.now());")
+              s=s.replace("    function weatherResult(event: Event) {\n      const next","    function weatherResult(event: Event) {\n      if (!region?.weather || !weatherEnabled) return;\n      const next")
+              s=s.replace("      region = readRegion();\n      if (region?.weather) requestWeather();","      region = readRegion();\n      if (!manualSeason) season = seasonAt(nowUtc, regionOf(region?.region)?.lon, regionOf(region?.region)?.lat);\n      if (region?.weather) requestWeather();")
+              return s
+          edit("src/screens/home/WorldDialog.svelte",dialog)
+          def flight(s):
+              old="      if (z < MIN_ALTITUDE && (!groundClear(p) || villageFlightFloor(p) > MIN_ALTITUDE)) {"
+              assert old in s
+              return s.replace(old,"      if ((z < 0.5 && !groundClear(p)) || (villageFlightFloor(p) > MIN_ALTITUDE && z < villageFlightFloor(p))) {")
+          edit("src/world/core/world-flight.ts",flight)
+          
+          PY
+          git add -A
+          git commit -m 'Fix weather region lifecycle and preserve safe water approach'
+          git push origin HEAD:refs/heads/chatgpt/release-all-20261207
+          echo "head=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+  verify:
+    needs: prepare
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.prepare.outputs.head }}
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      - run: npm ci
+      - name: Format exact candidate
+        run: |
+          npm run format
+          git diff --no-color --no-ext-diff > /tmp/format.patch
+          git diff --stat
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-exact-format
+          path: /tmp/format.patch
+          if-no-files-found: error
+      - name: Verify integrated code
+        run: npm run verify
+  format-publish:
+    needs: [prepare,verify]
+    if: ${{ always() && needs.prepare.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.prepare.outputs.head }}
+          fetch-depth: 0
+      - uses: actions/download-artifact@v7
+        with:
+          name: release-exact-format
+          path: /tmp/release-format
+      - name: Apply format patch only to exact staging parent
+        run: |
+          set -euo pipefail
+          git config user.name 'hobong integration'
+          git config user.email 'actions@users.noreply.github.com'
+          git config core.hooksPath /dev/null
+          git switch -c release-format
+          if [ -s /tmp/release-format/format.patch ]; then
+            git apply --check /tmp/release-format/format.patch
+            git apply /tmp/release-format/format.patch
+            git add -A
+            git commit -m 'Apply repository formatter to integrated candidate'
+            git push origin HEAD:refs/heads/chatgpt/release-all-20261207
+          fi
+          git rev-parse HEAD
