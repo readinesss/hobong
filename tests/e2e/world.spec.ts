@@ -144,7 +144,10 @@ test('입체 월드와 평면 지도 전환은 위치와 조작을 보존한다'
   const map = dialog.getByRole('button', { name: /^탐험 지도/ });
   await expect(map).toHaveAttribute('data-voxel', 'true');
   await expect(map.locator('canvas')).toBeVisible();
-  await map.press('ArrowRight');
+  await map.focus();
+  await page.keyboard.down('ArrowRight');
+  await tick(page, 400);
+  await page.keyboard.up('ArrowRight');
   await expect(map).toHaveAttribute('data-world-x', '2');
   await menu(page);
   await dialog.getByRole('button', { name: '카메라 회전' }).click();
@@ -162,7 +165,10 @@ test('독립 호봉월드 메뉴에서 입장하고 새로고침해도 세계 �
   await expect(page.getByRole('heading', { name: '호봉월드 · 첫 번째 강변' })).toBeVisible();
   const map = page.getByRole('button', { name: /^탐험 지도/ });
   await expect(map).toBeVisible();
-  await map.press('ArrowRight');
+  await map.focus();
+  await page.keyboard.down('ArrowRight');
+  await tick(page, 400);
+  await page.keyboard.up('ArrowRight');
   await expect(map).toHaveAttribute('data-world-x', '2');
   await page.reload();
   await expect(map).toBeVisible();
@@ -312,14 +318,20 @@ test('카메라를 회전하면 같은 오른쪽 키가 화면 오른쪽으로 �
   await expect
     .poll(async () => Number(await map.getAttribute('data-camera-angle')))
     .toBeCloseTo(Math.PI / 4, 2);
-  await map.press('ArrowRight');
+  await map.focus();
+  await page.keyboard.down('ArrowRight');
+  await tick(page, 420);
+  await page.keyboard.up('ArrowRight');
   await expect(map).toHaveAttribute('data-world-x', '5');
   await expect(map).toHaveAttribute('data-world-y', '2');
   await page.getByRole('button', { name: '카메라 회전' }).click();
   await expect
     .poll(async () => Number(await map.getAttribute('data-camera-angle')))
     .toBeCloseTo((Math.PI * 3) / 4, 2);
-  await page.getByRole('button', { name: '오른쪽 이동' }).click();
+  await map.focus();
+  await page.keyboard.down('ArrowRight');
+  await tick(page, 420);
+  await page.keyboard.up('ArrowRight');
   await expect(map).toHaveAttribute('data-world-x', '4');
   await expect(map).toHaveAttribute('data-world-y', '1');
   await menu(page);
@@ -417,7 +429,10 @@ test('입장 즉시 전체 화면이며 메뉴를 열고 닫아도 위치가 유
   const world = page.locator('[data-world-fullscreen]');
   await expect(world).toHaveAttribute('data-world-fullscreen', 'true');
   await expect(page.getByLabel('월드 메뉴')).toBeHidden();
-  await map.press('ArrowRight');
+  await map.focus();
+  await page.keyboard.down('ArrowRight');
+  await tick(page, 400);
+  await page.keyboard.up('ArrowRight');
   await expect(map).toHaveAttribute('data-world-x', '2');
   await menu(page);
   await expect(page.getByLabel('월드 메뉴')).toBeVisible();
@@ -647,4 +662,25 @@ test('구버전 탭의 늦은 저장은 명시적으로 확인할 때까지 덮�
   } finally {
     if (!old.isClosed()) await old.close();
   }
+});
+
+test('3D keyboard motion preserves fractional positions and releases without a tile snap', async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await openApp(page, { seed: fixture('backup-v7.json'), hash: 'world' });
+  const map = page.getByRole('button', { name: /^탐험 지도/ });
+  await map.focus();
+  await page.keyboard.down('ArrowDown');
+  await tick(page, 170);
+  await page.keyboard.up('ArrowDown');
+  const x = Number(await map.getAttribute('data-ground-x'));
+  const y = Number(await map.getAttribute('data-ground-y'));
+  expect(x).toBeGreaterThan(1.1);
+  expect(y).toBeGreaterThan(1.1);
+  expect(x).not.toBe(Math.round(x));
+  expect(y).not.toBe(Math.round(y));
+  await tick(page, 500);
+  await expect(map).toHaveAttribute('data-ground-x', String(x));
+  await expect(map).toHaveAttribute('data-ground-y', String(y));
 });
