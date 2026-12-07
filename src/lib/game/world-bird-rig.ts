@@ -52,6 +52,7 @@ interface Vertex {
   a: number;
   b: number;
   weight: number;
+  held?: boolean;
 }
 interface Transform {
   r: M;
@@ -90,6 +91,7 @@ export interface BirdRig {
   egg: boolean;
   motion: Readonly<StageMotion>;
   accessoryCount: number;
+  heldHands: number[];
   glassesMesh: boolean;
   torsoIndexCount: number;
   plumageTriangleCount: number;
@@ -759,6 +761,7 @@ export function createBirdRig(look: Look, palette: readonly string[]): BirdRig {
   // The cap already has a native curved mesh; never extrude its pixel sprite too.
   const props = rigProps(look, palette).filter((p) => p.sprite !== 'egg-shell-cap');
   let glassesMesh = false;
+  const heldHands = new Set<number>();
   for (const prop of props) {
     const anchor = prop.anchor;
     if (anchor === 'neck' || anchor === 'chest') {
@@ -796,11 +799,14 @@ export function createBirdRig(look: Look, palette: readonly string[]): BirdRig {
       continue;
     }
     const mesh = meshBlocks(prop.blocks);
+    const held = anchor === 'handL' || anchor === 'handR';
+    const joint = index(bone);
+    if (held) heldHands.add(joint);
     for (let i = 0; i < mesh.length; i += 6) {
       const p: V = add(offset, [mesh[i]!, mesh[i + 1]!, mesh[i + 2]!]);
       const rgb: V = [mesh[i + 3]!, mesh[i + 4]!, mesh[i + 5]!];
       indices.push(vertices.length);
-      vertices.push({ p, n: [0, 1, 0], c: rgb, a: index(bone), b: index(bone), weight: 0 });
+      vertices.push({ p, n: [0, 1, 0], c: rgb, a: joint, b: joint, weight: 0, held });
     }
   }
   return {
@@ -812,6 +818,7 @@ export function createBirdRig(look: Look, palette: readonly string[]): BirdRig {
     egg,
     motion: STAGE_MOTION[stage]!,
     accessoryCount: props.length,
+    heldHands: [...heldHands],
     glassesMesh,
     torsoIndexCount,
     plumageTriangleCount,
@@ -1204,19 +1211,50 @@ export function eyeOpenness(
   return delighted + (0.12 - delighted) * clamp(pose.blinkWeight);
 }
 
+/** Small delayed rigid rotation about the wrist grip, never a loose or stretched prop. */
+function heldPropPitch(pose: RigPose, rate: number) {
+  if (pose.bind) return 0;
+  const time = pose.time * rate;
+  const forward = Number.isFinite(pose.forwardFlight)
+    ? Math.max(0, Math.min(1, pose.forwardFlight!))
+    : 1;
+  const rhythm = flightRhythm(time, forward);
+  const pitch = (clip: Clip) => {
+    const lag = Math.sin(time * 8 - 0.75) * 0.1;
+    if (clip === 'fly') return forward * 0.1 + lag * rhythm.power;
+    return clip === 'takeoff' ? lag : 0;
+  };
+  const current = pitch(pose.clip);
+  const blend = Math.max(0, Math.min(1, pose.blend ?? 1));
+  if (!pose.previous || blend === 1) return current;
+  const before = pitch(pose.previous);
+  return before + (current - before) * blend;
+}
+
 export function skinBird(rig: BirdRig, pose: RigPose): Mesh {
   const transforms = boneTransforms(rig, pose);
   rig.footHeights[0] = transforms[index('footL')]!.p[2];
   rig.footHeights[1] = transforms[index('footR')]!.p[2];
   const offsets = transforms.map((t, i) => sub(t.p, apply(t.r, rig.bones[i]!.bind)));
+  const propPitch = rig.heldHands.length ? heldPropPitch(pose, rig.motion.flightRate) : 0;
+  const held = new Map<number, { r: M; offset: V }>();
+  if (propPitch) {
+    const swing = rotation(propPitch, 0, 0);
+    for (const joint of rig.heldHands) {
+      const transform = transforms[joint]!;
+      const r = mul(transform.r, swing);
+      held.set(joint, { r, offset: sub(transform.p, apply(r, rig.bones[joint]!.bind)) });
+    }
+  }
   const eyeL = index('eyeL');
   const eyeR = index('eyeR');
   const eyeOpen = eyeOpenness(pose);
   for (let i = 0; i < rig.vertices.length; i += 1) {
     const v = rig.vertices[i]!;
-    const a = transforms[v.a]!.r;
+    const prop = v.held ? held.get(v.a) : undefined;
+    const a = prop?.r ?? transforms[v.a]!.r;
     const b = transforms[v.b]!.r;
-    const oa = offsets[v.a]!;
+    const oa = prop?.offset ?? offsets[v.a]!;
     const ob = offsets[v.b]!;
     const w = v.weight;
     const rigid = v.a === v.b || w === 0;
