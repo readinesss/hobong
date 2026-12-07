@@ -82,13 +82,9 @@ test('하단 탭 순서는 기본값과 사용자 순서를 기억한다', async
   await page.locator('nav.tabs a[href="#settings"]').click();
   await page.getByRole('button', { name: '호봉월드 앞쪽으로' }).click();
   const changed = ['#home', '#world', '#leave', '#badges', '#card', '#settings'];
-  expect(await tabs.evaluateAll((links) => links.map((a) => a.getAttribute('href')))).toEqual(
-    changed,
-  );
+  expect(await tabs.evaluateAll((links) => links.map((a) => a.getAttribute('href')))).toEqual(changed);
   await page.reload();
-  expect(await tabs.evaluateAll((links) => links.map((a) => a.getAttribute('href')))).toEqual(
-    changed,
-  );
+  expect(await tabs.evaluateAll((links) => links.map((a) => a.getAttribute('href')))).toEqual(changed);
   await page.locator('nav.tabs a[href="#settings"]').click();
   await page.getByRole('button', { name: '탭 순서 기본값으로 되돌리기' }).click();
   expect(await tabs.evaluateAll((links) => links.map((a) => a.getAttribute('href')))).toEqual(order);
