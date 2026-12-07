@@ -120,6 +120,25 @@ describe('호봉월드 3D 리깅', () => {
     ).toEqual(mesh);
   });
 
+  it('비행 전환 양 끝에서 기울기와 감정 자세가 끊기지 않는다', () => {
+    const rig = createBirdRig(look(forms[3]!), characterRules.palette);
+    const pose = { time: 1.3, bank: 0.4, delight: 0.6, mood: 'celebrate' };
+    const flying = boneTransforms(rig, { ...pose, clip: 'fly' });
+    const landing = boneTransforms(rig, { ...pose, clip: 'land' });
+    const transition = { ...pose, clip: 'land' as const, previous: 'fly' as const };
+    for (const [blend, expected] of [
+      [0, flying],
+      [1, landing],
+    ] as const) {
+      const actual = boneTransforms(rig, { ...transition, blend });
+      for (const [i, bone] of actual.entries()) {
+        bone.r.forEach((value, j) => expect(value).toBeCloseTo(expected[i]!.r[j]!, 9));
+        bone.p.forEach((value, j) => expect(value).toBeCloseTo(expected[i]!.p[j]!, 9));
+      }
+    }
+    expect(skinBird(rig, { ...transition, blend: 0.5 }).every(Number.isFinite)).toBe(true);
+  });
+
   it('꾸미기 몸 색이 원본 3D 모델에 반영되고 실제 정점이 변형된다', () => {
     const base = look(forms[1]!);
     const sunny = createBirdRig(base, characterRules.palette);
