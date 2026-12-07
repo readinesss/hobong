@@ -18,14 +18,23 @@ const ORIGINAL_MAP = [
   '#......~........#......#',
   '########################',
 ] as const;
-export const WORLD_WIDTH = 40;
-export const WORLD_HEIGHT = 24;
+export const WORLD_WIDTH = 48;
+export const WORLD_HEIGHT = 32;
 
 /** Preserve all original landmark coordinates. Two east gates and a south trail
  * connect the original village to a meadow, winding stream and a pine grove. */
 export const WORLD_MAP: readonly string[] = Array.from({ length: WORLD_HEIGHT }, (_, y) =>
   Array.from({ length: WORLD_WIDTH }, (_, x) => {
     if (x === 0 || y === 0 || x === WORLD_WIDTH - 1 || y === WORLD_HEIGHT - 1) return '#';
+    // Keep the existing 40×24 world intact, except for six connecting gates.
+    if (x === 39 && y < 24) return [3, 10, 19].includes(y) ? '=' : '#';
+    if (y === 23 && x < 40) return [4, 28, 36].includes(x) ? '=' : '#';
+    if (x >= 40 || y >= 24) {
+      if (x === 4 || x === 28 || x === 36 || x === 43 || y === 3 || y === 10 || y === 19 || y === 27)
+        return '=';
+      if (((x - 43) / 3) ** 2 + ((y - 24) / 2) ** 2 < 1) return '~';
+      return (x * 13 + y * 17 + x * y * 3) % 31 < 3 ? '#' : '.';
+    }
     if (x < 24 && y < 16) {
       if (x === 23 && (y === 3 || y === 10)) return '=';
       if (y === 15 && x === 4) return '=';

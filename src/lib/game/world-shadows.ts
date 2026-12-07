@@ -1,10 +1,10 @@
 // Fixed, world-space orthographic sunlight. Both passes use identical coordinates.
 export const LIGHT_CLIP = `
 vec3 lightClip(vec3 world) {
-  vec3 p = world - vec3(20.0,12.0,0.0);
-  return vec3(dot(vec3(0.624695,0.780869,0.0),p)/28.0,
-    dot(vec3(0.666,-0.533,0.512),p)/24.0,
-    -dot(vec3(-0.403,0.323,0.857),p)/32.0);
+  vec3 p = world - vec3(24.0,16.0,0.0);
+  return vec3(dot(vec3(0.624695,0.780869,0.0),p)/35.0,
+    dot(vec3(0.666,-0.533,0.512),p)/30.0,
+    -dot(vec3(-0.403,0.323,0.857),p)/40.0);
 }
 `;
 
