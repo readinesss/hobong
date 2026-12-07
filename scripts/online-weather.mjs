@@ -44,8 +44,8 @@ function hostedWeatherBridge() {
           cloud: current.cloud_cover,
           isDay: current.is_day === 1,
           updated: Date.now(),
-          latitude: Number(position.coords.latitude.toFixed(1)),
-          longitude: Number(position.coords.longitude.toFixed(1)),
+          latitude: Number(selected.latitude.toFixed(2)),
+          longitude: Number(selected.longitude.toFixed(2)),
           windSpeed: current.wind_speed_10m,
           windDirection: current.wind_direction_10m,
         });

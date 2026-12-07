@@ -141,6 +141,7 @@
   }
   let affection = $state(0);
   let affectionTimer: ReturnType<typeof setTimeout> | undefined;
+  let region = $state(readRegion());
   let nowUtc = $state(Date.now());
   let previewNight = $state<boolean | null>(null);
   let manualSeason = $state(false);
@@ -149,7 +150,6 @@
   );
   const night = $derived(previewNight ?? (celestial?.daylight ?? 1) < 0.3);
   let liveWeather = $state(false);
-  let region = $state(readRegion());
   let weather = $state<LocalWeather | null>(null);
   let weatherLoading = $state(false);
   let weatherEnabled = $state(false);
@@ -494,6 +494,7 @@
       if (!manualSeason) season = seasonAt(nowUtc, regionOf(region?.region)?.lon, regionOf(region?.region)?.lat);
     }, 30000);
     function weatherResult(event: Event) {
+      if (!region?.weather || !weatherEnabled) return;
       const next = readLocalWeather((event as CustomEvent<unknown>).detail);
       weatherLoading = false;
       weatherError = !next;
@@ -509,6 +510,7 @@
     function regionChanged() {
       stopWeather();
       region = readRegion();
+      if (!manualSeason) season = seasonAt(nowUtc, regionOf(region?.region)?.lon, regionOf(region?.region)?.lat);
       if (region?.weather) requestWeather();
     }
     function regionStorage(event: StorageEvent) {

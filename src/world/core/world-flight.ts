@@ -170,7 +170,7 @@ export function planLanding(air: AirState, direction: Point): LandingPlan | null
         break;
       }
       // The last part of the approach must stay above a walkable footprint.
-      if (z < MIN_ALTITUDE && (!groundClear(p) || villageFlightFloor(p) > MIN_ALTITUDE)) {
+      if ((z < 0.5 && !groundClear(p)) || (villageFlightFloor(p) > MIN_ALTITUDE && z < villageFlightFloor(p))) {
         clear = false;
         break;
       }
