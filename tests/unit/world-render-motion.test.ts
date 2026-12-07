@@ -6,6 +6,7 @@ import {
   delightAt,
   idleCuriosity,
   forwardFlightWeight,
+  landingContact,
   smoothing,
   surfaceHeight,
   travelWeight,
@@ -80,4 +81,13 @@ it('distinguishes cruise, hovering, vertical and diagonal flight at different fr
   expect(forwardFlightWeight(0.1, -0.1, 0.05)).toBeCloseTo(0.5);
   expect(forwardFlightWeight(0.05, 0.05, 0.025)).toBeCloseTo(0.5);
   expect(forwardFlightWeight(0.1, 0, 0)).toBe(0);
+});
+
+it('eases foot contact from final approach to the bridge-relative ground threshold', () => {
+  expect(landingContact(0.6)).toBe(0);
+  expect(landingContact(0.45)).toBe(0);
+  expect(landingContact(0.3)).toBeCloseTo(0.5);
+  expect(landingContact(0.15)).toBeCloseTo(1);
+  expect(landingContact(0.02)).toBe(1);
+  expect(landingContact(NaN)).toBe(0);
 });

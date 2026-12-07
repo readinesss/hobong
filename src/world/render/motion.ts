@@ -74,3 +74,10 @@ export function forwardFlightWeight(travel: number, lift: number, dt: number) {
   const speed = Math.max(0, Math.min(1, (travel / dt - 0.15) / 1.35));
   return speed * speed * (3 - 2 * speed) * (travel / (travel + Math.abs(lift)));
 }
+
+/** Final approach blends ground targets before the first planted gait frame. */
+export function landingContact(clearance: number) {
+  if (!Number.isFinite(clearance)) return 0;
+  const t = Math.max(0, Math.min(1, (0.45 - clearance) / 0.3));
+  return t * t * (3 - 2 * t);
+}

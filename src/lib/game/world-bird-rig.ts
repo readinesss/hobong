@@ -93,6 +93,7 @@ export interface BirdRig {
   glassesMesh: boolean;
   torsoIndexCount: number;
   plumageTriangleCount: number;
+  footHeights: [number, number];
 }
 const I: M = [1, 0, 0, 0, 1, 0, 0, 0, 1];
 const add = (a: V, b: V): V => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
@@ -814,6 +815,7 @@ export function createBirdRig(look: Look, palette: readonly string[]): BirdRig {
     glassesMesh,
     torsoIndexCount,
     plumageTriangleCount,
+    footHeights: [0, 0],
   };
 }
 
@@ -828,6 +830,8 @@ export interface RigPose {
   blinkWeight?: number;
   bind?: boolean;
   feet?: [V, V];
+  /** Gradual ground IK during the final approach; defaults to full contact. */
+  footContact?: number;
   bank?: number;
   /** Actual horizontal travel relative to climb/descent; 0 hover, 1 cruise. */
   forwardFlight?: number;
@@ -1085,10 +1089,12 @@ export function boneTransforms(rig: BirdRig, pose: RigPose): Transform[] {
       });
     }
   }
+  const contact = Math.max(0, Math.min(1, pose.footContact ?? 1));
   if (
     pose.feet &&
     !pose.bind &&
-    (pose.clip === 'idle' || pose.clip === 'walk' || pose.clip === 'rest')
+    contact > 0 &&
+    (pose.clip === 'idle' || pose.clip === 'walk' || pose.clip === 'rest' || pose.clip === 'land')
   ) {
     for (const [side, target] of (['L', 'R'] as const).map(
       (s, i) => [s, pose.feet![i]!] as const,
@@ -1099,7 +1105,9 @@ export function boneTransforms(rig: BirdRig, pose: RigPose): Transform[] {
       const hip = transforms[h]!.p;
       const upper = minus(rig.bones[k]!.bind, rig.bones[h]!.bind);
       const lower = minus(rig.bones[f]!.bind, rig.bones[k]!.bind);
-      const solved = solveLeg(hip, target, Math.hypot(...upper), Math.hypot(...lower), [0, -1, 0]);
+      const goal = mix(transforms[f]!.p, target, contact);
+      const pole = mix(unit(minus(transforms[k]!.p, hip)), [0, -1, 0], contact);
+      const solved = solveLeg(hip, goal, Math.hypot(...upper), Math.hypot(...lower), pole);
       transforms[h] = { p: hip, r: align(upper, minus(solved.knee, hip)) };
       transforms[k] = { p: solved.knee, r: align(lower, minus(solved.foot, solved.knee)) };
       transforms[f] = { p: solved.foot, r: I };
@@ -1135,6 +1143,8 @@ export function eyeOpenness(
 
 export function skinBird(rig: BirdRig, pose: RigPose): Mesh {
   const transforms = boneTransforms(rig, pose);
+  rig.footHeights[0] = transforms[index('footL')]!.p[2];
+  rig.footHeights[1] = transforms[index('footR')]!.p[2];
   const offsets = transforms.map((t, i) => sub(t.p, apply(t.r, rig.bones[i]!.bind)));
   const eyeL = index('eyeL');
   const eyeR = index('eyeR');

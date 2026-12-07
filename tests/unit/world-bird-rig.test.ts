@@ -419,6 +419,29 @@ describe('접지·깃털·메시 토폴로지', () => {
     }
   });
 
+  it('blends the landing foot target without abruptly switching to full IK', () => {
+    const rig = createBirdRig(look(forms[3]!), characterRules.palette);
+    const l = JOINTS.indexOf('footL');
+    const r = JOINTS.indexOf('footR');
+    const left = rig.bones[l]!.bind;
+    const right = rig.bones[r]!.bind;
+    const feet: [typeof left, typeof right] = [
+      [left[0], 0.025, 0.065],
+      [right[0], 0.025, 0.065],
+    ];
+    const pose = { clip: 'land' as const, time: 0, feet };
+    const free = boneTransforms(rig, { ...pose, footContact: 0 });
+    const half = boneTransforms(rig, { ...pose, footContact: 0.5 });
+    const full = boneTransforms(rig, { ...pose, footContact: 1 });
+    for (const i of [l, r]) {
+      expect(full[i]!.p[2]).toBeCloseTo(0.065, 5);
+      expect(half[i]!.p[2]).toBeCloseTo((free[i]!.p[2] + 0.065) / 2, 3);
+    }
+    skinBird(rig, { ...pose, footContact: 1 });
+    expect(rig.footHeights[0]).toBeCloseTo(0.065, 5);
+    expect(rig.footHeights[1]).toBeCloseTo(0.065, 5);
+  });
+
   it('도달 가능한 지면 목표에 양 발을 고정한다', () => {
     const rig = createBirdRig(look(forms[3]!), characterRules.palette);
     const l = rig.bones[JOINTS.indexOf('footL')]!.bind;

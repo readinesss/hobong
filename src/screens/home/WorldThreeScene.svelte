@@ -9,6 +9,7 @@
     idleAttention,
     idleCuriosity,
     forwardFlightWeight,
+    landingContact,
     smoothing,
     surfaceHeight,
     travelWeight,
@@ -407,18 +408,20 @@
       }
       const time = reduced ? 0 : now / 1000;
       const delight = pleased ? delightAt(now - pleasedStart) : 0;
+      const grounded = !inFlight && height <= ground + 0.15;
       const glance =
-        !reduced && !inRoom && !inFlight && !overview && mood !== 'sleep'
+        !reduced && !inRoom && grounded && !overview && mood !== 'sleep'
           ? idleAttention(time, heading, npcGoal.x - x, npcGoal.y - y)
           : 0;
       gazeYaw += (glance - gazeYaw) * t;
       const inspect =
-        !reduced && !inRoom && !inFlight && !overview && !moving && mood !== 'sleep'
+        !reduced && !inRoom && grounded && !overview && !moving && mood !== 'sleep'
           ? idleCuriosity(time, Math.hypot(npcGoal.x - x, npcGoal.y - y))
           : 0;
       gazePitch += (inspect - gazePitch) * t;
       let feet: [Vec, Vec] | undefined;
-      if (inRoom || inFlight || height > ground + 0.15 || reduced) {
+      const contact = inRoom || inFlight || reduced ? 0 : landingContact(height - ground);
+      if (contact === 0) {
         gait = null;
       } else {
         const cx = x + 0.5;
@@ -436,20 +439,25 @@
           const floor = WORLD_MAP[Math.floor(wy)]?.[Math.floor(wx)] === '+' ? 0.16 : 0;
           return [wx, wy, floor + 0.055];
         }) as [Vec, Vec];
-        if (!gait || plantRig !== rig || gaitTooFar(gait, cx, cy)) {
-          gait = createGait(desired);
-          plantRig = rig;
-        }
         const local = (v: Vec): Vec => {
           const dx = v[0] - cx;
           const dy = v[1] - cy;
           return [dx * cos - dy * sin, dx * sin + dy * cos, v[2] - height];
         };
-        const [left, right] = stepGait(gait, desired, dt, (position) => {
-          if (moving && walkable({ x: Math.floor(position[0]), y: Math.floor(position[1]) }))
-            trails.foot(position, heading, now);
-        });
-        feet = [local(left), local(right)];
+        if (!grounded) {
+          gait = null;
+          feet = [local(desired[0]), local(desired[1])];
+        } else {
+          if (!gait || plantRig !== rig || gaitTooFar(gait, cx, cy)) {
+            gait = createGait(desired);
+            plantRig = rig;
+          }
+          const [left, right] = stepGait(gait, desired, dt, (position) => {
+            if (moving && walkable({ x: Math.floor(position[0]), y: Math.floor(position[1]) }))
+              trails.foot(position, heading, now);
+          });
+          feet = [local(left), local(right)];
+        }
       }
       engine.companion(
         skinBird(rig, {
@@ -459,6 +467,7 @@
           blend: reduced ? 1 : Math.min(1, (now - clipStarted) / 220),
           blinkWeight: look.canBlink && !reduced ? blinkWeight(time) : 0,
           feet,
+          footContact: contact,
           bank,
           forwardFlight,
           mood,
@@ -468,6 +477,16 @@
           gazePitch,
         }),
       );
+      if (canvas) {
+        canvas.dataset.rigClip = clip;
+        canvas.dataset.footContact = contact.toFixed(3);
+        canvas.dataset.footError = feet
+          ? Math.max(
+              Math.abs(rig.footHeights[0] - feet[0][2]),
+              Math.abs(rig.footHeights[1] - feet[1][2]),
+            ).toFixed(3)
+          : '';
+      }
       let npc;
       let residentUnsettled = false;
       if (!inRoom && residentDisplayed) {
