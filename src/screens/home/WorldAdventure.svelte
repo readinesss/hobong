@@ -78,7 +78,9 @@
     <strong>🎒 인벤토리</strong>
     <span class="tag">{owned.length}/{ADVENTURE_ITEMS.length} 수집</span>
   </div>
-  <p class="cap muted">여행에서 발견한 물건과 빛 정령의 보상을 모아요. 장식품은 머리와 가슴에 하나씩 착용할 수 있어요.</p>
+  <p class="cap muted">
+    여행에서 발견한 물건과 빛 정령의 보상을 모아요. 장식품은 머리와 가슴에 하나씩 착용할 수 있어요.
+  </p>
   {#if available.length}
     <strong>이곳에서 발견할 수 있어요</strong>
     {#each available as item (item.id)}
@@ -95,7 +97,8 @@
           }
         }}
       >
-        {item.mark} {item.kind === 'gather' ? '채집' : '사냥'} · {item.name}
+        {item.mark}
+        {item.kind === 'gather' ? '채집' : '사냥'} · {item.name}
       </button>
     {/each}
   {:else}
@@ -115,10 +118,14 @@
             disabled={busy}
             aria-label={lit ? '빛 정령 ' + (cell + 1) + '번 칸' : '빈 ' + (cell + 1) + '번 칸'}
             onclick={() => choose(cell)}
-          >{lit ? '✦' : '·'}</button>
+          >
+            {lit ? '✦' : '·'}
+          </button>
         {/each}
       </div>
-      <button type="button" class="btn" disabled={busy} onclick={() => (hunting = null)}>사냥 그만두기</button>
+      <button type="button" class="btn" disabled={busy} onclick={() => (hunting = null)}>
+        사냥 그만두기
+      </button>
     </div>
   {/if}
   <div class="bag-grid">
@@ -135,7 +142,9 @@
             aria-pressed={equipped}
             disabled={busy || !writable}
             onclick={() => change(slot, equipped ? null : item.id)}
-          >{equipped ? '장착 해제' : '장착하기'} · {item.name}</button>
+          >
+            {equipped ? '장착 해제' : '장착하기'} · {item.name}
+          </button>
         {:else}
           <span class="cap muted">수집품</span>
         {/if}
