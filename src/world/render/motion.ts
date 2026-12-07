@@ -37,3 +37,20 @@ export function travelWeight(length: number, dt: number, flying: boolean, reduce
 export function surfaceHeight(tile: string | undefined, indoors = false) {
   return indoors ? 0.04 : tile === '+' ? 0.16 : 0;
 }
+
+/** Subtle head-only attention: face a nearby resident or occasionally inspect the scenery. */
+export function idleAttention(time: number, heading: number, dx: number, dy: number) {
+  if (![time, heading, dx, dy].every(Number.isFinite)) return 0;
+  const distance = Math.hypot(dx, dy);
+  if (distance >= 0.05 && distance < 3) {
+    const target = Math.atan2(dx, dy) - heading;
+    const relative = Math.atan2(Math.sin(target), Math.cos(target));
+    // The body remains under player control; no impossible head rotation behind the back.
+    const near = Math.max(0, Math.min(1, (3 - distance) / 1.5));
+    return -Math.max(-0.32, Math.min(0.32, relative)) * near;
+  }
+  const phase = (((time % 8) + 8) % 8) / 8;
+  // A short, smoothly eased glance, separated by quiet time.
+  const pulse = Math.max(0, Math.sin((phase - 0.2) * Math.PI / 0.35));
+  return phase > 0.2 && phase < 0.55 ? 0.14 * pulse * pulse : 0;
+}

@@ -628,6 +628,8 @@ export interface RigPose {
   delight?: number;
   /** Travel-distance-driven cycle; omitted for idle and existing callers. */
   stridePhase?: number;
+  /** Local head yaw, visual only; body and feet retain the player heading. */
+  gazeYaw?: number;
 }
 /** Brief asymmetric close/open pulse; no discontinuity at the cycle boundary. */
 export function blinkWeight(time: number): number {
@@ -811,7 +813,13 @@ export function boneTransforms(rig: BirdRig, pose: RigPose): Transform[] {
       a[0] *= rig.motion.idleSway;
       a[2] *= rig.motion.idleSway;
     }
-    if (name === 'head') a[0] -= delight * 0.12;
+    if (name === 'head') {
+      a[0] -= delight * 0.12;
+      if (clip === 'idle' && pose.mood !== 'sleep') {
+        const yaw = Number.isFinite(pose.gazeYaw) ? pose.gazeYaw! : 0;
+        a[2] += Math.max(-0.32, Math.min(0.32, yaw));
+      }
+    }
     if (name.startsWith('shoulder') && delight > 0) {
       const side = name.endsWith('L') ? -1 : 1;
       a[1] = a[1] * (1 - delight) + side * Math.sin(pose.time * 15) * 0.45 * delight;
@@ -864,20 +872,34 @@ export function boneTransforms(rig: BirdRig, pose: RigPose): Transform[] {
   return transforms;
 }
 /** Linear blend skinning using inverse bind translations and hierarchical joint matrices. */
+/** Mood, affection and blink combine continuously rather than forcing all happy eyes shut. */
+export function eyeOpenness(pose: Pick<RigPose, 'mood' | 'delight' | 'blinkWeight' | 'blink' | 'bind'>) {
+  if (pose.bind) return 1;
+  if (pose.blink || pose.mood === 'sleep') return 0.12;
+  const base =
+    pose.mood === 'tired'
+      ? 0.55
+      : pose.mood === 'celebrate'
+        ? 0.36
+        : pose.mood === 'payday'
+          ? 0.52
+          : pose.mood === 'vacation'
+            ? 0.72
+            : pose.mood === 'lunch'
+              ? 0.8
+              : 1;
+  const clamp = (value: number | undefined) =>
+    Number.isFinite(value) ? Math.max(0, Math.min(1, value!)) : 0;
+  const delighted = base - Math.max(0, base - 0.36) * clamp(pose.delight);
+  return delighted + (0.12 - delighted) * clamp(pose.blinkWeight);
+}
+
 export function skinBird(rig: BirdRig, pose: RigPose): Mesh {
   const transforms = boneTransforms(rig, pose);
   const offsets = transforms.map((t, i) => sub(t.p, apply(t.r, rig.bones[i]!.bind)));
   const eyeL = index('eyeL');
   const eyeR = index('eyeR');
-  const cheerful = ['celebrate', 'payday', 'off', 'lunch', 'vacation'].includes(pose.mood ?? '');
-  const delight = Math.max(0, Math.min(1, pose.delight ?? 0));
-  const closure = Math.max(0, Math.min(1, pose.blinkWeight ?? 0));
-  const baseOpen = pose.mood === 'tired' ? 0.55 : cheerful ? 0.36 : 1 - delight * 0.64;
-  const eyeOpen = pose.bind
-    ? 1
-    : pose.blink || pose.mood === 'sleep'
-      ? 0.12
-      : baseOpen + (0.12 - baseOpen) * closure;
+  const eyeOpen = eyeOpenness(pose);
   for (let i = 0; i < rig.vertices.length; i += 1) {
     const v = rig.vertices[i]!;
     const a = transforms[v.a]!.r;
