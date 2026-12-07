@@ -13,8 +13,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { label: base, sha: '63aead15efa5441f8f1cc799a561b2aea4f5061e' }
-          - { label: integrated, sha: '11d74ca5d89f15c8ab73bb372f5fd1af6695fddb' }
+          - { label: settings-only, sha: '237e25db6fcde36468aeaee624b8169fd1b5579d' }
+          - { label: candidate, sha: '4dfcc0ecb51986dca2aa6bb549813fa0a3708e8e' }
     steps:
       - uses: actions/checkout@v7
         with:
