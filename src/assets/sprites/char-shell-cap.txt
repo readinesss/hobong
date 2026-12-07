@@ -1,0 +1,11 @@
+# 알봉이의 기본 탄생 장식. 머리핀보다 위쪽에 자리하고 기분 모자와 금빛 깃은 우선한다.
+@name egg-shell-cap
+@origin 6 5
+@attach head
+@layer 19
+....0000....
+..00cccc00..
+.0cccccccd0.
+0ccccccccdd0
+0cc0cc0cdd00
+.00.00.000..
