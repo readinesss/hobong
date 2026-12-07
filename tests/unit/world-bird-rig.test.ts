@@ -97,6 +97,35 @@ describe('호봉월드 3D 리깅', () => {
     }
   });
 
+  it('distinguishes growth silhouettes and gives the phoenix a layered tail fan', () => {
+    const rigs = forms.map((form) => createBirdRig(look(form), characterRules.palette));
+    const bellyRatio = (rig: (typeof rigs)[number]) => {
+      const bodyZ = rig.bones[JOINTS.indexOf('body')]!.bind[2];
+      const torso = rig.vertices.slice(0, 462);
+      return Math.max(...torso.map((v) => Math.abs(v.p[0]))) / bodyZ;
+    };
+    expect(bellyRatio(rigs[1]!)).toBeGreaterThan(bellyRatio(rigs[2]!));
+    expect(bellyRatio(rigs[0]!)).toBeGreaterThan(bellyRatio(rigs[4]!));
+    const phoenix = rigs[4]!;
+    const reach = (joint: 'tail0' | 'tail2' | 'tail4') =>
+      Math.min(...phoenix.vertices.filter((v) => v.a === JOINTS.indexOf(joint)).map((v) => v.p[1]));
+    expect(reach('tail2')).toBeLessThan(reach('tail0'));
+    expect(reach('tail0')).toBeCloseTo(reach('tail4'));
+    const outer = phoenix.bones[JOINTS.indexOf('tail4')]!.bind;
+    expect(outer[0]).toBeGreaterThan(rigs[3]!.bones[JOINTS.indexOf('tail4')]!.bind[0]);
+    for (const rig of rigs) {
+      const neutral = boneTransforms(rig, { clip: 'fly', time: 1.2 });
+      const banked = boneTransforms(rig, { clip: 'fly', time: 1.2, bank: 0.4 });
+      expect(banked[JOINTS.indexOf('head')]!.r).not.toEqual(neutral[JOINTS.indexOf('head')]!.r);
+      expect(skinBird(rig, { clip: 'fly', time: 1.2, bank: 0.4 }).every(Number.isFinite)).toBe(
+        true,
+      );
+    }
+    expect(idleAttention(0, 0, 0, -1)).toBeCloseTo(0);
+    expect(idleAttention(3, 0, 4, 0)).toBeGreaterThan(0);
+    expect(idleAttention(11, 0, 4, 0)).toBeLessThan(0);
+  });
+
   it('growth stages change gesture cadence without changing control phase or joint lengths', () => {
     const rigs = forms.map((form) => createBirdRig(look(form), characterRules.palette));
     for (let i = 1; i < rigs.length; i += 1) {

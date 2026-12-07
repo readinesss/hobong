@@ -72,6 +72,15 @@ const STAGE_MOTION: readonly StageMotion[] = [
   { flightRate: 0.86, walkBounce: 0.8, idleSway: 0.78 },
 ];
 
+/** Visual proportions only: keep face, leg and accessory attachment contracts intact. */
+const STAGE_SHAPE = [
+  { bellyWidth: 1.06, bellyDepth: 1.07, wingDepth: 1.12, featherLength: 1, tailSpread: 1 },
+  { bellyWidth: 1.09, bellyDepth: 1.04, wingDepth: 1.08, featherLength: 1, tailSpread: 1 },
+  { bellyWidth: 0.98, bellyDepth: 0.98, wingDepth: 0.96, featherLength: 1.04, tailSpread: 1 },
+  { bellyWidth: 1, bellyDepth: 1, wingDepth: 1, featherLength: 1, tailSpread: 1 },
+  { bellyWidth: 0.94, bellyDepth: 0.96, wingDepth: 0.9, featherLength: 1.18, tailSpread: 1.24 },
+] as const;
+
 export interface BirdRig {
   bones: Bone[];
   vertices: Vertex[];
@@ -134,6 +143,7 @@ const mix = (a: V, b: V, t: number): V => [
 export function createBirdRig(look: Look, palette: readonly string[]): BirdRig {
   const stage = Math.max(0, ['egg', 'chick', 'fledgling', 'bird', 'phoenix'].indexOf(look.form.id));
   const egg = stage === 0;
+  const shape = STAGE_SHAPE[stage]!;
   const size = [0.81, 0.9, 1, 1.1, 1.18][stage]!;
   const span = [0.17, 0.21, 0.31, 0.4, 0.47][stage]!;
   const bodyZ = 0.48 * size;
@@ -203,7 +213,11 @@ export function createBirdRig(look: Look, palette: readonly string[]): BirdRig {
     }
   }
   for (let i = 0; i < 5; i += 1) {
-    joint(('tail' + i) as Joint, 'tail', [(i - 2) * 0.085, -0.24, bodyZ + 0.02]);
+    joint(('tail' + i) as Joint, 'tail', [
+      (i - 2) * 0.085 * shape.tailSpread,
+      -0.24,
+      bodyZ + 0.02,
+    ]);
   }
 
   function ellipsoid(
@@ -328,8 +342,8 @@ export function createBirdRig(look: Look, palette: readonly string[]): BirdRig {
     const h = smooth(Math.max(0, Math.min(1, (z - bodyZ - 0.09 * size) / (0.22 * size))));
     const blend = (1 - Math.abs(2 * h - 1)) * 0.012 * size;
     return {
-      rx: Math.max(rBody * 0.29, rHead * 0.255) * size + blend,
-      ry: Math.max(rBody * 0.25, rHead * 0.235) * size + blend,
+      rx: Math.max(rBody * 0.29 * shape.bellyWidth, rHead * 0.255) * size + blend,
+      ry: Math.max(rBody * 0.25 * shape.bellyDepth, rHead * 0.235) * size + blend,
       cy: 0.025 * h,
       h,
     };
@@ -440,14 +454,14 @@ export function createBirdRig(look: Look, palette: readonly string[]): BirdRig {
     const base = bones[index(shoulder)]!.bind;
     ellipsoid(
       add(base, [side * span * 0.27, 0, -0.025]),
-      [span * 0.52, 0.105, 0.12],
+      [span * 0.52, 0.105 * shape.wingDepth, 0.12],
       stage < 2 ? body : feather,
       shoulder,
       { joint: elbow, axis: 0, sign: side },
     );
     ellipsoid(
       add(base, [side * span * 0.72, -0.035, -0.05]),
-      [span * 0.43, 0.087, 0.09],
+      [span * 0.43, 0.087 * shape.wingDepth, 0.09],
       stage < 2 ? shade : feather,
       elbow,
       { joint: wrist, axis: 0, sign: side },
@@ -457,7 +471,7 @@ export function createBirdRig(look: Look, palette: readonly string[]): BirdRig {
         const ink = stage === 2 ? 12 : stage === 3 ? 9 : [9, 10, 6][i]!;
         ellipsoid(
           add(base, [side * (span * 0.91 + i * 0.035), -0.065 - i * 0.045, -0.045 - i * 0.045]),
-          [span * (0.43 - i * 0.055), 0.073, 0.038],
+          [span * (0.43 - i * 0.055) * shape.featherLength, 0.073, 0.038],
           color(look.paint.plume[ink] ?? ink),
           ('feather' + s + i) as Joint,
           undefined,
@@ -558,9 +572,12 @@ export function createBirdRig(look: Look, palette: readonly string[]): BirdRig {
     for (let i = 0; i < count; i += 1) {
       const offset = i - (count - 1) / 2;
       const ink = stage === 4 ? [2, 4, 7, 10, 9][i]! : 9;
+      const phoenix = stage === 4;
+      const length = phoenix ? 0.42 - Math.abs(offset) * 0.065 : 0.23;
+      const lift = phoenix ? Math.abs(offset) * 0.035 : 0;
       ellipsoid(
-        [offset * 0.085, -0.3, bodyZ + 0.02],
-        [0.105, stage === 4 ? 0.36 : 0.23, 0.04],
+        [offset * 0.085 * shape.tailSpread, -0.3 - (phoenix ? 0.04 : 0), bodyZ + 0.02 + lift],
+        [phoenix ? 0.09 : 0.105, length, 0.04],
         color(look.paint.plume[ink] ?? ink),
         ('tail' + (stage === 4 ? i : i + 1)) as Joint,
         undefined,
@@ -882,7 +899,14 @@ export function boneTransforms(rig: BirdRig, pose: RigPose): Transform[] {
       const side = name.endsWith('L') ? -1 : 1;
       a[1] = a[1] * (1 - delight) + side * Math.sin(pose.time * 15) * 0.45 * delight;
     }
-    if (name === 'body' && clip === 'fly') a[1] += Math.max(-0.45, Math.min(0.45, pose.bank ?? 0));
+    if (clip === 'fly') {
+      const bank = Math.max(-0.45, Math.min(0.45, pose.bank ?? 0));
+      if (name === 'body') a[1] += bank;
+      // Counter-roll the head and subtly adjust wing lift on turns.
+      if (name === 'head') a[1] -= bank * 0.55;
+      if (name.startsWith('shoulder')) a[1] -= bank * 0.22;
+      if (name.startsWith('wrist')) a[1] -= bank * 0.12;
+    }
     if (name === 'head' && pose.mood === 'tired') a[0] += 0.12;
     if (name === 'head' && (pose.mood === 'celebrate' || pose.mood === 'vacation')) {
       a[0] -= 0.07;
