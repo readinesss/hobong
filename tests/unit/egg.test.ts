@@ -136,25 +136,26 @@ describe('알의 금 단계 그림', () => {
 describe('깨어난 순간', () => {
   it('뚜껑 + 알봉이 몸통 + 뜬 눈 = egg-hatch 넷째 프레임(픽셀 단위로 같다)', () => {
     const lid = lidPose()!;
-    const body = hatchedPose()!;
+    const body = hatchedPose({ cap: false })!;
     const frame = egg!.frames[3] as Uint8Array;
     const merged = new Uint8Array(frame.length).fill(TRANSPARENT);
     for (let i = 0; i < merged.length; i += 1) {
-      const v = body.pixels[i] as number;
-      merged[i] = v !== TRANSPARENT ? v : (lid.pixels[i] as number);
+      const v = lid.pixels[i] as number;
+      merged[i] = v !== TRANSPARENT ? v : (body.pixels[i] as number);
     }
     expect(Array.from(merged)).toEqual(Array.from(frame));
+    expect(hatchedPose()!.pixels).toEqual(frame);
   });
 
-  it('뚜껑은 알봉이 머리 위쪽에만 있고, 알봉이 몸통과 겹치지 않는다', () => {
+  it('모자는 머리 꼭대기까지 내려오며 얼굴과 하체를 가리지 않는다', () => {
     const lid = lidPose()!;
-    const body = hatchedPose()!;
+    const body = hatchedPose({ cap: false })!;
     const head = egg!.anchors.head?.[1] ?? 0;
     expect(head).toBe(getSprite('body-egg')!.anchors.head?.[1]);
     for (let i = 0; i < lid.pixels.length; i += 1) {
       if (lid.pixels[i] === TRANSPARENT) continue;
-      expect(Math.floor(i / W)).toBeLessThan(head);
-      expect(body.pixels[i]).toBe(TRANSPARENT);
+      expect(Math.floor(i / W)).toBeLessThanOrEqual(head);
+      if (Math.floor(i / W) < head) expect(body.pixels[i]).toBe(TRANSPARENT);
     }
   });
 
