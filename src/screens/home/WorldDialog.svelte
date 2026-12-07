@@ -1083,13 +1083,20 @@
         <button type="button" class="game-chip" onclick={requestWeather}>
           {weatherNames[weatherType]} · {Math.round(weather.temperature)}°C
         </button>
-        <small>Open-Meteo · {new Date(weather.updated).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</small>
+        <small>
+          Open-Meteo · {new Date(weather.updated).toLocaleTimeString([], {
+            hour: '2-digit',
+            minute: '2-digit',
+          })}
+        </small>
         <button type="button" class="game-chip" onclick={disableWeather}>연동 끄기</button>
       {:else if liveWeather}
         <button type="button" class="game-chip" disabled={weatherLoading} onclick={requestWeather}>
           {weatherLoading ? '날씨 확인 중…' : weatherError ? '날씨 다시 연결' : '현지 날씨 연결'}
         </button>
-        <small>{weatherError ? '위치 권한 또는 연결을 확인해 주세요.' : '동의 시 대략적인 위치로 조회'}</small>
+        <small>
+          {weatherError ? '위치 권한 또는 연결을 확인해 주세요.' : '동의 시 대략적인 위치로 조회'}
+        </small>
       {:else}
         <small>월드 날씨 · {night ? '밤' : '맑음'} (오프라인)</small>
       {/if}
@@ -1526,7 +1533,14 @@
   }
   .weather-veil[data-weather='rain'],
   .weather-veil[data-weather='storm'] {
-    background: repeating-linear-gradient(110deg, transparent 0 28px, #d7ebff63 29px 30px, transparent 31px 52px), #53657a40;
+    background:
+      repeating-linear-gradient(
+        110deg,
+        transparent 0 28px,
+        #d7ebff63 29px 30px,
+        transparent 31px 52px
+      ),
+      #53657a40;
     background-size: 100px 120px;
     animation: weather-fall 0.65s linear infinite;
   }
@@ -1536,10 +1550,14 @@
     animation: weather-fall 3s linear infinite;
   }
   @keyframes weather-fall {
-    to { background-position: 27px 120px; }
+    to {
+      background-position: 27px 120px;
+    }
   }
   @media (prefers-reduced-motion: reduce) {
-    .weather-veil { animation: none !important; }
+    .weather-veil {
+      animation: none !important;
+    }
   }
   .game-top {
     position: absolute;
