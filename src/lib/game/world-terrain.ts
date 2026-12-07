@@ -1,3 +1,4 @@
+import { BRANCH_SITES, MOUNTAIN_SITES } from '../../world/core/landing-sites.ts';
 import { cabinMesh, combineMeshes, landmarkMesh } from './world-architecture.ts';
 import { landscapeMesh, scenicTreeMesh } from './world-landscape.ts';
 import type { Season, WorldLife } from './world-life.ts';
@@ -103,5 +104,22 @@ export function worldSceneTerrain(season: Season, life: WorldLife | null): Mesh 
     scenicTreeMesh(season),
     cabinMesh(season),
     landmarkMesh(season),
+    landingSiteMesh(),
   );
+}
+
+/** Branch tops and ridge rock tops are the exact contact plane in the simulation. */
+export function landingSiteMesh(): Mesh {
+  const blocks: Block[] = [];
+  for (const site of BRANCH_SITES) {
+    const x = site.x + 0.5;
+    const y = site.y + 0.5;
+    const trunk = site.tree!.x + 0.5;
+    blocks.push({ x: x - 0.38, y: y - 0.26, z: site.top - 0.24, w: trunk-x+0.44, d: 0.52, h: 0.24, color: '#856345' });
+    blocks.push({ x: x + 0.28, y: y - 0.11, z: site.top - 0.52, w: trunk-x-0.12, d: 0.22, h: 0.28, color: '#78563d' });
+  }
+  for (const site of MOUNTAIN_SITES) {
+    blocks.push({ x: site.x - 0.3, y: site.y - 0.3, z: site.top - 2.5, w: 1.6, d: 1.6, h: 2.5, color: '#777e76' });
+  }
+  return meshBlocks(blocks);
 }
