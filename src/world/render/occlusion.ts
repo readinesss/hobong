@@ -21,10 +21,7 @@ export function occlusionOpacity(point: Vec3, eye: Vec3, actor: Vec3, ray: Ray) 
   const dz = point[2] - eye[2];
   const depth = dx * ray[0] + dy * ray[1] + dz * ray[2];
   if (depth <= 0 || depth >= ray[3] - 0.05) return 1;
-  if (
-    point[2] <= actor[2] + 0.03 &&
-    Math.hypot(point[0] - actor[0], point[1] - actor[1]) < 0.6
-  )
+  if (point[2] <= actor[2] + 0.03 && Math.hypot(point[0] - actor[0], point[1] - actor[1]) < 0.6)
     return 1;
   const t = depth / ray[3];
   const radius = Math.hypot(dx - ray[0] * depth, dy - ray[1] * depth, dz - ray[2] * depth) / t;

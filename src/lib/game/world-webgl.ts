@@ -576,7 +576,8 @@ export function createWorldRenderer(canvas: HTMLCanvasElement): WorldRenderer | 
       const fadeMode = fade[3] ? 'depth-fade' : 'off';
       if (canvas.dataset.cameraOcclusion !== fadeMode) canvas.dataset.cameraOcclusion = fadeMode;
       const cameraRange = camera.distance.toFixed(3);
-      if (canvas.dataset.cameraDistance !== cameraRange) canvas.dataset.cameraDistance = cameraRange;
+      if (canvas.dataset.cameraDistance !== cameraRange)
+        canvas.dataset.cameraDistance = cameraRange;
       gl.uniform1f(hasResident, resident ? 1 : 0);
       if (resident) gl.uniform3f(residentPosition, resident.x, resident.y, resident.z);
       gl.uniform1f(actorMode, 0);
