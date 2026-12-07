@@ -107,7 +107,7 @@
       <p class="cap">빛 정령이 있는 칸을 눌러 추적해요. 시간 제한이나 실패 벌칙은 없어요.</p>
       <div class="hunt-grid" role="group" aria-label="빛 정령 추적 칸">
         {#each Array.from({ length: 9 }, (_, i) => i) as cell (cell)}
-          {@const lit = hunting.trail[trace.length] === cell}
+          {@const lit = hunting?.trail?.[trace.length] === cell}
           <button
             type="button"
             class="btn"
