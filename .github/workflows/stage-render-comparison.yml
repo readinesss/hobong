@@ -1,4 +1,4 @@
-name: Phoenix flexible feathers and build size experiment
+name: Rear flight, landscape and shader size comparison
 on:
   push:
     branches: [chatgpt/diag-feather-closeup-20261207]
@@ -17,35 +17,21 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@v7
         with:
-          ref: efbc3223658c154240f6840dbb065cca750fb77a
+          ref: 5ec4746b49ec9fd8978308a5dec93cda16cf92c4
           path: candidate
           persist-credentials: false
       - uses: actions/setup-node@v7
         with:
           node-version-file: baseline/.nvmrc
-      - name: Compare unmodified builds and alternative minification
+      - name: Measure unmodified production builds
         run: |
           set -euo pipefail
           mkdir -p results
-          cd candidate
-          npm ci
-          npm run build
-          cp dist/hobong.html ../results/standard.html
-          cp dist/hobong-world.html ../results/standard-world.html
-          wc -c dist/hobong.html dist/hobong-world.html | tee ../results/standard-size.txt
-          npm install --no-save --package-lock=false --ignore-scripts terser@5.44.1
-          node -p "require('terser/package.json').version"
-          npx vite build --minify terser
-          node scripts/postbuild.mjs
-          npx vite build --config vite.world.config.ts --minify terser
-          node scripts/postbuild.mjs --world
-          node scripts/online-weather.mjs
-          cp dist/hobong.html ../results/terser.html
-          cp dist/hobong-world.html ../results/terser-world.html
-          wc -c dist/hobong.html dist/hobong-world.html | tee ../results/terser-size.txt
-          npx playwright install --with-deps chromium
-          E2E_BROWSERS=chromium npx playwright test tests/e2e/offline.spec.ts tests/e2e/startup-home.spec.ts --project=desktop --workers=1
-        continue-on-error: true
+          for version in baseline candidate; do
+            (cd "$version" && npm ci && npm run build)
+            wc -c "$version/dist/hobong.html" "$version/dist/hobong-world.html" | tee "results/$version-size.txt"
+            sha256sum "$version/dist/hobong.html" "$version/dist/hobong-world.html" > "results/$version-sha256.txt"
+          done
       - name: Build with identical diagnostic camera and poses
         run: |
           set -euo pipefail
@@ -82,9 +68,9 @@ jobs:
                           camera.x = actor.x;
                           camera.y = actor.y;
                           camera.z = actor.z + 0.55;
-                          camera.yaw = 0.65;
+                          camera.yaw = 2.18;
                           camera.pitch = 0.25;
-                          camera.distance = 2.05;
+                          camera.distance = 3.2;
                           if (!engine.draw(camera, actor, false, 0, npc, 1)) throw Error('draw failed');
                           captures[mode + '-' + String(i).padStart(3, '0')] = canvas.toDataURL();
                         }
@@ -161,5 +147,5 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: flexible-phoenix-render-and-size
+          name: rear-flight-nature-size
           path: results/
