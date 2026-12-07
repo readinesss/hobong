@@ -205,7 +205,8 @@ test('모바일 지면 탭은 경로를 따라 이동하고 핀치는 이동 없
   await session.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: points(130) });
   await expect(map).toHaveAttribute('data-camera-zoom', '3.2');
   await session.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: points(112) });
-  await expect.poll(async () => Number(await map.getAttribute('data-camera-zoom'))).toBeLessThan(3.2);
+  const currentZoom = async () => Number(await map.getAttribute('data-camera-zoom'));
+  await expect.poll(currentZoom).toBeLessThan(3.2);
   await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   await tick(page, 800);
   expect(Number(await map.getAttribute('data-camera-zoom'))).toBeGreaterThan(1.5);
