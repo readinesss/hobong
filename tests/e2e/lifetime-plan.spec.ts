@@ -846,7 +846,10 @@ test.describe('정한 달은 이 창 밖으로 나가지 않는다', () => {
     expect((await screen()).title).not.toMatch(leak);
     for (const hash of ['leave', 'badges', 'card', 'settings']) {
       await page.locator(`nav.tabs a[href="#${hash}"]`).click();
-      await expect(page.locator('nav.tabs a[aria-current="page"]')).toHaveAttribute('href', `#${hash}`);
+      await expect(page.locator('nav.tabs a[aria-current="page"]')).toHaveAttribute(
+        'href',
+        `#${hash}`,
+      );
       await tick(page, 1500);
       const s = await screen();
       expect(s.text, hash).not.toMatch(leak);
