@@ -25,8 +25,6 @@ test('모바일은 입장 즉시 가로·세로 화면 전체를 게임으로 �
     }
   }
   await viewport();
-  // Advance physics only through explicit ticks, not the host's slow render frames.
-  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 5000));
   const b = (await stick.boundingBox())!;
   await page.mouse.move(b.x + b.width * 0.85, b.y + b.height / 2);
   await page.mouse.down();
@@ -47,6 +45,13 @@ test('모바일은 입장 즉시 가로·세로 화면 전체를 게임으로 �
     });
   });
   await page.setViewportSize({ width: 844, height: 390 });
+  // Confirm the actual layout has rotated; the browser may deliver resize asynchronously.
+  await expect
+    .poll(async () => {
+      const rect = await map.boundingBox();
+      return !!rect && rect.width > rect.height;
+    })
+    .toBe(true);
   await tick(page, 150);
   const rotatedX = await map.getAttribute('data-ground-x');
   const rotatedY = await map.getAttribute('data-ground-y');

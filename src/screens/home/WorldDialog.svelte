@@ -393,9 +393,15 @@
     window.addEventListener('pageshow', refreshVisible);
     document.addEventListener('visibilitychange', refreshVisible);
     const orientation = window.matchMedia('(orientation: portrait)');
-    let portrait = orientation.matches;
+    function currentPortrait() {
+      const rect = worldElement?.getBoundingClientRect();
+      return rect && rect.width > 0 && rect.height > 0
+        ? rect.height >= rect.width
+        : orientation.matches;
+    }
+    let portrait = currentPortrait();
     function orientationChanged() {
-      const next = orientation.matches;
+      const next = currentPortrait();
       if (portrait === next) return false;
       portrait = next;
       clearInput();
@@ -406,12 +412,15 @@
     orientation.addEventListener('change', orientationChanged);
     window.addEventListener('resize', orientationChanged);
     window.visualViewport?.addEventListener('resize', orientationChanged);
+    const orientationObserver = new ResizeObserver(orientationChanged);
+    if (worldElement) orientationObserver.observe(worldElement);
     window.addEventListener('blur', clearInput);
     document.addEventListener('visibilitychange', clearInput);
     document.addEventListener('visibilitychange', audioVisibility);
     movementLoop.reset(performance.now());
     const flightTimer = window.setInterval(() => {
-      if (orientationChanged()) return;
+      // Read layout only while a movement source is held, not on idle ticks.
+      if ((stickId !== null || held.length || air) && orientationChanged()) return;
       movementLoop.advance(performance.now(), document.hidden, (now) => {
         if (stickId !== null && !indoors && !flight) {
           const next = stepGround(groundPosition ?? point, stick, inputAngle());
@@ -478,6 +487,7 @@
       window.removeEventListener('focus', refreshVisible);
       window.removeEventListener('pageshow', refreshVisible);
       document.removeEventListener('visibilitychange', refreshVisible);
+      orientationObserver.disconnect();
       orientation.removeEventListener('change', orientationChanged);
       window.removeEventListener('resize', orientationChanged);
       window.visualViewport?.removeEventListener('resize', orientationChanged);
