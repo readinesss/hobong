@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { BRANCH_SITES, MOUNTAIN_SITES, supportFootTarget } from '../../src/world/core/landing-sites.ts';
+import {
+  BRANCH_SITES,
+  MOUNTAIN_SITES,
+  supportFootTarget,
+} from '../../src/world/core/landing-sites.ts';
 
 describe('elevated support foot targets', () => {
   it('keeps branch feet on the top face in every heading', () => {
