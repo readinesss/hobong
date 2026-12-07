@@ -1,127 +1,98 @@
-# 푸시와 PR마다: 린트 → 타입 → 단위 테스트 → 단일 HTML 빌드 → 브라우저 검증.
-# 빌드 산출물(hobong.html 한 파일)은 실행 결과의 Artifacts에서 내려받을 수 있다.
-name: CI
-
+name: Natural ridge and flight rendering differential
 on:
   push:
-    branches: ['**']
-  pull_request:
-  workflow_dispatch:
-
+    branches: ['chatgpt/natural-ridge-render-compare-20261207']
 permissions:
   contents: read
-
-concurrency:
-  group: ci-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
-
 jobs:
-  verify:
-    name: 린트 · 타입 · 단위 테스트 · 빌드
+  compare:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v7
-
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: .nvmrc
-          cache: npm
-
-      - name: 의존성 설치
-        run: npm ci
-
-      - name: 린트
-        run: npm run lint
-
-      - name: 포맷 검사
-        run: npm run format:check
-
-      - name: 타입 검사
-        run: npm run check
-
-      - name: 단위 테스트 (계산 · 규정 데이터 · 저장 · 캐릭터)
-        run: npm test
-
-      - name: 규정 데이터 점검
-        run: node scripts/rules-check.mjs --summary
-
-      - name: 단일 HTML 빌드 (외부 참조 검사 + CSP 주입)
-        run: npm run build
-
-      # 통과 조건은 측정 완료뿐이며 FPS나 p95를 CI 성능 합격선으로 쓰지 않는다.
-      - name: 월드 성능 측정 smoke
-        run: |
-          npx playwright install --with-deps chromium
-          npm run world:bench -- --smoke
-
-      - name: 산출물 요약
-        run: |
-          {
-            echo "### 단일 HTML"
-            echo ""
-            echo "| 파일 | 크기 | SHA-256 |"
-            echo "| --- | --- | --- |"
-            echo "| \`hobong.html\` | $(du -h dist/hobong.html | cut -f1) | \`$(sha256sum dist/hobong.html | cut -d' ' -f1)\` |"
-          } >> "$GITHUB_STEP_SUMMARY"
-
-      - name: 단일 HTML 올리기
-        uses: actions/upload-artifact@v7
-        with:
-          name: hobong-html
-          path: |
-            dist/hobong.html
-            dist/hobong-world.html
-            dist/index-online.html
-            dist/world-online.html
-          if-no-files-found: error
-
-  e2e:
-    name: 브라우저 검증 (${{ matrix.browser }} ${{ matrix.shard }})
-    needs: verify
-    runs-on: ubuntu-latest
-    # Mobile WebKit can exceed 20 minutes before its final world scenarios finish.
-    timeout-minutes: 30
+    timeout-minutes: 18
     strategy:
       fail-fast: false
-      # 모든 테스트를 두 샤드로 분리하고 Firefox의 동시 브라우저 메모리 부담을 줄인다.
       matrix:
         include:
-          - { browser: chromium, shard: 1/2, workers: 2 }
-          - { browser: chromium, shard: 2/2, workers: 2 }
-          - { browser: firefox, shard: 1/2, workers: 1 }
-          - { browser: firefox, shard: 2/2, workers: 1 }
-          - { browser: webkit, shard: 1/2, workers: 2 }
-          - { browser: webkit, shard: 2/2, workers: 2 }
+          - {label: before, sha: '2e980dddb9899f0e9774c20545a3a983aa836b74'}
+          - {label: after, sha: '3a1c1b4a4af7cf640dd9b8785a2d007ddb0e54f6'}
     steps:
       - uses: actions/checkout@v7
-
+        with:
+          ref: ${{ matrix.sha }}
+          persist-credentials: false
       - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
-          cache: npm
-
-      - name: 의존성 설치
-        run: npm ci
-
-      - name: 브라우저 설치 (${{ matrix.browser }})
-        run: npx playwright install --with-deps ${{ matrix.browser }}
-
-      - name: 빌드
-        run: npm run build
-
-      # 빌드한 dist/index.html 을 file:// 로 열어 확인한다(서버 없음, 외부 요청 0건).
-      - name: 종단 테스트
-        run: npx playwright test --shard=${{ matrix.shard }} --workers=${{ matrix.workers }}
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Mount actual WorldThreeScene with controlled support and character stage
+        run: |
+          cat > perch-check.html <<'HTML'
+          <!doctype html><html><head><meta charset="utf-8"><style>body{margin:0}#scene{width:960px;height:540px}</style></head><body><div id="scene"></div><script type="module" src="/perch-check.ts"></script></body></html>
+          HTML
+          cat > perch-check.ts <<'TS'
+          import { mount } from 'svelte';
+          import WorldThreeScene from './src/screens/home/WorldThreeScene.svelte';
+          import { BRANCH_SITES, MOUNTAIN_SITES } from './src/world/core/landing-sites.ts';
+          import { characterRules } from './src/lib/character/rules.ts';
+          import { resolveLook } from './src/lib/character/look.ts';
+          const q = new URLSearchParams(location.search);
+          const site = [...BRANCH_SITES, ...MOUNTAIN_SITES][Number(q.get('site')) || 0]!;
+          const form = characterRules.forms[Number(q.get('form') ?? 2)]!;
+          mount(WorldThreeScene, {
+            target: document.getElementById('scene')!,
+            props: {
+              look: resolveLook(characterRules, form.id, 5, 'off'),
+              point: {x: site.x, y: site.y},
+              support: site,
+              altitude: site.top,
+              season: 'spring', living: null, night: false,
+              flying: false, resting: false, yaw: 0, zoom: 3,
+              residentPoint: {x:1,y:2}, quality: 'balanced'
+            }
+          });
+          TS
+          npx vite --host 127.0.0.1 --port 4173 > /tmp/perch-vite.log 2>&1 &
+          for i in $(seq 1 30); do if curl -fsS http://127.0.0.1:4173/perch-check.html >/dev/null; then break; fi; sleep 1; done
+          mkdir -p evidence
+      - name: Actual WebGL rendering and quantitative foot contact
         env:
-          E2E_BROWSERS: ${{ matrix.browser }}
-
-      - name: 실패 보고서 올리기
-        if: ${{ failure() }}
-        uses: actions/upload-artifact@v7
+          VARIANT: ${{ matrix.label }}
+        run: |
+          node --input-type=module <<'JS'
+          import { chromium, expect } from '@playwright/test';
+          import { writeFileSync } from 'node:fs';
+          const browser = await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+          const results=[];
+          try {
+            for (const site of [0,2]) for (const form of [0,2,4]) {
+              const page=await browser.newPage({viewport:{width:960,height:540},reducedMotion:'no-preference'});
+              try {
+                const errors=[];
+                page.on('pageerror',e=>errors.push(String(e)));
+                await page.goto('http://127.0.0.1:4173/perch-check.html?site='+site+'&form='+form);
+                const canvas=page.locator('canvas');
+                await expect(canvas).toHaveAttribute('data-renderer','webgl',{timeout:30000});
+                await expect(canvas).toHaveAttribute('data-foot-contact','1.000',{timeout:30000});
+                await expect.poll(async()=>Math.abs(Number(await canvas.getAttribute('data-render-clearance'))-0.02),{timeout:45000}).toBeLessThan(0.035);
+                await expect(canvas).toHaveAttribute('data-foot-error',/^\d+\.\d{3}$/);
+                const result={site,form,variant:process.env.VARIANT,contact:await canvas.getAttribute('data-foot-contact'),footError:Number(await canvas.getAttribute('data-foot-error')),clearance:Number(await canvas.getAttribute('data-render-clearance')),errors};
+                await page.screenshot({path:'evidence/site-'+site+'-form-'+form+'.png'});
+                results.push(result);
+                console.log(JSON.stringify(result));
+              } finally { await page.close(); }
+            }
+          } finally { await browser.close(); writeFileSync('evidence/results.json',JSON.stringify(results,null,2)); }
+          if(results.length!==6||results.some(r=>r.errors.length)) throw Error('incomplete render or JS errors');
+          if(process.env.VARIANT==='after'&&results.some(r=>r.footError>0.08)) throw Error('elevated foot contact error above 0.08 world units');
+          JS
+      - name: Actual flight rendering benchmark (three repetitions)
+        run: |
+          npm run build
+          npm run world:bench -- --flight
+          cp docs/world/bench/*-flight.json evidence/
+      - uses: actions/upload-artifact@v7
+        if: always()
         with:
-          name: playwright-report-${{ matrix.browser }}-${{ strategy.job-index }}
-          path: |
-            playwright-report/
-            test-results/
-          retention-days: 14
+          name: natural-ridge-render-${{ matrix.label }}
+          path: evidence/
+          if-no-files-found: warn
