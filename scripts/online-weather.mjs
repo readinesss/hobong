@@ -64,15 +64,22 @@ function hostedWeatherBridge() {
   window.addEventListener('hobong-weather-active', (event) => {
     active = event.detail === true;
     cancel();
-    if (active && enabled) {
-      void refresh();
-      interval = setInterval(refresh, 900000);
-    }
+    // Every mount requires a fresh request from the current saved choice.
+    enabled = false;
+    selected = null;
   });
   window.addEventListener('hobong-weather-request', (event) => {
     if (!active) return;
     const { latitude, longitude } = event.detail ?? {};
-    if (!Number.isFinite(latitude) || !Number.isFinite(longitude) || latitude < 33 || latitude > 39 || longitude < 124 || longitude > 132) return;
+    if (
+      !Number.isFinite(latitude) ||
+      !Number.isFinite(longitude) ||
+      latitude < 33 ||
+      latitude > 39 ||
+      longitude < 124 ||
+      longitude > 132
+    )
+      return;
     cancel();
     selected = { latitude, longitude };
     enabled = true;

@@ -1,7 +1,13 @@
 <script lang="ts">
   import { onMount, type Snippet } from 'svelte';
   import RegionPanel from '../../world/geo/RegionPanel.svelte';
-  import { readRegion, regionOf, saveRegion, REGION_EVENT, REGION_KEY } from '../../world/geo/region.ts';
+  import {
+    readRegion,
+    regionOf,
+    saveRegion,
+    REGION_EVENT,
+    REGION_KEY,
+  } from '../../world/geo/region.ts';
   import {
     readLocalWeather,
     weatherKind,
@@ -145,7 +151,11 @@
     weatherEnabled = true;
     weatherLoading = true;
     weatherError = false;
-    window.dispatchEvent(new CustomEvent('hobong-weather-request', { detail: { latitude: chosen.lat, longitude: chosen.lon } }));
+    window.dispatchEvent(
+      new CustomEvent('hobong-weather-request', {
+        detail: { latitude: chosen.lat, longitude: chosen.lon },
+      }),
+    );
   }
 
   function stopWeather() {

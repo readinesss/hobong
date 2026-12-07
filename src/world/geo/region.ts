@@ -46,8 +46,14 @@ export function parseRegion(raw: string | null): RegionPreference | null {
   }
 }
 let memory: RegionPreference | null = null;
+let memoryOnly = false;
 export function readRegion() {
-  try { return parseRegion(localStorage.getItem(REGION_KEY)) ?? memory; } catch { return memory; }
+  if (memoryOnly) return memory;
+  try {
+    return parseRegion(localStorage.getItem(REGION_KEY));
+  } catch {
+    return memory;
+  }
 }
 export function saveRegion(p: RegionPreference | null) {
   memory = p;
@@ -55,7 +61,10 @@ export function saveRegion(p: RegionPreference | null) {
   try {
     if (p) localStorage.setItem(REGION_KEY, JSON.stringify(p));
     else localStorage.removeItem(REGION_KEY);
-  } catch { saved = false; }
+  } catch {
+    saved = false;
+  }
+  memoryOnly = !saved;
   window.dispatchEvent(new Event(REGION_EVENT));
   return saved;
 }
