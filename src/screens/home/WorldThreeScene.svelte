@@ -2,7 +2,7 @@
   import { onMount, untrack } from 'svelte';
   import type { CelestialSky } from '../../world/render/celestial.ts';
   import type { LocalWeather } from '../../world/render/weather.ts';
-  import type { LandingSite } from '../../world/core/landing-sites.ts';
+  import { supportFootTarget, type LandingSite } from '../../world/core/landing-sites.ts';
   import { WorldTrails } from '../../world/render/trails.ts';
   import {
     angleStep,
@@ -292,7 +292,8 @@
     const reportFrame = onCameraFrame;
     if (moved) facing = Math.atan2(dx, dy);
     const ground = surfaceHeight(WORLD_MAP[Math.round(goal.y)]?.[Math.round(goal.x)], inRoom);
-    const targetHeight = flying ? altitude : (support?.top ?? ground) + 0.02 + jumpHeight;
+    const landingSupport = support;
+    const targetHeight = flying ? altitude : (landingSupport?.top ?? ground) + 0.02 + jumpHeight;
     const portrait = surfaceSize.height > surfaceSize.width;
     const aerial = flightView(targetHeight);
     const distance = inRoom
@@ -387,10 +388,12 @@
       const lift = (targetHeight - height) * t;
       height += lift;
       // The simulation target may be on another tile while the visible bird is still moving.
+      const perched =
+        landingSupport && Math.hypot(x - landingSupport.x, y - landingSupport.y) < 0.4
+          ? landingSupport
+          : null;
       const visualGround =
-        support && Math.hypot(x - support.x, y - support.y) < 0.4
-          ? support.top
-          : surfaceHeight(WORLD_MAP[Math.round(y)]?.[Math.round(x)], inRoom);
+        perched?.top ?? surfaceHeight(WORLD_MAP[Math.round(y)]?.[Math.round(x)], inRoom);
       const clearance = height - visualGround;
       const forward = inFlight && !reduced ? forwardFlightWeight(travel, lift, dt) : 0;
       forwardFlight += (forward - forwardFlight) * t;
@@ -443,7 +446,7 @@
           : 0;
       gazePitch += (inspect - gazePitch) * t;
       let feet: [Vec, Vec] | undefined;
-      const contact = inRoom || inFlight || reduced ? 0 : landingContact(clearance);
+      const contact = inRoom || inFlight || (reduced && !perched) ? 0 : landingContact(clearance);
       if (contact === 0) {
         gait = null;
       } else {
@@ -455,6 +458,7 @@
           const bind = rig.bones[JOINTS.indexOf(name)]!.bind;
           let wx = cx + bind[0] * cos + bind[1] * sin;
           let wy = cy - bind[0] * sin + bind[1] * cos;
+          if (perched) return supportFootTarget(perched, wx, wy);
           if (!walkable({ x: Math.floor(wx), y: Math.floor(wy) })) {
             wx = cx;
             wy = cy;
@@ -467,7 +471,8 @@
           const dy = v[1] - cy;
           return [dx * cos - dy * sin, dx * sin + dy * cos, v[2] - height];
         };
-        if (!grounded) {
+        if (!grounded || perched) {
+          // A perch is stationary: do not carry ground gait anchors or emit ground tracks.
           gait = null;
           feet = [local(desired[0]), local(desired[1])];
         } else {

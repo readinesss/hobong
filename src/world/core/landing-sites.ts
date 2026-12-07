@@ -104,3 +104,28 @@ export function siteNear(p: Point, altitude: number, expedition: boolean) {
       Math.hypot(p.x - s.x, p.y - s.y) <= (s.kind === 'branch' ? 0.24 : 0.55),
   ).sort((a, b) => Math.hypot(p.x - a.x, p.y - a.y) - Math.hypot(p.x - b.x, p.y - b.y))[0];
 }
+
+/** World-space planted foot center on the same support surface as the visible mesh.
+ * Keep a conservative edge margin so claws do not balance on an invisible extension.
+ */
+export function supportFootTarget(
+  site: LandingSite,
+  wx: number,
+  wy: number,
+): [number, number, number] {
+  const x = site.x + 0.5;
+  const y = site.y + 0.5;
+  if (site.kind === 'branch') {
+    const end = (site.tree?.x ?? site.x) + 0.5;
+    return [
+      Math.max(x - 0.36, Math.min(end + 0.06, wx)),
+      Math.max(y - 0.19, Math.min(y + 0.19, wy)),
+      site.top + 0.055,
+    ];
+  }
+  // A radius of 0.76 lies inside the 0.9-radius octagonal mountain mesh.
+  const dx = wx - x;
+  const dy = wy - y;
+  const weight = Math.min(1, 0.76 / (Math.hypot(dx, dy) || 1));
+  return [x + dx * weight, y + dy * weight, site.top + 0.055];
+}
