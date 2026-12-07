@@ -191,28 +191,33 @@ export function landscapeMesh(season: Season): Mesh {
         Math.max(a[0], b[0]) <= maxX)
     );
   }
-  for (let y = -44; y < WORLD_HEIGHT + 44; y += 4) {
-    for (let x = -44; x < WORLD_WIDTH + 44; x += 4) {
+  // The farther ring uses 8m cells; retain every 2m shared inner seam sample.
+  for (let y = -48; y < WORLD_HEIGHT + 48; y += 8) {
+    for (let x = -48; x < WORLD_WIDTH + 48; x += 8) {
       if (x >= min && x < maxX && y >= min && y < maxY) continue;
       const corners: Point2[] = [
         [x, y],
-        [x + 4, y],
-        [x + 4, y + 4],
-        [x, y + 4],
+        [x + 8, y],
+        [x + 8, y + 8],
+        [x, y + 8],
       ];
       const rim: Point2[] = [];
       for (let i = 0; i < 4; i += 1) {
         const a = corners[i]!;
         const b = corners[(i + 1) % 4]!;
         rim.push(a);
-        if (seam(a, b)) rim.push([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]);
+        if (seam(a, b)) {
+          for (const f of [0.25, 0.5, 0.75]) {
+            rim.push([a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f]);
+          }
+        }
       }
       if (rim.length === 4) {
         for (const i of [0, 1, 3, 1, 2, 3]) vertex(...rim[i]!);
       } else {
         // Shared 2m edge samples prevent T-junction cracks between the two LODs.
         for (let i = 0; i < rim.length; i += 1) {
-          vertex(x + 2, y + 2);
+          vertex(x + 4, y + 4);
           vertex(...rim[i]!);
           vertex(...rim[(i + 1) % rim.length]!);
         }
