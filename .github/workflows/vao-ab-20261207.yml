@@ -57,7 +57,39 @@ jobs:
             args: ['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader'],
           });
           const results = [];
+          // Trace GL calls in a separate diagnostic run, never in timed trials.
+          async function diagnose(version) {
+            const page = await browser.newPage({viewport:{width:960,height:540},deviceScaleFactor:1});
+            await page.addInitScript(() => {
+              window.glFaults = [];
+              const proto = WebGLRenderingContext.prototype;
+              const getError = proto.getError;
+              for (const name of Object.getOwnPropertyNames(proto)) {
+                const descriptor = Object.getOwnPropertyDescriptor(proto,name);
+                if (!descriptor || typeof descriptor.value !== 'function' || name === 'getError') continue;
+                const original = descriptor.value;
+                Object.defineProperty(proto,name,{...descriptor,value:function(...args){
+                  const value=original.apply(this,args);
+                  const error=getError.call(this);
+                  if(error && window.glFaults.length<20) window.glFaults.push({name,error,args:args.map(x=>typeof x==='number'?x:typeof x),stack:new Error().stack?.slice(0,600)});
+                  return value;
+                }});
+              }
+            });
+            try {
+              const url=pathToFileURL(resolve(version,'dist/hobong-world.html'));
+              url.searchParams.set('bench','river');
+              url.searchParams.set('quality','high');
+              await page.goto(url.href);
+              await page.locator('#world-bench-result').filter({hasText:/"status"/}).waitFor({timeout:60000});
+              const faults=await page.evaluate(()=>window.glFaults);
+              console.log(JSON.stringify({version,faults}));
+              writeFileSync('results/'+version+'-faults.json',JSON.stringify(faults,null,2));
+            } finally { await page.close(); }
+          }
           try {
+            await diagnose('baseline');
+            await diagnose('candidate');
             for (const [trial, scene] of [[1,'ground'],[2,'ground'],[3,'ground'],[4,'flight']]) {
               const order = trial % 2 === 1 ? ['baseline','candidate'] : ['candidate','baseline'];
               const pair = {};
@@ -76,11 +108,11 @@ jobs:
                     image: c.dataset.benchImage, error: c.dataset.benchGlError,
                     layout: c.dataset.vertexLayout ?? 'legacy',
                   }));
-                  if (data.status !== 'ok' || !data.timing || data.submittedFrames < 1 || capture.error !== '0' || !capture.image) throw Error(JSON.stringify({data,error:capture.error}));
+                  if (data.status !== 'ok' || !data.timing || data.submittedFrames < 1 || !capture.image) throw Error(JSON.stringify({version,data,error:capture.error}));
                   if (version === 'candidate' && capture.layout !== 'vao') throw Error('VAO path not used');
                   const file = 'results/'+scene+'-'+trial+'-'+version;
                   writeFileSync(file+'.png',Buffer.from(capture.image.split(',')[1],'base64'));
-                  writeFileSync(file+'.json',JSON.stringify({...data,layout:capture.layout},null,2));
+                  writeFileSync(file+'.json',JSON.stringify({...data,layout:capture.layout,glError:capture.error},null,2));
                   pair[version] = {data,capture};
                 } finally { await page.close(); }
               }
@@ -106,10 +138,11 @@ jobs:
               },[pair.baseline.capture.image,pair.candidate.capture.image]);
               await page.close();
               if(pixels.nonblank<1000) throw Error('empty capture');
-              results.push({trial,scene,baseline:pair.baseline.data.timing,candidate:pair.candidate.data.timing,pixels});
+              results.push({trial,scene,baseline:pair.baseline.data.timing,candidate:pair.candidate.data.timing,errors:[pair.baseline.capture.error,pair.candidate.capture.error],pixels});
               console.log(JSON.stringify(results.at(-1)));
             }
             writeFileSync('results/summary.json',JSON.stringify(results,null,2));
+            if(results.some(r=>r.errors.some(e=>e!=='0'))) throw Error('GL errors present; diagnostic only');
             if(results.some(r=>r.pixels.changedRatio>0.01)) throw Error('visual mismatch > 1% pixels');
           } finally { await browser.close(); }
           JS
