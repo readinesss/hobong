@@ -442,6 +442,43 @@ describe('접지·깃털·메시 토폴로지', () => {
     expect(rig.footHeights[1]).toBeCloseTo(0.065, 5);
   });
 
+  it('eases foot orientation while keeping the skinned sole rigid and flat at contact', () => {
+    const identity = [1, 0, 0, 0, 1, 0, 0, 0, 1];
+    for (const form of forms) {
+      const rig = createBirdRig(look(form), characterRules.palette);
+      const l = JOINTS.indexOf('footL');
+      const r = JOINTS.indexOf('footR');
+      const left = rig.bones[l]!.bind;
+      const right = rig.bones[r]!.bind;
+      const feet: [typeof left, typeof right] = [
+        [left[0], left[1], 0.065],
+        [right[0], right[1], 0.065],
+      ];
+      const pose = { clip: 'land' as const, previous: 'fly' as const, blend: 0.5, time: 0, feet };
+      const free = boneTransforms(rig, { ...pose, footContact: 0 });
+      const first = boneTransforms(rig, { ...pose, footContact: 0.0001 });
+      const half = boneTransforms(rig, { ...pose, footContact: 0.5 });
+      const full = boneTransforms(rig, { ...pose, footContact: 1 });
+      const distance = (a: readonly number[], b: readonly number[]) =>
+        Math.hypot(...a.map((v, i) => v - b[i]!));
+      for (const j of [l, r]) {
+        expect(distance(first[j]!.r, free[j]!.r)).toBeLessThan(0.001);
+        expect(distance(half[j]!.r, identity)).toBeLessThan(distance(free[j]!.r, identity));
+        expect(full[j]!.r).toEqual(identity);
+        for (const offset of [0, 3, 6])
+          expect(Math.hypot(...half[j]!.r.slice(offset, offset + 3))).toBeCloseTo(1, 6);
+      }
+      skinBird(rig, { ...pose, footContact: 1 });
+      for (const j of [l, r]) {
+        const sole = rig.vertices.flatMap((v, i) =>
+          v.a === j && v.b === j ? [rig.skinned[i * 6 + 2]!] : [],
+        );
+        expect(sole.length).toBeGreaterThan(0);
+        expect(Math.min(...sole) - rig.footHeights[j === l ? 0 : 1]).toBeCloseTo(-0.054, 3);
+      }
+    }
+  });
+
   it('도달 가능한 지면 목표에 양 발을 고정한다', () => {
     const rig = createBirdRig(look(forms[3]!), characterRules.palette);
     const l = rig.bones[JOINTS.indexOf('footL')]!.bind;

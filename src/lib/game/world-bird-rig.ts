@@ -1002,6 +1002,72 @@ function align(from: V, to: V): M {
     1 - s * (x * x + y * y),
   ];
 }
+/** Blend a free foot orientation to its flat planted pose without scaling the mesh. */
+function plantedRotation(r: M, contact: number): M {
+  if (contact >= 1) return I;
+  // Quaternion extraction using the largest component avoids a singularity at 180 degrees.
+  const components = [
+    1 + r[0] + r[4] + r[8],
+    1 + r[0] - r[4] - r[8],
+    1 - r[0] + r[4] - r[8],
+    1 - r[0] - r[4] + r[8],
+  ];
+  const largest = components.indexOf(Math.max(...components));
+  const d = Math.sqrt(Math.max(0, components[largest]!)) / 2;
+  const divisor = 4 * d;
+  let w: number, x: number, y: number, z: number;
+  if (largest === 0) {
+    [w, x, y, z] = [
+      d,
+      (r[7] - r[5]) / divisor,
+      (r[2] - r[6]) / divisor,
+      (r[3] - r[1]) / divisor,
+    ];
+  } else if (largest === 1) {
+    [w, x, y, z] = [
+      (r[7] - r[5]) / divisor,
+      d,
+      (r[1] + r[3]) / divisor,
+      (r[2] + r[6]) / divisor,
+    ];
+  } else if (largest === 2) {
+    [w, x, y, z] = [
+      (r[2] - r[6]) / divisor,
+      (r[1] + r[3]) / divisor,
+      d,
+      (r[5] + r[7]) / divisor,
+    ];
+  } else {
+    [w, x, y, z] = [
+      (r[3] - r[1]) / divisor,
+      (r[2] + r[6]) / divisor,
+      (r[5] + r[7]) / divisor,
+      d,
+    ];
+  }
+  // The identity quaternion is the positive-w endpoint of the shortest arc.
+  const remaining = (1 - contact) * (w < 0 ? -1 : 1);
+  w = w * remaining + contact;
+  x *= remaining;
+  y *= remaining;
+  z *= remaining;
+  const length = Math.hypot(w, x, y, z);
+  w /= length;
+  x /= length;
+  y /= length;
+  z /= length;
+  return [
+    1 - 2 * (y * y + z * z),
+    2 * (x * y - w * z),
+    2 * (x * z + w * y),
+    2 * (x * y + w * z),
+    1 - 2 * (x * x + z * z),
+    2 * (y * z - w * x),
+    2 * (x * z - w * y),
+    2 * (y * z + w * x),
+    1 - 2 * (x * x + y * y),
+  ];
+}
 export function boneTransforms(rig: BirdRig, pose: RigPose): Transform[] {
   const transforms: Transform[] = [];
   const flightTime = pose.time * rig.motion.flightRate;
@@ -1110,7 +1176,7 @@ export function boneTransforms(rig: BirdRig, pose: RigPose): Transform[] {
       const solved = solveLeg(hip, goal, Math.hypot(...upper), Math.hypot(...lower), pole);
       transforms[h] = { p: hip, r: align(upper, minus(solved.knee, hip)) };
       transforms[k] = { p: solved.knee, r: align(lower, minus(solved.foot, solved.knee)) };
-      transforms[f] = { p: solved.foot, r: I };
+      transforms[f] = { p: solved.foot, r: plantedRotation(transforms[f]!.r, contact) };
     }
   }
   return transforms;
