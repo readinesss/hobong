@@ -54,3 +54,10 @@ export function cpuStats(samples: readonly number[]) {
     p95: sorted[Math.ceil(sorted.length * 0.95) - 1]!,
   };
 }
+
+/** Opt-in fixed flight scenes; preserve the original 40m benchmark contract. */
+export function benchAltitude(search: string): 0 | 15 | 40 {
+  const params = new URLSearchParams(search);
+  if (params.get('scene') !== 'flight') return 0;
+  return params.get('altitude') === '15' ? 15 : 40;
+}
