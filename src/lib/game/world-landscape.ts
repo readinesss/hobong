@@ -1,3 +1,4 @@
+import { landscapeHeight } from '../../world/core/landing-sites.ts';
 import type { Block } from './world-voxel.ts';
 import { colorOf, type Mesh } from './world-mesh.ts';
 import { WORLD_HEIGHT, WORLD_WIDTH } from './world.ts';
@@ -115,21 +116,7 @@ export function scenicTreeMesh(season: Season): Mesh {
 }
 
 /** Continuous height field with a flat seam at the playable grid boundary. */
-export function landscapeHeight(x: number, y: number): number {
-  const edge = Math.max(0, -x, -y, x - WORLD_WIDTH, y - WORLD_HEIGHT);
-  const fade = Math.min(1, edge / 13);
-  const near =
-    -0.03 + fade * (0.5 + 0.25 * Math.sin(x * 0.24 + y * 0.13) + 0.25 * Math.cos(y * 0.23)) * 2.4;
-  // Keep the original scenery seam and build a continuous ridge beyond the local hills.
-  const t = Math.max(0, Math.min(1, (edge - 16) / 19));
-  const blend = t * t * (3 - 2 * t);
-  const ridge =
-    0.45 +
-    0.23 * Math.sin(x * 0.12 + y * 0.08) +
-    0.18 * Math.cos(y * 0.17 - x * 0.09) +
-    0.14 * Math.sin(x * 0.32 + y * 0.25);
-  return near + blend * (4 + 13 * ridge);
-}
+export { landscapeHeight } from '../../world/core/landing-sites.ts';
 
 export function landscapeMesh(season: Season): Mesh {
   const out: number[] = [];

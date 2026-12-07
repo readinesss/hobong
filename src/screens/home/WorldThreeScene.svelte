@@ -2,6 +2,7 @@
   import { onMount } from 'svelte';
   import type { CelestialSky } from '../../world/render/celestial.ts';
   import type { LocalWeather } from '../../world/render/weather.ts';
+  import type { LandingSite } from '../../world/core/landing-sites.ts';
   import { WorldTrails } from '../../world/render/trails.ts';
   import {
     angleStep,
@@ -75,6 +76,7 @@
     zoom: number;
     altitude: number;
     jumpHeight?: number;
+    support?: LandingSite | null;
     residentPoint: Point;
     residentResting?: boolean;
     residentEngaged?: boolean;
@@ -100,6 +102,7 @@
     zoom,
     altitude,
     jumpHeight = 0,
+    support = null,
     residentPoint,
     residentResting = false,
     residentEngaged = false,
@@ -283,7 +286,7 @@
     const reportFrame = onCameraFrame;
     if (moved) facing = Math.atan2(dx, dy);
     const ground = surfaceHeight(WORLD_MAP[Math.round(goal.y)]?.[Math.round(goal.x)], inRoom);
-    const targetHeight = flying ? altitude : ground + 0.02 + jumpHeight;
+    const targetHeight = flying ? altitude : (support?.top ?? ground) + 0.02 + jumpHeight;
     const portrait = surfaceSize.height > surfaceSize.width;
     const aerial = flightView(targetHeight);
     const distance = inRoom
@@ -382,7 +385,9 @@
       const lift = (targetHeight - height) * t;
       height += lift;
       // The simulation target may be on another tile while the visible bird is still moving.
-      const visualGround = surfaceHeight(WORLD_MAP[Math.round(y)]?.[Math.round(x)], inRoom);
+      const visualGround = support && Math.hypot(x-support.x,y-support.y) < 0.4
+        ? support.top
+        : surfaceHeight(WORLD_MAP[Math.round(y)]?.[Math.round(x)], inRoom);
       const clearance = height - visualGround;
       const forward = inFlight && !reduced ? forwardFlightWeight(travel, lift, dt) : 0;
       forwardFlight += (forward - forwardFlight) * t;
