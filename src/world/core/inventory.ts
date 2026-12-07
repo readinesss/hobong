@@ -44,11 +44,7 @@ export function readInventory(value: unknown): Inventory | null {
   for (const slot of ['pin', 'chest'] as const) {
     const id = equipped[slot];
     if (id === null) continue;
-    if (
-      typeof id !== 'string' ||
-      !owned.includes(id) ||
-      adventureItem(id)?.slot !== slot
-    )
+    if (typeof id !== 'string' || !owned.includes(id) || adventureItem(id)?.slot !== slot)
       return null;
     result.equipped[slot] = id;
   }
@@ -69,8 +65,9 @@ export function discover(
     return inventory;
   return {
     ...inventory,
-    owned: ADVENTURE_ITEMS.filter((entry) => entry.id === id || inventory.owned.includes(entry.id))
-      .map((entry) => entry.id),
+    owned: ADVENTURE_ITEMS.filter((entry) => entry.id === id || inventory.owned.includes(entry.id)).map(
+      (entry) => entry.id,
+    ),
   };
 }
 export function equip(inventory: Inventory, slot: GearSlot, id: string | null): Inventory {
