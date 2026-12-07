@@ -201,8 +201,11 @@ for (const [role, label] of [
       dialog.getByText('달력에 월급날 표시가 있어요! 함께 작은 기쁨을 나눠요.'),
     ).toBeVisible();
     await page.reload();
-    await page.getByRole('button', { name: '나의 생활 기록 이어하기' }).click();
     await expect(dialog.getByText(`${label} · 호칭 미정`)).toBeVisible();
+    await expect(page.locator('#welcome-intro')).toHaveCount(0);
+    for (const name of ['교감', '휴식', '학습', '놀이', '미니게임', '호봉월드 입장']) {
+      await expect(dialog.getByRole('button', { name, exact: true })).toBeEnabled();
+    }
     await dialog.getByRole('button', { name: '근무조건 보기' }).click();
     const hourly = dialog.locator('p').filter({ hasText: /^시급:/ });
     await hourly.getByRole('button', { name: '금액 가려짐, 클릭하면 금액 보기' }).click();
