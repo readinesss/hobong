@@ -196,6 +196,11 @@ describe('호봉월드 3D 리깅', () => {
     expect(flightRhythm(0).power).toBe(1);
     expect(flightRhythm(3).glide).toBe(1);
     expect(flightRhythm(3).power).toBeCloseTo(0.12);
+    expect(flightRhythm(3, 0)).toEqual({ glide: 0, power: 1 });
+    expect(flightRhythm(3, 0.5).glide).toBeCloseTo(0.5);
+    expect(flightRhythm(3, -1)).toEqual(flightRhythm(3, 0));
+    expect(flightRhythm(3, 2)).toEqual(flightRhythm(3, 1));
+    expect(flightRhythm(3, NaN)).toEqual(flightRhythm(3));
     expect(flightRhythm(4.8)).toEqual(flightRhythm(0));
     expect(flightRhythm(NaN)).toEqual(flightRhythm(0));
     for (let i = 0; i < 480; i += 1) {
@@ -218,6 +223,25 @@ describe('호봉월드 3D 리깅', () => {
     expect(cruise[body]!.r[5]).toBeGreaterThan(0.65);
     expect(hover[body]!.r[5]).toBeLessThan(0.25);
     expect(skinBird(rig, { ...pose, forwardFlight: 1 }).every(Number.isFinite)).toBe(true);
+  });
+
+  it('keeps mature cruise gaze level and flight wing power independent of petting', () => {
+    for (const form of forms.slice(3)) {
+      const rig = createBirdRig(look(form), characterRules.palette);
+      for (const time of [0, 0.6, 2.2, 3, 4.6]) {
+        const pose = {
+          clip: 'fly' as const,
+          time: time / rig.motion.flightRate,
+          forwardFlight: 1,
+        };
+        const plain = boneTransforms(rig, pose);
+        const pleased = boneTransforms(rig, { ...pose, delight: 1 });
+        expect(Math.abs(plain[JOINTS.indexOf('head')]!.r[7])).toBeLessThan(0.05);
+        for (const joint of ['shoulderL', 'shoulderR', 'wristL', 'wristR'] as const) {
+          expect(pleased[JOINTS.indexOf(joint)]).toEqual(plain[JOINTS.indexOf(joint)]);
+        }
+      }
+    }
   });
 
   it('leans mature birds forward during flight while keeping their gaze level', () => {
