@@ -27,7 +27,8 @@ jobs:
       - name: Actual inventory, startup, hatch and responsive regressions
         env:
           E2E_BROWSERS: ${{ matrix.browser }}
-        run: npx playwright test tests/e2e/world-inventory.spec.ts tests/e2e/responsive.spec.ts tests/e2e/life.spec.ts tests/e2e/onboarding.spec.ts --grep 'world inventory|spirit hunt|can collect|360px: 인턴|직접 시작과 재방문|부화' --workers=2 --retries=0
+        run: |
+          npx playwright test tests/e2e/world-inventory.spec.ts tests/e2e/responsive.spec.ts tests/e2e/life.spec.ts tests/e2e/onboarding.spec.ts --grep 'world inventory|spirit hunt|can collect|360px: 인턴|직접 시작과 재방문|부화' --workers=2 --retries=0
       - uses: actions/upload-artifact@v7
         if: always()
         with:
