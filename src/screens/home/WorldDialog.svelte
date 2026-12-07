@@ -451,6 +451,7 @@
     const [a, b] = [...sceneTouches.values()];
     return a && b ? Math.hypot(a.x - b.x, a.y - b.y) : 0;
   }
+  let orbiting = $state(false);
   let automatic = $state(false);
   let destination = 0;
   const seasonNames = { spring: '봄', summer: '여름', autumn: '가을', winter: '겨울' };
@@ -689,6 +690,7 @@
     drag = null;
     sceneTouches.clear();
     pinch = null;
+    orbiting = false;
     releaseCaptures();
     nextWalkAt = 0;
     movementLoop.reset(performance.now());
@@ -1090,6 +1092,7 @@
     const dy = event.clientY - drag.y;
     if (Math.hypot(delta, dy) > 5) skipClick = true;
     if (skipClick) {
+      orbiting = true;
       yaw = (((drag.yaw - delta / 110) % 4) + 4) % 4;
       pitchOffset = Math.max(air ? -1.15 : -0.46, Math.min(0.38, drag.pitch + dy / 340));
     }
@@ -1107,6 +1110,7 @@
       !skipClick &&
       Math.hypot(event.clientX - drag.x, event.clientY - drag.y) <= 5;
     drag = null;
+    orbiting = false;
     if (touched || tap) skipClick = true;
     if (tap) touchDestination(event);
   }
@@ -1347,6 +1351,7 @@
           {resting}
           {yaw}
           {pitchOffset}
+          cameraDirect={orbiting}
           {quality}
           onCameraAngle={reportCameraAngle}
           onCameraFrame={reportCameraFrame}

@@ -24,6 +24,7 @@
     type QualityMode,
     type QualityTier,
   } from '../../world/render/quality.ts';
+  import { residentPoseDue, residentPoseInterval } from '../../world/render/animation-budget.ts';
   import { env } from '../../lib/fx/core.ts';
   import { PLAIN_PAINT } from '../../lib/character/regions.ts';
   import type { Look } from '../../lib/character/look.ts';
@@ -72,6 +73,7 @@
     resting: boolean;
     yaw: number;
     pitchOffset?: number;
+    cameraDirect?: boolean;
     zoom: number;
     altitude: number;
     jumpHeight?: number;
@@ -98,6 +100,7 @@
     resting,
     yaw,
     pitchOffset = 0,
+    cameraDirect = false,
     zoom,
     altitude,
     jumpHeight = 0,
@@ -185,6 +188,9 @@
   let residentClip: Clip = 'idle';
   let residentPrevious: Clip = 'idle';
   let residentClipStarted = 0;
+  let lastResidentPose = -Infinity;
+  let uploadedResidentRig: BirdRig | null = null;
+  let uploadedResidentEngine: WorldRenderer | null = null;
   let arrivalPlayed = false;
 
   onMount(() => {
@@ -281,6 +287,7 @@
     const moved = Math.hypot(dx, dy) > 0.005;
     previousGoal = goal;
     const wanted = indoors ? Math.PI / 4 : cameraAngle(yaw);
+    const directCamera = cameraDirect && !inRoom;
     const reportAngle = onCameraAngle;
     const reportFrame = onCameraFrame;
     if (moved) facing = Math.atan2(dx, dy);
@@ -390,8 +397,8 @@
       const clearance = height - visualGround;
       const forward = inFlight && !reduced ? forwardFlightWeight(travel, lift, dt) : 0;
       forwardFlight += (forward - forwardFlight) * t;
-      cameraYaw = angleStep(cameraYaw, wanted, t);
-      cameraPitch += (pitch - cameraPitch) * t;
+      cameraYaw = directCamera ? wanted : angleStep(cameraYaw, wanted, t);
+      cameraPitch += (pitch - cameraPitch) * (directCamera ? 1 : t);
       const oldHeading = heading;
       heading = angleStep(heading, facing, t);
       const turn = Math.atan2(Math.sin(heading - oldHeading), Math.cos(heading - oldHeading));
@@ -532,7 +539,8 @@
             residentHeading = angleStep(residentHeading, Math.atan2(px, py), reduced ? 1 : t);
         }
         const npcDesired: Clip = movingNPC ? 'walk' : npcResting && !npcEngaged ? 'rest' : 'idle';
-        if (residentClip !== npcDesired) {
+        const changedClip = residentClip !== npcDesired;
+        if (changedClip) {
           residentPrevious = residentClip;
           residentClip = npcDesired;
           residentClipStarted = now;
@@ -544,22 +552,41 @@
         residentUnsettled =
           Math.hypot(npcGoal.x - residentDisplayed.x, npcGoal.y - residentDisplayed.y) > 0.015 ||
           Math.abs(floor + 0.02 - residentHeight) > 0.01;
-        engine.resident(
-          skinBird(npcRig, {
-            clip: residentClip,
-            previous: residentPrevious,
-            blend: reduced ? 1 : Math.min(1, (now - residentClipStarted) / 220),
-            time,
-            blinkWeight: reduced ? 0 : blinkWeight(time + 1.7),
-            stridePhase: residentStride,
-          }),
+        const horizontal = cameraDistance * Math.cos(cameraPitch);
+        const eyeDistance = Math.hypot(
+          focus.x + horizontal * Math.sin(cameraYaw) - residentDisplayed.x - 0.5,
+          focus.y + horizontal * Math.cos(cameraYaw) - residentDisplayed.y - 0.5,
+          focus.z + cameraDistance * Math.sin(cameraPitch) - residentHeight,
         );
+        const interval = residentPoseInterval(eyeDistance, npcEngaged, renderTier);
+        const force =
+          reduced ||
+          changedClip ||
+          uploadedResidentRig !== npcRig ||
+          uploadedResidentEngine !== engine;
+        if (residentPoseDue(now, lastResidentPose, interval, force)) {
+          engine.resident(
+            skinBird(npcRig, {
+              clip: residentClip,
+              previous: residentPrevious,
+              blend: reduced ? 1 : Math.min(1, (now - residentClipStarted) / 220),
+              time,
+              blinkWeight: reduced ? 0 : blinkWeight(time + 1.7),
+              stridePhase: residentStride,
+            }),
+          );
+          lastResidentPose = now;
+          uploadedResidentRig = npcRig;
+          uploadedResidentEngine = engine;
+        }
         npc = {
           x: residentDisplayed.x + 0.5,
           y: residentDisplayed.y + 0.5,
           z: residentHeight,
           heading: residentHeading,
         };
+      } else {
+        lastResidentPose = -Infinity;
       }
       if (reduced || inRoom) {
         trails.clear();
