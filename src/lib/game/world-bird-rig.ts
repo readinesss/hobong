@@ -57,6 +57,21 @@ interface Transform {
   r: M;
   p: V;
 }
+export interface StageMotion {
+  flightRate: number;
+  walkBounce: number;
+  idleSway: number;
+}
+
+/** Small chicks flutter and bob; mature birds use slower, steadier gestures. */
+const STAGE_MOTION: readonly StageMotion[] = [
+  { flightRate: 1.28, walkBounce: 1.22, idleSway: 1.28 },
+  { flightRate: 1.16, walkBounce: 1.12, idleSway: 1.16 },
+  { flightRate: 1.07, walkBounce: 1.05, idleSway: 1.07 },
+  { flightRate: 1, walkBounce: 1, idleSway: 1 },
+  { flightRate: 0.86, walkBounce: 0.8, idleSway: 0.78 },
+];
+
 export interface BirdRig {
   bones: Bone[];
   vertices: Vertex[];
@@ -64,6 +79,7 @@ export interface BirdRig {
   skinned: Float32Array;
   mesh: Mesh;
   egg: boolean;
+  motion: Readonly<StageMotion>;
   accessoryCount: number;
   torsoIndexCount: number;
 }
@@ -590,6 +606,7 @@ export function createBirdRig(look: Look, palette: readonly string[]): BirdRig {
     skinned: new Float32Array(vertices.length * 6),
     mesh: new Float32Array(indices.length * 6),
     egg,
+    motion: STAGE_MOTION[stage]!,
     accessoryCount: props.length,
     torsoIndexCount,
   };
@@ -768,21 +785,32 @@ function align(from: V, to: V): M {
 }
 export function boneTransforms(rig: BirdRig, pose: RigPose): Transform[] {
   const transforms: Transform[] = [];
-  const rhythm = flightRhythm(pose.time);
+  const flightTime = pose.time * rig.motion.flightRate;
+  const rhythm = flightRhythm(flightTime);
   const rootHeight = (clip: Clip) => {
-    if (clip === 'walk') return Math.abs(Math.sin(pose.stridePhase ?? pose.time * 9)) * 0.025;
+    if (clip === 'walk') {
+      const phase = pose.stridePhase ?? pose.time * 9;
+      return Math.abs(Math.sin(phase)) * 0.025 * rig.motion.walkBounce;
+    }
     if (clip === 'fly' || clip === 'takeoff')
-      return Math.sin(pose.time * 8) * 0.025 * (clip === 'fly' ? rhythm.power : 1);
+      return Math.sin(flightTime * 8) * 0.025 * (clip === 'fly' ? rhythm.power : 1);
     if (clip === 'rest') return -0.045;
     if (clip === 'land') return -0.025;
-    return Math.sin(pose.time * 2.5) * 0.007;
+    return Math.sin(pose.time * 2.5) * 0.007 * rig.motion.idleSway;
   };
   const blend = Math.max(0, Math.min(1, pose.blend ?? 1));
   // Apply expression and flight modifiers to both clip endpoints so starting a
   // transition does not instantly discard the old pose's bank or expression.
   const delight = Math.max(0, Math.min(1, pose.delight ?? 0));
   const posedAngles = (name: Joint, clip: Clip) => {
-    const a = angles(name, clip, pose.time, rhythm, pose.stridePhase);
+    const airborne = clip === 'fly' || clip === 'takeoff';
+    const time = airborne ? flightTime : pose.time;
+    const a = angles(name, clip, time, rhythm, pose.stridePhase);
+    if (name === 'body' && clip === 'walk') a[1] *= rig.motion.walkBounce;
+    if (name === 'head' && (clip === 'idle' || clip === 'walk')) {
+      a[0] *= rig.motion.idleSway;
+      a[2] *= rig.motion.idleSway;
+    }
     if (name === 'head') a[0] -= delight * 0.12;
     if (name.startsWith('shoulder') && delight > 0) {
       const side = name.endsWith('L') ? -1 : 1;
