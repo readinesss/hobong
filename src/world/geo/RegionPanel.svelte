@@ -103,6 +103,7 @@
       플레이 지역
       <select
         class="input"
+        aria-label="플레이 지역"
         bind:value={selected}
         onchange={() => {
           choosing = false;
