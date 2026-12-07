@@ -575,6 +575,21 @@ export function flightRhythm(time: number) {
   return { glide, power: 1 - glide * 0.88 };
 }
 
+/** Delayed secondary motion follows the wing beat without delaying player input. */
+export function tailMotion(time: number, clip: Clip, power: number) {
+  const t = Number.isFinite(time) ? time : 0;
+  const amplitude = Number.isFinite(power) ? Math.max(0, Math.min(1, power)) : 1;
+  if (clip === 'fly' || clip === 'takeoff') {
+    return {
+      pitch: 0.15 + Math.sin(t * 8 - 0.65) * 0.12 * amplitude,
+      fan: 0.16 + (1 - amplitude) * 0.045,
+      flutter: amplitude,
+    };
+  }
+  if (clip === 'land') return { pitch: 0.22, fan: 0.21, flutter: 0.35 };
+  return { pitch: 0.08 * Math.sin(t * 3), fan: 0.09, flutter: 1 };
+}
+
 function angles(
   name: Joint,
   clip: Clip,
@@ -607,11 +622,13 @@ function angles(
       s * n * (0.08 + glide * 0.035),
     ];
   }
-  if (name.startsWith('tail') && name !== 'tail') {
+  if (name.startsWith('tail')) {
+    const tail = tailMotion(t, clip, power);
+    if (name === 'tail') return [tail.pitch, 0, 0];
     const n = Number(name.slice(-1)) - 2;
-    return [0.06 * Math.sin(t * 4 - n * 0.3), 0, n * (clip === 'fly' ? 0.16 : 0.09)];
+    const ripple = Math.sin(t * 4 - 0.65 - n * 0.3);
+    return [0.06 * ripple * tail.flutter, 0, n * tail.fan];
   }
-  if (name === 'tail') return [clip === 'fly' ? 0.15 + flap * 0.12 : 0.08 * Math.sin(t * 3), 0, 0];
   if (name.startsWith('shoulder'))
     return [
       0,
