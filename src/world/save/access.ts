@@ -51,5 +51,8 @@ export function accessJourney(change?: JourneyChange): Promise<WorldSnapshot> {
   const run = () => (change ? updateJourney(localStorage, change) : loadJourney(localStorage));
   const result = tail.then(() => withDatabaseLock(run));
   tail = result.catch(() => undefined);
+  if (change) {
+    void result.then(() => window.dispatchEvent(new Event('hobong:world-change')), () => undefined);
+  }
   return result;
 }
