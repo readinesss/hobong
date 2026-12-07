@@ -191,6 +191,19 @@
   }
   onMount(() => {
     life.load();
+    // A saved work profile is a completed onboarding, just like a civil profile.
+    // Keep explicit recovery choices visible when the personnel store needs attention.
+    const role = life.value.current?.role;
+    if (
+      !app.data &&
+      !app.newerNotice &&
+      !app.corruptKept &&
+      !app.undoSavedAt &&
+      life.status === 'saved' &&
+      (role === 'worker' || role === 'intern')
+    ) {
+      openLife(undefined, true);
+    }
     const onBeforeUnload = (event: BeforeUnloadEvent) => {
       if (!dirty) return;
       event.preventDefault();
