@@ -143,7 +143,6 @@ test('모바일 상승 버튼으로 40m에 도달하고 가로 회전 뒤에도 
   await expect(map).toHaveAttribute('data-altitude', '0');
 });
 
-
 test('모바일 지면 탭은 경로를 따라 이동하고 핀치는 이동 없이 확대한다', async ({
   page,
   browserName,
