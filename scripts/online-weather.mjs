@@ -3,19 +3,24 @@ import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 
 function hostedWeatherBridge() {
-  if (location.protocol !== 'https:' && location.hostname !== 'localhost') return;
+  if (
+    location.protocol !== 'https:' &&
+    location.hostname !== 'localhost' &&
+    location.hostname !== '127.0.0.1'
+  )
+    return;
   document.documentElement.dataset.liveWeather = 'true';
   let active = false;
   let enabled = false;
-  let busy = false;
+  let pending = null;
   let interval;
   let generation = 0;
   const emit = (detail) => window.dispatchEvent(new CustomEvent('hobong-weather-data', { detail }));
   const refresh = async () => {
-    if (!active || !enabled || busy || document.hidden) return;
-    busy = true;
+    if (!active || !enabled || pending || document.hidden) return;
     const token = generation;
     const abort = new AbortController();
+    pending = abort;
     const deadline = setTimeout(() => abort.abort(), 22000);
     try {
       const position = await new Promise((resolve, reject) =>
@@ -51,13 +56,21 @@ function hostedWeatherBridge() {
       if (active && token === generation) emit(null);
     } finally {
       clearTimeout(deadline);
-      busy = false;
+      if (pending === abort) pending = null;
     }
   };
+  function cancel() {
+    generation += 1;
+    pending?.abort();
+    pending = null;
+    clearInterval(interval);
+  }
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) void refresh();
+  });
   window.addEventListener('hobong-weather-active', (event) => {
     active = event.detail === true;
-    generation += 1;
-    clearInterval(interval);
+    cancel();
     if (active && enabled) {
       void refresh();
       interval = setInterval(refresh, 900000);
@@ -72,8 +85,7 @@ function hostedWeatherBridge() {
   });
   window.addEventListener('hobong-weather-disable', () => {
     enabled = false;
-    generation += 1;
-    clearInterval(interval);
+    cancel();
   });
 }
 

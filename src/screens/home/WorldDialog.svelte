@@ -127,17 +127,20 @@
   let liveWeather = $state(false);
   let weather = $state<LocalWeather | null>(null);
   let weatherLoading = $state(false);
+  let weatherEnabled = $state(false);
   let weatherError = $state(false);
   const weatherType = $derived(weather ? weatherKind(weather.code) : 'clear');
 
   function requestWeather() {
     if (!liveWeather || weatherLoading) return;
+    weatherEnabled = true;
     weatherLoading = true;
     weatherError = false;
     window.dispatchEvent(new CustomEvent('hobong-weather-request'));
   }
 
   function disableWeather() {
+    weatherEnabled = false;
     weather = null;
     weatherLoading = false;
     weatherError = false;
@@ -415,6 +418,7 @@
       weatherLoading = false;
       weatherError = !next;
       weather = next;
+      weatherEnabled = true;
       if (next) night = !next.isDay;
     }
     window.addEventListener('hobong-weather-data', weatherResult);
@@ -1173,6 +1177,9 @@
         <small>
           {weatherError ? '위치 권한 또는 연결을 확인해 주세요.' : '동의 시 대략적인 위치로 조회'}
         </small>
+        {#if weatherEnabled}
+          <button type="button" class="game-chip" onclick={disableWeather}>연동 끄기</button>
+        {/if}
       {:else}
         <small>월드 날씨 · {night ? '밤' : '맑음'} (오프라인)</small>
       {/if}
@@ -1266,7 +1273,13 @@
             {actionLabel}
           </button>
           <button type="button" class="btn" onclick={home}>둥지로 돌아가기</button>
-          <button type="button" class="btn" aria-pressed={night} onclick={() => (night = !night)}>
+          <button
+            type="button"
+            class="btn"
+            aria-pressed={night}
+            disabled={weather !== null}
+            onclick={() => (night = !night)}
+          >
             {night ? '낮 풍경 보기' : '밤 풍경 보기'}
           </button>
         </div>

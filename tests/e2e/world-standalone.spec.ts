@@ -249,3 +249,47 @@ test('독립 월드 외형 파일 안경 착용과 해제를 실제 3D 장비로
   await importLook(false);
   await expect(canvas).toHaveAttribute('data-rig-accessories', '0');
 });
+
+test('온라인 날씨는 명시적 요청 뒤에만 지역 좌표를 보내고 끌 수 있다', async ({
+  page,
+  context,
+}) => {
+  const html = readFileSync(join(ROOT, 'dist', 'world-online.html'));
+  const server = createServer((_request, response) => {
+    response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+    response.end(html);
+  });
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const origin = 'http://127.0.0.1:' + (server.address() as AddressInfo).port;
+  try {
+    await context.grantPermissions(['geolocation'], { origin });
+    await context.setGeolocation({ latitude: 37.123456, longitude: 127.123456 });
+    const requests: string[] = [];
+    await page.route('https://api.open-meteo.com/**', async (route) => {
+      requests.push(route.request().url());
+      await route.fulfill({
+        json: {
+          current: { weather_code: 71, temperature_2m: -2, cloud_cover: 98, is_day: 1 },
+        },
+        headers: { 'access-control-allow-origin': '*' },
+      });
+    });
+    await page.goto(origin);
+    const connect = page.getByRole('button', { name: '현지 날씨 연결', exact: true });
+    await expect(connect).toBeVisible();
+    expect(requests).toEqual([]);
+    await connect.click();
+    await expect(page.getByRole('button', { name: '눈 · -2°C' })).toBeVisible();
+    await expect(page.locator('.weather-veil')).toHaveAttribute('data-weather', 'snow');
+    expect(requests).toHaveLength(1);
+    const query = new globalThis.URL(requests[0]!).searchParams;
+    expect(query.get('latitude')).toBe('37.1');
+    expect(query.get('longitude')).toBe('127.1');
+    await page.getByRole('button', { name: '연동 끄기' }).click();
+    await expect(connect).toBeVisible();
+    await expect(page.locator('.weather-veil')).toHaveCount(0);
+  } finally {
+    await page.close();
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+  }
+});
