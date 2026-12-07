@@ -4,6 +4,8 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 const smoke = process.argv.includes('--smoke');
+const flight = process.argv.includes('--flight') || process.argv.includes('--flight-15m');
+const altitude = process.argv.includes('--flight-15m') ? 15 : 40;
 const matrix = process.argv.includes('--matrix') && !smoke;
 const quality = process.argv.includes('--quality') && !smoke;
 const modes = quality
@@ -38,7 +40,10 @@ try {
         const url = new URL('../dist/hobong-world.html?bench=river', import.meta.url);
         url.searchParams.set('resolution', resolution);
         url.searchParams.set('pose', pose);
-        if (process.argv.includes('--flight')) url.searchParams.set('scene', 'flight');
+        if (flight) {
+          url.searchParams.set('scene', 'flight');
+          url.searchParams.set('altitude', String(altitude));
+        }
         if (process.argv.includes('--sync')) url.searchParams.set('sync', '1');
         if (qualityMode) url.searchParams.set('quality', qualityMode);
         await page.goto(url.href);
@@ -49,7 +54,7 @@ try {
           throw new Error(JSON.stringify(value));
         if (!Number.isInteger(value.submittedFrames) || value.submittedFrames < 1)
           throw new Error('no confirmed render submissions');
-        if (process.argv.includes('--flight') && value.scene !== 'flight-40m-v1')
+        if (flight && value.scene !== `flight-${altitude}m-v1`)
           throw new Error('wrong flight scene');
         if (qualityMode && (value.preset !== qualityMode || value.staticPose))
           throw new Error('invalid quality experiment result');
@@ -81,7 +86,7 @@ writeFileSync(
     date +
     '-' +
     commit.slice(0, 12) +
-    (process.argv.includes('--flight') ? '-flight' : '') +
+    (flight ? (altitude === 15 ? '-flight-15m' : '-flight') : '') +
     (process.argv.includes('--sync') ? '-sync' : '') +
     '.json',
   JSON.stringify(output, null, 2) + '\n',
