@@ -1,4 +1,4 @@
-name: Five stage feather close-up comparison
+name: Phoenix silhouette and integrated interaction diagnostics
 on:
   push:
     branches: [chatgpt/diag-feather-closeup-20261207]
@@ -12,12 +12,12 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: 29bada4de7393f75c95cc143d08c4569aa0198c1
+          ref: 101df71e8aee510d41e947f1656aa0573fac63f1
           path: baseline
           persist-credentials: false
       - uses: actions/checkout@v7
         with:
-          ref: 2d984713d7319c2caed3be06b95d229aa1327867
+          ref: a7107f34b395e61d76a7583c40639cf3e8ecdacf
           path: candidate
           persist-credentials: false
       - uses: actions/setup-node@v7
@@ -81,7 +81,7 @@ jobs:
       - name: Exact product formatter
         run: |
           cd candidate
-          npx prettier --write src/lib/game/world-bird-rig.ts tests/unit/world-bird-rig.test.ts
+          npx prettier --write src/lib/game/world-bird-rig.ts src/world/render/trails.ts src/screens/home/WorldThreeScene.svelte src/lib/game/world-webgl.ts tests/unit/world-bird-rig.test.ts tests/unit/world-trails.test.ts
           node --input-type=module <<'JS'
           import { execFileSync } from 'node:child_process';
           import { readFileSync } from 'node:fs';
@@ -125,8 +125,12 @@ jobs:
           } finally { await browser.close(); }
           JS
           node baseline/stage-compare.mjs
+      - name: Focused actual interaction tests on deployment candidate
+        run: |
+          cd baseline
+          E2E_BROWSERS=chromium npx playwright test tests/e2e/customize.spec.ts tests/e2e/world-standalone.spec.ts tests/e2e/world-mobile.spec.ts tests/e2e/startup-home.spec.ts --grep '안경|온라인 날씨|모바일 지면 탭|하단 탭 순서|대우공무원 요건' --workers=2
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: five-stage-feather-closeups
+          name: phoenix-silhouette-rsi
           path: results/
