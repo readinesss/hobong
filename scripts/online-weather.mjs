@@ -35,7 +35,7 @@ function hostedWeatherBridge() {
       url.search = new URLSearchParams({
         latitude: position.coords.latitude.toFixed(1),
         longitude: position.coords.longitude.toFixed(1),
-        current: 'temperature_2m,weather_code,cloud_cover,is_day',
+        current: 'temperature_2m,weather_code,cloud_cover,is_day,wind_speed_10m,wind_direction_10m',
       }).toString();
       const response = await fetch(url, {
         credentials: 'omit',
@@ -51,6 +51,10 @@ function hostedWeatherBridge() {
           cloud: current.cloud_cover,
           isDay: current.is_day === 1,
           updated: Date.now(),
+          latitude: Number(position.coords.latitude.toFixed(1)),
+          longitude: Number(position.coords.longitude.toFixed(1)),
+          windSpeed: current.wind_speed_10m,
+          windDirection: current.wind_direction_10m,
         });
     } catch {
       if (active && token === generation) emit(null);

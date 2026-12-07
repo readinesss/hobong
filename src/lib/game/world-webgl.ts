@@ -1,6 +1,10 @@
 import type { Mesh } from './world-mesh.ts';
+import type { CelestialSky } from '../../world/render/celestial.ts';
+import { weatherKind, type LocalWeather } from '../../world/render/weather.ts';
+import { precipitationMesh } from '../../world/render/precipitation.ts';
 import { cloudVolumeLayers, visibleCloudRange } from '../../world/render/atmosphere.ts';
-import { LIGHT_CLIP, createStaticShadowMap } from './world-shadows.ts';
+import { LIGHT_CLIP, createStaticShadowMap, sunBasis } from './world-shadows.ts';
+import { RAY_GLSL } from '../../world/render/ray-lighting.ts';
 import { submitNatureRanges, type NatureLod } from './world-nature-lod.ts';
 
 export interface Camera3D {
@@ -67,6 +71,8 @@ const FRAGMENT = `
 precision mediump float;
 uniform vec3 uSky;
 uniform float uNight;
+uniform vec3 uSun;
+uniform float uTwilight;
 uniform mediump float uTime;
 uniform mediump float uActor;
 uniform vec3 uActorPosition;
@@ -78,10 +84,13 @@ uniform float uOutdoor;
 uniform sampler2D uShadowMap;
 uniform float uShadowEnabled;
 uniform float uTrailAlpha;
+uniform float uWet;
+uniform float uFog;
 varying vec3 vColor;
 varying float vDepth;
 varying mediump vec3 vWorld;
 varying mediump vec3 vLight;
+${RAY_GLSL}
 float shadowTap(vec2 offset) {
   vec2 encodedDepth = texture2D(uShadowMap, vLight.xy + offset / 1024.0).rg;
   float depth = encodedDepth.x + encodedDepth.y / 255.0;
@@ -89,25 +98,28 @@ float shadowTap(vec2 offset) {
 }
 void main() {
   vec3 light = mix(vec3(1.0, 0.98, 0.94), vec3(0.51, 0.63, 0.89), uNight);
+  light *= mix(vec3(1.0),vec3(1.0,0.75,0.51),uTwilight*0.62);
   float heightAir = smoothstep(5.0, 40.0, uCameraPosition.z) * uOutdoor;
-  float fog = smoothstep(15.0, 85.0, vDepth);
+  float fog = max(smoothstep(15.0, 85.0, vDepth),1.0-exp(-uFog*vDepth*0.065));
   // Depth-based aerial perspective on all tiers; angular tint only in high quality.
   float lowAir = 1.0-smoothstep(0.0,22.0,vWorld.z);
   float optical = smoothstep(10.0,85.0,vDepth)*lowAir*uOutdoor;
   vec3 scatter = uSky;
   if (uQuality > 1.5 && uOutdoor > 0.5) {
     vec3 ray = vWorld-uCameraPosition;
-    float sunward = max(0.0, dot(ray/max(length(ray),0.01),vec3(-0.4,0.3,0.866)));
+    float sunward = max(0.0, dot(ray/max(length(ray),0.01),uSun));
     scatter = mix(uSky,vec3(0.87,0.83,0.70),sunward*sunward*(1.0-uNight)*0.3);
   }
   fog = max(fog, heightAir * smoothstep(12.0,55.0,vDepth) * 0.52 * (1.0-uActor));
   fog = max(fog,optical*0.55*(1.0-uActor));
   vec3 warm = mix(vColor * light, vec3(1.0,0.87,0.64)*vColor, (1.0-uNight)*0.10);
+  warm *= 1.0-uWet*0.18*(1.0-uActor);
   // Water has a shallow, blue surface; highlights move without shifting collision geometry.
   if (uActor < 0.5 && vWorld.z < -0.075 && vWorld.z > -0.17 && vColor.b > vColor.r*1.19 && vColor.b > vColor.g) {
     float wave = sin(vWorld.x*6.8 + vWorld.y*4.6 + uTime*2.1) +
       sin(vWorld.y*11.5 - vWorld.x*2.4 - uTime*1.4);
     float glint = smoothstep(1.42,1.98,wave);
+    wave += uWet*0.7*sin(length(fract(vWorld.xy*2.7)-0.5)*32.0-uTime*15.0);
     float depthTint = 0.5 + 0.5*sin(vWorld.x*0.9 + vWorld.y*0.75);
     warm = mix(warm*0.86,warm*vec3(0.95,1.07,1.08),depthTint);
     warm = mix(warm, mix(vec3(0.86,0.96,0.94),vec3(0.35,0.55,0.77),uNight),glint*0.38);
@@ -120,6 +132,15 @@ void main() {
       fresnel *= fresnel;
       float sheen = smoothstep(0.1,0.95,ripple) * (1.0-smoothstep(9.0,24.0,vDepth));
       vec3 reflection = mix(vec3(0.72,0.88,0.95),vec3(0.25,0.36,0.58),uNight);
+      // One bounce: trace the perturbed reflection direction against actor proxies.
+      if (vDepth < 18.0 && uOutdoor > 0.5) {
+        vec3 normal = normalize(vec3(0.035*cos(vWorld.x*6.8+vWorld.y*4.6+uTime*2.1),
+          0.04*cos(vWorld.y*11.5-vWorld.x*2.4-uTime*1.4),1.0));
+        vec3 reflected = reflect(-normalize(eye), normal);
+        float hit = birdRay(vWorld+normal*0.02, reflected, uActorPosition);
+        if (hit > 0.0 && hit < 15.0)
+          reflection = mix(reflection, vec3(0.75,0.49,0.22)*light, 0.65*(1.0-hit/20.0));
+      }
       float glimmer = pow(max(0.0,ripple*0.5+wave*0.25),4.0) * (1.0-uNight);
       warm = mix(warm, reflection, 0.08 + fresnel*0.35 + sheen*0.12);
       warm += vec3(0.15,0.13,0.08)*glimmer*(1.0-smoothstep(10.0,30.0,vDepth));
@@ -155,6 +176,16 @@ void main() {
       (1.0-smoothstep(0.16,0.48,vWorld.z)) * 0.22;
     shadow = max(shadow, neighborShadow);
   }
+  // True bounded ray intersection for dynamic characters; lower tiers retain the cheap blob.
+  if (uQuality > 1.5 && uOutdoor > 0.5 && uActor < 0.5 && uSun.z > 0.05 &&
+      vDepth < 24.0 && uNight < 0.75) {
+    vec3 origin = vWorld+vec3(0.0,0.0,0.035);
+    float hit = birdRay(origin, uSun, uActorPosition);
+    float neighborHit = uHasResident > 0.5 ? birdRay(origin,uSun,uResidentPosition) : -1.0;
+    float occluded = max(step(0.001,hit)*(1.0-smoothstep(12.0,18.0,hit)),
+      step(0.001,neighborHit)*(1.0-smoothstep(12.0,18.0,neighborHit)));
+    shadow = occluded*0.43*(1.0-uNight)*(1.0-smoothstep(19.0,24.0,vDepth));
+  }
   // Near-ground static sunlight is independent of the translucent cloud pass.
   if (uShadowEnabled > 0.5 && vDepth < 30.0 &&
       all(greaterThan(vLight, vec3(0.004))) && all(lessThan(vLight, vec3(0.996)))) {
@@ -186,6 +217,11 @@ const SKY_FRAGMENT = `
 precision mediump float;
 uniform vec3 uCameraPosition;
 uniform float uNight;
+uniform vec3 uSun;
+uniform float uTwilight;
+uniform vec3 uMoon;
+uniform float uMoonLit;
+uniform float uCloudCover;
 varying mediump vec3 vWorld;
 void main() {
   vec3 ray = normalize(vWorld);
@@ -194,14 +230,24 @@ void main() {
   vec3 horizon = mix(vec3(0.79,0.88,0.88),vec3(0.65,0.80,0.92),altitude);
   vec3 blue = mix(vec3(0.34,0.60,0.82),vec3(0.12,0.37,0.69),altitude);
   vec3 daySky = mix(horizon,blue,zenith);
-  float sunward = max(0.0,dot(ray,vec3(-0.403,0.323,0.857)));
+  float sunward = max(0.0,dot(ray,uSun));
   daySky = mix(daySky,vec3(1.0,0.91,0.69),pow(sunward,16.0)*0.58);
-  daySky = mix(daySky,vec3(1.0,0.98,0.88),smoothstep(0.9985,0.9997,sunward));
+  daySky = mix(daySky,vec3(1.0,0.98,0.88),(1.0-smoothstep(0.0035,0.0055,length(ray-uSun)))*step(-0.015,uSun.z));
+  daySky = mix(daySky,vec3(1.0,0.43,0.19),uTwilight*pow(sunward,3.0)*(1.0-zenith)*0.78);
   vec3 nightSky = mix(vec3(0.23,0.34,0.49),vec3(0.035,0.075,0.18),zenith);
-  float moon = dot(ray,vec3(0.45,-0.45,0.771));
-  nightSky += vec3(0.22,0.25,0.30)*pow(max(0.0,moon),32.0);
-  nightSky = mix(nightSky,vec3(0.93,0.94,0.84),smoothstep(0.998,0.9995,moon));
-  gl_FragColor = vec4(mix(daySky,nightSky,uNight),1.0);
+  float moon = dot(ray,uMoon);
+  float moonVisible = step(-0.01,uMoon.z)*uMoonLit;
+  nightSky += vec3(0.22,0.25,0.30)*pow(max(0.0,moon),32.0)*moonVisible;
+  vec3 color = mix(daySky,nightSky,uNight);
+  // Use angular distance, not nearly equal dot products (mediump WebGL1 precision).
+  vec3 disk = (ray-uMoon*moon)/0.009;
+  float radius = length(disk);
+  vec3 normal = disk-uMoon*sqrt(max(0.0,1.0-radius*radius));
+  float lit = smoothstep(-0.03,0.03,dot(normal,uSun));
+  float diskMask = (1.0-smoothstep(0.9,1.0,radius))*step(0.0,moon)*step(-0.01,uMoon.z);
+  color = mix(color,vec3(0.08,0.09,0.12)+vec3(0.85,0.85,0.72)*lit,diskMask);
+  color = mix(color,vec3(0.48,0.53,0.58)*(1.0-uNight*0.68),uCloudCover*0.65);
+  gl_FragColor = vec4(color,1.0);
 }
 `;
 const CLOUD_VERTEX = `
@@ -241,6 +287,8 @@ const CLOUD_FRAGMENT = `
 precision mediump float;
 uniform vec3 uSky;
 uniform float uNight;
+uniform vec3 uSun;
+uniform float uTwilight;
 uniform float uQuality;
 uniform vec3 uCameraPosition;
 uniform vec3 uActorPosition;
@@ -254,7 +302,7 @@ void main() {
   vec3 scatter = uSky;
   if (uQuality > 1.5) {
     vec3 ray = vWorld-uCameraPosition;
-    float sunward = max(0.0,dot(ray/max(length(ray),0.01),vec3(-0.4,0.3,0.866)));
+    float sunward = max(0.0,dot(ray/max(length(ray),0.01),uSun));
     scatter = mix(uSky,vec3(0.87,0.83,0.70),sunward*sunward*(1.0-uNight)*0.3);
   }
   vec3 eye = uCameraPosition-vWorld;
@@ -289,8 +337,9 @@ void main() {
   // In a steep aerial view, retain gaps through the cloud bank to the village.
   float overhead = smoothstep(0.55,0.94,eye.z/distanceToEye);
   float aerialOpacity = mix(1.0,0.58,overhead);
-  float sun = max(0.0,dot(n,vec3(-0.4,0.3,0.866)));
+  float sun = max(0.0,dot(n,uSun));
   vec3 cloud = mix(vec3(0.72,0.79,0.88),vec3(1.0,0.98,0.94),sun*0.75+0.15);
+  cloud *= mix(vec3(1.0),vec3(1.0,0.66,0.45),uTwilight*sun);
   cloud = mix(cloud,cloud*vec3(0.31,0.44,0.68),uNight);
   gl_FragColor = vec4(mix(cloud,scatter,fog*0.42), nearFade*actorFade*density*0.84*aerialOpacity);
 }
@@ -342,6 +391,8 @@ export interface WorldRenderer {
     resident?: Actor3D,
     quality?: number,
     outdoors?: boolean,
+    celestial?: CelestialSky | null,
+    weather?: LocalWeather | null,
   ): boolean;
   dispose(): void;
 }
@@ -373,6 +424,7 @@ export function createWorldRenderer(canvas: HTMLCanvasElement): WorldRenderer | 
   const skyBuffer = gl.createBuffer();
   const footBuffer = gl.createBuffer();
   const trailBuffer = gl.createBuffer();
+  const rainBuffer = gl.createBuffer();
   if (
     !terrainBuffer ||
     !actorBuffer ||
@@ -381,7 +433,8 @@ export function createWorldRenderer(canvas: HTMLCanvasElement): WorldRenderer | 
     !cloudBuffer ||
     !skyBuffer ||
     !footBuffer ||
-    !trailBuffer
+    !trailBuffer ||
+    !rainBuffer
   ) {
     gl.deleteProgram(program);
     for (const p of extra) gl.deleteProgram(p);
@@ -393,6 +446,7 @@ export function createWorldRenderer(canvas: HTMLCanvasElement): WorldRenderer | 
     if (skyBuffer) gl.deleteBuffer(skyBuffer);
     if (footBuffer) gl.deleteBuffer(footBuffer);
     if (trailBuffer) gl.deleteBuffer(trailBuffer);
+    if (rainBuffer) gl.deleteBuffer(rainBuffer);
     return null;
   }
   const position = gl.getAttribLocation(program, 'aPosition');
@@ -410,6 +464,11 @@ export function createWorldRenderer(canvas: HTMLCanvasElement): WorldRenderer | 
     aspect: skyUniform('uAspect'),
     camera: skyUniform('uCameraPosition'),
     night: skyUniform('uNight'),
+    sun: skyUniform('uSun'),
+    twilight: skyUniform('uTwilight'),
+    moon: skyUniform('uMoon'),
+    moonLit: skyUniform('uMoonLit'),
+    cloud: skyUniform('uCloudCover'),
   };
   const cloudPass = {
     focus: cloudUniform('uFocus'),
@@ -422,6 +481,8 @@ export function createWorldRenderer(canvas: HTMLCanvasElement): WorldRenderer | 
     actor: cloudUniform('uActorPosition'),
     sky: cloudUniform('uSky'),
     night: cloudUniform('uNight'),
+    sun: cloudUniform('uSun'),
+    twilight: cloudUniform('uTwilight'),
     quality: cloudUniform('uQuality'),
   };
   const uniform = (name: string) => gl.getUniformLocation(program, name);
@@ -441,10 +502,19 @@ export function createWorldRenderer(canvas: HTMLCanvasElement): WorldRenderer | 
   const natureMode = uniform('uNature');
   const timeMode = uniform('uTime');
   const nightMode = uniform('uNight');
+  const sunMode = uniform('uSun');
+  const twilightMode = uniform('uTwilight');
+  const wetMode = uniform('uWet');
+  const fogMode = uniform('uFog');
   const qualityMode = uniform('uQuality');
   const outdoorMode = uniform('uOutdoor');
   const shadowEnabled = uniform('uShadowEnabled');
   const shadowSampler = uniform('uShadowMap');
+  const lightRight = uniform('uLightRight');
+  const lightUp = uniform('uLightUp');
+  const lightSun = uniform('uLightSun');
+  let lastShadowKey = '';
+  let shadowRefreshes = 0;
   let staticShadow: ReturnType<typeof createStaticShadowMap>;
   let shadowAttempted = false;
   let shadowDirty = true;
@@ -515,9 +585,29 @@ export function createWorldRenderer(canvas: HTMLCanvasElement): WorldRenderer | 
         if (clouds.length || trailCount) trailCount = upload(trailBuffer, clouds, true);
       }
     },
-    draw(camera, actor, night, time = 0, resident, quality = 1, outdoors = true) {
+    draw(
+      camera,
+      actor,
+      night,
+      time = 0,
+      resident,
+      quality = 1,
+      outdoors = true,
+      celestial,
+      weather,
+    ) {
       if (disposed || gl.isContextLost()) return false;
-      const wantsShadow = quality > 1.5 && !night && outdoors && actor.z < 16;
+      const skyData = outdoors ? celestial : null;
+      const nightMix = skyData ? 1 - skyData.daylight : night ? 1 : 0;
+      const sun: [number, number, number] = skyData?.sun ?? [-0.403, 0.323, 0.857];
+      const moon: [number, number, number] = skyData?.moon ?? [0.45, -0.45, 0.771];
+      const twilight = skyData?.twilight ?? 0;
+      const kind = weather && outdoors ? weatherKind(weather.code) : 'clear';
+      const wet = kind === 'rain' || kind === 'storm' ? 1 : 0;
+      const fog = kind === 'fog' ? 1 : wet ? 0.28 : 0;
+      const basis = sunBasis(skyData ? sun : undefined);
+      const wantsShadow = quality > 1.5 && nightMix < 0.75 && sun[2] > 0.08 && outdoors && actor.z < 16;
+      if (lastShadowKey !== basis.key) shadowDirty = true;
       if (wantsShadow && !shadowAttempted) {
         shadowAttempted = true;
         staticShadow = createStaticShadowMap(gl);
@@ -529,24 +619,42 @@ export function createWorldRenderer(canvas: HTMLCanvasElement): WorldRenderer | 
             [natureBuffer, natureCount],
           ],
           [position, color],
+          basis,
         );
+        lastShadowKey = basis.key;
+        shadowRefreshes += 1;
         shadowDirty = false;
       }
       gl.useProgram(program);
       gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_2D, staticShadow?.texture ?? null);
       gl.uniform1i(shadowSampler, 0);
+      gl.uniform3fv(lightRight, basis.right);
+      gl.uniform3fv(lightUp, basis.up);
+      gl.uniform3fv(lightSun, basis.sun);
+      const rayState = quality > 1.5 && outdoors ? 'analytic' : 'off';
+      if (canvas.dataset.rayLighting !== rayState) canvas.dataset.rayLighting = rayState;
+      const refreshCount = String(shadowRefreshes);
+      if (canvas.dataset.shadowRefreshes !== refreshCount) canvas.dataset.shadowRefreshes = refreshCount;
       const castsShadow = wantsShadow && !!staticShadow && !shadowDirty;
       gl.uniform1f(shadowEnabled, castsShadow ? 1 : 0);
       gl.uniform1f(trailAlpha, 1);
       const shadowState = wantsShadow ? (castsShadow ? 'active' : 'unavailable') : 'off';
       if (canvas.dataset.staticShadows !== shadowState) canvas.dataset.staticShadows = shadowState;
-      const tint: [number, number, number] = night ? [0.13, 0.19, 0.31] : [0.62, 0.78, 0.82];
+      const tint: [number, number, number] = [
+        0.62 - nightMix * 0.49 + twilight * 0.14,
+        0.78 - nightMix * 0.59 - twilight * 0.18,
+        0.82 - nightMix * 0.51 - twilight * 0.23,
+      ];
       gl.viewport(0, 0, canvas.width, canvas.height);
       gl.clearColor(0, 0, 0, 0);
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
       gl.uniform3f(sky, ...tint);
-      gl.uniform1f(nightMode, night ? 1 : 0);
+      gl.uniform1f(nightMode, nightMix);
+      gl.uniform3f(sunMode, ...sun);
+      gl.uniform1f(twilightMode, twilight);
+      gl.uniform1f(wetMode, wet);
+      gl.uniform1f(fogMode, fog);
       gl.uniform1f(qualityMode, quality);
       gl.uniform1f(outdoorMode, outdoors ? 1 : 0);
       gl.uniform1f(timeMode, time % 600);
@@ -619,7 +727,12 @@ export function createWorldRenderer(canvas: HTMLCanvasElement): WorldRenderer | 
         gl.uniform2f(skyPass.pitch, Math.cos(camera.pitch), Math.sin(camera.pitch));
         gl.uniform1f(skyPass.aspect, canvas.width / canvas.height);
         gl.uniform3f(skyPass.camera, ...eye);
-        gl.uniform1f(skyPass.night, night ? 1 : 0);
+        gl.uniform1f(skyPass.night, nightMix);
+        gl.uniform3f(skyPass.sun, ...sun);
+        gl.uniform3f(skyPass.moon, ...moon);
+        gl.uniform1f(skyPass.twilight, twilight);
+        gl.uniform1f(skyPass.moonLit, skyData?.moonLit ?? (night ? 1 : 0));
+        gl.uniform1f(skyPass.cloud, (weather?.cloud ?? 0) / 100);
         gl.depthMask(false);
         gl.bindBuffer(gl.ARRAY_BUFFER, skyBuffer);
         gl.enableVertexAttribArray(skyPosition);
@@ -648,7 +761,9 @@ export function createWorldRenderer(canvas: HTMLCanvasElement): WorldRenderer | 
         gl.uniform3f(cloudPass.camera, ...eye);
         gl.uniform3f(cloudPass.actor, actor.x, actor.y, actor.z);
         gl.uniform3f(cloudPass.sky, ...tint);
-        gl.uniform1f(cloudPass.night, night ? 1 : 0);
+        gl.uniform1f(cloudPass.night, nightMix);
+        gl.uniform3f(cloudPass.sun, ...sun);
+        gl.uniform1f(cloudPass.twilight, twilight);
         gl.uniform1f(cloudPass.quality, quality);
         gl.enable(gl.BLEND);
         gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
@@ -704,6 +819,23 @@ export function createWorldRenderer(canvas: HTMLCanvasElement): WorldRenderer | 
         gl.depthMask(true);
         gl.disable(gl.BLEND);
       }
+      const rain = outdoors && weather ? precipitationMesh(weather, actor, time, quality) : null;
+      if (rain?.length) {
+        const count = upload(rainBuffer, rain, true);
+        gl.uniform1f(actorMode, 0);
+        gl.uniform1f(natureMode, 0);
+        gl.uniform3f(offset, 0, 0, 0);
+        gl.enable(gl.BLEND);
+        gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+        gl.depthMask(false);
+        gl.uniform1f(trailAlpha, 0.6);
+        batch(rainBuffer, count);
+        gl.uniform1f(trailAlpha, 1);
+        gl.depthMask(true);
+        gl.disable(gl.BLEND);
+      }
+      canvas.dataset.precipitation = String((rain?.length ?? 0) / 36);
+      canvas.dataset.sunAltitude = skyData ? skyData.sunAltitude.toFixed(2) : 'preview';
       canvas.dataset.footprints = String(outdoors ? footCount / 12 : 0);
       canvas.dataset.flightTrail = String(outdoors ? trailCount / 36 : 0);
       return true;
@@ -719,6 +851,7 @@ export function createWorldRenderer(canvas: HTMLCanvasElement): WorldRenderer | 
       gl.deleteBuffer(skyBuffer);
       gl.deleteBuffer(footBuffer);
       gl.deleteBuffer(trailBuffer);
+      gl.deleteBuffer(rainBuffer);
       staticShadow?.dispose();
       gl.deleteProgram(program);
       for (const p of extra) gl.deleteProgram(p);

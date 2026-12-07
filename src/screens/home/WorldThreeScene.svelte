@@ -1,5 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import type { CelestialSky } from '../../world/render/celestial.ts';
+  import type { LocalWeather } from '../../world/render/weather.ts';
   import { WorldTrails } from '../../world/render/trails.ts';
   import {
     angleStep,
@@ -64,6 +66,8 @@
     season: Season;
     living: WorldLife | null;
     night: boolean;
+    celestial?: CelestialSky | null;
+    weather?: LocalWeather | null;
     flying: boolean;
     resting: boolean;
     yaw: number;
@@ -87,6 +91,8 @@
     season,
     living,
     night,
+    celestial = null,
+    weather = null,
     flying,
     resting,
     yaw,
@@ -295,6 +301,8 @@
           ),
         );
     const dark = night;
+    const skyState = celestial;
+    const weatherState = weather;
     const inFlight = flying;
     const overview = !inRoom && !flying && zoom === 1;
     // Commit a single frame even when the camera controls scroll the canvas offscreen.
@@ -571,6 +579,8 @@
         npc,
         renderTier === 'high' ? 2 : renderTier === 'low' ? 0 : 1,
         !inRoom,
+        skyState,
+        weatherState,
       );
       reportAngle?.(cameraYaw);
       reportFrame?.({ ...focus, distance: cameraDistance }, surfaceSize.width / surfaceSize.height);
