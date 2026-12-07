@@ -495,7 +495,6 @@
 
     <main id="main" bind:this={mainEl} tabindex="-1">
       <Notices />
-      {#if nav.tab === 'home'}<RegionPanel firstOnly />{/if}
       {#if prefs.value.tutorial === 'pending'}
         <div class="note stack">
           <p>처음 만났어요! 호봉이의 주요 기능을 함께 알아볼까요?</p>
@@ -511,6 +510,7 @@
       {/if}
       {#if nav.tab === 'home'}
         <Home />
+        <RegionPanel firstOnly />
       {:else if nav.tab === 'leave'}
         <Leave />
       {:else if nav.tab === 'badges'}
