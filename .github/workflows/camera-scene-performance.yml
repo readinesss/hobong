@@ -1,0 +1,119 @@
+name: Camera fade full world paired render performance
+on:
+  push:
+    branches: [chatgpt/diag-camera-restore-20261207]
+    paths: [.github/workflows/camera-scene-performance.yml]
+permissions:
+  contents: read
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: f0223fe259b06304c2a35cd856bdd07193ccf2e3
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Prepare baseline renderer
+        run: git show 349c823d29a0798184815b64f0f890f889740fa4:src/lib/game/world-webgl.ts > src/lib/game/world-webgl-baseline.ts
+      - name: Compare real scene with synchronized pixel readback
+        run: |
+          npm run dev -- --host 127.0.0.1 >/tmp/vite.log 2>&1 &
+          for i in $(seq 1 40); do curl -fsS http://127.0.0.1:5173/ >/dev/null && break; sleep 1; done
+          mkdir -p /tmp/scene-evidence
+          node --input-type=module <<'JS'
+          import {chromium} from '@playwright/test';
+          import {writeFileSync} from 'node:fs';
+          const browser=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+          try {
+            const page=await browser.newPage({viewport:{width:960,height:540},deviceScaleFactor:1});
+            await page.goto('http://127.0.0.1:5173/');
+            const result=await page.evaluate(async()=>{
+              const {createWorldRenderer:base}=await import('/src/lib/game/world-webgl-baseline.ts');
+              const {createWorldRenderer:next}=await import('/src/lib/game/world-webgl.ts');
+              const {worldSceneTerrain}=await import('/src/lib/game/world-terrain.ts');
+              const {natureLod}=await import('/src/lib/game/world-nature-lod.ts');
+              const {emptyWorldLife}=await import('/src/lib/game/world-life.ts');
+              const {createBirdRig,skinBird}=await import('/src/lib/game/world-bird-rig.ts');
+              const {characterRules:C}=await import('/src/lib/character/rules.ts');
+              const {resolveLook}=await import('/src/lib/character/look.ts');
+              const terrain=worldSceneTerrain('spring',emptyWorldLife());
+              const nature=natureLod('spring');
+              const rig=createBirdRig(resolveLook(C,'bird',1,'work'),C.palette);
+              const mesh=skinBird(rig,{clip:'idle',time:0});
+              const actor={x:4.5,y:3.5,z:0.02,heading:0};
+              const contexts={};
+              for(const [id,create] of [['baseline',base],['candidate',next]]){
+                const canvas=document.createElement('canvas');
+                canvas.width=960;canvas.height=540;
+                const gl=canvas.getContext('webgl',{alpha:true,antialias:true,depth:true});
+                if(!gl)throw Error('WebGL unavailable');
+                let calls=0;
+                const draw=gl.drawArrays.bind(gl);
+                gl.drawArrays=(...args)=>{calls++;return draw(...args);};
+                const engine=create(canvas);
+                if(!engine)throw Error('renderer unavailable');
+                engine.terrain(terrain);engine.nature(nature);engine.companion(mesh);
+                contexts[id]={canvas,gl,engine,reset:()=>{calls=0;},calls:()=>calls};
+              }
+              const records=[];
+              const captures={};
+              const pixel=new Uint8Array(4);
+              function frame(id,i,quality,fade,capture=false){
+                const {canvas,gl,engine,reset,calls}=contexts[id];
+                const yaw=(i%8)*Math.PI/4;
+                const camera={x:actor.x,y:actor.y,z:actor.z+0.15,yaw,pitch:0.22,distance:8.8,occlusionFade:fade};
+                reset();
+                const t=performance.now();
+                if(!engine.draw(camera,actor,false,1,undefined,quality,true)) throw Error('draw failed');
+                gl.readPixels(480,270,1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel);
+                const ms=performance.now()-t;
+                const rec={id,i,quality,fade,ms,calls:calls(),nature:Number(canvas.dataset.natureDrawCalls),triangles:Number(canvas.dataset.natureTriangles),error:gl.getError()};
+                if(capture){
+                  const raw=new Uint8Array(960*540*4);
+                  gl.readPixels(0,0,960,540,gl.RGBA,gl.UNSIGNED_BYTE,raw);
+                  const copy=document.createElement('canvas');copy.width=960;copy.height=540;
+                  const pixels=new Uint8ClampedArray(raw.length);
+                  for(let y=0;y<540;y++)pixels.set(raw.subarray(y*3840,(y+1)*3840),(539-y)*3840);
+                  copy.getContext('2d').putImageData(new ImageData(pixels,960,540),0,0);
+                  captures[id+'-'+i+'-'+quality]=copy.toDataURL();
+                }
+                return rec;
+              }
+              for(const quality of [1,2]){
+                for(let i=0;i<8;i++){frame('baseline',i,quality,false);frame('candidate',i,quality,true);}
+                for(let i=0;i<24;i++){
+                  const order=i%2?['candidate','baseline']:['baseline','candidate'];
+                  for(const id of order)records.push(frame(id,i,quality,id==='candidate',i<8));
+                }
+              }
+              for(const c of Object.values(contexts))c.engine.dispose();
+              return {records,captures,software:true,sync:'readPixels',resolution:[960,540]};
+            });
+            for(const [key,data] of Object.entries(result.captures))writeFileSync('/tmp/scene-evidence/'+key+'.png',Buffer.from(data.split(',')[1],'base64'));
+            delete result.captures;
+            writeFileSync('/tmp/scene-evidence/results.json',JSON.stringify(result,null,2));
+            for(const quality of [1,2]){
+              const rows=result.records.filter(r=>r.quality===quality);
+              const paired=[];
+              for(let i=0;i<24;i++){
+                const a=rows.find(r=>r.id==='baseline'&&r.i===i);
+                const b=rows.find(r=>r.id==='candidate'&&r.i===i);
+                if(a.error||b.error||a.calls!==b.calls||a.nature!==b.nature||a.triangles!==b.triangles)throw Error('geometry or draw count mismatch');
+                paired.push([a.ms,b.ms]);
+              }
+              console.log(JSON.stringify({quality,paired}));
+            }
+          }finally{await browser.close();}
+          JS
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: full-world-fade-performance
+          path: /tmp/scene-evidence/
