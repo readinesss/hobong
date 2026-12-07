@@ -24,19 +24,20 @@ test('외형 DTO 를 저장 키에 쓰고 외형 파일로 내보내며, 모두 
   expect(stored).not.toBeNull();
   const dto = JSON.parse(stored ?? '{}') as { format: string; version: number; appearance: object };
   expect(dto.format).toBe('hobong-appearance');
-  expect(dto.version).toBe(1);
+  expect(dto.version).toBe(2);
   expect(Object.keys(dto.appearance).sort()).toEqual([
     'body',
     'cheek',
     'chest',
     'crest',
     'form',
+    'glasses',
     'pin',
     'plume',
     'prop',
   ]);
   // 내 정보(호봉·직급·닉네임·날짜)는 없다: 숫자는 version 의 1 하나뿐이다
-  expect(stored?.match(/\d/g)).toEqual(['1']);
+  expect(stored?.match(/\d/g)).toEqual(['2']);
 
   const win = page.locator('#set-look');
   const [file] = await Promise.all([

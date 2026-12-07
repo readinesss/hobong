@@ -167,6 +167,8 @@ export interface Look {
    * (직렬 이름은 사용자가 켠 곳에서만 보인다).
    */
   wearing: { id: string; name: string; tint: string | null }[];
+  /** Cosmetic choice independent of temporary mood occlusion. */
+  glassesEquipped?: boolean;
   /** 몸통에 칠할 색(regions.ts recolorBody). 기본 모습은 아무것도 바꾸지 않는다 */
   paint: BodyPaint;
   /** 실제로 그린 꾸미기(모르는 id 는 기본값으로 바뀐 뒤). 미리보기 이름·낭독에 쓴다 */
@@ -453,6 +455,7 @@ export function resolveLook(
   mood: MoodId,
   look: CharacterLook = DEFAULT_LOOK,
   owner: PropOwner = {},
+  appearanceGlasses = false,
 ): Look {
   const form = formById(rules, formId);
   const moodRule = rules.moods[mood];
@@ -465,8 +468,13 @@ export function resolveLook(
   const parts: LookPart[] = [{ sprite: form.shadow ?? rules.shadow }];
   const wearing: Look['wearing'] = [];
 
-  for (const item of itemsAt(rules, step)) {
-    if (item.id === 'glasses' && look.glassesOff) continue;
+  const items = itemsAt(rules, step);
+  const glasses = rules.items.find((item) => item.id === 'glasses');
+  if (appearanceGlasses && glasses && !items.some((item) => item.id === glasses.id))
+    items.push(glasses);
+  const glassesEquipped = !look.glassesOff && items.some((item) => item.id === 'glasses');
+  for (const item of items) {
+    if (item.id === 'glasses' && !glassesEquipped) continue;
     if (hidden.has(item.slot)) continue;
     // 소품을 정했으면(또는 들지 않기면) 왼손의 호봉 소품은 들지 않는다
     if (item.slot === 'handL' && propMode !== 'step') continue;
@@ -515,6 +523,7 @@ export function resolveLook(
     eyes: moodRule.eyes,
     canBlink: moodRule.eyes === rules.eyes.default,
     wearing,
+    glassesEquipped,
     paint,
     custom,
   };

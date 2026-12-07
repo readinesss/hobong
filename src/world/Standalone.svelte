@@ -4,14 +4,13 @@
   import { anim } from '../lib/app/anim.svelte.ts';
   import { readFileText } from '../lib/app/files.ts';
   import { characterRules as C } from '../lib/character/rules.ts';
-  import { resolveLook } from '../lib/character/look.ts';
   import { LICENSE_NOTICES } from '../lib/licenses.ts';
   import WorldDialog from '../screens/home/WorldDialog.svelte';
   import {
     APPEARANCE_KEY,
     APPEARANCE_MAX_BYTES,
     appearanceOrDefault,
-    characterLookOf,
+    appearanceLook,
     parseAppearance,
     type AppearanceDto,
   } from './appearance/contract.ts';
@@ -24,7 +23,7 @@
     }
   }
   let dto = $state.raw<AppearanceDto>(readAppearance());
-  const look = $derived(resolveLook(C, dto.appearance.form, 1, 'work', characterLookOf(dto)));
+  const look = $derived(appearanceLook(dto, C));
   let notice = $state('');
   let attempt = 0;
 

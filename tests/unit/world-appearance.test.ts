@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { poseOf } from '../../src/lib/character/draw.ts';
+import { rigProps } from '../../src/lib/game/world-rig-props.ts';
 import { resolveLook, type PropOwner } from '../../src/lib/character/look.ts';
 import { characterRules as C } from '../../src/lib/character/rules.ts';
 import { DEFAULT_LOOK } from '../../src/lib/store/defaults.ts';
@@ -9,6 +10,7 @@ import {
   APPEARANCE_KEY,
   APPEARANCE_MAX_BYTES,
   appearanceCatalog,
+  appearanceLook,
   appearanceOf,
   appearanceOrDefault,
   characterLookOf,
@@ -157,14 +159,15 @@ describe('외형 계약 v1', () => {
       'payday',
     ])
       expect(text).not.toContain(sentinel);
-    // 숫자는 version 의 1 하나뿐이다
-    expect(text.match(/\d/g)).toEqual(['1']);
+    // 숫자는 외형 규격 버전 하나뿐이다.
+    expect(text.match(/\d/g)).toEqual(['2']);
     expect(Object.keys(JSON.parse(text).appearance).sort()).toEqual([
       'body',
       'cheek',
       'chest',
       'crest',
       'form',
+      'glasses',
       'pin',
       'plume',
       'prop',
@@ -184,7 +187,9 @@ describe('외형 계약 v1', () => {
     ['알 수 없는 키(최상위)', dtoText({}, { nickname: '감시닉네임' })],
     ['알 수 없는 키(외형)', dtoText({ step: 27 })],
     ['빠진 키', dtoText().replace(',"cheek":false', '')],
-    ['미래 버전', dtoText({}, { version: 2 })],
+    ['미래 버전', dtoText({}, { version: 3 })],
+    ['v2 안경 없음', dtoText({}, { version: 2 })],
+    ['v2 안경 잘못된 값', dtoText({ glasses: false }, { version: 2 })],
     ['문자열 버전', dtoText({}, { version: '1' })],
     ['다른 형식', dtoText({}, { format: 'hobong-backup' })],
     ['모르는 형태', dtoText({ form: 'dragon' })],
@@ -219,4 +224,31 @@ describe('외형 계약 v1', () => {
     clearAll(store);
     expect(store.getItem(APPEARANCE_KEY)).toBeNull();
   });
+});
+
+it('round-trips glasses through standalone 2D pixels and actual 3D accessory geometry', () => {
+  for (const form of catalog.form) {
+    const worn = resolveLook(C, form, 6, 'work', look());
+    const removed = resolveLook(C, form, 6, 'work', look({ glassesOff: true }));
+    for (const [app, expected] of [
+      [worn, true],
+      [removed, false],
+    ] as const) {
+      const dto = appearanceOf(app);
+      expect(dto.version).toBe(expected ? 2 : 1);
+      const parsed = parseAppearance(serializeAppearance(dto), C);
+      expect(parsed.ok).toBe(true);
+      if (!parsed.ok) continue;
+      const world = appearanceLook(parsed.value, C);
+      expect(world.parts.some((part) => part.sprite === 'item-glasses')).toBe(expected);
+      expect(rigProps(world, C.palette).some((part) => part.sprite === 'item-glasses')).toBe(
+        expected,
+      );
+    }
+    const standaloneWorn = appearanceLook(appearanceOf(worn), C);
+    const standaloneRemoved = appearanceLook(appearanceOf(removed), C);
+    expect(poseOf(standaloneWorn, { plain: true })?.pixels).not.toEqual(
+      poseOf(standaloneRemoved, { plain: true })?.pixels,
+    );
+  }
 });
