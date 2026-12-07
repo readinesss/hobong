@@ -60,14 +60,16 @@ test('모바일은 입장 즉시 가로·세로 화면 전체를 게임으로 �
   await page.mouse.down();
   await page.mouse.up();
   await expect(map).toHaveAttribute('data-flight', 'true');
-  for (const label of ['상승 (R)', '하강 (V)']) {
-    const box = (await page.getByRole('button', { name: label, exact: true }).boundingBox())!;
+  for (const control of [page.getByRole('slider', { name: '목표 고도' })]) {
+    const box = (await control.boundingBox())!;
     expect(box.x).toBeGreaterThanOrEqual(0);
     expect(box.y).toBeGreaterThanOrEqual(0);
     expect(box.x + box.width).toBeLessThanOrEqual(845);
     expect(box.y + box.height).toBeLessThanOrEqual(391);
   }
   await page.getByRole('button', { name: '착지 (F)', exact: true }).click();
+  await expect(map).toHaveAttribute('data-landing', 'true');
+  await tick(page, 15000);
   await expect(map).toHaveAttribute('data-flight', 'false');
 });
 
@@ -108,13 +110,19 @@ test('그래픽 프리셋은 조작 영역을 바꾸지 않고 렌더 해상도�
     await expect(canvas).toHaveAttribute('data-quality', 'high');
     await expect
       .poll(() => canvas.evaluate((element: HTMLCanvasElement) => element.width))
+      .toBeGreaterThanOrEqual(before);
+    expect(await map.boundingBox()).toEqual(rect);
+    await quality.selectOption('balanced');
+    await expect(canvas).toHaveAttribute('data-quality', 'balanced');
+    await expect
+      .poll(() => canvas.evaluate((element: HTMLCanvasElement) => element.width))
       .toBe(before);
   }
   await page.getByRole('button', { name: '게임 계속' }).click();
   await expect(map).toHaveAttribute('data-flight', 'false');
 });
 
-test('모바일 상승 버튼으로 40m에 도달하고 가로 회전 뒤에도 착지한다', async ({ page }) => {
+test('모바일 고도 슬라이더로 80m에 도달하고 가로 회전 뒤에도 착지한다', async ({ page }) => {
   test.setTimeout(120_000);
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.setViewportSize({ width: 390, height: 844 });
@@ -124,21 +132,20 @@ test('모바일 상승 버튼으로 40m에 도달하고 가로 회전 뒤에도 
   await expect(canvas).toHaveAttribute('data-renderer', /^(webgl|canvas)$/);
   await page.clock.pauseAt(await page.evaluate(() => Date.now() + 5000));
   await page.getByRole('button', { name: '비행 (F)', exact: true }).click();
-  const up = page.getByRole('button', { name: '상승 (R)', exact: true });
-  const box = (await up.boundingBox())!;
-  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-  await page.mouse.down();
-  await tick(page, 8000);
-  await page.mouse.up();
+  const slider = page.getByRole('slider', { name: '목표 고도' });
+  await slider.press('End');
+  await tick(page, 14000);
   await tick(page, 160);
-  await expect(map).toHaveAttribute('data-altitude', '40');
+  await expect(map).toHaveAttribute('data-altitude', '80');
   await page.setViewportSize({ width: 844, height: 390 });
   await tick(page, 200);
-  await expect(map).toHaveAttribute('data-altitude', '40');
+  await expect(map).toHaveAttribute('data-altitude', '80');
   const rect = (await map.boundingBox())!;
   expect(rect.width).toBeGreaterThanOrEqual(842);
   expect(rect.height).toBeGreaterThanOrEqual(388);
   await page.getByRole('button', { name: '착지 (F)', exact: true }).click();
+  await expect(map).toHaveAttribute('data-landing', 'true');
+  await tick(page, 15000);
   await expect(map).toHaveAttribute('data-flight', 'false');
   await expect(map).toHaveAttribute('data-altitude', '0');
 });
@@ -247,6 +254,8 @@ test('실제 발자국과 수직 비행운이 생기고 착지 후 비행운이 
   await expect(canvas).toHaveAttribute('data-render-clearance', /^\d+\.\d{3}$/);
   await expect.poll(() => count('data-render-clearance')).toBeGreaterThan(0.45);
   await map.press('f');
+  await expect(map).toHaveAttribute('data-landing', 'true');
+  await tick(page, 3000);
   await expect(map).toHaveAttribute('data-flight', 'false');
   await tick(page, 5000);
   await expect.poll(() => count('data-flight-trail')).toBe(0);
@@ -257,6 +266,26 @@ test('실제 발자국과 수직 비행운이 생기고 착지 후 비행운이 
   await expect.poll(() => count('data-foot-error')).toBeLessThan(0.04);
   await expect(canvas).toHaveAttribute('data-render-clearance', /^-?\d+\.\d{3}$/);
   await expect.poll(() => count('data-render-clearance')).toBeLessThanOrEqual(0.15);
+});
+
+test('jump twice takes off and low altitude descent lands without dropping', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await openApp(page, { seed: fixture('backup-v7.json'), hash: 'world' });
+  const map = page.getByRole('button', { name: /^탐험 지도/ });
+  const jump = page.getByRole('button', { name: '점프', exact: true });
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 5000));
+  await jump.click();
+  await tick(page, 100);
+  expect(Number(await map.getAttribute('data-jump-height'))).toBeGreaterThan(0.1);
+  await jump.click();
+  await expect(map).toHaveAttribute('data-flight', 'true');
+  const slider = page.getByRole('slider', { name: '목표 고도' });
+  await slider.press('Home');
+  await tick(page, 220);
+  await expect(map).toHaveAttribute('data-landing', 'true');
+  await tick(page, 3000);
+  await expect(map).toHaveAttribute('data-flight', 'false');
+  await expect(map).toHaveAttribute('data-altitude', '0');
 });
 
 test('카메라 회전 중 가리는 지형은 투명해지고 카메라 거리는 유지한다', async ({ page }) => {

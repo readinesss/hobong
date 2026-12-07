@@ -6,7 +6,9 @@ export function renderSize(w: number, h: number, dpr: number, tier: QualityTier)
   if (!Number.isFinite(w) || !Number.isFinite(h) || w <= 0 || h <= 0)
     return { width: 2, height: 2 };
   const density = Number.isFinite(dpr) && dpr > 0 ? dpr : 1;
-  const cap = Math.min(density, 1.5, 1600 / w, 1200 / h);
+  const maxWidth = tier === 'high' ? 1600 : 960;
+  const maxHeight = tier === 'high' ? 1200 : 720;
+  const cap = Math.min(density, 1.5, maxWidth / w, maxHeight / h);
   const ratio = cap * (tier === 'low' ? 0.6 : 1);
   return {
     width: Math.max(2, Math.round(w * ratio)),

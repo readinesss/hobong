@@ -1,11 +1,22 @@
 <script lang="ts">
   import { onMount, type Snippet } from 'svelte';
+  import { MOUNTAIN_SITES, siteNear, type LandingSite } from '../../world/core/landing-sites.ts';
+  import RegionPanel from '../../world/geo/RegionPanel.svelte';
+  import CommunityPanel from '../../world/geo/CommunityPanel.svelte';
+  import {
+    readRegion,
+    regionOf,
+    saveRegion,
+    REGION_EVENT,
+    REGION_KEY,
+  } from '../../world/geo/region.ts';
   import {
     readLocalWeather,
     weatherKind,
     weatherNames,
     type LocalWeather,
   } from '../../world/render/weather.ts';
+  import { realSky, seasonAt } from '../../world/render/celestial.ts';
   import { createFixedLoop, TICK_SECONDS } from '../../world/core/loop.ts';
   import { stepGround, stepAir } from '../../world/core/actions.ts';
   import { createClimbInput, createDirectionInput } from '../../world/core/input.ts';
@@ -45,10 +56,17 @@
   import WorldJourneyPanel from './WorldJourneyPanel.svelte';
   import {
     airAdvance,
-    airLand,
     airStart,
     airTile,
+    flightPitchRate,
+    MIN_ALTITUDE,
+    planLanding,
+    planElevatedLanding,
+    flightFloor,
+    sampleLanding,
+    stepJump,
     type AirState,
+    type LandingPlan,
   } from '../../lib/game/world-flight.ts';
   import {
     WORLD_MAP,
@@ -129,7 +147,17 @@
   }
   let affection = $state(0);
   let affectionTimer: ReturnType<typeof setTimeout> | undefined;
-  let night = $state(false);
+  let region = $state(readRegion());
+  const skyRegionName = $derived(regionOf(region?.region)?.name ?? '서울');
+  let nowUtc = $state(Date.now());
+  let previewNight = $state<boolean | null>(null);
+  let manualSeason = $state(false);
+  const celestial = $derived(
+    previewNight === null
+      ? realSky(nowUtc, regionOf(region?.region)?.lat, regionOf(region?.region)?.lon)
+      : null,
+  );
+  const night = $derived(previewNight ?? (celestial?.daylight ?? 1) < 0.3);
   let liveWeather = $state(false);
   let weather = $state<LocalWeather | null>(null);
   let weatherLoading = $state(false);
@@ -139,18 +167,32 @@
 
   function requestWeather() {
     if (!liveWeather || weatherLoading) return;
+    const chosen = regionOf(region?.region);
+    if (!chosen || !region?.weather) {
+      if (!menuOpen) toggleMenu();
+      message = '플레이 지역과 날씨 연동을 설정해 주세요.';
+      return;
+    }
     weatherEnabled = true;
     weatherLoading = true;
     weatherError = false;
-    window.dispatchEvent(new CustomEvent('hobong-weather-request'));
+    window.dispatchEvent(
+      new CustomEvent('hobong-weather-request', {
+        detail: { latitude: chosen.lat, longitude: chosen.lon },
+      }),
+    );
   }
 
-  function disableWeather() {
+  function stopWeather() {
     weatherEnabled = false;
     weather = null;
     weatherLoading = false;
     weatherError = false;
     window.dispatchEvent(new CustomEvent('hobong-weather-disable'));
+  }
+  function disableWeather() {
+    if (region) saveRegion({ ...region, weather: false });
+    stopWeather();
   }
   const fullView = true;
   let menuOpen = $state(false);
@@ -348,7 +390,7 @@
       });
   }
   function toggleRoom() {
-    if (!indoors && (flight || place?.id !== 'home' || !voxel)) return;
+    if (!indoors && (support || flight || place?.id !== 'home' || !voxel)) return;
     indoors = !indoors;
     target = null;
     automatic = false;
@@ -359,13 +401,24 @@
   let resting = $state(false);
   let flight = $state<Flight | null>(null);
   let air = $state<AirState | null>(null);
+  let approach = $state<LandingPlan | null>(null);
+  let support = $state<LandingSite | null>(null);
+  let expedition = $state(false);
+  const nearbySite = $derived(air ? siteNear(air, air.altitude, !!air.expedition) : undefined);
+  let approachElapsed = 0;
+  let altitudeGoal = $state<number | null>(null);
+  let lastLandingTry = -Infinity;
+  let flightDirection: Point = { x: 1, y: 0 };
+  let jumpHeight = $state(0);
+  let jumpVelocity = 0;
+  let lastJump = -Infinity;
   const directionInput = createDirectionInput();
   let held: Direction[] = [];
   let nextWalkAt = 0;
   const movementLoop = createFixedLoop();
   const climbInput = createClimbInput();
   const living = $derived(snapshot.data?.life ?? null);
-  let season = $state<Season>('spring');
+  let season = $state<Season>(seasonAt(Date.now()));
   let zoom = $state(1.5);
   let mapButton = $state<HTMLButtonElement>();
   let target = $state<Point | null>(null);
@@ -411,6 +464,7 @@
     const [a, b] = [...sceneTouches.values()];
     return a && b ? Math.hypot(a.x - b.x, a.y - b.y) : 0;
   }
+  let orbiting = $state(false);
   let automatic = $state(false);
   let destination = 0;
   const seasonNames = { spring: '봄', summer: '여름', autumn: '가을', winter: '겨울' };
@@ -424,7 +478,7 @@
       !placeAt(point),
   );
   let message = $state('바람의 둥지에 도착했어요. 함께 산책해요!');
-  const place = $derived(placeAt(point));
+  const place = $derived(support ? undefined : placeAt(point));
   const cameraX = $derived(cameraOffset(point.x, WORLD_WIDTH, zoom));
   const cameraY = $derived(cameraOffset(point.y, WORLD_HEIGHT, zoom));
   const actionLabel = $derived(
@@ -447,16 +501,39 @@
 
   onMount(() => {
     liveWeather = document.documentElement.dataset.liveWeather === 'true';
+    const clock = window.setInterval(() => {
+      if (document.hidden) return;
+      nowUtc = Date.now();
+      if (!manualSeason)
+        season = seasonAt(nowUtc, regionOf(region?.region)?.lon, regionOf(region?.region)?.lat);
+    }, 30000);
     function weatherResult(event: Event) {
+      if (!region?.weather || !weatherEnabled) return;
       const next = readLocalWeather((event as CustomEvent<unknown>).detail);
       weatherLoading = false;
       weatherError = !next;
       weather = next;
       weatherEnabled = true;
-      if (next) night = !next.isDay;
+      if (next) {
+        previewNight = null;
+        if (!manualSeason) season = seasonAt(nowUtc, next.longitude, next.latitude);
+      }
     }
     window.addEventListener('hobong-weather-data', weatherResult);
     window.dispatchEvent(new CustomEvent('hobong-weather-active', { detail: true }));
+    function regionChanged() {
+      stopWeather();
+      region = readRegion();
+      if (!manualSeason)
+        season = seasonAt(nowUtc, regionOf(region?.region)?.lon, regionOf(region?.region)?.lat);
+      if (region?.weather) requestWeather();
+    }
+    function regionStorage(event: StorageEvent) {
+      if (event.key === REGION_KEY || event.key === null) regionChanged();
+    }
+    window.addEventListener(REGION_EVENT, regionChanged);
+    window.addEventListener('storage', regionStorage);
+    regionChanged();
     arriving = arrival;
     const arrivalTimer = window.setTimeout(() => (arriving = false), 1300);
     document.addEventListener('fullscreenchange', fullscreenChanged);
@@ -509,6 +586,19 @@
       if ((stickId !== null || held.length || air || sceneTouches.size) && orientationChanged())
         return;
       movementLoop.advance(performance.now(), document.hidden, (now) => {
+        if (jumpVelocity || jumpHeight) {
+          const next = stepJump(jumpHeight, jumpVelocity, TICK_SECONDS);
+          jumpHeight = next.height;
+          jumpVelocity = next.velocity;
+        }
+        if (support && !air) return;
+        if (approach) {
+          approachElapsed += TICK_SECONDS;
+          const sample = sampleLanding(approach, approachElapsed);
+          setAirPosition(sample.state);
+          if (sample.done) completeLanding(sample.state);
+          return;
+        }
         if (stickId !== null && !indoors && !flight) {
           const next = stepGround(groundPosition ?? point, stick, inputAngle());
           groundPosition = next.position;
@@ -519,9 +609,9 @@
           return;
         }
         if (air && stickId !== null) {
-          air = stepAir(air, { kind: 'stick', value: stick }, inputAngle(), climbInput.value());
-          const tile = airTile(air);
-          if (tile.x !== point.x || tile.y !== point.y) point = tile;
+          const climb = climbRate(Math.hypot(stick.x, stick.y) > 0.12);
+          setAirPosition(stepAir(air, { kind: 'stick', value: stick }, inputAngle(), climb));
+          checkAutoLanding(climb, now);
           return;
         }
         if (!air) {
@@ -536,11 +626,10 @@
           }
           return;
         }
-        const climb = climbInput.value();
+        const climb = climbRate(held.length > 0);
         if (!held.length && climb === 0 && !air.vx && !air.vy) return;
-        air = stepAir(air, { kind: 'keys', value: held }, inputAngle(), climb);
-        const tile = airTile(air);
-        if (tile.x !== point.x || tile.y !== point.y) point = tile;
+        setAirPosition(stepAir(air, { kind: 'keys', value: held }, inputAngle(), climb));
+        checkAutoLanding(climb, now);
       });
     }, TICK_SECONDS * 1000);
     const residentTimer = window.setInterval(() => {
@@ -577,6 +666,8 @@
     return () => {
       window.dispatchEvent(new CustomEvent('hobong-weather-active', { detail: false }));
       window.removeEventListener('hobong-weather-data', weatherResult);
+      window.removeEventListener(REGION_EVENT, regionChanged);
+      window.removeEventListener('storage', regionStorage);
       window.removeEventListener('storage', sync);
       window.removeEventListener('focus', refreshVisible);
       window.removeEventListener('pageshow', refreshVisible);
@@ -595,6 +686,7 @@
       if (document.fullscreenElement === worldElement)
         void document.exitFullscreen().catch(() => {});
       ambience.dispose();
+      window.clearInterval(clock);
       window.clearInterval(flightTimer);
       window.clearInterval(residentTimer);
       window.clearInterval(timer);
@@ -615,14 +707,55 @@
     drag = null;
     sceneTouches.clear();
     pinch = null;
+    orbiting = false;
     releaseCaptures();
     nextWalkAt = 0;
     movementLoop.reset(performance.now());
     climbInput.clear();
-    if (air) air = { ...air, vx: 0, vy: 0 };
+    altitudeGoal = null;
+    if (air && !approach) air = { ...air, vx: 0, vy: 0 };
+  }
+  function setAirPosition(next: AirState) {
+    if (air) {
+      const dx = next.x - air.x;
+      const dy = next.y - air.y;
+      if (Math.hypot(dx, dy) > 0.001) flightDirection = { x: dx, y: dy };
+    }
+    air = next;
+    const tile = airTile(next);
+    if (tile.x !== point.x || tile.y !== point.y) point = tile;
+  }
+  function climbRate(moving: boolean) {
+    if (!air) return 0;
+    const manual = climbInput.value();
+    if (manual) {
+      altitudeGoal = null;
+      return manual;
+    }
+    if (altitudeGoal !== null) {
+      const difference = altitudeGoal - air.altitude;
+      if (Math.abs(difference) < 0.001) {
+        altitudeGoal = null;
+        return 0;
+      }
+      return Math.max(-1, Math.min(1, difference / (6 * TICK_SECONDS)));
+    }
+    return flightPitchRate(pitchOffset, moving);
+  }
+  function checkAutoLanding(climb: number, now: number) {
+    if (
+      air &&
+      climb < 0 &&
+      air.altitude <= flightFloor(air, !!air.expedition) + 0.01 &&
+      now - lastLandingTry > 500
+    ) {
+      if (!nearbySite && air.altitude > MIN_ALTITUDE + 0.01) return;
+      lastLandingTry = now;
+      finishFlight();
+    }
   }
   function advanceAir(directions: Direction[], dt: number, rise = 0) {
-    if (!air) return;
+    if (!air || approach) return;
     let next = air;
     let remaining = Math.min(0.15, dt);
     const angle = inputAngle();
@@ -631,9 +764,8 @@
       next = airAdvance(next, directions, step, rise, angle);
       remaining -= step;
     }
-    air = next;
-    const tile = airTile(next);
-    if (tile.x !== point.x || tile.y !== point.y) point = tile;
+    setAirPosition(next);
+    checkAutoLanding(rise, performance.now());
   }
   function applyGround(next: Point) {
     groundPosition = next;
@@ -644,6 +776,10 @@
     }
   }
   function continuousWalk(directions: readonly Direction[]) {
+    if (support) {
+      message = '비행으로 다시 출발해요.';
+      return;
+    }
     automatic = false;
     target = null;
     preciseTarget = null;
@@ -696,7 +832,7 @@
     applyGround(next);
   }
   function moveHeld(directions: readonly Direction[]) {
-    if (indoors) return;
+    if (indoors || support) return;
     if (voxel && !flight) {
       continuousWalk(directions);
       return;
@@ -759,27 +895,82 @@
     release('pointer:' + event.pointerId);
   }
 
-  function finishFlight() {
-    if (!flight) return;
-    groundPosition = null;
-    point = air ? airLand(air) : land(flight);
+  function completeLanding(state: AirState) {
+    support = approach?.site ?? null;
+    point = support?.kind === 'mountain' ? state.lastLand : airTile(state);
+    groundPosition = { x: state.x, y: state.y };
+    approach = null;
     air = null;
+    flight = null;
+    pitchOffset = Math.max(-0.46, pitchOffset);
+    clearInput();
+    message = support ? support.name + '에 내려앉았어요.' : '안전한 땅에 내려왔어요.';
+  }
+  function finishFlight() {
+    if (!flight || approach) return;
+    if (air) {
+      const plan = planElevatedLanding(air) ?? planLanding(air, flightDirection);
+      if (!plan) {
+        altitudeGoal = null;
+        message = '안전하게 내릴 곳을 찾지 못했어요. 열린 지면으로 이동해 주세요.';
+        return;
+      }
+      approach = plan;
+      approachElapsed = 0;
+      clearInput();
+      message = '앞으로 활공하면서 천천히 내려가요.';
+      return;
+    }
+    groundPosition = null;
+    point = land(flight);
     flight = null;
     pitchOffset = Math.max(-0.46, pitchOffset);
     clearInput();
     message = '안전한 땅에 내려왔어요.';
   }
+  function jump() {
+    if (indoors || !voxel || flight || menuOpen || bagOpen) return;
+    if (support) {
+      toggleFlight(true);
+      return;
+    }
+    const now = performance.now();
+    if (now - lastJump <= 320) {
+      lastJump = -Infinity;
+      toggleFlight(true);
+      return;
+    }
+    lastJump = now;
+    if (jumpHeight > 0) return;
+    jumpVelocity = 3.8;
+    jumpHeight = 0.001;
+    resting = false;
+  }
   function toggleFlight(free = false) {
     if (indoors) return;
+    if (support) free = true;
     automatic = false;
     target = null;
     resting = false;
-    clearInput();
     if (flight) finishFlight();
     else {
+      clearInput();
+      jumpHeight = 0;
+      jumpVelocity = 0;
+      lastJump = -Infinity;
       flight = takeOff(point, free);
       if (flight) {
-        if (free) air = airStart(point);
+        if (free) {
+          const start = airStart(groundPosition ?? point);
+          air = {
+            ...start,
+            lastLand: point,
+            altitude: support ? support.top + 1.7 : start.altitude,
+            ...(expedition ? { expedition: true } : {}),
+          };
+          support = null;
+          flightDirection = screenVector(['up'], inputAngle());
+        }
         message = free ? '자유 비행을 시작해요. 원할 때 착지해요.' : '이륙! 다섯 칸을 활공해요.';
       }
     }
@@ -787,7 +978,7 @@
   async function activity(action: WorldActivity, line: string) {
     automatic = false;
     target = null;
-    if (flight) return;
+    if (flight || support) return;
     if (
       await commit({
         kind: 'edit',
@@ -797,7 +988,7 @@
       message = line;
   }
   async function collectAdventure(id: string, trace: number[]) {
-    if (flight || indoors || !place) return false;
+    if (support || flight || indoors || !place) return false;
     const location = place.id;
     let found = false;
     const saved = await commit({
@@ -853,6 +1044,10 @@
     }
     automatic = false;
     target = null;
+    if (support) {
+      pet();
+      return;
+    }
     if (flight) {
       finishFlight();
       return;
@@ -930,6 +1125,7 @@
     const dy = event.clientY - drag.y;
     if (Math.hypot(delta, dy) > 5) skipClick = true;
     if (skipClick) {
+      orbiting = true;
       yaw = (((drag.yaw - delta / 110) % 4) + 4) % 4;
       pitchOffset = Math.max(air ? -1.15 : -0.46, Math.min(0.38, drag.pitch + dy / 340));
     }
@@ -947,6 +1143,7 @@
       !skipClick &&
       Math.hypot(event.clientX - drag.x, event.clientY - drag.y) <= 5;
     drag = null;
+    orbiting = false;
     if (touched || tap) skipClick = true;
     if (tap) touchDestination(event);
   }
@@ -1007,6 +1204,11 @@
   function keys(event: KeyboardEvent) {
     if (event.ctrlKey || event.altKey || event.metaKey || event.isComposing) return;
     const key = event.key.toLowerCase();
+    if (event.code === 'Space' && voxel && !indoors && !flight) {
+      event.preventDefault();
+      if (!event.repeat) jump();
+      return;
+    }
     if (key === 'f' || key === 'ㄹ') {
       event.preventDefault();
       if (!event.repeat) toggleFlight(true);
@@ -1102,8 +1304,14 @@
     target = null;
     groundPosition = null;
     point = { ...SPAWN };
+    support = null;
+    expedition = false;
     flight = null;
     air = null;
+    approach = null;
+    jumpHeight = 0;
+    jumpVelocity = 0;
+    lastJump = -Infinity;
     clearInput();
     automatic = false;
     resting = false;
@@ -1127,7 +1335,11 @@
       data-world-x={point.x}
       data-world-y={point.y}
       data-flight={flight !== null}
-      data-altitude={air?.altitude ?? 0}
+      data-landing={approach !== null}
+      data-support={support?.id ?? 'ground'}
+      data-expedition={expedition}
+      data-jump-height={jumpHeight}
+      data-altitude={air?.altitude ?? support?.top ?? 0}
       data-season={season}
       data-voxel={voxel}
       data-indoors={indoors}
@@ -1155,6 +1367,8 @@
           look={adventureLook}
           point={air ?? groundPosition ?? point}
           altitude={air?.altitude ?? 1.7}
+          {jumpHeight}
+          {support}
           {residentPoint}
           residentResting={residentActivity === '강가에서 휴식'}
           residentEngaged={resident && flight === null}
@@ -1164,10 +1378,13 @@
           {season}
           {living}
           {night}
+          {celestial}
+          {weather}
           flying={flight !== null}
           {resting}
           {yaw}
           {pitchOffset}
+          cameraDirect={orbiting}
           {quality}
           onCameraAngle={reportCameraAngle}
           onCameraFrame={reportCameraFrame}
@@ -1242,6 +1459,7 @@
       {#if weather && !indoors}
         <span
           class="weather-veil"
+          class:weather-veil-fallback={voxel}
           data-weather={weatherType}
           style:--cloud={weather.cloud / 100}
           aria-hidden="true"
@@ -1252,8 +1470,24 @@
           {indoors ? '우리 집 안' : (place?.name ?? '바람의 마을')}
         </span>
         <span class="scene-mode">
-          {flight ? '비행 중' : resting ? '휴식 중' : '탐험 중'}
-          {air ? ' · ' + air.altitude.toFixed(1) + 'm' : ''}
+          {support ? support.name + ' 휴식' : flight ? '비행 중' : resting ? '휴식 중' : '탐험 중'}
+          {air
+            ? ' · ' + air.altitude.toFixed(1) + 'm'
+            : support
+              ? ' · ' + support.top.toFixed(1) + 'm'
+              : ''}
+          {#if air && expedition}
+            {@const ridge = MOUNTAIN_SITES.reduce((a, b) =>
+              Math.hypot(a.x - air!.x, a.y - air!.y) <= Math.hypot(b.x - air!.x, b.y - air!.y)
+                ? a
+                : b,
+            )}
+            <small>
+              {ridge.name} · {Math.round(Math.hypot(ridge.x - air.x, ridge.y - air.y))}m · x {ridge.x.toFixed(
+                1,
+              )} / y {ridge.y.toFixed(1)}
+            </small>
+          {/if}
         </span>
       </span>
       {#if !indoors}
@@ -1298,6 +1532,7 @@
       </button>
     </div>
     <div class="weather-panel" aria-label="현지 날씨">
+      {#if region}<small>{regionOf(region.region)?.name} · 플레이 지역</small>{/if}
       {#if weather}
         <button type="button" class="game-chip" onclick={requestWeather}>
           {weatherNames[weatherType]} · {Math.round(weather.temperature)}°C
@@ -1314,13 +1549,17 @@
           {weatherLoading ? '날씨 확인 중…' : weatherError ? '날씨 다시 연결' : '현지 날씨 연결'}
         </button>
         <small>
-          {weatherError ? '위치 권한 또는 연결을 확인해 주세요.' : '동의 시 대략적인 위치로 조회'}
+          {weatherError ? '위치 권한 또는 연결을 확인해 주세요.' : '선택한 지역의 대표 좌표로 조회'}
         </small>
         {#if weatherEnabled}
           <button type="button" class="game-chip" onclick={disableWeather}>연동 끄기</button>
         {/if}
       {:else}
-        <small>월드 날씨 · {night ? '밤' : '맑음'} (오프라인)</small>
+        <small>
+          {previewNight === null ? `실제 시간 · ${skyRegionName} 기준` : '풍경 미리보기'} · {night
+            ? '밤'
+            : '낮'}
+        </small>
       {/if}
     </div>
     <button
@@ -1342,16 +1581,14 @@
       {#if air}
         <AltitudeControls
           altitude={air.altitude}
-          onpress={(event, sign) => {
-            capture(event);
-            climbInput.press('pointer:' + event.pointerId, sign);
+          target={altitudeGoal}
+          landing={approach !== null}
+          onaltitude={(value) => {
+            altitudeGoal = value;
           }}
-          onrelease={(event) => {
-            forgetCapture(event);
-            climbInput.release('pointer:' + event.pointerId);
-          }}
-          onstep={(sign) => advanceAir([], 0.05, sign * 5)}
         />
+      {:else if voxel && !indoors}
+        <button type="button" class="game-action" onclick={jump}>점프</button>
       {/if}
       <button
         type="button"
@@ -1359,10 +1596,24 @@
         disabled={indoors}
         onclick={() => toggleFlight(true)}
       >
-        {flight ? '착지 (F)' : '비행 (F)'}
+        {approach ? '착륙 중' : flight ? '착지 (F)' : '비행 (F)'}
       </button>
+      {#if nearbySite && !approach}<button type="button" class="game-chip" onclick={finishFlight}>
+          {nearbySite.name}에 착지
+        </button>{/if}
+      {#if air && !expedition && !approach}<button
+          type="button"
+          class="game-chip"
+          onclick={() => {
+            expedition = true;
+            if (air) air = { ...air, expedition: true };
+            message = '동쪽과 서쪽 산마루까지 비행할 수 있어요.';
+          }}
+        >
+          산악 탐험
+        </button>{/if}
       <button type="button" class="game-action action-main" onclick={interact}>
-        {flight ? '내려가기' : '교감 (E)'}
+        {approach ? '활공 착륙 중' : flight ? '내려가기' : '교감 (E)'}
       </button>
       {#if voxel && place?.id === 'home' && !flight && !menuOpen}
         <button type="button" class="game-chip" onclick={toggleRoom}>
@@ -1396,6 +1647,8 @@
           게임 계속
         </button>
       </div>
+      <RegionPanel />
+      <CommunityPanel region={region?.region} journey={snapshot.data} />
       <div class="row wrap">
         <button type="button" class="btn" bind:this={fullButton} onclick={toggleFullscreen}>
           {nativeFull ? '브라우저 전체 화면 종료' : '브라우저 전체 화면'}
@@ -1432,10 +1685,26 @@
             type="button"
             class="btn"
             aria-pressed={night}
-            disabled={weather !== null}
-            onclick={() => (night = !night)}
+            onclick={() => (previewNight = !night)}
           >
             {night ? '낮 풍경 보기' : '밤 풍경 보기'}
+          </button>
+          <button
+            type="button"
+            class="btn"
+            aria-pressed={previewNight === null && !manualSeason}
+            onclick={() => {
+              previewNight = null;
+              manualSeason = false;
+              nowUtc = Date.now();
+              season = seasonAt(
+                nowUtc,
+                regionOf(region?.region)?.lon,
+                regionOf(region?.region)?.lat,
+              );
+            }}
+          >
+            실제 시간·계절 연동
           </button>
         </div>
       </div>
@@ -1480,12 +1749,13 @@
         <span class="cap muted">계절 풍경 {scenery?.length ?? 0}/{SCENERY_IDS.length}</span>
       </div>
       <p class="cap muted">
-        {voxel ? '화면 기준 이동' : '지도 기준 이동'} · WASD·방향키 / F 비행·착지 / E 교감 / Q 또는 마우스
-        드래그 회전 · 터치 화면은 좌우로 밀어 회전
+        {voxel ? '화면 기준 이동' : '지도 기준 이동'} · WASD·방향키 / Space 점프(두 번 이륙) / F 비행·착지
+        / E 교감 / Q 또는 마우스 드래그 회전
       </p>
       {#if air}
         <p class="cap muted">
-          고도 2.8m 이상이면 마을 안의 나무 위를 날 수 있어요. 경계 밖으로는 나갈 수 없어요.
+          고도 슬라이더 또는 R/V로 상승·하강해요. 이동하며 카메라를 위로 기울이면 상승, 아래로
+          기울이면 하강해요. 낮게 내려오면 안전한 곳에 자동 착륙해요.
         </p>
       {/if}
       <label class="row travel-select">
@@ -1516,6 +1786,7 @@
             clearInput();
             renderedAngle = cameraAngle(0);
             renderedCamera = null;
+            if (support || expedition) home();
             voxel = !voxel;
             groundPosition = null;
             preciseTarget = null;
@@ -1577,7 +1848,7 @@
         </button>
         <label class="row">
           계절
-          <select class="input" bind:value={season}>
+          <select class="input" bind:value={season} onchange={() => (manualSeason = true)}>
             {#each SEASONS as item (item)}
               <option value={item}>{seasonNames[item]}</option>
             {/each}
@@ -1769,6 +2040,9 @@
     inset: 0;
     pointer-events: none;
     background: rgb(90 100 120 / calc(var(--cloud) * 0.22));
+  }
+  .world-map:has(:global(canvas[data-renderer='webgl'])) .weather-veil-fallback {
+    display: none;
   }
   .weather-veil[data-weather='fog'] {
     background: #d6dce67a;

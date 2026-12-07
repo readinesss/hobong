@@ -1,0 +1,28 @@
+name: Sample public Korea elevation patches
+on:
+  workflow_dispatch:
+  push:
+    branches: [chatgpt/korea-dem-pipeline-20261207]
+    paths: [scripts/sample-korea-dem.py, .github/workflows/korea-dem-sample.yml]
+permissions:
+  contents: read
+jobs:
+  public-dem:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Install raster reader
+        run: python -m pip install 'rasterio>=1.4,<2' 'numpy>=2,<3'
+      - name: Sample public representative centers
+        run: python scripts/sample-korea-dem.py /tmp/korea-dem.json
+      - uses: actions/upload-artifact@v7
+        with:
+          name: korea-public-dem
+          path: /tmp/korea-dem.json
+          if-no-files-found: error

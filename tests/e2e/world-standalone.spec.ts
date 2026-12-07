@@ -268,6 +268,8 @@ test('온라인 날씨는 명시적 요청 뒤에만 지역 좌표를 보내고 
   page,
   context,
 }) => {
+  // Two consent cycles, real WebGL initialization and routed weather requests.
+  test.setTimeout(60_000);
   const html = readFileSync(join(ROOT, 'dist', 'world-online.html'));
   const server = createServer((_request, response) => {
     response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
@@ -293,15 +295,53 @@ test('온라인 날씨는 명시적 요청 뒤에만 지역 좌표를 보내고 
     await expect(connect).toBeVisible();
     expect(requests).toEqual([]);
     await connect.click();
+    const panel = page.getByRole('region', { name: '플레이 지역 및 위치정보 설정' });
+    await expect(panel).toBeVisible();
+    expect(requests).toEqual([]);
+    await panel.getByLabel('플레이 지역', { exact: true }).selectOption('jeju');
+    await panel.getByRole('checkbox', { name: '실시간 날씨 연동 (선택)' }).check();
+    await panel.getByRole('button', { name: '선택한 지역으로 플레이' }).click();
+    await page.getByRole('button', { name: '게임 계속' }).click();
     await expect(page.getByRole('button', { name: '눈 · -2°C' })).toBeVisible();
-    await expect(page.locator('.weather-veil')).toHaveAttribute('data-weather', 'snow');
+    const canvas = page.getByRole('button', { name: /^탐험 지도/ }).locator('canvas');
+    await expect(canvas).toHaveAttribute('data-renderer', /^(webgl|canvas)$/);
+    const veil = page.locator('.weather-veil');
+    await expect(veil).toHaveAttribute('data-weather', 'snow');
+    const webgl = (await canvas.getAttribute('data-renderer')) === 'webgl';
+    if (webgl) {
+      await expect
+        .poll(async () => Number(await canvas.getAttribute('data-precipitation')))
+        .toBeGreaterThan(0);
+      await expect(veil).toBeHidden();
+    } else {
+      await expect(veil).toBeVisible();
+    }
     expect(requests).toHaveLength(1);
     const query = new globalThis.URL(requests[0]!).searchParams;
-    expect(query.get('latitude')).toBe('37.1');
-    expect(query.get('longitude')).toBe('127.1');
+    expect(query.get('latitude')).toBe('33.50');
+    expect(query.get('longitude')).toBe('126.53');
+    expect(query.get('current')).toContain('wind_direction_10m');
     await page.getByRole('button', { name: '연동 끄기' }).click();
     await expect(connect).toBeVisible();
-    await expect(page.locator('.weather-veil')).toHaveCount(0);
+    await expect(veil).toHaveCount(0);
+    if (webgl) await expect(canvas).toHaveAttribute('data-precipitation', '0');
+    await connect.click();
+    await panel.getByRole('button', { name: '위치 사용 허용' }).click();
+    await expect(panel.getByRole('button', { name: '추천 지역 적용' })).toBeVisible();
+    expect(requests).toHaveLength(1);
+    await panel.getByRole('checkbox', { name: '실시간 날씨 연동 (선택)' }).check();
+    await panel.getByRole('button', { name: '추천 지역 적용' }).click();
+    await page.getByRole('button', { name: '게임 계속' }).click();
+    await expect(page.getByRole('button', { name: '눈 · -2°C' })).toBeVisible();
+    expect(requests).toHaveLength(2);
+    const recommended = new globalThis.URL(requests[1]!).searchParams;
+    expect(recommended.get('latitude')).toBe('37.27');
+    expect(recommended.get('longitude')).toBe('127.01');
+    expect(
+      await page.evaluate(() => JSON.parse(localStorage.getItem('hobong.world.region.v1')!)),
+    ).toEqual({ version: 1, region: 'gyeonggi', mode: 'device', weather: true });
+    await page.getByRole('button', { name: '연동 끄기' }).click();
+    await expect(connect).toBeVisible();
   } finally {
     await page.close();
     await new Promise<void>((resolve) => server.close(() => resolve()));

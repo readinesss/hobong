@@ -1,5 +1,6 @@
 <script lang="ts">
   import './app.css';
+  import RegionPanel from './world/geo/RegionPanel.svelte';
   import { onMount, tick, untrack } from 'svelte';
   import { freshAchievements } from './lib/achievements.ts';
   import { anim } from './lib/app/anim.svelte.ts';
@@ -509,6 +510,7 @@
       {/if}
       {#if nav.tab === 'home'}
         <Home />
+        <RegionPanel firstOnly />
       {:else if nav.tab === 'leave'}
         <Leave />
       {:else if nav.tab === 'badges'}

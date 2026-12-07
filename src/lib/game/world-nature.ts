@@ -1,3 +1,4 @@
+import { matureTree, TREE_SCALE } from '../../world/core/landing-sites.ts';
 import { PLACES, WORLD_MAP, WORLD_WIDTH, WORLD_HEIGHT } from './world.ts';
 import type { Season } from './world-life.ts';
 import { colorOf, type Mesh } from './world-mesh.ts';
@@ -202,6 +203,7 @@ export function natureChunkMesh(
         }
       }
       if (tile !== '#' || (y === 0 && (x === 1 || x === 2))) continue;
+      const treeStart = out.length;
       const h = 0.68 + seed * 0.045;
       const cx = x + 0.5;
       const cy = y + 0.5;
@@ -270,6 +272,13 @@ export function natureChunkMesh(
             lean,
             true,
           );
+        }
+      }
+      if (matureTree(x, y)) {
+        for (let i = treeStart; i < out.length; i += 6) {
+          out[i] = cx + (out[i]! - cx) * 1.25;
+          out[i + 1] = cy + (out[i + 1]! - cy) * 1.25;
+          out[i + 2] = out[i + 2]! * TREE_SCALE;
         }
       }
     }

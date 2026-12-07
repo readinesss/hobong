@@ -1,13 +1,48 @@
-// Fixed, world-space orthographic sunlight. Both passes use identical coordinates.
+// Shared world-space orthographic sunlight. Both passes use identical quantized basis.
 export const LIGHT_CLIP = `
+uniform vec3 uLightRight;
+uniform vec3 uLightUp;
+uniform vec3 uLightSun;
 vec3 lightClip(vec3 world) {
   vec3 p = world - vec3(32.0,20.0,0.0);
-  return vec3(dot(vec3(0.624695,0.780869,0.0),p)/47.0,
-    dot(vec3(0.666,-0.533,0.512),p)/39.0,
-    -dot(vec3(-0.403,0.323,0.857),p)/52.0);
+  return vec3(dot(uLightRight,p)/47.0,dot(uLightUp,p)/39.0,-dot(uLightSun,p)/52.0);
 }
 `;
 
+type V3 = [number, number, number];
+export interface SunBasis {
+  key: string;
+  right: V3;
+  up: V3;
+  sun: V3;
+}
+export function sunBasis(direction?: V3): SunBasis {
+  if (!direction || !direction.every(Number.isFinite)) {
+    return {
+      key: 'manual',
+      right: [0.624695, 0.780869, 0],
+      up: [0.666, -0.533, 0.512],
+      sun: [-0.403, 0.323, 0.857],
+    };
+  }
+  const step = Math.PI / 36;
+  const az = Math.round(Math.atan2(direction[1], direction[0]) / step);
+  const el = Math.max(
+    1,
+    Math.min(
+      18,
+      Math.round(Math.atan2(direction[2], Math.hypot(direction[0], direction[1])) / step),
+    ),
+  );
+  const a = az * step,
+    h = el * step;
+  return {
+    key: az + ':' + el,
+    right: [Math.sin(a), -Math.cos(a), 0],
+    up: [-Math.cos(a) * Math.sin(h), -Math.sin(a) * Math.sin(h), Math.cos(h)],
+    sun: [Math.cos(a) * Math.cos(h), Math.sin(a) * Math.cos(h), Math.sin(h)],
+  };
+}
 const SIZE = 1024;
 const VERTEX = `
 attribute vec3 aPosition;
@@ -26,7 +61,11 @@ void main() {
 
 interface StaticShadowMap {
   texture: WebGLTexture;
-  render(batches: readonly [WebGLBuffer, number][], mainAttributes: readonly number[]): void;
+  render(
+    batches: readonly [WebGLBuffer, number][],
+    mainAttributes: readonly number[],
+    basis: SunBasis,
+  ): void;
   dispose(): void;
 }
 
@@ -64,6 +103,9 @@ export function createStaticShadowMap(gl: WebGLRenderingContext): StaticShadowMa
     gl.linkProgram(program);
     if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error('shadow link');
     const position = gl.getAttribLocation(program, 'aPosition');
+    const right = gl.getUniformLocation(program, 'uLightRight');
+    const up = gl.getUniformLocation(program, 'uLightUp');
+    const sun = gl.getUniformLocation(program, 'uLightSun');
     if (position < 0) throw new Error('shadow attribute');
     gl.bindTexture(gl.TEXTURE_2D, texture);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, SIZE, SIZE, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
@@ -80,12 +122,15 @@ export function createStaticShadowMap(gl: WebGLRenderingContext): StaticShadowMa
       throw new Error('shadow framebuffer');
     return {
       texture,
-      render(batches, mainAttributes) {
+      render(batches, mainAttributes, basis) {
         gl.activeTexture(gl.TEXTURE0);
         gl.bindTexture(gl.TEXTURE_2D, null);
         gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer);
         gl.viewport(0, 0, SIZE, SIZE);
         gl.useProgram(program);
+        gl.uniform3fv(right, basis.right);
+        gl.uniform3fv(up, basis.up);
+        gl.uniform3fv(sun, basis.sun);
         const dither = gl.isEnabled(gl.DITHER);
         gl.disable(gl.DITHER);
         gl.clearColor(1, 0, 0, 1);

@@ -26,6 +26,8 @@ test('호봉월드 이동·엽서·재입장과 인사 데이터 분리', async 
   await expect(map).toHaveAttribute('data-world-y', '2');
   await dialog.getByRole('button', { name: '여행 엽서 남기기' }).click();
   await expect(dialog.getByText('엽서 2/7', { exact: true })).toBeVisible();
+  if (await dialog.getByRole('button', { name: '낮 풍경 보기' }).isVisible())
+    await dialog.getByRole('button', { name: '낮 풍경 보기' }).click();
   await dialog.getByRole('button', { name: '밤 풍경 보기' }).click();
   await expect(dialog.getByRole('button', { name: '낮 풍경 보기' })).toBeVisible();
   await dialog.getByRole('button', { name: '닫기', exact: true }).click();
@@ -189,6 +191,8 @@ test('확장된 세계에서 목적지 길 안내와 수동 조작이 함께 작
   await map.press('f');
   await expect(map).toHaveAttribute('data-flight', 'true');
   await map.press('f');
+  await expect(map).toHaveAttribute('data-landing', 'true');
+  await tick(page, 3000);
   await expect(map).toHaveAttribute('data-flight', 'false');
 });
 
@@ -214,6 +218,8 @@ test('3D 그래픽과 연속 비행 조작은 화면 전환 후에도 정상 동
   await tick(page, 600);
   await page.keyboard.up('r');
   await map.press('f');
+  await expect(map).toHaveAttribute('data-landing', 'true');
+  await tick(page, 3000);
   await expect(map).toHaveAttribute('data-flight', 'false');
   await menu(page);
   await page.getByRole('button', { name: '둥지로 돌아가기' }).click();
@@ -224,8 +230,8 @@ test('3D 그래픽과 연속 비행 조작은 화면 전환 후에도 정상 동
 });
 
 test('높은 비행 고도에서 구름층을 지나 안전하게 착지한다', async ({ page }) => {
-  // Headless software WebGL renders many real frames during eight seconds of virtual input.
-  test.setTimeout(90_000);
+  // Headless software WebGL renders many real frames during climb and glide landing.
+  test.setTimeout(240_000);
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await openApp(page, { seed: fixture('backup-v7.json'), hash: 'world' });
   const map = page.getByRole('button', { name: /^탐험 지도/ });
@@ -236,9 +242,9 @@ test('높은 비행 고도에서 구름층을 지나 안전하게 착지한다',
   await map.press('f');
   await expect(map).toHaveAttribute('data-flight', 'true');
   await page.keyboard.down('r');
-  await tick(page, 8000);
+  await tick(page, 14000);
   await page.keyboard.up('r');
-  await expect(map).toHaveAttribute('data-altitude', '40');
+  await expect(map).toHaveAttribute('data-altitude', '80');
   if (webgl) {
     await tick(page, 120);
     await expect(canvas).toHaveAttribute('data-atmosphere', 'clouds');
@@ -253,6 +259,8 @@ test('높은 비행 고도에서 구름층을 지나 안전하게 착지한다',
     expect(ok).toBe(true);
   }
   await map.press('f');
+  await expect(map).toHaveAttribute('data-landing', 'true');
+  await tick(page, 15000);
   await expect(map).toHaveAttribute('data-flight', 'false');
   await expect(map).toHaveAttribute('data-altitude', '0');
 });
@@ -268,6 +276,11 @@ test('높은 그래픽 품질의 WebGL 장면은 회전과 낮밤 전환을 유�
   await menu(page);
   await page.getByLabel('그래픽 품질').selectOption('high');
   await expect(canvas).toHaveAttribute('data-quality', 'high');
+  await expect(canvas).toHaveAttribute('data-vertex-layout', /^(vao|legacy)$/);
+  if (await page.getByRole('button', { name: '밤 풍경 보기' }).isVisible())
+    await page.getByRole('button', { name: '밤 풍경 보기' }).click();
+  await page.getByRole('button', { name: '낮 풍경 보기' }).click();
+  await tick(page, 160);
   await expect(canvas).toHaveAttribute('data-sky-mode', 'world');
   await expect(canvas).toHaveAttribute('data-static-shadows', /^(active|unavailable)$/);
   if (page.context().browser()?.browserType().name() === 'chromium') {
@@ -275,6 +288,7 @@ test('높은 그래픽 품질의 WebGL 장면은 회전과 낮밤 전환을 유�
   }
   await page.getByRole('button', { name: '카메라 회전', exact: true }).click();
   await page.getByRole('button', { name: '밤 풍경 보기' }).click();
+  await tick(page, 160);
   await expect(canvas).toHaveAttribute('data-renderer', 'webgl');
   await expect(canvas).toHaveClass(/night/);
   await expect(canvas).toHaveAttribute('data-static-shadows', 'off');
@@ -593,6 +607,11 @@ test('두 탭의 월드 기록이 함께 남고 미리보기 뒤 바뀐 여정�
     await holdClock(tab);
     await menu(tab);
     await expect(tab.getByLabel('집 꾸미기')).toBeEnabled();
+    await tab.getByLabel('계절').selectOption('spring');
+    await expect(tab.getByRole('button', { name: /^탐험 지도/ })).toHaveAttribute(
+      'data-season',
+      'spring',
+    );
   }
   await page.getByText('여정 파일 옮기기', { exact: true }).click();
   await page.getByLabel('여정 파일 불러오기').setInputFiles({

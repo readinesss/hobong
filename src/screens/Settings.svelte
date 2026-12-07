@@ -1,4 +1,5 @@
 <script lang="ts">
+  import RegionPanel from '../world/geo/RegionPanel.svelte';
   import { emitCue } from '../lib/fx/cues.ts';
   import { prefs } from '../lib/app/prefs.svelte.ts';
   import { cite } from '../lib/app/cite.ts';
@@ -91,6 +92,7 @@
     heading.scrollIntoView({ block: 'start' });
   }
   let tutorialOpen = $state(false);
+  let regionOpen = $state(false);
   let editing = $state(false);
   /** 내 정보 고치기를 연 때의 app.dataGeneration(그 사이 다른 탭의 값을 따라갔으면 폼의 옛 값으로 덮지 않는다) */
   let editBase = 0;
@@ -774,6 +776,15 @@
       </Win>
 
       <Win title="화면" icon="icon-sun" id="set-display">
+        <button
+          type="button"
+          class="btn"
+          aria-expanded={regionOpen}
+          onclick={() => (regionOpen = !regionOpen)}
+        >
+          {regionOpen ? '플레이 지역 설정 접기' : '플레이 지역 및 위치정보 설정'}
+        </button>
+        {#if regionOpen}<RegionPanel />{/if}
         <button type="button" class="btn" onclick={() => (tutorialOpen = true)}>
           사용 안내 다시 보기
         </button>

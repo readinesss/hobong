@@ -4,6 +4,10 @@ export interface LocalWeather {
   cloud: number;
   isDay: boolean;
   updated: number;
+  latitude?: number;
+  longitude?: number;
+  windSpeed?: number;
+  windDirection?: number;
 }
 
 export function readLocalWeather(value: unknown): LocalWeather | null {
@@ -34,6 +38,26 @@ export function readLocalWeather(value: unknown): LocalWeather | null {
     cloud: v.cloud,
     isDay: v.isDay,
     updated: v.updated,
+    ...(typeof v.latitude === 'number' && Number.isFinite(v.latitude) && Math.abs(v.latitude) <= 90
+      ? { latitude: Math.round(v.latitude * 10) / 10 }
+      : {}),
+    ...(typeof v.longitude === 'number' &&
+    Number.isFinite(v.longitude) &&
+    Math.abs(v.longitude) <= 180
+      ? { longitude: Math.round(v.longitude * 10) / 10 }
+      : {}),
+    ...(typeof v.windSpeed === 'number' &&
+    Number.isFinite(v.windSpeed) &&
+    v.windSpeed >= 0 &&
+    v.windSpeed <= 300
+      ? { windSpeed: v.windSpeed }
+      : {}),
+    ...(typeof v.windDirection === 'number' &&
+    Number.isFinite(v.windDirection) &&
+    v.windDirection >= 0 &&
+    v.windDirection <= 360
+      ? { windDirection: v.windDirection }
+      : {}),
   };
 }
 

@@ -1,5 +1,8 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, untrack } from 'svelte';
+  import type { CelestialSky } from '../../world/render/celestial.ts';
+  import type { LocalWeather } from '../../world/render/weather.ts';
+  import type { LandingSite } from '../../world/core/landing-sites.ts';
   import { WorldTrails } from '../../world/render/trails.ts';
   import {
     angleStep,
@@ -21,6 +24,7 @@
     type QualityMode,
     type QualityTier,
   } from '../../world/render/quality.ts';
+  import { residentPoseDue, residentPoseInterval } from '../../world/render/animation-budget.ts';
   import { env } from '../../lib/fx/core.ts';
   import { PLAIN_PAINT } from '../../lib/character/regions.ts';
   import type { Look } from '../../lib/character/look.ts';
@@ -63,12 +67,17 @@
     season: Season;
     living: WorldLife | null;
     night: boolean;
+    celestial?: CelestialSky | null;
+    weather?: LocalWeather | null;
     flying: boolean;
     resting: boolean;
     yaw: number;
     pitchOffset?: number;
+    cameraDirect?: boolean;
     zoom: number;
     altitude: number;
+    jumpHeight?: number;
+    support?: LandingSite | null;
     residentPoint: Point;
     residentResting?: boolean;
     residentEngaged?: boolean;
@@ -85,12 +94,17 @@
     season,
     living,
     night,
+    celestial = null,
+    weather = null,
     flying,
     resting,
     yaw,
     pitchOffset = 0,
+    cameraDirect = false,
     zoom,
     altitude,
+    jumpHeight = 0,
+    support = null,
     residentPoint,
     residentResting = false,
     residentEngaged = false,
@@ -174,6 +188,9 @@
   let residentClip: Clip = 'idle';
   let residentPrevious: Clip = 'idle';
   let residentClipStarted = 0;
+  let lastResidentPose = -Infinity;
+  let uploadedResidentRig: BirdRig | null = null;
+  let uploadedResidentEngine: WorldRenderer | null = null;
   let arrivalPlayed = false;
 
   onMount(() => {
@@ -270,11 +287,12 @@
     const moved = Math.hypot(dx, dy) > 0.005;
     previousGoal = goal;
     const wanted = indoors ? Math.PI / 4 : cameraAngle(yaw);
+    const directCamera = cameraDirect && !inRoom;
     const reportAngle = onCameraAngle;
     const reportFrame = onCameraFrame;
     if (moved) facing = Math.atan2(dx, dy);
     const ground = surfaceHeight(WORLD_MAP[Math.round(goal.y)]?.[Math.round(goal.x)], inRoom);
-    const targetHeight = flying ? altitude : ground + 0.02;
+    const targetHeight = flying ? altitude : (support?.top ?? ground) + 0.02 + jumpHeight;
     const portrait = surfaceSize.height > surfaceSize.width;
     const aerial = flightView(targetHeight);
     const distance = inRoom
@@ -292,6 +310,8 @@
           ),
         );
     const dark = night;
+    const skyState = celestial;
+    const weatherState = weather;
     const inFlight = flying;
     const overview = !inRoom && !flying && zoom === 1;
     // Commit a single frame even when the camera controls scroll the canvas offscreen.
@@ -332,12 +352,8 @@
         blending;
       // Altitude changes arrive at simulation cadence. Coalesce redraws even in
       // reduced-motion mode; the final state is still drawn on the next frame.
-      const frameInterval = reduced ? 80 : active ? 32 : 80;
-      if (
-        (!reduced || (inFlight && targetHeight !== height)) &&
-        inView &&
-        now - lastRender < frameInterval
-      ) {
+      const frameInterval = reduced ? (inFlight ? 200 : 80) : active ? 32 : 80;
+      if (inView && lastRender > 0 && now - lastRender < frameInterval) {
         frame = requestAnimationFrame(draw);
         return;
       }
@@ -371,12 +387,15 @@
       const lift = (targetHeight - height) * t;
       height += lift;
       // The simulation target may be on another tile while the visible bird is still moving.
-      const visualGround = surfaceHeight(WORLD_MAP[Math.round(y)]?.[Math.round(x)], inRoom);
+      const visualGround =
+        support && Math.hypot(x - support.x, y - support.y) < 0.4
+          ? support.top
+          : surfaceHeight(WORLD_MAP[Math.round(y)]?.[Math.round(x)], inRoom);
       const clearance = height - visualGround;
       const forward = inFlight && !reduced ? forwardFlightWeight(travel, lift, dt) : 0;
       forwardFlight += (forward - forwardFlight) * t;
-      cameraYaw = angleStep(cameraYaw, wanted, t);
-      cameraPitch += (pitch - cameraPitch) * t;
+      cameraYaw = directCamera ? wanted : angleStep(cameraYaw, wanted, t);
+      cameraPitch += (pitch - cameraPitch) * (directCamera ? 1 : t);
       const oldHeading = heading;
       heading = angleStep(heading, facing, t);
       const turn = Math.atan2(Math.sin(heading - oldHeading), Math.cos(heading - oldHeading));
@@ -396,13 +415,15 @@
         ? height < targetHeight - 0.35
           ? 'takeoff'
           : 'fly'
-        : clearance > 0.15
-          ? 'land'
-          : isResting
-            ? 'rest'
-            : moving
-              ? 'walk'
-              : 'idle';
+        : jumpHeight > 0.02 && height < targetHeight - 0.02
+          ? 'takeoff'
+          : clearance > 0.15
+            ? 'land'
+            : isResting
+              ? 'rest'
+              : moving
+                ? 'walk'
+                : 'idle';
       if (clip !== desired) {
         previousClip = clip;
         clip = desired;
@@ -515,7 +536,8 @@
             residentHeading = angleStep(residentHeading, Math.atan2(px, py), reduced ? 1 : t);
         }
         const npcDesired: Clip = movingNPC ? 'walk' : npcResting && !npcEngaged ? 'rest' : 'idle';
-        if (residentClip !== npcDesired) {
+        const changedClip = residentClip !== npcDesired;
+        if (changedClip) {
           residentPrevious = residentClip;
           residentClip = npcDesired;
           residentClipStarted = now;
@@ -527,22 +549,41 @@
         residentUnsettled =
           Math.hypot(npcGoal.x - residentDisplayed.x, npcGoal.y - residentDisplayed.y) > 0.015 ||
           Math.abs(floor + 0.02 - residentHeight) > 0.01;
-        engine.resident(
-          skinBird(npcRig, {
-            clip: residentClip,
-            previous: residentPrevious,
-            blend: reduced ? 1 : Math.min(1, (now - residentClipStarted) / 220),
-            time,
-            blinkWeight: reduced ? 0 : blinkWeight(time + 1.7),
-            stridePhase: residentStride,
-          }),
+        const horizontal = cameraDistance * Math.cos(cameraPitch);
+        const eyeDistance = Math.hypot(
+          focus.x + horizontal * Math.sin(cameraYaw) - residentDisplayed.x - 0.5,
+          focus.y + horizontal * Math.cos(cameraYaw) - residentDisplayed.y - 0.5,
+          focus.z + cameraDistance * Math.sin(cameraPitch) - residentHeight,
         );
+        const interval = residentPoseInterval(eyeDistance, npcEngaged, renderTier);
+        const force =
+          reduced ||
+          changedClip ||
+          uploadedResidentRig !== npcRig ||
+          uploadedResidentEngine !== engine;
+        if (residentPoseDue(now, lastResidentPose, interval, force)) {
+          engine.resident(
+            skinBird(npcRig, {
+              clip: residentClip,
+              previous: residentPrevious,
+              blend: reduced ? 1 : Math.min(1, (now - residentClipStarted) / 220),
+              time,
+              blinkWeight: reduced ? 0 : blinkWeight(time + 1.7),
+              stridePhase: residentStride,
+            }),
+          );
+          lastResidentPose = now;
+          uploadedResidentRig = npcRig;
+          uploadedResidentEngine = engine;
+        }
         npc = {
           x: residentDisplayed.x + 0.5,
           y: residentDisplayed.y + 0.5,
           z: residentHeight,
           heading: residentHeading,
         };
+      } else {
+        lastResidentPose = -Infinity;
       }
       if (reduced || inRoom) {
         trails.clear();
@@ -566,6 +607,8 @@
         npc,
         renderTier === 'high' ? 2 : renderTier === 'low' ? 0 : 1,
         !inRoom,
+        skyState,
+        weatherState,
       );
       reportAngle?.(cameraYaw);
       reportFrame?.({ ...focus, distance: cameraDistance }, surfaceSize.width / surfaceSize.height);
@@ -588,7 +631,10 @@
       )
         frame = requestAnimationFrame(draw);
     }
-    draw(performance.now());
+    // Do not subscribe the render effect to state read indirectly by frame callbacks.
+    // Continuous motion is presented on the browser's frame boundary, not in physics updates.
+    if (reduced && !inFlight) untrack(() => draw(performance.now()));
+    else frame = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(frame);
   });
 </script>
