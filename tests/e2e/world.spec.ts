@@ -280,6 +280,7 @@ test('높은 그래픽 품질의 WebGL 장면은 회전과 낮밤 전환을 유�
   if (await page.getByRole('button', { name: '밤 풍경 보기' }).isVisible())
     await page.getByRole('button', { name: '밤 풍경 보기' }).click();
   await page.getByRole('button', { name: '낮 풍경 보기' }).click();
+  await tick(page, 160);
   await expect(canvas).toHaveAttribute('data-sky-mode', 'world');
   await expect(canvas).toHaveAttribute('data-static-shadows', /^(active|unavailable)$/);
   if (page.context().browser()?.browserType().name() === 'chromium') {
@@ -287,6 +288,7 @@ test('높은 그래픽 품질의 WebGL 장면은 회전과 낮밤 전환을 유�
   }
   await page.getByRole('button', { name: '카메라 회전', exact: true }).click();
   await page.getByRole('button', { name: '밤 풍경 보기' }).click();
+  await tick(page, 160);
   await expect(canvas).toHaveAttribute('data-renderer', 'webgl');
   await expect(canvas).toHaveClass(/night/);
   await expect(canvas).toHaveAttribute('data-static-shadows', 'off');

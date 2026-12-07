@@ -1456,9 +1456,10 @@
           </span>
         {/key}
       {/if}
-      {#if weather && !indoors && !voxel}
+      {#if weather && !indoors}
         <span
           class="weather-veil"
+          class:weather-veil-fallback={voxel}
           data-weather={weatherType}
           style:--cloud={weather.cloud / 100}
           aria-hidden="true"
@@ -2039,6 +2040,9 @@
     inset: 0;
     pointer-events: none;
     background: rgb(90 100 120 / calc(var(--cloud) * 0.22));
+  }
+  .world-map:has(:global(canvas[data-renderer='webgl'])) .weather-veil-fallback {
+    display: none;
   }
   .weather-veil[data-weather='fog'] {
     background: #d6dce67a;
