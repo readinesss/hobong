@@ -1404,12 +1404,7 @@
       <button type="button" class="game-chip" aria-expanded={menuOpen} onclick={toggleMenu}>
         {menuOpen ? '닫기 메뉴' : '메뉴 ☰'}
       </button>
-      <button
-        type="button"
-        class="game-chip"
-        aria-expanded={bagOpen}
-        onclick={toggleBag}
-      >
+      <button type="button" class="game-chip" aria-expanded={bagOpen} onclick={toggleBag}>
         🎒 가방 {inventory.owned.length}
       </button>
     </div>
@@ -1594,8 +1589,8 @@
         <span class="cap muted">계절 풍경 {scenery?.length ?? 0}/{SCENERY_IDS.length}</span>
       </div>
       <p class="cap muted">
-        {voxel ? '화면 기준 이동' : '지도 기준 이동'} · WASD·방향키 / Space 점프(두 번 이륙) / F
-        비행·착지 / E 교감 / Q 또는 마우스 드래그 회전
+        {voxel ? '화면 기준 이동' : '지도 기준 이동'} · WASD·방향키 / Space 점프(두 번 이륙) / F 비행·착지
+        / E 교감 / Q 또는 마우스 드래그 회전
       </p>
       {#if air}
         <p class="cap muted">

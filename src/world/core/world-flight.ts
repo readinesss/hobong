@@ -141,7 +141,7 @@ export function planLanding(air: AirState, direction: Point): LandingPlan | null
   if (![air.x, air.y, air.altitude, direction.x, direction.y].every(Number.isFinite)) return null;
   const speed = Math.hypot(air.vx ?? 0, air.vy ?? 0);
   const course = speed > 0.2 ? Math.atan2(air.vy!, air.vx!) : Math.atan2(direction.y, direction.x);
-  const reach = Math.min(13, Math.max(0.8, air.altitude * 0.35 + speed * 0.45));
+  const reach = Math.min(13, Math.max(2, air.altitude * 0.35 + speed * 0.45));
   const candidates: Point[] = [];
   for (const turn of [0, 0.4, -0.4, 0.8, -0.8, 1.57, -1.57, Math.PI]) {
     for (const distance of [reach, reach * 0.65, reach * 0.35, 0.6]) {
