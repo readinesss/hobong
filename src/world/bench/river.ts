@@ -5,7 +5,14 @@ import { emptyWorldLife } from '../../lib/game/world-life.ts';
 import { natureLod } from '../../lib/game/world-nature-lod.ts';
 import { worldSceneTerrain } from '../../lib/game/world-terrain.ts';
 import { createWorldRenderer } from '../../lib/game/world-webgl.ts';
-import { benchAltitude, benchPreset, cpuStats, frameStats, meshCounts, riverCamera } from './stats.ts';
+import {
+  benchAltitude,
+  benchPreset,
+  cpuStats,
+  frameStats,
+  meshCounts,
+  riverCamera,
+} from './stats.ts';
 import { createAdaptiveQuality, renderSize, type QualityTier } from '../render/quality.ts';
 
 /** Explicit opt-in benchmark. No personal data, saves, network or active-game state. */
