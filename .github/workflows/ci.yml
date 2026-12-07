@@ -1,127 +1,56 @@
-# 푸시와 PR마다: 린트 → 타입 → 단위 테스트 → 단일 HTML 빌드 → 브라우저 검증.
-# 빌드 산출물(hobong.html 한 파일)은 실행 결과의 Artifacts에서 내려받을 수 있다.
-name: CI
-
+name: Firefox crash differential diagnostic
 on:
   push:
-    branches: ['**']
-  pull_request:
-  workflow_dispatch:
-
+    branches: ['chatgpt/firefox-crash-diagnostic-20261207']
 permissions:
   contents: read
-
-concurrency:
-  group: ci-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
-
 jobs:
-  verify:
-    name: 린트 · 타입 · 단위 테스트 · 빌드
+  compare:
+    name: Firefox ${{ matrix.label }} isolated crash reproduction
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v7
-
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: .nvmrc
-          cache: npm
-
-      - name: 의존성 설치
-        run: npm ci
-
-      - name: 린트
-        run: npm run lint
-
-      - name: 포맷 검사
-        run: npm run format:check
-
-      - name: 타입 검사
-        run: npm run check
-
-      - name: 단위 테스트 (계산 · 규정 데이터 · 저장 · 캐릭터)
-        run: npm test
-
-      - name: 규정 데이터 점검
-        run: node scripts/rules-check.mjs --summary
-
-      - name: 단일 HTML 빌드 (외부 참조 검사 + CSP 주입)
-        run: npm run build
-
-      # 통과 조건은 측정 완료뿐이며 FPS나 p95를 CI 성능 합격선으로 쓰지 않는다.
-      - name: 월드 성능 측정 smoke
-        run: |
-          npx playwright install --with-deps chromium
-          npm run world:bench -- --smoke
-
-      - name: 산출물 요약
-        run: |
-          {
-            echo "### 단일 HTML"
-            echo ""
-            echo "| 파일 | 크기 | SHA-256 |"
-            echo "| --- | --- | --- |"
-            echo "| \`hobong.html\` | $(du -h dist/hobong.html | cut -f1) | \`$(sha256sum dist/hobong.html | cut -d' ' -f1)\` |"
-          } >> "$GITHUB_STEP_SUMMARY"
-
-      - name: 단일 HTML 올리기
-        uses: actions/upload-artifact@v7
-        with:
-          name: hobong-html
-          path: |
-            dist/hobong.html
-            dist/hobong-world.html
-            dist/index-online.html
-            dist/world-online.html
-          if-no-files-found: error
-
-  e2e:
-    name: 브라우저 검증 (${{ matrix.browser }} ${{ matrix.shard }})
-    needs: verify
-    runs-on: ubuntu-latest
-    # Mobile WebKit can exceed 20 minutes before its final world scenarios finish.
-    timeout-minutes: 30
     strategy:
       fail-fast: false
-      # 모든 테스트를 두 샤드로 분리하고 Firefox의 동시 브라우저 메모리 부담을 줄인다.
       matrix:
         include:
-          - { browser: chromium, shard: 1/2, workers: 2 }
-          - { browser: chromium, shard: 2/2, workers: 2 }
-          - { browser: firefox, shard: 1/2, workers: 1 }
-          - { browser: firefox, shard: 2/2, workers: 1 }
-          - { browser: webkit, shard: 1/2, workers: 2 }
-          - { browser: webkit, shard: 2/2, workers: 2 }
+          - { label: base, sha: '63aead15efa5441f8f1cc799a561b2aea4f5061e' }
+          - { label: integrated, sha: '11d74ca5d89f15c8ab73bb372f5fd1af6695fddb' }
     steps:
       - uses: actions/checkout@v7
-
+        with:
+          ref: ${{ matrix.sha }}
+          persist-credentials: false
       - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
-          cache: npm
-
-      - name: 의존성 설치
-        run: npm ci
-
-      - name: 브라우저 설치 (${{ matrix.browser }})
-        run: npx playwright install --with-deps ${{ matrix.browser }}
-
-      - name: 빌드
-        run: npm run build
-
-      # 빌드한 dist/index.html 을 file:// 로 열어 확인한다(서버 없음, 외부 요청 0건).
-      - name: 종단 테스트
-        run: npx playwright test --shard=${{ matrix.shard }} --workers=${{ matrix.workers }}
+      - run: npm ci
+      - run: npx playwright install --with-deps firefox
+      - run: npm run build
+      - name: Reproduce both failures with process logs, three independent attempts
         env:
-          E2E_BROWSERS: ${{ matrix.browser }}
-
-      - name: 실패 보고서 올리기
-        if: ${{ failure() }}
-        uses: actions/upload-artifact@v7
+          E2E_BROWSERS: firefox
+          DEBUG: pw:browser
+          MOZ_CRASHREPORTER: '1'
+          MOZ_CRASHREPORTER_NO_REPORT: '1'
+        run: |
+          npx playwright test tests/e2e/backup-lock.spec.ts:394 tests/e2e/customize.spec.ts:443 --project=firefox --workers=1 --repeat-each=3 --retries=0 --trace=retain-on-failure
+      - uses: actions/upload-artifact@v7
+        if: always()
         with:
-          name: playwright-report-${{ matrix.browser }}-${{ strategy.job-index }}
+          name: firefox-crash-${{ matrix.label }}
           path: |
             playwright-report/
             test-results/
-          retention-days: 14
+          if-no-files-found: warn
+          retention-days: 7
+  live:
+    name: Read-only current Pages response (not a release)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check published HTML
+        run: |
+          curl --fail --location --max-time 30 --silent --show-error -o index.html -w 'index HTTP %{http_code}, %{size_download} bytes\n' https://readinesss.github.io/hobong/
+          curl --fail --location --max-time 30 --silent --show-error -o world.html -w 'world HTTP %{http_code}, %{size_download} bytes\n' https://readinesss.github.io/hobong/world.html
+          sha256sum index.html world.html
+          grep -o '<title>[^<]*</title>' index.html world.html | head -c 500
