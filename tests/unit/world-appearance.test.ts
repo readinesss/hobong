@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { poseOf } from '../../src/lib/character/draw.ts';
 import { rigProps } from '../../src/lib/game/world-rig-props.ts';
+import { createBirdRig } from '../../src/lib/game/world-bird-rig.ts';
 import { resolveLook, type PropOwner } from '../../src/lib/character/look.ts';
 import { characterRules as C } from '../../src/lib/character/rules.ts';
 import { DEFAULT_LOOK } from '../../src/lib/store/defaults.ts';
@@ -247,6 +248,12 @@ it('round-trips glasses through standalone 2D pixels and actual 3D accessory geo
     }
     const standaloneWorn = appearanceLook(appearanceOf(worn), C);
     const standaloneRemoved = appearanceLook(appearanceOf(removed), C);
+    const dressedRig = createBirdRig(standaloneWorn, C.palette);
+    const plainRig = createBirdRig(standaloneRemoved, C.palette);
+    expect(dressedRig.glassesMesh).toBe(true);
+    expect(plainRig.glassesMesh).toBe(false);
+    expect(dressedRig.accessoryCount).toBe(plainRig.accessoryCount + 1);
+    expect(dressedRig.indices.length).toBeGreaterThan(plainRig.indices.length);
     expect(poseOf(standaloneWorn, { plain: true })?.pixels).not.toEqual(
       poseOf(standaloneRemoved, { plain: true })?.pixels,
     );

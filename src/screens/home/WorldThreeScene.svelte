@@ -577,6 +577,7 @@
     data-quality={tier}
     data-rig-joints={companion.bones.length}
     data-rig-accessories={companion.accessoryCount}
+    data-rig-glasses={companion.glassesMesh}
     aria-hidden="true"
   ></canvas>
 {/if}
