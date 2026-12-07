@@ -2,6 +2,7 @@ import type { Mesh } from './world-mesh.ts';
 import type { CelestialSky } from '../../world/render/celestial.ts';
 import { weatherKind, type LocalWeather } from '../../world/render/weather.ts';
 import { precipitationMesh } from '../../world/render/precipitation.ts';
+import { OCCLUSION_GLSL, occlusionRay } from '../../world/render/occlusion.ts';
 import { cloudVolumeLayers, visibleCloudRange } from '../../world/render/atmosphere.ts';
 import { LIGHT_CLIP, createStaticShadowMap, sunBasis } from './world-shadows.ts';
 import { RAY_GLSL } from '../../world/render/ray-lighting.ts';
@@ -14,6 +15,8 @@ export interface Camera3D {
   yaw: number;
   distance: number;
   pitch: number;
+  /** Follow-camera only; the overview keeps all scenery opaque. */
+  occlusionFade?: boolean;
 }
 export interface Actor3D {
   x: number;
@@ -91,12 +94,15 @@ varying float vDepth;
 varying mediump vec3 vWorld;
 varying mediump vec3 vLight;
 ${RAY_GLSL}
+${OCCLUSION_GLSL}
 float shadowTap(vec2 offset) {
   vec2 encodedDepth = texture2D(uShadowMap, vLight.xy + offset / 1024.0).rg;
   float depth = encodedDepth.x + encodedDepth.y / 255.0;
   return step(depth + 0.0028, vLight.z);
 }
 void main() {
+  float occluderOpacity = occlusionOpacity();
+  if (occluderOpacity < 1.0 && occluderOpacity <= occlusionThreshold()) discard;
   vec3 light = mix(vec3(1.0, 0.98, 0.94), vec3(0.51, 0.63, 0.89), uNight);
   light *= mix(vec3(1.0),vec3(1.0,0.75,0.51),uTwilight*0.62);
   float heightAir = smoothstep(5.0, 40.0, uCameraPosition.z) * uOutdoor;
@@ -496,6 +502,7 @@ export function createWorldRenderer(canvas: HTMLCanvasElement): WorldRenderer | 
   const actorMode = uniform('uActor');
   const actorPosition = uniform('uActorPosition');
   const cameraPosition = uniform('uCameraPosition');
+  const occlusionMode = uniform('uOcclusionRay');
   const residentPosition = uniform('uResidentPosition');
   const hasResident = uniform('uHasResident');
   const sky = uniform('uSky');
@@ -672,6 +679,13 @@ export function createWorldRenderer(canvas: HTMLCanvasElement): WorldRenderer | 
         cameraZ,
       ];
       gl.uniform3f(cameraPosition, ...eye);
+      const fade = occlusionRay(eye, [actor.x, actor.y, actor.z], !!camera.occlusionFade);
+      gl.uniform4fv(occlusionMode, fade);
+      const fadeMode = fade[3] ? 'depth-fade' : 'off';
+      if (canvas.dataset.cameraOcclusion !== fadeMode) canvas.dataset.cameraOcclusion = fadeMode;
+      const cameraRange = camera.distance.toFixed(3);
+      if (canvas.dataset.cameraDistance !== cameraRange)
+        canvas.dataset.cameraDistance = cameraRange;
       gl.uniform1f(hasResident, resident ? 1 : 0);
       if (resident) gl.uniform3f(residentPosition, resident.x, resident.y, resident.z);
       gl.uniform1f(actorMode, 0);

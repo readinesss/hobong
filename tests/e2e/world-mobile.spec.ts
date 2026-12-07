@@ -281,3 +281,23 @@ test('jump twice takes off and low altitude descent lands without dropping', asy
   await expect(map).toHaveAttribute('data-flight', 'false');
   await expect(map).toHaveAttribute('data-altitude', '0');
 });
+
+test('카메라 회전 중 가리는 지형은 투명해지고 카메라 거리는 유지한다', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.setViewportSize({ width: 844, height: 390 });
+  await openApp(page, { seed: fixture('backup-v7.json'), hash: 'world' });
+  const map = page.getByRole('button', { name: /^탐험 지도/ });
+  const canvas = map.locator('canvas');
+  await expect(canvas).toHaveAttribute('data-renderer', /^(webgl|canvas)$/);
+  test.skip((await canvas.getAttribute('data-renderer')) !== 'webgl', 'WebGL unavailable');
+  await expect(canvas).toHaveAttribute('data-camera-occlusion', 'depth-fade');
+  const distance = await canvas.getAttribute('data-camera-distance');
+  expect(Number(distance)).toBeGreaterThan(3);
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 5000));
+  for (let i = 1; i <= 4; i += 1) {
+    await map.press('q');
+    await tick(page, 160);
+    await expect(canvas).toHaveAttribute('data-camera-distance', distance!);
+    await expect(canvas).toHaveAttribute('data-camera-occlusion', 'depth-fade');
+  }
+});

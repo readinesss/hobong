@@ -38,7 +38,6 @@
   import type { Season, WorldLife } from '../../lib/game/world-life.ts';
   import { worldSceneTerrain } from '../../lib/game/world-terrain.ts';
   import { roomBlocks, ROOM_POINT } from '../../lib/game/world-room.ts';
-  import { safeCameraDistance } from '../../lib/game/world-camera.ts';
   import { touchCameraDistance } from '../../lib/game/world-touch.ts';
   import { flightView } from '../../world/render/atmosphere.ts';
   import { cameraAngle } from '../../lib/game/world-controls.ts';
@@ -405,8 +404,8 @@
         pitch: cameraPitch,
         distance,
       };
-      const clearDistance = overview || inRoom ? distance : safeCameraDistance(focus);
-      cameraDistance = approachDistance(cameraDistance, clearDistance, t);
+      // Only the requested zoom controls distance; intervening scenery fades in the renderer.
+      cameraDistance = approachDistance(cameraDistance, distance, t);
       const moving = Math.hypot(goal.x - x, goal.y - y) > 0.015;
       const desired: Clip = inFlight
         ? height < targetHeight - 0.35
@@ -572,7 +571,7 @@
       const marks = trails.mesh(now);
       engine.trails?.(marks.feet, marks.clouds);
       engine.draw(
-        { ...focus, distance: cameraDistance },
+        { ...focus, distance: cameraDistance, occlusionFade: !overview && !inRoom },
         {
           x: x + 0.5,
           y: y + 0.5,
@@ -592,7 +591,7 @@
       const unsettled =
         moving ||
         Math.abs(height - targetHeight) > 0.01 ||
-        Math.abs(cameraDistance - clearDistance) > 0.02 ||
+        Math.abs(cameraDistance - distance) > 0.02 ||
         Math.abs(Math.sin((cameraYaw - wanted) / 2)) > 0.005 ||
         Math.abs(cameraPitch - pitch) > 0.005 ||
         Math.abs(Math.sin((heading - facing) / 2)) > 0.005;
