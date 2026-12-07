@@ -17,7 +17,7 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@v7
         with:
-          ref: ade66ea6560d793366f036e333ddbdf632da8568
+          ref: 8b06936bc18e51170564491622e94ef52e4b37dd
           path: candidate
           persist-credentials: false
       - uses: actions/setup-node@v7
@@ -114,5 +114,5 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: five-stage-fitted-wearables
+          name: five-stage-fitted-wearables-final
           path: results/
