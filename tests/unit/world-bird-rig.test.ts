@@ -557,7 +557,9 @@ describe('3D 소품 카탈로그', () => {
     ).toBe(true);
     const idle = { ...pose, clip: 'idle' as const };
     expect(snapshot(rig, idle)).toEqual(snapshot(rigid, idle));
-    expect(snapshot(rig, { ...pose, bind: true })).toEqual(snapshot(rigid, { ...pose, bind: true }));
+    expect(snapshot(rig, { ...pose, bind: true })).toEqual(
+      snapshot(rigid, { ...pose, bind: true }),
+    );
     const land = { ...pose, clip: 'land' as const, previous: 'fly' as const };
     expect(snapshot(rig, { ...land, blend: 0 })).toEqual(active);
     expect(snapshot(rig, { ...land, blend: 1 })).toEqual(snapshot(rigid, { ...land, blend: 1 }));
