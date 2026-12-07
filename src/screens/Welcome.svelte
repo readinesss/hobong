@@ -1,4 +1,5 @@
 <script lang="ts">
+  import RegionPanel from '../world/geo/RegionPanel.svelte';
   import { nav } from '../lib/app/nav.svelte.ts';
   import { onMount, tick, type Snippet } from 'svelte';
   import { ProfileDraft } from '../lib/app/draft.svelte.ts';
@@ -506,6 +507,7 @@
                   <Icon name="icon-heart" /> 나의 생활 기록 이어하기
                 </button>
               {/if}
+              <RegionPanel firstOnly />
               <section class="entry-options" aria-labelledby="entry-title">
                 <h2 id="entry-title">어떤 유형으로 시작할까요?</h2>
                 <p class="cap muted">나에게 맞는 유형을 선택해 주세요.</p>
