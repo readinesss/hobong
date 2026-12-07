@@ -110,7 +110,10 @@ test.describe('호봉 어림 도우미(#34)', () => {
 
   test('군 복무 신규 9급: 말을 거는 첫 입력에서 어림해 넣으면 3호봉·다음 승급 2027. 7. 1.이고, 연가·정근에도 반영된다', async ({
     page,
+    browserName,
   }) => {
+    // 첫 입력부터 수정·재계산까지 이어지는 긴 시나리오의 WebKit 실행 예산만 늘린다.
+    if (browserName === 'webkit') test.setTimeout(60_000);
     const errors = collectErrors(page);
     await openApp(page, { time: TIME });
     await talkToStep(page);
