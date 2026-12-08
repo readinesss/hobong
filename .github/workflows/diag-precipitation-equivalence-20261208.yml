@@ -1,0 +1,92 @@
+name: RSI precipitation geometry pixels and CPU comparison
+on:
+  push:
+    branches: ['chatgpt/diag-precipitation-equivalence-20261208']
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: b487322ee6d07cd1931c47f68ca447c8c5e60497
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Compare same scene and all weather tiers
+        run: |
+          git show 022571b9a59ba4f4c18569179dcaa8f2260df08e:src/world/render/precipitation.ts > src/world/render/precipitation-baseline.ts
+          git show 022571b9a59ba4f4c18569179dcaa8f2260df08e:src/lib/game/world-webgl.ts | sed 's@/precipitation.ts@/precipitation-baseline.ts@' > src/lib/game/world-webgl-baseline.ts
+          cat > rain-check.html <<'HTML'
+          <!doctype html><html><body style="margin:0;background:#222"><script type="module" src="/rain-check.ts"></script></body></html>
+          HTML
+          cat > rain-check.ts <<'TS'
+          import { precipitationMesh as before } from './src/world/render/precipitation-baseline.ts';
+          import { precipitationMesh as after, PRECIPITATION_CAPACITY } from './src/world/render/precipitation.ts';
+          import { createWorldRenderer as oldRenderer } from './src/lib/game/world-webgl-baseline.ts';
+          import { createWorldRenderer as newRenderer } from './src/lib/game/world-webgl.ts';
+          import { meshBlocks } from './src/lib/game/world-mesh.ts';
+          const scratch = new Float32Array(PRECIPITATION_CAPACITY);
+          const weather = (code:number) => ({code,temperature:8,cloud:80,isDay:true,updated:1,windSpeed:12,windDirection:90});
+          const actor = {x:8,y:8,z:1,heading:0};
+          let cases=0, values=0;
+          for(const code of [0,61,71,95]) for(const quality of [0,1,2]) for(const z of [0,1,10,40]) for(const t of [0,0.1,1,2,9]) {
+            const a=before(weather(code),{...actor,z},t,quality), b=after(weather(code),{...actor,z},t,quality,scratch);
+            if(a.length!==b.length||a.some((v,i)=>v!==b[i])) throw Error('geometry mismatch');
+            cases++;values+=a.length;
+          }
+          const scene = meshBlocks([{x:0,y:0,z:-0.2,w:24,d:24,h:0.2,color:'#82a76c'}]);
+          const canvas = () => {const c=document.createElement('canvas');c.width=480;c.height=320;document.body.append(c);return c;};
+          const a=canvas(), b=canvas(), ra=oldRenderer(a), rb=newRenderer(b);
+          if(!ra||!rb)throw Error('WebGL unavailable');
+          ra.terrain(scene);rb.terrain(scene);
+          const camera={x:8,y:8,z:1,yaw:0.3,distance:7,pitch:0.45};
+          const capture=(c:HTMLCanvasElement)=>{const gl=c.getContext('webgl')!;const out=new Uint8Array(c.width*c.height*4);gl.readPixels(0,0,c.width,c.height,gl.RGBA,gl.UNSIGNED_BYTE,out);if(gl.getError()!==gl.NO_ERROR)throw Error('GL error');const image=document.createElement('canvas');image.width=c.width;image.height=c.height;const ctx=image.getContext('2d')!;const data=ctx.createImageData(c.width,c.height);for(let y=0;y<c.height;y++)data.data.set(out.subarray(y*c.width*4,(y+1)*c.width*4),(c.height-1-y)*c.width*4);ctx.putImageData(data,0,0);document.body.append(image);return out;};
+          const scenes=[];
+          for(const code of [61,71,95]) for(const quality of [0,1,2]){
+            if(!ra.draw(camera,actor,false,1,undefined,quality,true,undefined,weather(code)))throw Error('old draw');
+            const x=capture(a);
+            if(!rb.draw(camera,actor,false,1,undefined,quality,true,undefined,weather(code)))throw Error('new draw');
+            const y=capture(b);
+            const changed=x.reduce((n,v,i)=>n+Number(v!==y[i]),0);
+            const count=Number(b.dataset.precipitation);
+            if(changed||count<=0||a.dataset.precipitation!==b.dataset.precipitation)throw Error('pixel or count mismatch '+code+' '+quality+' '+changed);
+            scenes.push({code,quality,changed,count});
+          }
+          let sink=0;
+          const benchmark=(useNew:boolean)=>{const start=performance.now();for(let i=0;i<2000;i++){const w=weather([61,71,95][i%3]!);const q=i%3;const m=useNew?after(w,actor,i/60,q,scratch):before(w,actor,i/60,q);sink+=m.length;}return performance.now()-start;};
+          benchmark(false);benchmark(true);
+          const pairs=[];
+          for(let i=0;i<7;i++){let oldMs,newMs;if(i%2){newMs=benchmark(true);oldMs=benchmark(false);}else{oldMs=benchmark(false);newMs=benchmark(true);}pairs.push({oldMs,newMs});}
+          document.body.dataset.result=JSON.stringify({cases,values,scenes,pairs,sink});
+          TS
+          npx vite --host 127.0.0.1 --port 4173 >/tmp/rain-vite.log 2>&1 &
+          for i in $(seq 1 30); do if curl -fsS http://127.0.0.1:4173/rain-check.html >/dev/null; then break; fi; sleep 1; done
+          node --input-type=module <<'JS'
+          import { chromium, expect } from '@playwright/test';
+          import { writeFileSync } from 'node:fs';
+          const browser=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+          try{
+            const page=await browser.newPage({viewport:{width:1000,height:700}});
+            page.on('pageerror',e=>console.error(String(e)));
+            await page.goto('http://127.0.0.1:4173/rain-check.html');
+            await expect(page.locator('body')).toHaveAttribute('data-result',/cases/,{timeout:90000});
+            const result=JSON.parse(await page.locator('body').getAttribute('data-result'));
+            console.log(JSON.stringify(result));
+            writeFileSync('rain-results.json',JSON.stringify(result,null,2));
+            await page.screenshot({path:'rain-comparison.png',fullPage:true});
+          }finally{await browser.close()}
+          JS
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: rain-equivalence
+          path: |
+            rain-results.json
+            rain-comparison.png
