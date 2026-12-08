@@ -11,11 +11,12 @@ describe('resident ground context', () => {
 
   it('keeps ground greetings but excludes flight, perches and interiors', () => {
     expect(residentCanGreet(residentGroundPlayer(player, false, false, false), neighbor)).toBe(true);
-    for (const context of [
+    const contexts = [
       [true, false, false],
       [false, true, false],
       [false, false, true],
-    ] as const) {
+    ] as const;
+    for (const context of contexts) {
       expect(residentCanGreet(residentGroundPlayer(player, ...context), neighbor)).toBe(false);
     }
   });

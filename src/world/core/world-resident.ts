@@ -10,7 +10,12 @@ export const RESIDENT_STOPS = [
 const STOP_PAUSES = [0, 1, 2, 1] as const;
 
 /** Pause at actual destinations; no wall-clock catch-up or persisted simulation state. */
-export function residentStep(point: Point, index: number, player: Point | undefined, pauseTicks = 0) {
+export function residentStep(
+  point: Point,
+  index: number,
+  player: Point | undefined,
+  pauseTicks = 0,
+) {
   const at = ((index % RESIDENT_STOPS.length) + RESIDENT_STOPS.length) % RESIDENT_STOPS.length;
   const goal = RESIDENT_STOPS[at]!;
   const previous = RESIDENT_STOPS[(at + RESIDENT_STOPS.length - 1) % RESIDENT_STOPS.length]!;
@@ -82,8 +87,6 @@ export function residentGroundPlayer(
 
 export function residentCanGreet(player: Point | undefined, neighbor: Point) {
   return (
-    !!player &&
-    Math.abs(player.x - neighbor.x) + Math.abs(player.y - neighbor.y) <= 1 &&
-    !placeAt(player)
+    !!player && Math.abs(player.x - neighbor.x) + Math.abs(player.y - neighbor.y) <= 1 && !placeAt(player)
   );
 }
