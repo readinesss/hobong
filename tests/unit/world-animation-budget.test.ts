@@ -17,4 +17,13 @@ describe('resident visual animation budget', () => {
     expect(residentPoseDue(1001, 1000, 160, true)).toBe(true);
     expect(residentPoseDue(999, 1000, 160, false)).toBe(true);
   });
+
+  it('reuses a static reduced-motion pose until its inputs or renderer change', () => {
+    expect(residentPoseDue(1000, -Infinity, 0, false, true)).toBe(true);
+    expect(residentPoseDue(1001, 1000, 0, false, true)).toBe(false);
+    expect(residentPoseDue(10000, 1000, 0, false, true)).toBe(false);
+    expect(residentPoseDue(1001, 1000, 0, true, true)).toBe(true);
+    expect(residentPoseDue(1001, 1000, 0, false, false)).toBe(true);
+    expect(residentPoseDue(999, 1000, 0, false, true)).toBe(true);
+  });
 });

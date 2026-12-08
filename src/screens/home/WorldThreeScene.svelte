@@ -190,6 +190,8 @@
   let residentPrevious: Clip = 'idle';
   let residentClipStarted = 0;
   let lastResidentPose = -Infinity;
+  let lastResidentReduced = false;
+  let lastResidentStride = 0;
   let uploadedResidentRig: BirdRig | null = null;
   let uploadedResidentEngine: WorldRenderer | null = null;
   let arrivalPlayed = false;
@@ -570,11 +572,12 @@
         );
         const interval = residentPoseInterval(eyeDistance, npcEngaged, renderTier);
         const force =
-          reduced ||
           changedClip ||
+          lastResidentReduced !== reduced ||
+          (reduced && lastResidentStride !== residentStride) ||
           uploadedResidentRig !== npcRig ||
           uploadedResidentEngine !== engine;
-        if (residentPoseDue(now, lastResidentPose, interval, force)) {
+        if (residentPoseDue(now, lastResidentPose, interval, force, reduced)) {
           engine.resident(
             skinBird(npcRig, {
               clip: residentClip,
@@ -586,6 +589,8 @@
             }),
           );
           lastResidentPose = now;
+          lastResidentReduced = reduced;
+          lastResidentStride = residentStride;
           uploadedResidentRig = npcRig;
           uploadedResidentEngine = engine;
         }

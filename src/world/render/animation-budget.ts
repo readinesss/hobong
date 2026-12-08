@@ -8,6 +8,13 @@ export function residentPoseInterval(distance: number, engaged: boolean, tier: Q
   return 160;
 }
 
-export function residentPoseDue(now: number, last: number, interval: number, force: boolean) {
-  return force || !Number.isFinite(last) || now < last || now - last >= interval;
+/** Reduced motion has no time-varying pose; refresh only on changed inputs or invalidation. */
+export function residentPoseDue(
+  now: number,
+  last: number,
+  interval: number,
+  force: boolean,
+  reduced = false,
+) {
+  return force || !Number.isFinite(last) || now < last || (!reduced && now - last >= interval);
 }
