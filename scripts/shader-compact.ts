@@ -1,7 +1,13 @@
 import type { Plugin } from 'vite';
 
 // Only these static GLSL templates, never arbitrary JavaScript or user data.
-const SHADER_FILES = ['/world-webgl.ts', '/world-shadows.ts', '/voxel/renderer.ts'];
+const SHADER_FILES = [
+  '/world-webgl.ts',
+  '/world-shadows.ts',
+  '/voxel/renderer.ts',
+  '/world/render/occlusion.ts',
+  '/world/render/ray-lighting.ts',
+];
 
 export function compactShader(source: string): string {
   // Directives depend on newlines. Leave any future directive-bearing shader intact.
