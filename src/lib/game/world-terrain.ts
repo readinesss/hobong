@@ -165,6 +165,13 @@ export function landingSiteMesh(): Mesh {
       y + Math.sin((j * Math.PI) / 4) * r,
       z,
     ];
+    // Broaden the irregular shoulder downwards, leaving the summit contact plane unchanged.
+    const shoulder = (j: number): V => {
+      const i = j % 8;
+      const radius = 1.9 + 0.12 * Math.sin(i * 2.4 + x);
+      const height = site.top - 4.6 - 0.12 * Math.cos(i * 1.7);
+      return ring(j, radius, height);
+    };
     // Bury the skirt in the actual far terrain grid, without enlarging the flat contact plane.
     const skirt = (j: number): V => {
       const i = j % 8;
@@ -173,7 +180,7 @@ export function landingSiteMesh(): Mesh {
       const gy = Math.floor(p[1] / 8) * 8;
       p[2] =
         Math.min(
-          site.top - 3.2,
+          site.top - 4.9,
           landscapeHeight(gx, gy),
           landscapeHeight(gx + 8, gy),
           landscapeHeight(gx, gy + 8),
@@ -184,8 +191,8 @@ export function landingSiteMesh(): Mesh {
     for (let j = 0; j < 8; j += 1) {
       const a = ring(j, 0.9, site.top),
         b = ring(j + 1, 0.9, site.top);
-      const c = ring(j, 1.4, site.top - 3.2),
-        d = ring(j + 1, 1.4, site.top - 3.2);
+      const c = shoulder(j),
+        d = shoulder(j + 1);
       const e = skirt(j);
       const f = skirt(j + 1);
       tri([x, y, site.top], a, b, '#90988d', 0.96 + (j % 3) * 0.02);
