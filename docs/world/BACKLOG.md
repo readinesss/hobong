@@ -252,6 +252,15 @@
   - 실제 WebGL 가림 픽셀 및 3엔진 회귀를 검사하고 추가 그리기 호출이 없다.
 - 손댈 곳: `src/world/render/occlusion.ts`, `world-webgl.ts`, `WorldThreeScene.svelte`
 
+### W1-17 · 수평 유지와 비행 자세계
+- 상태: 진행 · 트랙: U · 크기: S · 의존: W1-14
+- 목표: 목표 고도 도달 후 고도를 유지하며, 현재 고도 유지 버튼과 비행 경로 자세계를 제공한다.
+- 완료 기준:
+  - 상승·하강 중 수평 유지로 현재 고도에 머물고 R/V 및 명시적 카메라 연동으로 다시 조작한다.
+  - 실제 고도 변화와 이동 방향으로 상승·하강·수평 및 기울기를 표시한다.
+  - 모바일 가로·세로와 키보드, 착륙, 3엔진 회귀 검사를 통과한다.
+- 손댈 곳: `src/world/ui/AltitudeControls.svelte`, `src/world/core/flight-instruments.ts`, `WorldDialog.svelte`
+
 ## M2 생활 — v0.16
 
 ### W2-01 · 게임 시계·계절·날씨
