@@ -1740,9 +1740,11 @@
             {indoors ? '집 밖으로 나가기' : '집 안으로 들어가기'}
           </button>
         {/if}
-        <button type="button" class="btn" disabled={flight !== null} onclick={pet}>
-          호봉이 쓰다듬기
-        </button>
+        {#if actionLabel !== '호봉이 쓰다듬기'}
+          <button type="button" class="btn" disabled={flight !== null} onclick={pet}>
+            호봉이 쓰다듬기
+          </button>
+        {/if}
         <button
           type="button"
           class="btn"
