@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { fallDistance, precipitationMesh } from '../../src/world/render/precipitation.ts';
+import {
+  fallDistance,
+  PRECIPITATION_CAPACITY,
+  precipitationMesh,
+} from '../../src/world/render/precipitation.ts';
 
 describe('world precipitation physics', () => {
   it('accelerates toward terminal velocity, with slower snow', () => {
@@ -18,5 +22,24 @@ describe('world precipitation physics', () => {
     expect(precipitationMesh(weather, actor, 1, 2)).toEqual(mesh);
     expect(precipitationMesh(null, actor, 1, 2).length).toBe(0);
     expect(precipitationMesh(weather, { ...actor, z: 40 }, 1, 2).length).toBe(0);
+  });
+  it('reuses one bounded backing buffer and never exposes stale vertices', () => {
+    const weather = { code: 61, temperature: 8, cloud: 80, isDay: true, updated: 1 };
+    const actor = { x: 5, y: 5, z: 1 };
+    const scratch = new Float32Array(PRECIPITATION_CAPACITY);
+    for (const code of [61, 71, 95]) {
+      for (const quality of [0, 1, 2]) {
+        const state = { ...weather, code };
+        const expected = precipitationMesh(state, actor, 1, quality);
+        const actual = precipitationMesh(state, actor, 1, quality, scratch);
+        expect(actual.buffer).toBe(scratch.buffer);
+        expect(actual).toEqual(expected);
+      }
+    }
+    expect(precipitationMesh(null, actor, 1, 2, scratch)).toHaveLength(0);
+    const small = new Float32Array(1);
+    expect(precipitationMesh(weather, actor, 1, 2, small)).toEqual(
+      precipitationMesh(weather, actor, 1, 2),
+    );
   });
 });
