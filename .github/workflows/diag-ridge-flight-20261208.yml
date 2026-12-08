@@ -1,0 +1,144 @@
+name: RSI ridge and continuous flight actual WebGL
+on:
+  push:
+    branches: ['chatgpt/diag-ridge-flight-20261208']
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - variant: baseline
+            ref: 022571b9a59ba4f4c18569179dcaa8f2260df08e
+          - variant: ridge
+            ref: 374a4357f8b9b0abd2e246907139db5da4261f6e
+          - variant: flight
+            ref: 4cd1276abf732cb711bd31fea45ccbc6ed84a11f
+    env:
+      VARIANT: ${{ matrix.variant }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ matrix.ref }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Actual WebGL scenes and pose transitions
+        run: |
+          cat > perch-check.html <<'HTML'
+          <!doctype html><html><head><meta charset="utf-8"><style>body{margin:0}#scene{width:960px;height:540px}</style></head><body><div id="scene"></div><script type="module" src="/perch-check.ts"></script></body></html>
+          HTML
+          cat > perch-check.ts <<'TS'
+          import { mount } from 'svelte';
+          import WorldThreeScene from './src/screens/home/WorldThreeScene.svelte';
+          import { BRANCH_SITES, MOUNTAIN_SITES } from './src/world/core/landing-sites.ts';
+          import { characterRules } from './src/lib/character/rules.ts';
+          import { resolveLook } from './src/lib/character/look.ts';
+          const q = new URLSearchParams(location.search);
+          const site = [...BRANCH_SITES, ...MOUNTAIN_SITES][Number(q.get('site')) || 0]!;
+          const form = characterRules.forms[Number(q.get('form') ?? 2)]!;
+          mount(WorldThreeScene, {
+            target: document.getElementById('scene')!,
+            props: {
+              look: resolveLook(characterRules, form.id, 5, 'off'),
+              point: {x: site.x, y: site.y},
+              support: site,
+              altitude: site.top,
+              season: 'spring', living: null, night: false,
+              flying: false, resting: false, yaw: 0, zoom: 3,
+              residentPoint: {x:1,y:2}, quality: 'balanced'
+            }
+          });
+          TS
+          npx vite --host 127.0.0.1 --port 4173 > /tmp/perch-vite.log 2>&1 &
+          for i in $(seq 1 30); do if curl -fsS http://127.0.0.1:4173/perch-check.html >/dev/null; then break; fi; sleep 1; done
+          mkdir -p evidence
+          node --input-type=module <<'JS'
+          import { chromium, expect } from '@playwright/test';
+          import { writeFileSync } from 'node:fs';
+          const browser = await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+          const results=[];
+          try {
+            for (const site of [0,2]) for (const form of [0,2,4]) {
+              const page=await browser.newPage({viewport:{width:960,height:540},reducedMotion:'no-preference'});
+              try {
+                const errors=[];
+                page.on('pageerror',e=>errors.push(String(e)));
+                await page.goto('http://127.0.0.1:4173/perch-check.html?site='+site+'&form='+form);
+                const canvas=page.locator('canvas');
+                await expect(canvas).toHaveAttribute('data-renderer','webgl',{timeout:30000});
+                await expect(canvas).toHaveAttribute('data-foot-contact','1.000',{timeout:30000});
+                await expect.poll(async()=>Math.abs(Number(await canvas.getAttribute('data-render-clearance'))-0.02),{timeout:45000}).toBeLessThan(0.035);
+                await expect(canvas).toHaveAttribute('data-foot-error',/^\d+\.\d{3}$/);
+                const result={site,form,variant:process.env.VARIANT,contact:await canvas.getAttribute('data-foot-contact'),footError:Number(await canvas.getAttribute('data-foot-error')),clearance:Number(await canvas.getAttribute('data-render-clearance')),errors};
+                await page.screenshot({path:'evidence/site-'+site+'-form-'+form+'.png'});
+                results.push(result);
+                console.log(JSON.stringify(result));
+              } finally { await page.close(); }
+            }
+          } finally { await browser.close(); writeFileSync('evidence/results.json',JSON.stringify(results,null,2)); }
+          if(results.length!==6||results.some(r=>r.errors.length)) throw Error('incomplete render or JS errors');
+          if(process.env.VARIANT!=='baseline'&&results.some(r=>r.footError>0.08)) throw Error('elevated foot contact error above 0.08 world units');
+          JS
+          cat > flight-check.html <<'HTML'
+          <!doctype html><html><head><meta charset="utf-8"><style>body{margin:0}#scene{width:960px;height:540px}</style></head><body><div id="scene"></div><script type="module" src="/flight-check.ts"></script></body></html>
+          HTML
+          cat > flight-check.ts <<'TS'
+          import { mount } from 'svelte';
+          import FlightCheck from './FlightCheck.svelte';
+          mount(FlightCheck,{target:document.getElementById('scene')!});
+          TS
+          cat > FlightCheck.svelte <<'SVELTE'
+          <script lang="ts">
+            import WorldThreeScene from './src/screens/home/WorldThreeScene.svelte';
+            import { characterRules } from './src/lib/character/rules.ts';
+            import { resolveLook } from './src/lib/character/look.ts';
+            let altitude = $state(2);
+            const look = resolveLook(characterRules, characterRules.forms[4]!.id, 5, 'off');
+          </script>
+          <button onclick={() => (altitude = 30)}>climb</button>
+          <WorldThreeScene {look} point={{x:4,y:3}} {altitude} season="spring" living={null}
+            night={false} flying={true} resting={false} yaw={0} zoom={3}
+            residentPoint={{x:1,y:2}} quality="balanced" />
+          SVELTE
+          node --input-type=module <<'JS'
+          import { chromium, expect } from '@playwright/test';
+          import { writeFileSync } from 'node:fs';
+          const browser=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+          try {
+            const page=await browser.newPage({viewport:{width:960,height:600},reducedMotion:'no-preference'});
+            const errors=[];
+            page.on('pageerror',e=>errors.push(String(e)));
+            await page.goto('http://127.0.0.1:4173/flight-check.html');
+            const canvas=page.locator('canvas');
+            await expect(canvas).toHaveAttribute('data-renderer','webgl',{timeout:30000});
+            await expect(canvas).toHaveAttribute('data-rig-clip','fly',{timeout:45000});
+            await canvas.evaluate(el=>{
+              window.clipSequence=[];
+              new MutationObserver(()=>window.clipSequence.push(el.dataset.rigClip)).observe(el,{attributes:true,attributeFilter:['data-rig-clip']});
+            });
+            await page.screenshot({path:'evidence/flight-before-climb.png'});
+            await page.getByRole('button',{name:'climb'}).evaluate(el=>el.click());
+            await expect.poll(async()=>Number(await canvas.getAttribute('data-render-clearance')),{timeout:45000}).toBeGreaterThan(5);
+            await page.screenshot({path:'evidence/flight-climb.png'});
+            await expect.poll(async()=>Number(await canvas.getAttribute('data-render-clearance')),{timeout:45000}).toBeGreaterThan(29);
+            await expect(canvas).toHaveAttribute('data-rig-clip','fly',{timeout:45000});
+            const clips=await page.evaluate(()=>window.clipSequence);
+            const result={variant:process.env.VARIANT,clips,errors};
+            console.log(JSON.stringify(result));
+            writeFileSync('evidence/flight-clips.json',JSON.stringify(result,null,2));
+            if(errors.length||clips.includes('takeoff')===(process.env.VARIANT==='flight')) throw Error('unexpected climb clip sequence');
+          } finally {await browser.close()}
+          JS
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: rsi-webgl-${{ matrix.variant }}
+          path: evidence/
