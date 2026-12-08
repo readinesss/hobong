@@ -1253,7 +1253,7 @@
   }
   function travelTo(value: string) {
     const goal = PLACES.find((item) => item.id === value);
-    if (!goal || flight || indoors) return;
+    if (!goal || flight || support || indoors) return;
     automatic = false;
     preciseTarget = null;
     routeWaypoint = null;
@@ -1636,6 +1636,11 @@
         writable={snapshot.writable}
         ondiscover={collectAdventure}
         onequip={equipAdventure}
+        canTravel={!flight && !support && !indoors}
+        ontravel={(id) => {
+          toggleBag();
+          travelTo(id);
+        }}
       />
       {#if snapshot.notice || saveError}<p class="note warn" role="status">
           {saveError || snapshot.notice}

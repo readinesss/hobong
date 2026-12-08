@@ -13,12 +13,16 @@
     writable,
     ondiscover,
     onequip,
+    ontravel,
+    canTravel,
   }: {
     inventory: Inventory;
     place: string | null;
     writable: boolean;
     ondiscover: (id: string, trace: number[]) => Promise<boolean>;
     onequip: (slot: GearSlot, id: string | null) => Promise<boolean>;
+    ontravel: (place: string) => void;
+    canTravel: boolean;
   } = $props();
   let hunting = $state<AdventureItem | null>(null);
   let trace = $state<number[]>([]);
@@ -28,6 +32,7 @@
     ADVENTURE_ITEMS.filter((item) => item.place === place && !inventory.owned.includes(item.id)),
   );
   const owned = $derived(ADVENTURE_ITEMS.filter((item) => inventory.owned.includes(item.id)));
+  const missing = $derived(ADVENTURE_ITEMS.filter((item) => !inventory.owned.includes(item.id)));
   $effect(() => {
     if (hunting && (hunting.place !== place || inventory.owned.includes(hunting.id))) {
       hunting = null;
@@ -49,7 +54,7 @@
   }
   async function choose(cell: number) {
     const item = hunting;
-    if (busy || !item?.trail || place !== item.place) return;
+    if (busy || !writable || !item?.trail || place !== item.place) return;
     if (cell !== item.trail[trace.length]) {
       feedback = '빛 정령이 다른 곳에 있어요. 반짝이는 칸을 찾아봐요.';
       return;
@@ -93,7 +98,7 @@
           else {
             hunting = item;
             trace = [];
-            feedback = '빛 정령을 세 번 따라가 봐요!';
+            feedback = '빛 정령을 ' + (item.trail?.length ?? 0) + '번 따라가 봐요!';
           }
         }}
       >
@@ -101,6 +106,8 @@
         {item.kind === 'gather' ? '채집' : '사냥'} · {item.name}
       </button>
     {/each}
+  {:else if !missing.length}
+    <p class="cap">모든 수집품을 발견했어요! 우리 여행의 추억을 다시 만나 보세요.</p>
   {:else}
     <p class="cap muted">아직 발견하지 못한 장소를 찾아가 보세요.</p>
   {/if}
@@ -115,7 +122,7 @@
             type="button"
             class="btn"
             class:lit
-            disabled={busy}
+            disabled={busy || !writable}
             aria-label={lit ? '빛 정령 ' + (cell + 1) + '번 칸' : '빈 ' + (cell + 1) + '번 칸'}
             onclick={() => choose(cell)}
           >
@@ -152,14 +159,28 @@
     {/each}
   </div>
   {#if !owned.length}<p class="cap">가방이 비어 있어요. 주변을 탐험해 보세요!</p>{/if}
-  <details>
-    <summary>미발견 수집품 힌트</summary>
-    <ul>
-      {#each ADVENTURE_ITEMS.filter((item) => !inventory.owned.includes(item.id)) as item (item.id)}
-        <li>{item.mark} {item.name} · {WORLD_PLACES.find((p) => p.id === item.place)?.name}</li>
-      {/each}
-    </ul>
-  </details>
+  {#if missing.length}
+    <details>
+      <summary>미발견 수집품 힌트</summary>
+      <ul>
+        {#each missing as item (item.id)}
+          <li>
+            {item.mark} {item.name} · {WORLD_PLACES.find((p) => p.id === item.place)?.name}
+            {#if canTravel && item.place !== place}
+              <button
+                type="button"
+                class="btn"
+                aria-label={item.name + ' 길 안내'}
+                onclick={() => ontravel(item.place)}
+              >
+                길 안내
+              </button>
+            {/if}
+          </li>
+        {/each}
+      </ul>
+    </details>
+  {/if}
   <p class="cap" role="status">{feedback}</p>
 </section>
 
