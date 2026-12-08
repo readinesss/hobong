@@ -122,17 +122,42 @@ describe('world nature art', () => {
     for (const season of ['spring', 'winter'] as const) {
       const lod = natureLod(season);
       for (const range of lod.ranges) {
-        for (let i = range.nearStart; i < range.nearStart + range.nearCount; i += 1) {
-          const x = lod.mesh[i * 6]!;
-          const y = lod.mesh[i * 6 + 1]!;
-          const z = lod.mesh[i * 6 + 2]!;
-          const dx = x - range.x - range.width / 2;
-          const dy = y - range.y - range.height / 2;
-          const radius = Math.hypot(range.width / 2 + 1, range.height / 2 + 1, 1.7);
-          if (Math.hypot(dx, dy, z - 1.5) > radius) throw new Error('chunk bound');
+        for (const [start, count] of [
+          [range.nearStart, range.nearCount],
+          [range.farStart, range.farCount],
+        ] as const) {
+          for (let i = start; i < start + count; i += 1) {
+            const x = lod.mesh[i * 6]!;
+            const y = lod.mesh[i * 6 + 1]!;
+            const z = lod.mesh[i * 6 + 2]!;
+            // Shader gusts add at most 0.08 x and 0.046 y.
+            if (
+              x - 0.08 < range.x - 1 ||
+              x + 0.08 > range.x + range.width + 1 ||
+              y - 0.046 < range.y - 1 ||
+              y + 0.046 > range.y + range.height + 1 ||
+              z < -0.2 ||
+              z > range.top
+            )
+              throw new Error('chunk bound');
+          }
         }
       }
     }
+  });
+
+  it('preserves tall crowns at the top of the frustum and rejects empty offscreen boxes', () => {
+    const lod = natureLod('spring');
+    const tall = lod.ranges.find((range) => range.top > 3)!;
+    expect(tall).toBeDefined();
+    const x = tall.x + tall.width / 2;
+    const y = tall.y + tall.height / 2;
+    const eye: [number, number, number] = [x, y + 12, tall.top];
+    expect(visibleNature(tall, eye, 0, 0, 0.5)).toBe(true);
+    expect(nearNature(tall, [x, y, tall.top + 10.01], 0, false)).toBe(false);
+    expect(nearNature(tall, [x, y, tall.top + 9.99], 0, false)).toBe(true);
+    const flat = { ...tall, top: 3 };
+    expect(visibleNature(flat, [x + 20, y + 5, 3], 0, 0, 0.5)).toBe(false);
   });
 
   it('generates deterministic finite seasonal meshes within a bounded triangle budget', () => {
