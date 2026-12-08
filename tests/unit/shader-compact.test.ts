@@ -10,8 +10,7 @@ describe('build-time shader compaction', () => {
   });
 
   it('compacts real ray and occlusion fragments without changing their tokens', () => {
-    const tokens = (shader: string) =>
-      shader.replace(/\/\/[^\n]*/g, '').match(/[\w.]+|[^\s]/g);
+    const tokens = (shader: string) => shader.replace(/\/\/[^\n]*/g, '').match(/[\w.]+|[^\s]/g);
     for (const shader of [OCCLUSION_GLSL, RAY_GLSL]) {
       expect(tokens(compactShader(shader))).toEqual(tokens(shader));
       expect(compactShader(shader)).toContain('float');
