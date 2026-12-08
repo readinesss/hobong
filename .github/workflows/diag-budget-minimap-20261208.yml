@@ -1,0 +1,102 @@
+name: RSI exact formatter and minimap budget evidence
+on:
+  push:
+    branches: ['chatgpt/diag-budget-minimap-20261208']
+permissions:
+  contents: read
+jobs:
+  format:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: 2f7ff368d90285fd51be1f91aa82cc434cb10eeb
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Exact formatter output
+        run: |
+          npx prettier --write src/world/core/world-resident.ts tests/unit/world-resident-context.test.ts
+          git diff -- src/world/core/world-resident.ts tests/unit/world-resident-context.test.ts
+          npm run check
+          npx vitest run tests/unit/world-resident-context.test.ts
+  size:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        ref: [022571b9a59ba4f4c18569179dcaa8f2260df08e, e39d20d285ceec563fa16db5202bf7b80a42049a]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ matrix.ref }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: wc -c dist/hobong.html dist/hobong-world.html
+  minimap:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: 6ded2bd390c1a1ffde298e3bfe184f5825b84b57
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Compare rendered minimap
+        run: |
+          cat > map-check.html <<'HTML'
+          <!doctype html><html><body><script type="module" src="/map-check.ts"></script></body></html>
+          HTML
+          cat > map-check.ts <<'TS'
+          import { WORLD_MAP } from './src/world/core/world.ts';
+          import { miniMapPaths } from './src/world/render/minimap.ts';
+          const color = (tile: string) => tile === '~' ? '#71bed5' : tile === '#' ? '#3c6e50' : tile === '=' || tile === '+' ? '#d5be8c' : '#a4c885';
+          const old = WORLD_MAP.flatMap((row,y)=>[...row].map((tile,x)=>'<rect x="'+x+'" y="'+y+'" width="1" height="1" fill="'+color(tile)+'"/>')).join('');
+          const next = miniMapPaths(WORLD_MAP).map(({fill,d})=>'<path d="'+d+'" fill="'+fill+'"/>').join('');
+          async function render(body:string) {
+            const svg='<svg xmlns="http://www.w3.org/2000/svg" width="256" height="160" viewBox="0 0 64 40">'+body+'</svg>';
+            const img=new Image();
+            const url=URL.createObjectURL(new Blob([svg],{type:'image/svg+xml'}));
+            try {
+              img.src=url;
+              await img.decode();
+              const c=document.createElement('canvas');
+              c.width=256; c.height=160;
+              const ctx=c.getContext('2d')!;
+              ctx.drawImage(img,0,0);
+              document.body.append(c);
+              return ctx.getImageData(0,0,256,160).data;
+            } finally { URL.revokeObjectURL(url); }
+          }
+          const a=await render(old), b=await render(next);
+          const changed=a.reduce((n,v,i)=>n+Number(v!==b[i]),0);
+          document.body.dataset.result=JSON.stringify({changedChannels:changed,oldNodes:2560,newNodes:4});
+          TS
+          npx vite --host 127.0.0.1 --port 4173 >/tmp/minimap.log 2>&1 &
+          for i in $(seq 1 30); do if curl -fsS http://127.0.0.1:4173/map-check.html >/dev/null; then break; fi; sleep 1; done
+          node --input-type=module <<'JS'
+          import { chromium, expect } from '@playwright/test';
+          const browser=await chromium.launch();
+          try {
+            const page=await browser.newPage();
+            await page.goto('http://127.0.0.1:4173/map-check.html');
+            await expect(page.locator('body')).toHaveAttribute('data-result',/changedChannels/);
+            const result=JSON.parse(await page.locator('body').getAttribute('data-result'));
+            console.log(JSON.stringify(result));
+            await page.screenshot({path:'minimap-comparison.png'});
+            if(result.changedChannels!==0) throw Error('pixel mismatch');
+          } finally {await browser.close()}
+          JS
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: minimap-pixel-comparison
+          path: minimap-comparison.png
