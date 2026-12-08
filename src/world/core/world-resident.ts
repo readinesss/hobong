@@ -1,4 +1,4 @@
-import { PLACES, walkable, worldMove, type Direction, type Point } from './world.ts';
+import { PLACES, placeAt, walkable, worldMove, type Direction, type Point } from './world.ts';
 import { fishAt, walkToward, type Fish } from './world-life.ts';
 
 export const RESIDENT_STOPS = [
@@ -10,7 +10,7 @@ export const RESIDENT_STOPS = [
 const STOP_PAUSES = [0, 1, 2, 1] as const;
 
 /** Pause at actual destinations; no wall-clock catch-up or persisted simulation state. */
-export function residentStep(point: Point, index: number, player: Point, pauseTicks = 0) {
+export function residentStep(point: Point, index: number, player: Point | undefined, pauseTicks = 0) {
   const at = ((index % RESIDENT_STOPS.length) + RESIDENT_STOPS.length) % RESIDENT_STOPS.length;
   const goal = RESIDENT_STOPS[at]!;
   const previous = RESIDENT_STOPS[(at + RESIDENT_STOPS.length - 1) % RESIDENT_STOPS.length]!;
@@ -68,4 +68,22 @@ export function residentGreeting(
     if (next) return '솔잎: ' + next.name + '의 여행 엽서는 아직 없네요. 함께 찾아봐요!';
   }
   return '솔잎: 또 만났네요! 오늘은 ' + season + ' 풍경을 같이 구경해요.';
+}
+
+/** The last safe ground tile is not a physical player while flying or perched. */
+export function residentGroundPlayer(
+  point: Point,
+  airborne: boolean,
+  elevated: boolean,
+  indoors: boolean,
+) {
+  return airborne || elevated || indoors ? undefined : point;
+}
+
+export function residentCanGreet(player: Point | undefined, neighbor: Point) {
+  return (
+    !!player &&
+    Math.abs(player.x - neighbor.x) + Math.abs(player.y - neighbor.y) <= 1 &&
+    !placeAt(player)
+  );
 }

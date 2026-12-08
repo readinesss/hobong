@@ -35,7 +35,12 @@
     screenVector,
     WALK_REPEAT_MS,
   } from '../../lib/game/world-controls.ts';
-  import { residentGreeting, residentStep } from '../../lib/game/world-resident.ts';
+  import {
+    residentCanGreet,
+    residentGreeting,
+    residentGroundPlayer,
+    residentStep,
+  } from '../../lib/game/world-resident.ts';
   import { WorldAmbience } from '../../lib/game/world-ambience.ts';
   import WorldThreeScene from './WorldThreeScene.svelte';
   import WorldFishing from './WorldFishing.svelte';
@@ -473,10 +478,8 @@
   let residentPause = 0;
   let residentPoint = $state({ x: 3, y: 4 });
   let residentActivity = $state('산책 중');
-  const resident = $derived(
-    Math.abs(point.x - residentPoint.x) + Math.abs(point.y - residentPoint.y) <= 1 &&
-      !placeAt(point),
-  );
+  const residentPlayer = $derived(residentGroundPlayer(point, !!flight, !!support, indoors));
+  const resident = $derived(residentCanGreet(residentPlayer, residentPoint));
   let message = $state('바람의 둥지에 도착했어요. 함께 산책해요!');
   const place = $derived(support ? undefined : placeAt(point));
   const cameraX = $derived(cameraOffset(point.x, WORLD_WIDTH, zoom));
@@ -484,13 +487,15 @@
   const actionLabel = $derived(
     flight
       ? '착지하기'
-      : resident
-        ? '주민에게 인사'
-        : place
-          ? '여행 엽서 남기기'
-          : resting
-            ? '일어나기'
-            : '잠깐 쉬기',
+      : support || indoors
+        ? '호봉이 쓰다듬기'
+        : resident
+          ? '주민에게 인사'
+          : place
+            ? '여행 엽서 남기기'
+            : resting
+              ? '일어나기'
+              : '잠깐 쉬기',
   );
   const controls = [
     { direction: 'up', label: '위', mark: '▲' },
@@ -634,7 +639,7 @@
     }, TICK_SECONDS * 1000);
     const residentTimer = window.setInterval(() => {
       if (document.hidden || env.reduced || resident || indoors) return;
-      const next = residentStep(residentPoint, residentIndex, point, residentPause);
+      const next = residentStep(residentPoint, residentIndex, residentPlayer, residentPause);
       residentIndex = next.index;
       residentPause = next.pauseTicks;
       residentPoint = next.point;
@@ -1504,8 +1509,8 @@
               <circle cx={item.x + 0.5} cy={item.y + 0.5} r="0.32" fill="#fff1bc" />
             {/each}
             <circle
-              cx={(air?.x ?? point.x) + 0.5}
-              cy={(air?.y ?? point.y) + 0.5}
+              cx={(air?.x ?? support?.x ?? groundPosition?.x ?? point.x) + 0.5}
+              cy={(air?.y ?? support?.y ?? groundPosition?.y ?? point.y) + 0.5}
               r="0.56"
               fill="#fff"
               stroke="#503b31"
