@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount, type Snippet } from 'svelte';
+  import { miniMapPaths } from '../../world/render/minimap.ts';
   import { MOUNTAIN_SITES, siteNear, type LandingSite } from '../../world/core/landing-sites.ts';
   import RegionPanel from '../../world/geo/RegionPanel.svelte';
   import CommunityPanel from '../../world/geo/CommunityPanel.svelte';
@@ -1245,12 +1246,7 @@
     release('key:' + (event.code || key));
     climbInput.release('key:' + (event.code || key));
   }
-  function miniColor(tile: string) {
-    if (tile === '~') return '#71bed5';
-    if (tile === '#') return '#3c6e50';
-    if (tile === '=' || tile === '+') return '#d5be8c';
-    return '#a4c885';
-  }
+  const miniMap = miniMapPaths(WORLD_MAP);
   function travelTo(value: string) {
     const goal = PLACES.find((item) => item.id === value);
     if (!goal || flight || indoors) return;
@@ -1494,10 +1490,8 @@
         <span class="mini-map" aria-hidden="true">
           <span class="map-compass"><span class="compass-arrow">▲</span> N</span>
           <svg viewBox="0 0 {WORLD_WIDTH} {WORLD_HEIGHT}">
-            {#each WORLD_MAP as row, y (y)}
-              {#each [...row] as tile, x (x)}
-                <rect {x} {y} width="1" height="1" fill={miniColor(tile)} />
-              {/each}
+            {#each miniMap as layer (layer.fill)}
+              <path d={layer.d} fill={layer.fill} />
             {/each}
             <circle cx={residentPoint.x + 0.5} cy={residentPoint.y + 0.5} r="0.38" fill="#f6b986" />
             {#each PLACES as item (item.id)}
