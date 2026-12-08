@@ -889,7 +889,7 @@ export function createWorldRenderer(canvas: HTMLCanvasElement): WorldRenderer | 
         gl.disable(gl.BLEND);
       }
       const rain =
-         outdoors && weather ? precipitationMesh(weather, actor, time, quality, rainScratch) : null;
+        outdoors && weather ? precipitationMesh(weather, actor, time, quality, rainScratch) : null;
       if (rain?.length) {
         const count = upload(rainBuffer, rain, true);
         gl.uniform1f(actorMode, 0);

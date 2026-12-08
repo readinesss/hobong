@@ -31,8 +31,8 @@ export function precipitationMesh(
   const angle = ((weather.windDirection ?? 45) * Math.PI) / 180;
   const wx = -Math.sin(angle) * wind;
   const wy = Math.cos(angle) * wind;
-  const out =
-    scratch && scratch.length >= count * 36 ? scratch : new Float32Array(count * 36);
+  const capacity = count * 36;
+  const out = scratch && scratch.length >= capacity ? scratch : new Float32Array(capacity);
   let offset = 0;
   const red = snow ? 0.93 : 0.65;
   const green = snow ? 0.96 : 0.8;
