@@ -29,8 +29,9 @@ try {
         const result = page.locator('#world-bench-result');
         await result.filter({ hasText: /"status"/ }).waitFor({ timeout: 45000 });
         const frame = JSON.parse(await result.textContent());
-        if (frame.status !== 'ok' || frame.actorIndexing !== mode)
+        if (frame.status !== 'ok' || frame.actorIndexing !== mode) {
           throw new Error('fixed render failed: ' + frame.status);
+        }
         const raw = Buffer.from(frame.rgba, 'base64');
         if (raw.length !== frame.width * frame.height * 4) throw new Error('invalid framebuffer');
         const png = Buffer.from(frame.png.split(',')[1], 'base64');
@@ -47,12 +48,14 @@ try {
     let variedPixels = 0;
     for (let i = 0; i < a.raw.length; i += 4) {
       let delta = 0;
-      for (let j = 0; j < 4; j += 1)
+      for (let j = 0; j < 4; j += 1) {
         delta = Math.max(delta, Math.abs(a.raw[i + j] - b.raw[i + j]));
+      }
       if (delta) changedPixels += 1;
       maxChannelDelta = Math.max(maxChannelDelta, delta);
-      if (a.raw[i] !== a.raw[0] || a.raw[i + 1] !== a.raw[1] || a.raw[i + 2] !== a.raw[2])
+      if (a.raw[i] !== a.raw[0] || a.raw[i + 1] !== a.raw[1] || a.raw[i + 2] !== a.raw[2]) {
         variedPixels += 1;
+      }
     }
     if (!variedPixels || changedPixels) failures += 1;
     results.push({
