@@ -36,6 +36,7 @@ export function flightReadout(before: AirState, after: AirState, dt: number): Fl
     Math.hypot(ax, ay) > 0.1 && Math.hypot(bx, by) > 0.1
       ? Math.atan2(ay * bx - ax * by, ax * bx + ay * by)
       : 0;
-  const bank = Math.round(Math.max(-0.4, Math.min(0.4, (-turn * 0.08) / dt)) * (180 / Math.PI)) || 0;
+  const bankAngle = Math.max(-0.4, Math.min(0.4, (-turn * 0.08) / dt));
+  const bank = Math.round((bankAngle * 180) / Math.PI) || 0;
   return { pitch, bank, vertical };
 }

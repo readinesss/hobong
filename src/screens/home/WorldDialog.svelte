@@ -742,8 +742,7 @@
     if (!air) return 0;
     const manual = climbInput.value();
     if (manual) altitudeGoal = null;
-    if (altitudeGoal !== null && Math.abs(altitudeGoal - air.altitude) < 0.001)
-      altitudeGoal = null;
+    if (altitudeGoal !== null && Math.abs(altitudeGoal - air.altitude) < 0.001) altitudeGoal = null;
     return verticalCommand(air.altitude, altitudeGoal, levelFlight, manual, pitchOffset, moving);
   }
   function holdAltitude() {

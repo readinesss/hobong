@@ -21,12 +21,9 @@
     onlevel: () => void;
     oncamera: () => void;
   } = $props();
-  const motion = $derived(
-    readout.vertical > 0.05 ? '상승' : readout.vertical < -0.05 ? '하강' : '수평',
-  );
-  const mode = $derived(
-    landing ? '착륙 중' : target !== null ? '목표 고도 이동' : hold ? '고도 유지' : '카메라 연동',
-  );
+  const motion = $derived(readout.vertical > 0 ? '상승' : readout.vertical < 0 ? '하강' : '수평');
+  const cruiseMode = $derived(hold ? '고도 유지' : '카메라 연동');
+  const mode = $derived(landing ? '착륙 중' : target !== null ? '목표 고도 이동' : cruiseMode);
   function altitudeKey(event: KeyboardEvent) {
     if (landing) return;
     const current = target ?? altitude;
@@ -72,7 +69,12 @@
       onkeydown={altitudeKey}
     />
     <span>▲ 상승 · ▼ 하강</span>
-    <button type="button" disabled={landing} aria-pressed={hold && target === null} onclick={onlevel}>
+    <button
+      type="button"
+      disabled={landing}
+      aria-pressed={hold && target === null}
+      onclick={onlevel}
+    >
       수평 유지
     </button>
     {#if hold}
