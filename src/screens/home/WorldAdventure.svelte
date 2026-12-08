@@ -33,6 +33,7 @@
   );
   const owned = $derived(ADVENTURE_ITEMS.filter((item) => inventory.owned.includes(item.id)));
   const missing = $derived(ADVENTURE_ITEMS.filter((item) => !inventory.owned.includes(item.id)));
+  const placeName = (id: string) => WORLD_PLACES.find((p) => p.id === id)?.name;
   $effect(() => {
     if (hunting && (hunting.place !== place || inventory.owned.includes(hunting.id))) {
       hunting = null;
@@ -98,7 +99,7 @@
           else {
             hunting = item;
             trace = [];
-            feedback = '빛 정령을 ' + (item.trail?.length ?? 0) + '번 따라가 봐요!';
+            feedback = '빛 정령을 따라가 봐요!';
           }
         }}
       >
@@ -165,7 +166,7 @@
       <ul>
         {#each missing as item (item.id)}
           <li>
-            {item.mark} {item.name} · {WORLD_PLACES.find((p) => p.id === item.place)?.name}
+            <span>{item.mark} {item.name} · {placeName(item.place)}</span>
             {#if canTravel && item.place !== place}
               <button
                 type="button"
