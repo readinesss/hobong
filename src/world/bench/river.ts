@@ -1,6 +1,6 @@
 import { characterRules as C } from '../../lib/character/rules.ts';
 import { resolveLook } from '../../lib/character/look.ts';
-import { createBirdRig, skinBird } from '../../lib/game/world-bird-rig.ts';
+import { createBirdRig, skinBird, skinBirdVertices } from '../../lib/game/world-bird-rig.ts';
 import { emptyWorldLife } from '../../lib/game/world-life.ts';
 import { natureLod } from '../../lib/game/world-nature-lod.ts';
 import { worldSceneTerrain } from '../../lib/game/world-terrain.ts';
@@ -24,6 +24,8 @@ export function runRiverBench(target: HTMLElement) {
   const altitude = benchAltitude(location.search);
   const flight = altitude > 0;
   const synchronized = params.get('sync') === '1';
+  const indexed = params.get('indices') !== '0';
+  const skin = indexed ? skinBirdVertices : skinBird;
   const qualityMode =
     requested === 'auto' || requested === 'low' || requested === 'balanced' || requested === 'high'
       ? requested
@@ -71,11 +73,13 @@ export function runRiverBench(target: HTMLElement) {
     const submittedNatureCalls: number[] = [];
     const submittedClouds: number[] = [];
     let submittedFrames = 0;
-    const stillBird = skinBird(rig, { clip: 'idle', time: 0 });
-    const stillNeighbor = skinBird(resident, { clip: 'idle', time: 0 });
+    const birdIndices = indexed ? (rig.indices16 ?? undefined) : undefined;
+    const neighborIndices = indexed ? (resident.indices16 ?? undefined) : undefined;
+    const stillBird = skin(rig, { clip: 'idle', time: 0 });
+    const stillNeighbor = skin(resident, { clip: 'idle', time: 0 });
     if (preset.staticPose) {
-      engine.companion(stillBird);
-      engine.resident(stillNeighbor);
+      engine.companion(stillBird, birdIndices);
+      engine.resident(stillNeighbor, neighborIndices);
     }
     let start: number | null = null;
     let last: number | null = null;
@@ -115,14 +119,14 @@ export function runRiverBench(target: HTMLElement) {
         const skinStart = performance.now();
         const bird = preset.staticPose
           ? stillBird
-          : skinBird(rig, { clip: flight ? 'fly' : 'idle', time: phase * 10 });
+          : skin(rig, { clip: flight ? 'fly' : 'idle', time: phase * 10 });
         const neighbor = preset.staticPose
           ? stillNeighbor
-          : skinBird(resident, { clip: 'idle', time: phase * 10 });
+          : skin(resident, { clip: 'idle', time: phase * 10 });
         const uploadStart = performance.now();
         if (!preset.staticPose) {
-          engine!.companion(bird);
-          engine!.resident(neighbor);
+          engine!.companion(bird, birdIndices);
+          engine!.resident(neighbor, neighborIndices);
         }
         const submitStart = performance.now();
         const camera = riverCamera(phase);
@@ -141,6 +145,8 @@ export function runRiverBench(target: HTMLElement) {
         );
         const submitEnd = performance.now();
         if (!submitted) throw new Error('draw not submitted');
+        if (previousCpu === null && context && context.getError() !== context.NO_ERROR)
+          throw new Error('WebGL draw error');
         if (measuring) submittedFrames += 1;
         if (synchronized && context) {
           context.finish();
@@ -148,7 +154,12 @@ export function runRiverBench(target: HTMLElement) {
         }
         previousCpu = [uploadStart - skinStart, submitStart - uploadStart, submitEnd - submitStart];
         const natureTriangles = Number(canvas.dataset.natureTriangles ?? nature.fullCount / 3);
-        counts = meshCounts([terrain.length, nature.fullCount * 6, bird.length, neighbor.length]);
+        counts = meshCounts([
+          terrain.length,
+          nature.fullCount * 6,
+          rig.indices.length * 6,
+          resident.indices.length * 6,
+        ]);
         if (measuring) {
           submittedNature.push(natureTriangles);
           const natureCalls = Number(canvas.dataset.natureDrawCalls ?? NaN);
@@ -177,6 +188,9 @@ export function runRiverBench(target: HTMLElement) {
             preset: qualityMode ?? preset.name,
             ...(qualityMode ? { qualityMode, finalTier: tier, transitions, renderedTiers } : {}),
             staticPose: preset.staticPose,
+            actorIndexing: canvas.dataset.actorIndexing,
+            actorVertexBytes: stillBird.byteLength + stillNeighbor.byteLength,
+            actorExpandedBytes: (rig.indices.length + resident.indices.length) * 24,
             cpuSkinMs: cpuStats(skinSamples),
             cpuUploadMs: cpuStats(uploadSamples),
             cpuSubmitMs: cpuStats(submitSamples),

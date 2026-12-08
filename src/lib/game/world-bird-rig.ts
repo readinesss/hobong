@@ -86,6 +86,7 @@ export interface BirdRig {
   bones: Bone[];
   vertices: Vertex[];
   indices: Uint32Array;
+  indices16: Uint16Array | null;
   skinned: Float32Array;
   mesh: Mesh;
   egg: boolean;
@@ -813,6 +814,7 @@ export function createBirdRig(look: Look, palette: readonly string[]): BirdRig {
     bones,
     vertices,
     indices: Uint32Array.from(indices),
+    indices16: vertices.length <= 65536 ? Uint16Array.from(indices) : null,
     skinned: new Float32Array(vertices.length * 6),
     mesh: new Float32Array(indices.length * 6),
     egg,
@@ -1231,7 +1233,7 @@ function heldPropPitch(pose: RigPose, rate: number) {
   return before + (current - before) * blend;
 }
 
-export function skinBird(rig: BirdRig, pose: RigPose): Mesh {
+export function skinBird(rig: BirdRig, pose: RigPose, indexed = false): Mesh {
   const transforms = boneTransforms(rig, pose);
   rig.footHeights[0] = transforms[index('footL')]!.p[2];
   rig.footHeights[1] = transforms[index('footR')]!.p[2];
@@ -1296,9 +1298,15 @@ export function skinBird(rig: BirdRig, pose: RigPose): Mesh {
     rig.skinned[at + 4] = Math.min(1, v.c[1] * (light + bounce * 0.02));
     rig.skinned[at + 5] = Math.min(1, v.c[2] * (light + bounce * 0.04));
   }
+  if (indexed && rig.indices16) return rig.skinned;
   for (let i = 0; i < rig.indices.length; i += 1) {
     const at = rig.indices[i]! * 6;
     for (let k = 0; k < 6; k += 1) rig.mesh[i * 6 + k] = rig.skinned[at + k]!;
   }
   return rig.mesh;
+}
+
+/** WebGL1 can reuse the rig's shared vertices without expanding each triangle. */
+export function skinBirdVertices(rig: BirdRig, pose: RigPose): Mesh {
+  return skinBird(rig, pose, true);
 }

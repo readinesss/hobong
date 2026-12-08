@@ -51,7 +51,7 @@
   import {
     blinkWeight,
     createBirdRig,
-    skinBird,
+    skinBirdVertices,
     type Clip,
     type BirdRig,
     JOINTS,
@@ -498,7 +498,7 @@
         }
       }
       engine.companion(
-        skinBird(rig, {
+        skinBirdVertices(rig, {
           clip,
           time,
           previous: previousClip,
@@ -514,6 +514,7 @@
           gazeYaw,
           gazePitch,
         }),
+        rig.indices16 ?? undefined,
       );
       if (canvas) {
         const footContact = contact.toFixed(3);
@@ -579,7 +580,7 @@
           uploadedResidentEngine !== engine;
         if (residentPoseDue(now, lastResidentPose, interval, force, reduced)) {
           engine.resident(
-            skinBird(npcRig, {
+            skinBirdVertices(npcRig, {
               clip: residentClip,
               previous: residentPrevious,
               blend: reduced ? 1 : Math.min(1, (now - residentClipStarted) / 220),
@@ -587,6 +588,7 @@
               blinkWeight: reduced ? 0 : blinkWeight(time + 1.7),
               stridePhase: residentStride,
             }),
+            npcRig.indices16 ?? undefined,
           );
           lastResidentPose = now;
           lastResidentReduced = reduced;

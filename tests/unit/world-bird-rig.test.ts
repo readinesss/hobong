@@ -11,6 +11,7 @@ import {
   flightRhythm,
   JOINTS,
   skinBird,
+  skinBirdVertices,
   tailMotion,
   wingStroke,
   type Clip,
@@ -61,6 +62,29 @@ describe('호봉월드 3D 리깅', () => {
           expect(animated).toBeCloseTo(len, 6);
         }
       }
+    }
+  });
+
+  it('keeps indexed and expanded poses vertex-identical for every form and clip', () => {
+    for (const form of forms) {
+      const rig = createBirdRig(look(form), characterRules.palette);
+      const indices = rig.indices16!;
+      expect(indices).toBeInstanceOf(Uint16Array);
+      expect(Array.from(indices)).toEqual(Array.from(rig.indices));
+      for (const clip of ['idle', 'walk', 'takeoff', 'fly', 'land', 'rest'] as Clip[]) {
+        const pose = { clip, time: 1.25, blinkWeight: 0.4, bank: 0.2 };
+        const expanded = skinBird(rig, pose).slice();
+        const compact = skinBirdVertices(rig, pose);
+        const reconstructed = new Float32Array(expanded.length);
+        for (let i = 0; i < indices.length; i += 1) {
+          const start = indices[i]! * 6;
+          reconstructed.set(compact.subarray(start, start + 6), i * 6);
+        }
+        expect(reconstructed).toEqual(expanded);
+        expect(compact.byteLength).toBeLessThan(expanded.byteLength);
+      }
+      rig.indices16 = null;
+      expect(skinBirdVertices(rig, { clip: 'idle', time: 0 }).length).toBe(rig.indices.length * 6);
     }
   });
 

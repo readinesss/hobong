@@ -387,8 +387,8 @@ function programOf(gl: WebGLRenderingContext, vertex: string, fragment: string):
 export interface WorldRenderer {
   terrain(mesh: Mesh): void;
   nature(mesh: Mesh | NatureLod): void;
-  companion(mesh: Mesh): void;
-  resident(mesh: Mesh): void;
+  companion(mesh: Mesh, indices?: Uint16Array): void;
+  resident(mesh: Mesh, indices?: Uint16Array): void;
   trails?(feet: Mesh, clouds: Mesh): void;
   draw(
     camera: Camera3D,
@@ -427,6 +427,8 @@ export function createWorldRenderer(canvas: HTMLCanvasElement): WorldRenderer | 
   const actorBuffer = gl.createBuffer();
   const natureBuffer = gl.createBuffer();
   const residentBuffer = gl.createBuffer();
+  const actorIndexBuffer = gl.createBuffer();
+  const residentIndexBuffer = gl.createBuffer();
   const cloudBuffer = gl.createBuffer();
   const skyBuffer = gl.createBuffer();
   const footBuffer = gl.createBuffer();
@@ -438,6 +440,8 @@ export function createWorldRenderer(canvas: HTMLCanvasElement): WorldRenderer | 
     !actorBuffer ||
     !natureBuffer ||
     !residentBuffer ||
+    !actorIndexBuffer ||
+    !residentIndexBuffer ||
     !cloudBuffer ||
     !skyBuffer ||
     !footBuffer ||
@@ -450,6 +454,8 @@ export function createWorldRenderer(canvas: HTMLCanvasElement): WorldRenderer | 
     if (actorBuffer) gl.deleteBuffer(actorBuffer);
     if (natureBuffer) gl.deleteBuffer(natureBuffer);
     if (residentBuffer) gl.deleteBuffer(residentBuffer);
+    if (actorIndexBuffer) gl.deleteBuffer(actorIndexBuffer);
+    if (residentIndexBuffer) gl.deleteBuffer(residentIndexBuffer);
     if (cloudBuffer) gl.deleteBuffer(cloudBuffer);
     if (skyBuffer) gl.deleteBuffer(skyBuffer);
     if (footBuffer) gl.deleteBuffer(footBuffer);
@@ -533,6 +539,8 @@ export function createWorldRenderer(canvas: HTMLCanvasElement): WorldRenderer | 
   let natureRanges: NatureLod['ranges'] = [];
   let nearChunks: boolean[] = [];
   let residentCount = 0;
+  let actorIndices: Uint16Array | undefined;
+  let residentIndices: Uint16Array | undefined;
   let footCount = 0;
   let trailCount = 0;
   const trailAlpha = uniform('uTrailAlpha');
@@ -586,6 +594,38 @@ export function createWorldRenderer(canvas: HTMLCanvasElement): WorldRenderer | 
     bindMain(buffer);
     gl.drawArrays(gl.TRIANGLES, 0, count);
   }
+  function uploadActor(
+    buffer: WebGLBuffer,
+    indexBuffer: WebGLBuffer,
+    mesh: Mesh,
+    indices: Uint16Array | undefined,
+    previous: Uint16Array | undefined,
+  ) {
+    const count = upload(buffer, mesh, true);
+    if (!indices) return count;
+    // ELEMENT_ARRAY_BUFFER is VAO state. Bind the matching layout before changing it.
+    if (indices !== previous) {
+      bindMain(buffer);
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, indexBuffer);
+      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, indices, gl.STATIC_DRAW);
+    }
+    return indices.length;
+  }
+  function drawActor(
+    buffer: WebGLBuffer,
+    indexBuffer: WebGLBuffer,
+    count: number,
+    indices: Uint16Array | undefined,
+  ) {
+    if (!indices) {
+      batch(buffer, count);
+      return;
+    }
+    if (!count) return;
+    bindMain(buffer);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, indexBuffer);
+    gl.drawElements(gl.TRIANGLES, count, gl.UNSIGNED_SHORT, 0);
+  }
   gl.enable(gl.DEPTH_TEST);
   gl.depthFunc(gl.LEQUAL);
   gl.useProgram(program);
@@ -621,11 +661,25 @@ export function createWorldRenderer(canvas: HTMLCanvasElement): WorldRenderer | 
         shadowDirty = true;
       }
     },
-    companion(mesh) {
-      if (!disposed) actorCount = upload(actorBuffer, mesh, true);
+    companion(mesh, indices) {
+      if (!disposed) {
+        actorCount = uploadActor(actorBuffer, actorIndexBuffer, mesh, indices, actorIndices);
+        actorIndices = indices;
+        const mode = indices ? 'indexed' : 'expanded';
+        if (canvas.dataset.actorIndexing !== mode) canvas.dataset.actorIndexing = mode;
+      }
     },
-    resident(mesh) {
-      if (!disposed) residentCount = upload(residentBuffer, mesh, true);
+    resident(mesh, indices) {
+      if (!disposed) {
+        residentCount = uploadActor(
+          residentBuffer,
+          residentIndexBuffer,
+          mesh,
+          indices,
+          residentIndices,
+        );
+        residentIndices = indices;
+      }
     },
     trails(feet, clouds) {
       if (!disposed) {
@@ -768,11 +822,11 @@ export function createWorldRenderer(canvas: HTMLCanvasElement): WorldRenderer | 
       gl.uniform1f(actorMode, 1);
       gl.uniform3f(offset, actor.x, actor.y, actor.z);
       gl.uniform2f(heading, Math.cos(actor.heading), Math.sin(actor.heading));
-      batch(actorBuffer, actorCount);
+      drawActor(actorBuffer, actorIndexBuffer, actorCount, actorIndices);
       if (resident) {
         gl.uniform3f(offset, resident.x, resident.y, resident.z);
         gl.uniform2f(heading, Math.cos(resident.heading), Math.sin(resident.heading));
-        batch(residentBuffer, residentCount);
+        drawActor(residentBuffer, residentIndexBuffer, residentCount, residentIndices);
       }
       // Attribute enable state belongs to the context, not to individual programs.
       if (!layouts) {
@@ -918,6 +972,8 @@ export function createWorldRenderer(canvas: HTMLCanvasElement): WorldRenderer | 
       gl.deleteBuffer(actorBuffer);
       gl.deleteBuffer(natureBuffer);
       gl.deleteBuffer(residentBuffer);
+      gl.deleteBuffer(actorIndexBuffer);
+      gl.deleteBuffer(residentIndexBuffer);
       gl.deleteBuffer(cloudBuffer);
       gl.deleteBuffer(skyBuffer);
       gl.deleteBuffer(footBuffer);
