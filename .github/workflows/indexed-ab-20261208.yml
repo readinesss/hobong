@@ -1,0 +1,49 @@
+name: Indexed WebGL A/B diagnostic
+on:
+  push:
+    branches:
+      - chatgpt/indexed-render-ab-rsi-20261208
+    paths:
+      - '.github/workflows/indexed-ab-20261208.yml'
+      - 'scripts/world-indexed-pixels.mjs'
+      - 'src/world/bench/river.ts'
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      - run: npm ci
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - name: Fixed-frame pixel comparison
+        run: node scripts/world-indexed-pixels.mjs
+      - name: Paired ground and flight measurements
+        if: ${{ !cancelled() }}
+        run: |
+          set -e
+          mkdir -p artifacts/indexed-ab
+          for scene in ground flight; do
+            for round in 1 2 3; do
+              if [ "$round" = 2 ]; then order="expanded indexed"; else order="indexed expanded"; fi
+              for mode in $order; do
+                args=()
+                if [ "$scene" = flight ]; then args+=(--flight-15m); fi
+                if [ "$mode" = expanded ]; then args+=(--expanded); fi
+                npm run world:bench -- --smoke --sync "${args[@]}" | tee "artifacts/indexed-ab/$scene-$round-$mode.log"
+              done
+            done
+          done
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: indexed-ab-results
+          path: artifacts/indexed-ab/
+          if-no-files-found: error

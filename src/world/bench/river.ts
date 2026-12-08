@@ -81,6 +81,50 @@ export function runRiverBench(target: HTMLElement) {
       engine.companion(stillBird, birdIndices);
       engine.resident(stillNeighbor, neighborIndices);
     }
+    // Diagnostic only: read the framebuffer immediately, before the browser clears it.
+    if (params.get('fixed') === '1') {
+      const phase = 0.42;
+      const time = phase * 10;
+      const bird = skin(rig, { clip: flight ? 'fly' : 'idle', time });
+      const neighbor = skin(resident, { clip: 'idle', time });
+      engine.companion(bird, birdIndices);
+      engine.resident(neighbor, neighborIndices);
+      const camera = riverCamera(phase);
+      if (flight) {
+        camera.z = actor.z + 0.15;
+        camera.pitch = 1.36;
+        camera.distance = 7.6;
+      }
+      try {
+        if (!context || !engine.draw(camera, actor, false, time, npc, 1))
+          throw new Error('fixed frame not rendered');
+        const rgba = new Uint8Array(canvas.width * canvas.height * 4);
+        context.readPixels(
+          0,
+          0,
+          canvas.width,
+          canvas.height,
+          context.RGBA,
+          context.UNSIGNED_BYTE,
+          rgba,
+        );
+        if (context.getError() !== context.NO_ERROR) throw new Error('fixed frame GL error');
+        let binary = '';
+        for (let i = 0; i < rgba.length; i += 8192)
+          binary += String.fromCharCode(...rgba.subarray(i, i + 8192));
+        finish({
+          status: 'ok',
+          actorIndexing: canvas.dataset.actorIndexing,
+          width: canvas.width,
+          height: canvas.height,
+          rgba: btoa(binary),
+          png: canvas.toDataURL('image/png'),
+        });
+      } finally {
+        engine.dispose();
+      }
+      return;
+    }
     let start: number | null = null;
     let last: number | null = null;
     let previousCpu: [number, number, number] | null = null;
