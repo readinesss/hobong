@@ -1,4 +1,4 @@
-import { BRANCH_SITES, MOUNTAIN_SITES } from '../../world/core/landing-sites.ts';
+import { BRANCH_SITES, landscapeHeight, MOUNTAIN_SITES } from '../../world/core/landing-sites.ts';
 import { cabinMesh, combineMeshes, landmarkMesh } from './world-architecture.ts';
 import { landscapeMesh, scenicTreeMesh } from './world-landscape.ts';
 import type { Season, WorldLife } from './world-life.ts';
@@ -108,6 +108,21 @@ export function worldSceneTerrain(season: Season, life: WorldLife | null): Mesh 
   );
 }
 
+/** Retain just the last scene mesh; unrelated fishing/greeting changes must not
+ * rebuild terrain or invalidate the renderer's static shadow map. */
+export function createTerrainMemo() {
+  let previous = '';
+  let mesh: Mesh;
+  return (season: Season, life: WorldLife | null): Mesh => {
+    const key = season + ':' + (life?.decoration ?? 'plain') + ':' + (life?.garden ?? 'empty');
+    if (key !== previous) {
+      mesh = worldSceneTerrain(season, life);
+      previous = key;
+    }
+    return mesh;
+  };
+}
+
 /** Branch tops and ridge rock tops are the exact contact plane in the simulation. */
 export function landingSiteMesh(): Mesh {
   const out: number[] = [];
@@ -150,14 +165,34 @@ export function landingSiteMesh(): Mesh {
       y + Math.sin((j * Math.PI) / 4) * r,
       z,
     ];
+    // Bury the skirt in the actual far terrain grid, without enlarging the flat contact plane.
+    const skirt = (j: number): V => {
+      const i = j % 8;
+      const p = ring(j, 2.7 + 0.55 * Math.sin(i * 2.4 + x), 0);
+      const gx = Math.floor(p[0] / 8) * 8;
+      const gy = Math.floor(p[1] / 8) * 8;
+      p[2] =
+        Math.min(
+          site.top - 3.2,
+          landscapeHeight(gx, gy),
+          landscapeHeight(gx + 8, gy),
+          landscapeHeight(gx, gy + 8),
+          landscapeHeight(gx + 8, gy + 8),
+        ) - 0.2;
+      return p;
+    };
     for (let j = 0; j < 8; j += 1) {
       const a = ring(j, 0.9, site.top),
         b = ring(j + 1, 0.9, site.top);
       const c = ring(j, 1.4, site.top - 3.2),
         d = ring(j + 1, 1.4, site.top - 3.2);
-      tri([x, y, site.top], a, b, '#90988d');
+      const e = skirt(j);
+      const f = skirt(j + 1);
+      tri([x, y, site.top], a, b, '#90988d', 0.96 + (j % 3) * 0.02);
       tri(a, c, b, '#788078', 0.88 + (j % 3) * 0.04);
       tri(b, c, d, '#788078', 0.88 + (j % 3) * 0.04);
+      tri(c, e, d, '#778670', 0.88 + (j % 3) * 0.04);
+      tri(d, e, f, '#778670', 0.88 + (j % 3) * 0.04);
     }
   }
   return Float32Array.from(out);

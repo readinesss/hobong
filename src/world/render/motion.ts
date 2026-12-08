@@ -81,3 +81,9 @@ export function landingContact(clearance: number) {
   const t = Math.max(0, Math.min(1, (0.45 - clearance) / 0.3));
   return t * t * (3 - 2 * t);
 }
+
+/** Bank responds to angular velocity, not the number of rendered frames. */
+export function flightBankTarget(turn: number, dt: number) {
+  if (!Number.isFinite(turn) || !Number.isFinite(dt) || dt <= 0) return 0;
+  return Math.max(-0.4, Math.min(0.4, (-turn * 0.08) / dt));
+}

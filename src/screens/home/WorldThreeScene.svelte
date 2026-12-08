@@ -12,6 +12,7 @@
     idleAttention,
     idleCuriosity,
     forwardFlightWeight,
+    flightBankTarget,
     landingContact,
     smoothing,
     surfaceHeight,
@@ -37,7 +38,7 @@
     type Point,
   } from '../../lib/game/world.ts';
   import type { Season, WorldLife } from '../../lib/game/world-life.ts';
-  import { worldSceneTerrain } from '../../lib/game/world-terrain.ts';
+  import { createTerrainMemo } from '../../lib/game/world-terrain.ts';
   import { roomBlocks, ROOM_POINT } from '../../lib/game/world-room.ts';
   import { touchCameraDistance } from '../../lib/game/world-touch.ts';
   import { flightView } from '../../world/render/atmosphere.ts';
@@ -135,10 +136,9 @@
       autoTier = 'balanced';
     }
   });
+  const terrainMemo = createTerrainMemo();
   const terrain = $derived(
-    indoors
-      ? meshBlocks(roomBlocks(living?.decoration ?? 'plain'))
-      : worldSceneTerrain(season, living),
+    indoors ? meshBlocks(roomBlocks(living?.decoration ?? 'plain')) : terrainMemo(season, living),
   );
   const nature = $derived(indoors ? new Float32Array(0) : natureLod(season));
   const companion = $derived(createBirdRig(look, characterRules.palette));
@@ -407,7 +407,7 @@
       const oldHeading = heading;
       heading = angleStep(heading, facing, t);
       const turn = Math.atan2(Math.sin(heading - oldHeading), Math.cos(heading - oldHeading));
-      bank += ((inFlight ? Math.max(-0.4, Math.min(0.4, -turn * 2.5)) : 0) - bank) * t;
+      bank += ((inFlight && !reduced ? flightBankTarget(turn, dt) : 0) - bank) * t;
       const focus = {
         x: overview ? WORLD_WIDTH / 2 : x + 0.5,
         y: overview ? WORLD_HEIGHT / 2 : y + 0.5,
@@ -440,14 +440,18 @@
       const time = reduced ? 0 : now / 1000;
       const delight = pleased ? delightAt(now - pleasedStart) : 0;
       const grounded = !inFlight && clearance <= 0.15;
+      const scenicGlance = perched
+        ? idleAttention(time, heading, 0, 0) * 1.5
+        : idleAttention(time, heading, npcGoal.x - x, npcGoal.y - y);
       const glance =
-        !reduced && !inRoom && grounded && !overview && mood !== 'sleep'
-          ? idleAttention(time, heading, npcGoal.x - x, npcGoal.y - y)
-          : 0;
+        !reduced && !inRoom && grounded && !overview && mood !== 'sleep' ? scenicGlance : 0;
       gazeYaw += (glance - gazeYaw) * t;
+      const scenicInspect = perched
+        ? idleCuriosity(time, 4) * 1.4
+        : idleCuriosity(time, Math.hypot(npcGoal.x - x, npcGoal.y - y));
       const inspect =
         !reduced && !inRoom && grounded && !overview && !moving && mood !== 'sleep'
-          ? idleCuriosity(time, Math.hypot(npcGoal.x - x, npcGoal.y - y))
+          ? scenicInspect
           : 0;
       gazePitch += (inspect - gazePitch) * t;
       let feet: [Vec, Vec] | undefined;
