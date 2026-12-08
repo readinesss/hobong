@@ -87,6 +87,8 @@ export function residentGroundPlayer(
 
 export function residentCanGreet(player: Point | undefined, neighbor: Point) {
   return (
-    !!player && Math.abs(player.x - neighbor.x) + Math.abs(player.y - neighbor.y) <= 1 && !placeAt(player)
+    !!player &&
+    Math.abs(player.x - neighbor.x) + Math.abs(player.y - neighbor.y) <= 1 &&
+    !placeAt(player)
   );
 }
