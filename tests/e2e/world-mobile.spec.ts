@@ -150,6 +150,45 @@ test('모바일 고도 슬라이더로 80m에 도달하고 가로 회전 뒤에�
   await expect(map).toHaveAttribute('data-altitude', '0');
 });
 
+test('수평 유지로 상승을 멈추고 비행 자세계가 실제 고도 변화를 표시한다', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openApp(page, { seed: fixture('backup-v7.json'), hash: 'world' });
+  const map = page.getByRole('button', { name: /^탐험 지도/ });
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 5000));
+  await page.getByRole('button', { name: '비행 (F)', exact: true }).click();
+  const slider = page.getByRole('slider', { name: '목표 고도' });
+  const gauge = page.getByTestId('flight-attitude');
+  const hold = page.getByRole('button', { name: '수평 유지', exact: true });
+  await slider.press('End');
+  await tick(page, 600);
+  await expect(gauge).toHaveAttribute('data-rate', '6');
+  await hold.click();
+  const altitude = Number(await map.getAttribute('data-altitude'));
+  await tick(page, 800);
+  await expect(hold).toHaveAttribute('aria-pressed', 'true');
+  await expect(gauge).toHaveAttribute('data-rate', '0');
+  expect(Number(await map.getAttribute('data-altitude'))).toBeCloseTo(altitude);
+  await map.focus();
+  await page.keyboard.down('r');
+  await tick(page, 400);
+  await expect(gauge).toHaveAttribute('data-rate', '6');
+  await page.keyboard.up('r');
+  await tick(page, 200);
+  await expect(gauge).toHaveAttribute('data-rate', '0');
+  const raised = Number(await map.getAttribute('data-altitude'));
+  expect(raised).toBeGreaterThan(altitude);
+  await tick(page, 500);
+  expect(Number(await map.getAttribute('data-altitude'))).toBeCloseTo(raised);
+  await page.setViewportSize({ width: 844, height: 390 });
+  await tick(page, 200);
+  await expect(gauge).toBeVisible();
+  await expect(hold).toBeVisible();
+  await page.getByRole('button', { name: '착지 (F)', exact: true }).click();
+  await tick(page, 6000);
+  await expect(gauge).toBeHidden();
+});
+
 test('모바일 지면 탭은 경로를 따라 이동하고 핀치는 이동 없이 확대한다', async ({
   page,
   browserName,

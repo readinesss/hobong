@@ -45,6 +45,11 @@
   import { withAdventureEquipment } from '../../world/appearance/adventure-look.ts';
   import { characterRules } from '../../lib/character/rules.ts';
   import AltitudeControls from '../../world/ui/AltitudeControls.svelte';
+  import {
+    LEVEL_READOUT,
+    flightReadout,
+    verticalCommand,
+  } from '../../world/core/flight-instruments.ts';
   import { SCENERY_IDS, type SceneryId } from '../../lib/game/world-scenery.ts';
   import { accessJourney } from '../../world/save/access.ts';
   import {
@@ -59,7 +64,6 @@
     airAdvance,
     airStart,
     airTile,
-    flightPitchRate,
     MIN_ALTITUDE,
     planLanding,
     planElevatedLanding,
@@ -408,6 +412,8 @@
   const nearbySite = $derived(air ? siteNear(air, air.altitude, !!air.expedition) : undefined);
   let approachElapsed = 0;
   let altitudeGoal = $state<number | null>(null);
+  let levelFlight = $state(false);
+  let instruments = $state(LEVEL_READOUT);
   let lastLandingTry = -Infinity;
   let flightDirection: Point = { x: 1, y: 0 };
   let jumpHeight = $state(0);
@@ -628,7 +634,10 @@
           return;
         }
         const climb = climbRate(held.length > 0);
-        if (!held.length && climb === 0 && !air.vx && !air.vy) return;
+        if (!held.length && climb === 0 && !air.vx && !air.vy) {
+          instruments = LEVEL_READOUT;
+          return;
+        }
         setAirPosition(stepAir(air, { kind: 'keys', value: held }, inputAngle(), climb));
         checkAutoLanding(climb, now);
       });
@@ -714,10 +723,13 @@
     movementLoop.reset(performance.now());
     climbInput.clear();
     altitudeGoal = null;
+    if (!air) levelFlight = false;
+    instruments = LEVEL_READOUT;
     if (air && !approach) air = { ...air, vx: 0, vy: 0 };
   }
-  function setAirPosition(next: AirState) {
+  function setAirPosition(next: AirState, dt = TICK_SECONDS) {
     if (air) {
+      instruments = flightReadout(air, next, dt);
       const dx = next.x - air.x;
       const dy = next.y - air.y;
       if (Math.hypot(dx, dy) > 0.001) flightDirection = { x: dx, y: dy };
@@ -729,19 +741,14 @@
   function climbRate(moving: boolean) {
     if (!air) return 0;
     const manual = climbInput.value();
-    if (manual) {
-      altitudeGoal = null;
-      return manual;
-    }
-    if (altitudeGoal !== null) {
-      const difference = altitudeGoal - air.altitude;
-      if (Math.abs(difference) < 0.001) {
-        altitudeGoal = null;
-        return 0;
-      }
-      return Math.max(-1, Math.min(1, difference / (6 * TICK_SECONDS)));
-    }
-    return flightPitchRate(pitchOffset, moving);
+    if (manual) altitudeGoal = null;
+    if (altitudeGoal !== null && Math.abs(altitudeGoal - air.altitude) < 0.001) altitudeGoal = null;
+    return verticalCommand(air.altitude, altitudeGoal, levelFlight, manual, pitchOffset, moving);
+  }
+  function holdAltitude() {
+    altitudeGoal = null;
+    levelFlight = true;
+    climbInput.clear();
   }
   function checkAutoLanding(climb: number, now: number) {
     if (
@@ -765,7 +772,7 @@
       next = airAdvance(next, directions, step, rise, angle);
       remaining -= step;
     }
-    setAirPosition(next);
+    setAirPosition(next, Math.min(0.15, dt));
     checkAutoLanding(rise, performance.now());
   }
   function applyGround(next: Point) {
@@ -1229,6 +1236,8 @@
       event.preventDefault();
       if (!event.repeat) {
         const before = climbInput.value();
+        altitudeGoal = null;
+        levelFlight = true;
         climbInput.press('key:' + (event.code || key), key === 'r' || key === 'ㄱ' ? 1 : -1);
         const climb = climbInput.value();
         if (climb !== before && climb !== 0) advanceAir([], 0.05, climb);
@@ -1576,9 +1585,17 @@
         <AltitudeControls
           altitude={air.altitude}
           target={altitudeGoal}
+          hold={levelFlight}
+          readout={instruments}
           landing={approach !== null}
           onaltitude={(value) => {
+            levelFlight = true;
             altitudeGoal = value;
+          }}
+          onlevel={holdAltitude}
+          oncamera={() => {
+            altitudeGoal = null;
+            levelFlight = false;
           }}
         />
       {:else if voxel && !indoors}
@@ -1748,8 +1765,8 @@
       </p>
       {#if air}
         <p class="cap muted">
-          고도 슬라이더 또는 R/V로 상승·하강해요. 이동하며 카메라를 위로 기울이면 상승, 아래로
-          기울이면 하강해요. 낮게 내려오면 안전한 곳에 자동 착륙해요.
+          고도 슬라이더 또는 R/V로 상승·하강해요. 수평 유지로 현재 고도를 지키고, 카메라 연동을
+          선택하면 이동 중 시선에 따라 상승·하강해요. 낮게 내려오면 안전한 곳에 자동 착륙해요.
         </p>
       {/if}
       <label class="row travel-select">
