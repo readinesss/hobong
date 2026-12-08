@@ -3,6 +3,8 @@ import type { Mesh } from '../../lib/game/world-mesh.ts';
 import type { LocalWeather } from './weather.ts';
 import { weatherKind } from './weather.ts';
 
+export const PRECIPITATION_CAPACITY = 150 * 36;
+
 const fract = (v: number) => v - Math.floor(v);
 const hash = (n: number) => fract(Math.sin(n * 12.9898 + 78.233) * 43758.5453);
 /** Terminal-velocity fall under gravity and linear drag. */
@@ -17,10 +19,11 @@ export function precipitationMesh(
   actor: { x: number; y: number; z: number },
   time: number,
   quality: number,
+  scratch?: Float32Array,
 ): Mesh {
   const kind = weather ? weatherKind(weather.code) : 'clear';
   if (!weather || !['rain', 'snow', 'storm'].includes(kind) || actor.z > 32)
-    return new Float32Array(0);
+    return scratch ? scratch.subarray(0, 0) : new Float32Array(0);
   const snow = kind === 'snow';
   const count = quality > 1.5 ? 150 : quality > 0.5 ? 90 : 48;
   const speed = snow ? 1.4 : 8;
@@ -28,7 +31,20 @@ export function precipitationMesh(
   const angle = ((weather.windDirection ?? 45) * Math.PI) / 180;
   const wx = -Math.sin(angle) * wind;
   const wy = Math.cos(angle) * wind;
-  const out: number[] = [];
+  const out =
+    scratch && scratch.length >= count * 36 ? scratch : new Float32Array(count * 36);
+  let offset = 0;
+  const red = snow ? 0.93 : 0.65;
+  const green = snow ? 0.96 : 0.8;
+  const blue = snow ? 1 : 0.94;
+  function vertex(x: number, y: number, z: number) {
+    out[offset++] = x;
+    out[offset++] = y;
+    out[offset++] = z;
+    out[offset++] = red;
+    out[offset++] = green;
+    out[offset++] = blue;
+  }
   for (let i = 0; i < count; i += 1) {
     const duration = snow ? 9 : 2.6;
     const age = fract(time / duration + hash(i + 911)) * duration;
@@ -43,16 +59,14 @@ export function precipitationMesh(
     if (z <= floor || Math.abs(x - actor.x) > 9 || Math.abs(y - actor.y) > 9) continue;
     const radius = snow ? 0.035 : 0.009;
     const length = snow ? 0.055 : 0.24;
-    const rgb = snow ? [0.93, 0.96, 1] : [0.65, 0.8, 0.94];
-    for (const p of [
-      [x - radius, y, z],
-      [x + radius, y, z],
-      [x + wx * 0.02, y + wy * 0.02, z + length],
-      [x, y - radius, z],
-      [x, y + radius, z],
-      [x + wx * 0.02, y + wy * 0.02, z + length],
-    ])
-      out.push(...p, ...rgb);
+    const tipX = x + wx * 0.02;
+    const tipY = y + wy * 0.02;
+    vertex(x - radius, y, z);
+    vertex(x + radius, y, z);
+    vertex(tipX, tipY, z + length);
+    vertex(x, y - radius, z);
+    vertex(x, y + radius, z);
+    vertex(tipX, tipY, z + length);
   }
-  return Float32Array.from(out);
+  return out.subarray(0, offset);
 }

@@ -1,7 +1,7 @@
 import type { Mesh } from './world-mesh.ts';
 import type { CelestialSky } from '../../world/render/celestial.ts';
 import { weatherKind, type LocalWeather } from '../../world/render/weather.ts';
-import { precipitationMesh } from '../../world/render/precipitation.ts';
+import { PRECIPITATION_CAPACITY, precipitationMesh } from '../../world/render/precipitation.ts';
 import { OCCLUSION_GLSL, occlusionRay } from '../../world/render/occlusion.ts';
 import { cloudVolumeLayers, visibleCloudRange } from '../../world/render/atmosphere.ts';
 import { createVertexLayouts } from '../../world/render/vertex-layouts.ts';
@@ -432,6 +432,7 @@ export function createWorldRenderer(canvas: HTMLCanvasElement): WorldRenderer | 
   const footBuffer = gl.createBuffer();
   const trailBuffer = gl.createBuffer();
   const rainBuffer = gl.createBuffer();
+  const rainScratch = new Float32Array(PRECIPITATION_CAPACITY);
   if (
     !terrainBuffer ||
     !actorBuffer ||
@@ -887,7 +888,8 @@ export function createWorldRenderer(canvas: HTMLCanvasElement): WorldRenderer | 
         gl.depthMask(true);
         gl.disable(gl.BLEND);
       }
-      const rain = outdoors && weather ? precipitationMesh(weather, actor, time, quality) : null;
+      const rain =
+         outdoors && weather ? precipitationMesh(weather, actor, time, quality, rainScratch) : null;
       if (rain?.length) {
         const count = upload(rainBuffer, rain, true);
         gl.uniform1f(actorMode, 0);
