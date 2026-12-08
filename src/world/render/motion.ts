@@ -87,3 +87,8 @@ export function flightBankTarget(turn: number, dt: number) {
   if (!Number.isFinite(turn) || !Number.isFinite(dt) || dt <= 0) return 0;
   return Math.max(-0.4, Math.min(0.4, (-turn * 0.08) / dt));
 }
+
+/** Once airborne, altitude adjustments must not replay the takeoff pose. */
+export function flightAnimationClip(current: string, height: number, targetHeight: number) {
+  return current !== 'fly' && height < targetHeight - 0.35 ? 'takeoff' : 'fly';
+}

@@ -13,6 +13,7 @@
     idleCuriosity,
     forwardFlightWeight,
     flightBankTarget,
+    flightAnimationClip,
     landingContact,
     smoothing,
     surfaceHeight,
@@ -420,9 +421,7 @@
       cameraDistance = approachDistance(cameraDistance, distance, t);
       const moving = Math.hypot(goal.x - x, goal.y - y) > 0.015;
       const desired: Clip = inFlight
-        ? height < targetHeight - 0.35
-          ? 'takeoff'
-          : 'fly'
+        ? flightAnimationClip(clip, height, targetHeight)
         : jumpHeight > 0.02 && height < targetHeight - 0.02
           ? 'takeoff'
           : clearance > 0.15
