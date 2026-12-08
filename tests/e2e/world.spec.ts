@@ -703,3 +703,20 @@ test('3D keyboard motion preserves fractional positions and releases without a t
   await expect(map).toHaveAttribute('data-ground-x', String(x));
   await expect(map).toHaveAttribute('data-ground-y', String(y));
 });
+
+test('가방의 수집품 힌트에서 목적지까지 길 안내를 시작한다', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await openApp(page, { seed: fixture('backup-v7.json'), hash: 'world' });
+  const map = page.getByRole('button', { name: /^탐험 지도/ });
+  await menu(page);
+  await page.getByRole('button', { name: '2D 지도 보기' }).click();
+  await page.getByRole('button', { name: /^🎒 가방/ }).click();
+  await page.getByText('미발견 수집품 힌트', { exact: true }).click();
+  await page.getByRole('button', { name: '새싹 꽃핀 길 안내' }).click();
+  await expect(page.getByLabel('가방 패널')).toBeHidden();
+  await tick(page, 3500);
+  await expect(map).toHaveAttribute('data-world-x', '5');
+  await expect(map).toHaveAttribute('data-world-y', '2');
+  await page.getByRole('button', { name: /^🎒 가방/ }).click();
+  await expect(page.getByRole('button', { name: /채집 · 새싹 꽃핀/ })).toBeVisible();
+});

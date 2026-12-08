@@ -264,86 +264,90 @@ test('독립 월드 외형 파일 안경 착용과 해제를 실제 3D 장비로
   await expect(canvas).toHaveAttribute('data-rig-accessories', '1');
 });
 
-test('온라인 날씨는 명시적 요청 뒤에만 지역 좌표를 보내고 끌 수 있다', async ({
-  page,
-  context,
-}) => {
-  // Two consent cycles, real WebGL initialization and routed weather requests.
-  test.setTimeout(60_000);
-  const html = readFileSync(join(ROOT, 'dist', 'world-online.html'));
-  const server = createServer((_request, response) => {
-    response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-    response.end(html);
-  });
-  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
-  const origin = 'http://127.0.0.1:' + (server.address() as AddressInfo).port;
-  try {
-    await context.grantPermissions(['geolocation'], { origin });
-    await context.setGeolocation({ latitude: 37.123456, longitude: 127.123456 });
-    const requests: string[] = [];
-    await page.route('https://api.open-meteo.com/**', async (route) => {
-      requests.push(route.request().url());
-      await route.fulfill({
-        json: {
-          current: { weather_code: 71, temperature_2m: -2, cloud_cover: 98, is_day: 1 },
-        },
-        headers: { 'access-control-allow-origin': '*' },
-      });
+for (const mode of ['manual', 'device'] as const) {
+  test(`온라인 날씨는 명시적 요청 뒤에만 지역 좌표를 보내고 끌 수 있다 (${mode})`, async ({
+    page,
+    context,
+  }) => {
+    // Isolate each consent path so the second consent is not starved by the first WebGL scene.
+    test.setTimeout(60_000);
+    const html = readFileSync(join(ROOT, 'dist', 'world-online.html'));
+    const server = createServer((_request, response) => {
+      response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+      response.end(html);
     });
-    await page.goto(origin);
-    const connect = page.getByRole('button', { name: '현지 날씨 연결', exact: true });
-    await expect(connect).toBeVisible();
-    expect(requests).toEqual([]);
-    await connect.click();
-    const panel = page.getByRole('region', { name: '플레이 지역 및 위치정보 설정' });
-    await expect(panel).toBeVisible();
-    expect(requests).toEqual([]);
-    await panel.getByLabel('플레이 지역', { exact: true }).selectOption('jeju');
-    await panel.getByRole('checkbox', { name: '실시간 날씨 연동 (선택)' }).check();
-    await panel.getByRole('button', { name: '선택한 지역으로 플레이' }).click();
-    await page.getByRole('button', { name: '게임 계속' }).click();
-    await expect(page.getByRole('button', { name: '눈 · -2°C' })).toBeVisible();
-    const canvas = page.getByRole('button', { name: /^탐험 지도/ }).locator('canvas');
-    await expect(canvas).toHaveAttribute('data-renderer', /^(webgl|canvas)$/);
-    const veil = page.locator('.weather-veil');
-    await expect(veil).toHaveAttribute('data-weather', 'snow');
-    const webgl = (await canvas.getAttribute('data-renderer')) === 'webgl';
-    if (webgl) {
-      await expect
-        .poll(async () => Number(await canvas.getAttribute('data-precipitation')))
-        .toBeGreaterThan(0);
-      await expect(veil).toBeHidden();
-    } else {
-      await expect(veil).toBeVisible();
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const origin = 'http://127.0.0.1:' + (server.address() as AddressInfo).port;
+    try {
+      await context.grantPermissions(['geolocation'], { origin });
+      await context.setGeolocation({ latitude: 37.123456, longitude: 127.123456 });
+      const requests: string[] = [];
+      await page.route('https://api.open-meteo.com/**', async (route) => {
+        requests.push(route.request().url());
+        await route.fulfill({
+          json: {
+            current: { weather_code: 71, temperature_2m: -2, cloud_cover: 98, is_day: 1 },
+          },
+          headers: { 'access-control-allow-origin': '*' },
+        });
+      });
+      await page.goto(origin);
+      const connect = page.getByRole('button', { name: '현지 날씨 연결', exact: true });
+      await expect(connect).toBeVisible();
+      expect(requests).toEqual([]);
+      await connect.click();
+      const panel = page.getByRole('region', { name: '플레이 지역 및 위치정보 설정' });
+      await expect(panel).toBeVisible();
+      expect(requests).toEqual([]);
+      if (mode === 'manual') {
+        await panel.getByLabel('플레이 지역', { exact: true }).selectOption('jeju');
+      } else {
+        await panel.getByRole('button', { name: '위치 사용 허용' }).click();
+        await expect(panel.getByRole('button', { name: '추천 지역 적용' })).toBeVisible();
+      }
+      expect(requests).toEqual([]);
+      await panel.getByRole('checkbox', { name: '실시간 날씨 연동 (선택)' }).check();
+      const apply = mode === 'manual' ? '선택한 지역으로 플레이' : '추천 지역 적용';
+      await panel.getByRole('button', { name: apply }).click();
+      await page.getByRole('button', { name: '게임 계속' }).click();
+      await expect(page.getByRole('button', { name: '눈 · -2°C' })).toBeVisible();
+      const canvas = page.getByRole('button', { name: /^탐험 지도/ }).locator('canvas');
+      await expect(canvas).toHaveAttribute('data-renderer', /^(webgl|canvas)$/);
+      const veil = page.locator('.weather-veil');
+      await expect(veil).toHaveAttribute('data-weather', 'snow');
+      const webgl = (await canvas.getAttribute('data-renderer')) === 'webgl';
+      if (webgl) {
+        await expect
+          .poll(async () => Number(await canvas.getAttribute('data-precipitation')))
+          .toBeGreaterThan(0);
+        await expect(veil).toBeHidden();
+      } else {
+        await expect(veil).toBeVisible();
+      }
+      expect(requests).toHaveLength(1);
+      const query = new globalThis.URL(requests[0]!).searchParams;
+      expect(query.get('latitude')).toBe(mode === 'manual' ? '33.50' : '37.27');
+      expect(query.get('longitude')).toBe(mode === 'manual' ? '126.53' : '127.01');
+      expect(query.get('current')).toContain('wind_direction_10m');
+      const region = mode === 'manual' ? 'jeju' : 'gyeonggi';
+      const savedRegion = () =>
+        page.evaluate(() => JSON.parse(localStorage.getItem('hobong.world.region.v1')!));
+      expect(await savedRegion()).toMatchObject({ version: 1, region, weather: true });
+      if (mode === 'device') expect(await savedRegion()).toMatchObject({ mode: 'device' });
+      await page.getByRole('button', { name: '연동 끄기' }).click();
+      await expect(connect).toBeVisible();
+      await expect(veil).toHaveCount(0);
+      if (webgl) await expect(canvas).toHaveAttribute('data-precipitation', '0');
+      expect(await savedRegion()).toMatchObject({ version: 1, region, weather: false });
+      await page.reload();
+      await expect(connect).toBeVisible();
+      expect(requests).toHaveLength(1);
+      await connect.click();
+      await expect(panel).toBeVisible();
+      expect(requests).toHaveLength(1);
+    } finally {
+      await page.close();
+      await new Promise<void>((resolve) => server.close(() => resolve()));
     }
-    expect(requests).toHaveLength(1);
-    const query = new globalThis.URL(requests[0]!).searchParams;
-    expect(query.get('latitude')).toBe('33.50');
-    expect(query.get('longitude')).toBe('126.53');
-    expect(query.get('current')).toContain('wind_direction_10m');
-    await page.getByRole('button', { name: '연동 끄기' }).click();
-    await expect(connect).toBeVisible();
-    await expect(veil).toHaveCount(0);
-    if (webgl) await expect(canvas).toHaveAttribute('data-precipitation', '0');
-    await connect.click();
-    await panel.getByRole('button', { name: '위치 사용 허용' }).click();
-    await expect(panel.getByRole('button', { name: '추천 지역 적용' })).toBeVisible();
-    expect(requests).toHaveLength(1);
-    await panel.getByRole('checkbox', { name: '실시간 날씨 연동 (선택)' }).check();
-    await panel.getByRole('button', { name: '추천 지역 적용' }).click();
-    await page.getByRole('button', { name: '게임 계속' }).click();
-    await expect(page.getByRole('button', { name: '눈 · -2°C' })).toBeVisible();
-    expect(requests).toHaveLength(2);
-    const recommended = new globalThis.URL(requests[1]!).searchParams;
-    expect(recommended.get('latitude')).toBe('37.27');
-    expect(recommended.get('longitude')).toBe('127.01');
-    expect(
-      await page.evaluate(() => JSON.parse(localStorage.getItem('hobong.world.region.v1')!)),
-    ).toEqual({ version: 1, region: 'gyeonggi', mode: 'device', weather: true });
-    await page.getByRole('button', { name: '연동 끄기' }).click();
-    await expect(connect).toBeVisible();
-  } finally {
-    await page.close();
-    await new Promise<void>((resolve) => server.close(() => resolve()));
-  }
-});
+  });
+}
