@@ -4,6 +4,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 const smoke = process.argv.includes('--smoke');
+const expanded = process.argv.includes('--expanded');
 const flight = process.argv.includes('--flight') || process.argv.includes('--flight-15m');
 const altitude = process.argv.includes('--flight-15m') ? 15 : 40;
 const matrix = process.argv.includes('--matrix') && !smoke;
@@ -40,6 +41,7 @@ try {
         const url = new URL('../dist/hobong-world.html?bench=river', import.meta.url);
         url.searchParams.set('resolution', resolution);
         url.searchParams.set('pose', pose);
+        if (expanded) url.searchParams.set('indices', '0');
         if (flight) {
           url.searchParams.set('scene', 'flight');
           url.searchParams.set('altitude', String(altitude));
@@ -58,6 +60,14 @@ try {
           throw new Error('wrong flight scene');
         if (qualityMode && (value.preset !== qualityMode || value.staticPose))
           throw new Error('invalid quality experiment result');
+        if (value.actorIndexing !== (expanded ? 'expanded' : 'indexed'))
+          throw new Error('wrong actor rendering path');
+        if (
+          expanded
+            ? value.actorVertexBytes !== value.actorExpandedBytes
+            : value.actorVertexBytes >= value.actorExpandedBytes
+        )
+          throw new Error('invalid actor vertex upload size');
         runs.push(value);
       } finally {
         await page.close();
@@ -88,6 +98,7 @@ writeFileSync(
     commit.slice(0, 12) +
     (flight ? (altitude === 15 ? '-flight-15m' : '-flight') : '') +
     (process.argv.includes('--sync') ? '-sync' : '') +
+    (expanded ? '-expanded' : '') +
     '.json',
   JSON.stringify(output, null, 2) + '\n',
 );
